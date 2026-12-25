@@ -173,6 +173,8 @@ Version 16 adds `ride_world`, the world of the 3D view of a ride (section 10). I
 
 Version 17 adds `equipment_json` to `sync_state`: the miles of each part, as the server last sent them. It also reads everything from the server once more, because earlier versions skipped the equipment.
 
+Version 18 adds `own_part` and `own_shown`, for a device without a server (section 7, "Planning in the app").
+
 `workout_json` of a custom workout holds the steps of an indoor ride, or the exercises of a strength workout with their targets. Every version of the steps gets a new workout ID, so a ride always keeps the steps it was ridden with.
 
 `template_json` of a custom workout is a copy of the template it was made from (CUST-2), in the format of a planned workout without a day. It gives the instructions, paces, drills and test values. For an indoor ride the steps are only in `workout_json`.
@@ -512,6 +514,26 @@ The review of a week is made soon after midnight as Monday begins, and again aft
 - After a break of more than 28 days, hard rides or runs wait for a new test, in the first week that suits one. If none is left before the race, they don't wait.
 - A workout that differs for one of these reasons says so in `note`.
 - The app asks its questions by itself, so they work offline. `data/Health.kt` follows the same rules, with the limits that `GET /plan` sends.
+
+### Planning in the app
+
+Without a server the app does the same (SYS-24). `core/planning` is the planner and the reviews in Kotlin, without Android classes, and `server/src/opeka` stays the reference. Change both together.
+
+| Kotlin | Python |
+|---|---|
+| `Planner.kt`, `Filler.kt`, `Shape.kt`, `Health.kt` | `planner.py`, `shape.py`, `health.py` |
+| `Coach.kt` with its `Book`, `Plans.kt`, `SeasonText.kt` | `plans.py`, `planned.py`, `season.py` |
+| `Judge.kt`, `StrengthRules.kt`, `Reviews.kt`, `Fitness.kt`, `Absence.kt` | `reviews.py`, `review_api.py`, `strength.py`, `fitness.py`, `absence.py` |
+| `Progress.kt`, `Monthly.kt`, `Estimate.kt`, `Garage.kt` | `progress.py`, `monthly.py`, `estimate.py`, `equipment.py` |
+
+- **The values** exist once, in `library/`. `library.json` in the app is a copy of it that `test_app_copy.py` writes and checks.
+- **The same answers:** the server's tests write what it plans for many athletes (`test_app_copy.py`) and record whole seasons with every request and answer (`test_app_stories.py`). `PlannerTest` and `CoachTest` in the app have to reach the same. If the server changes, write them again with `OPEKA_WRITE_APP_COPY=1`, then change the Kotlin code until its tests pass.
+- `OwnPlanner` in the app reads my records, lets the `Coach` work outside of any transaction, and saves everything in one step, only if no record changed meanwhile. Otherwise it starts again. It never runs during a ride, and never once `sync_state` has a row.
+- It runs at the start of the app, after every change, on a new day and after a ride. `PlanWorker` does it in the background, so a week that I don't open the app is reviewed too. If it fails, the last plan stays, the log goes on, and Home says so.
+- Table `own_part` holds what was decided, in small parts: each plan, review, month and break, and the library that a plan was made with. `own_shown` holds what the screens show, with the names of the server's answers, so they read both. The plan is in `season_plan` with a blank tag, so the first one from a server replaces it.
+- What a review changes in an exercise, a value or a part is an ordinary change of my log: it has a history and is queued for a later server.
+- A later version has to read what an earlier one saved. New fields need default values. `NewRulesTest` reads a state that version 0.5.0 saved; never write that file again.
+- New rules, or a raised `Coach.PLANNER`, work as on the server. The changes wait on Home instead of in the `plan` command.
 
 ### File system
 

@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.37 · 2026-12-25 · Owner: [name]
+Version 0.38 · 2026-12-25 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -224,7 +224,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | STR-19 | On the page of my exercises, each workout is closed at first and shows how many exercises and sets it has. I change the order by dragging an exercise by its handle | S |
 | STR-21 | With one strength workout a week, it is the whole body: lower and upper body together, with half the sets of each exercise, rounded up, and upper body A and B in turn. Those sets count in full for the next weights. With two a week, one is lower and one upper body; with three, one lower and both upper. In a recovery week, one workout becomes one of its parts, so that it is easier too | M |
 | STR-20 | In load and stress, count only the working time of strength (STR-17), and count lower body double, because heavy leg work can cause injuries on hard runs. In a workout with both, only the exercises for the lower body count double. Upper body is never doubled | M |
-| STR-2 | Replace, add or delete an exercise for this workout only (offline), or permanently (needs the NAS) | M |
+| STR-2 | Replace, add or delete an exercise for this workout only (offline), or permanently (needs the NAS, if I use one) | M |
 | STR-3 | All sets and reps of an exercise completed at the prescribed weight: add its step to that exercise next week (STR-10), normally 5 lb. An exercise for time gets 5 more seconds instead, and a bodyweight exercise 5% more reps, rounded down but at least 1, up to 50 reps | M |
 | STR-4 | Otherwise keep the weight. Every set done and none more than 3 reps short of its target is a **near miss** (5 of 8 reps, for example) and never lowers the weight. An exercise for time is a near miss up to 5 seconds short. A set missed by more than that, a set not done, or the whole exercise skipped is a **failed week**. A missed workout or a recovery week between two failed weeks is ignored, so they still count as 2 in a row. A break of 14 days or more (STR-9) restarts the count. After 2 failed weeks in a row, subtract its step (STR-10), normally 5 lb, from that exercise the next week and start counting again, so the weight drops by about 10 lb a month at most | M |
 | STR-5 | Workout missed: no weight change, unless STR-9 applies | M |
@@ -535,7 +535,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 
 | ID | Requirement | Priority |
 |---|---|---|
-| LIB-1 | Choose workouts and drills only from versioned, human-reviewed library files stored on the NAS | M |
+| LIB-1 | Choose workouts and drills only from versioned, human-reviewed library files stored on the NAS. A device without a server uses the same files, which come with the app (SYS-24) | M |
 | LIB-2 | Tag each workout with sport, zone, phase, duration range, purpose, and limits for injury | M |
 | LIB-3 | Scale workouts by rule within their allowed range. Only values change, such as duration, watts, pace and weight. The structure, such as the number of intervals and the drills, stays as written in the library; for a different structure, choose another library workout | M |
 | LIB-4 | Store all thresholds and formulas in one versioned rules file; record the version used for each decision | M |
@@ -548,7 +548,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 
 | ID | Requirement | Priority |
 |---|---|---|
-| SYS-1 | Run the server, database, planning and rules in Docker Compose on the NAS | M |
+| SYS-1 | Run the server, database, planning and rules in Docker Compose on the NAS. The server is optional: without one, the app plans and reviews by itself (SYS-24) | M |
 | SYS-2 | Keep on each device all history and the plan for a year ahead. A ride-only device keeps only what SYS-18 gives it | M |
 | SYS-3 | Sync automatically when the NAS is reachable at home or by VPN | M |
 | SYS-4 | Repeated syncs never create duplicates | M |
@@ -570,6 +570,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 | SYS-21 | A ride-only device never asks why. A ride that stopped early or has an unusual RPE is marked "reason needed", and Home on the Pixel asks (LOG-6 to LOG-8). It offers only RPE and heart rates, on a built-in number pad. All its windows are blocked from screenshots, screen sharing and recording; autofill and content capture are off; numbers are marked as sensitive for accessibility services. There is no free text, export or sharing, and notifications say only "Ride in progress" or the sync status | M |
 | SYS-22 | The app connects only to the server address I enter at login, or when I enroll a ride-only device. Another address needs a new login there. If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once; after I confirm it, the app trusts only that one for that address. The first server's root certificate stays bundled in the app, only for its own name. No cleartext, and certificates installed on the device are never trusted. No analytics, ads, crash reporting or Firebase. Only components that Android requires are exported. CI checks the permissions, exported components, dependencies, certificate and build settings of the release against a reviewed list | M |
 | SYS-23 | On a device that never connected to a server, Settings can save everything in one encrypted backup file, at a place I choose. The password has at least 12 characters and is never stored; without it nobody can open the file. After writing, the app reads the file back and compares it. A backup can be restored only at the first start, on a device without any data, and only by the same or a newer version of the app. It holds no login. With a server there is no such file, because the server makes the backups | M |
+| SYS-24 | A device that never connected to a server makes the season plan, the weekly and monthly reviews, the race estimate and the equipment wear by itself, with the same rules and library as the server and with the same results. It needs no network. It does so after a change, when a new day begins and once in the background each day; never during a ride, and never by changing a completed workout. If an update of the app has other rules, the plan stays as it is until I saw the changes on Home and approved them (LIB-7). It is for one device: a ride-only tablet needs a server. Once a server is connected, its plan and reviews replace those of the device, and nothing is merged; my log is sent there, and I am asked about earlier rides as before | M |
 
 ### App screens
 
@@ -592,9 +593,9 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
 | UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Every value can wait, and without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
 
-A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
+On a device that never connected to a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
-| Works offline | Needs the NAS |
+| Works offline | Needs the NAS, if I use one |
 |---|---|
 | Run a downloaded ride and adjust it mid-ride; add, move, change or remove planned workouts | First login |
 | Log, correct or delete logged workouts, weight, sleep, injury, illness or travel; add or change a workout for today | Permanent exercise changes |
@@ -721,6 +722,11 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.38
+
+**Decided by me**
+- The app plans and reviews by itself on a device that never connected to a server: SYS-24 is new. SYS-1, LIB-1, STR-2 and the table of what works offline say so. New rules in an update are approved in the app.
 
 ### 0.37
 

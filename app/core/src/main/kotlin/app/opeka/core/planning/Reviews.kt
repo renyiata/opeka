@@ -1,0 +1,869 @@
+package app.opeka.core.planning
+
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.min
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/*
+ * The weekly review: what last week changes in the coming ones (section 7 of the requirements, REV-1 to REV-4), as the
+ * server's reviews.py. It is made as Monday begins and follows late logs until I answer or Monday ends (ADJ-7).
+ */
+
+@Serializable
+data class StoredReview(
+    val id: String,
+    val monday: String,
+    val facts: Facts = Facts(),
+    val items: List<ReviewItem> = emptyList(),
+    /** PROG-6. Null until I answer. Empty if I said that none applies. */
+    val causes: List<String>? = null,
+    /** GEAR-5. Null until they were looked at. */
+    val checks: List<CheckOut>? = null,
+)
+
+/** What the review was decided from (REV-4). */
+@Serializable
+data class Facts(
+    val trainingS: Long = 0,
+    val warnings: List<String> = emptyList(),
+    /** The overview, in sentences (REV-2). */
+    val text: List<String> = emptyList(),
+    /** Of each sport, in the last week and the coming one: the steps the plan takes by itself. */
+    val plannedMinutes: Map<String, List<Double>> = emptyMap(),
+    /** REV-8 */
+    val notable: List<NoteOut> = emptyList(),
+    /** What was flat (PROG-4). */
+    val stall: List<String> = emptyList(),
+    /** Null while it follows my phase (WT-5). */
+    val weight: WeightTrendOut? = null,
+    /** Whether this review compared the sports with each other (P35). */
+    val timeChecked: Boolean = false,
+)
+
+/** One change from a weekly review, also those that apply without asking me (REV-4). */
+@Serializable
+data class ReviewItem(
+    val id: String,
+    /** `strength:` with the ID of the exercise, or the sport and zone. */
+    val subject: String,
+    val sport: String,
+    val zone: String,
+    /** `more`, `same`, `less`, `recovery`, `restart` or `value`, as in [Adjustment]. A strength step is `more` or `less`. */
+    val change: String,
+    val title: String,
+    val before: String,
+    val after: String,
+    val reason: String,
+    /**
+     * `waiting`, `approved` or `rejected`. Without my answer, `automatic` or `not_applied` (ADJ-7), and `undone` if I took
+     * back an automatic one. `applied` never asks (STR-14, GOAL-7).
+     */
+    val status: String = "waiting",
+    val exerciseId: String? = null,
+    /** Of an exercise: weight in its own unit, seconds or reps. Of a user stat: its value. */
+    val oldValue: Double? = null,
+    val newValue: Double? = null,
+    /** The name of the user stat it offers to change (FTP-1, FTP-2, TEST-6), or `weight_phase` for a new phase (WT-8). */
+    val stat: String? = null,
+    /** The user stat or weight phase it made. */
+    val statId: String? = null,
+    /** By sport: what I did, to restart from, or what moves between sports. */
+    val minutes: Map<String, Double> = emptyMap(),
+    val phaseEnd: String? = null,
+    val ended: EndedPhase? = null,
+) {
+    val isInEffect get() = status == "applied" || status == "approved" || status == "automatic"
+    val isAnswered get() = status == "approved" || status == "rejected" || status == "undone"
+
+    /** A new FTP or pace always needs my approval, also a lower one (FTP-3, TEST-6). */
+    val unanswered get() = if (change == "more" || change == "value" || stat != null) "not_applied" else "automatic"
+}
+
+/** WT-8: the phase that a new one ended. [removed]: it began on the same day, so it had no day left. */
+@Serializable
+data class EndedPhase(val id: String, val end: String, val removed: Boolean)
+
+// --- As the app shows it ---
+
+@Serializable
+data class ReviewOut(
+    val id: String,
+    val monday: String,
+    /** Whether I can still answer: until the end of Monday. */
+    val open: Boolean,
+    /** Whether I can take back what applied without my answer: during its week. */
+    val canUndo: Boolean,
+    val trainingS: Long,
+    val text: List<String>,
+    /** Only what asks me. The rest is recorded but not shown (REV-2, STR-14). */
+    val items: List<ItemOut>,
+    val notable: List<NoteOut>,
+    val stall: StallOut?,
+    val weight: WeightTrendOut?,
+    /** GOAL-7 */
+    val targets: List<TargetOut>,
+    val equipment: List<CheckOut>,
+)
+
+@Serializable
+data class ItemOut(
+    val id: String,
+    val change: String,
+    val status: String,
+    val title: String,
+    val before: String,
+    val after: String,
+    val reason: String,
+    val edit: EditOut?,
+    val label: String?,
+)
+
+/** How I can change a strength decrease before I approve it (ADJ-6). [most]: what it is now. */
+@Serializable
+data class EditOut(val value: Double, val most: Double, val step: Double, val unit: String)
+
+@Serializable
+data class StallOut(val flat: List<String>, val causes: List<String>?)
+
+@Serializable
+data class TargetOut(val title: String, val before: String, val after: String, val reason: String)
+
+/** [answer]: `approve`, `reject`, or `none` to take back an earlier answer. [value]: of a strength decrease that I edited. */
+data class Answer(val itemId: String, val answer: String, val value: Double? = null)
+
+private const val CHANGED = "The review changed. Look at it again."
+
+/** The most careful first. */
+private val SHOWN_ORDER = listOf("recovery", "restart", "less", "same", "more", "value")
+private val LABELS = mapOf(
+    (FTP to "more") to "▲ FTP increase",
+    (FTP to "less") to "▼ FTP decrease",
+    (null to "value") to "● Time moves between sports",
+    (null to "restart") to "▼ Restart from what you did",
+    (PHASE to "value") to "● New weight phase",
+)
+
+/** Makes, closes and answers the reviews. */
+internal class ReviewKeeper(private val book: Book) {
+    private val records = book.records
+
+    // --- Changes to my records ---
+
+    /** Only if it still is what the review thinks: what I changed myself since then stays. */
+    private fun setAmount(exerciseId: String?, expected: Double?, value: Double?): Boolean {
+        val row = records.find<ExerciseEntry>(exerciseId)?.takeIf { !it.deleted }
+        if (row == null || value == null || row.amount != expected) return false
+        if (value != expected) {
+            val number = if (row.kind == "weight") JsonPrimitive(value) else JsonPrimitive(value.whole())
+            records.save(Records.EXERCISE, row.id, JsonObject(mapOf(row.amountField to number)))
+        }
+        return true
+    }
+
+    private fun newestStat(name: String?) = records.stats.filter { it.name == name }.maxWithOrNull(compareBy({ it.localDate }, { it.id }))
+
+    /** The item with the ID of what it made. Null if I changed the value myself since. */
+    private fun setStat(review: StoredReview, one: ReviewItem): ReviewItem? {
+        if (one.stat == PHASE) return setPhase(review, one)
+        if (newestStat(one.stat)?.value != one.oldValue) return null
+        val id = book.newId()
+        val fields = mapOf(
+            "name" to JsonPrimitive(one.stat), "local_date" to JsonPrimitive(review.monday), "value" to JsonPrimitive(one.newValue),
+            "weight_unit" to JsonNull, "text" to JsonNull, "deleted" to JsonPrimitive(false),
+        )
+        records.save(Records.STAT, id, JsonObject(fields))
+        return one.copy(statId = id)
+    }
+
+    /** WT-8: the phase of today ends the day before. Null if my phases changed since. */
+    private fun setPhase(review: StoredReview, one: ReviewItem): ReviewItem? {
+        val end = checkNotNull(one.phaseEnd)
+        val others = records.phases.filter { it.startDate <= end && it.endDate >= review.monday }
+        if (others.size > 1 || others.any { it.startDate > review.monday }) return null
+        val before = others.firstOrNull()?.let { EndedPhase(it.id, it.endDate, it.startDate == review.monday) }
+        if (before != null) {
+            val change = if (before.removed) "deleted" to JsonPrimitive(true) else "end_date" to JsonPrimitive(LocalDate.parse(review.monday).minusDays(1).toString())
+            records.save(Records.PHASE, before.id, JsonObject(mapOf(change)))
+        }
+        val id = book.newId()
+        val fields = mapOf(
+            "kind" to JsonPrimitive(one.zone), "start_date" to JsonPrimitive(review.monday), "end_date" to JsonPrimitive(end),
+            "weekly_change" to JsonNull, "weight_unit" to JsonNull, "deleted" to JsonPrimitive(false),
+        )
+        records.save(Records.PHASE, id, JsonObject(fields))
+        return one.copy(statId = id, ended = before)
+    }
+
+    private fun dropStat(one: ReviewItem): ReviewItem {
+        val gone = JsonObject(mapOf("deleted" to JsonPrimitive(true)))
+        if (one.stat != PHASE) {
+            records.find<StatEntry>(one.statId)?.takeIf { !it.deleted }?.let { records.save(Records.STAT, it.id, gone) }
+            return one.copy(statId = null)
+        }
+        val dropped = one.copy(statId = null, ended = null)
+        val row = records.find<PhaseEntry>(one.statId)?.takeIf { !it.deleted } ?: return dropped
+        records.save(Records.PHASE, row.id, gone)
+        val ended = one.ended ?: return dropped
+        val before = records.find<PhaseEntry>(ended.id) ?: return dropped
+        if (ended.removed) {
+            records.save(Records.PHASE, before.id, JsonObject(mapOf("deleted" to JsonPrimitive(false))))
+        } else if (!before.deleted && before.endDate == LocalDate.parse(row.startDate).minusDays(1).toString()) {
+            records.save(Records.PHASE, before.id, JsonObject(mapOf("end_date" to JsonPrimitive(ended.end))))
+        }
+        return dropped
+    }
+
+    // --- Breaks ---
+
+    /**
+     * STR-9: lighter weights once a break is long enough, and still lighter if it goes on. They stay when I am back, and
+     * grow from there. If it turns out that I did train, they return.
+     */
+    fun lighten(today: LocalDate) {
+        val current = book.current ?: return
+        val rules = checkNotNull(book.currentLibrary).rules.rules
+        val rule = rules.breaks.values.strength
+        val aways = book.inputs(today, rules, current.started).aways.filter { it.sport == "strength" && it.days >= rule.fromDays }.associateBy { it.missed.toString() }
+        for ((missed, one) in book.state.breaks) {
+            if (missed in aways) continue
+            one.weights.forEach { (key, change) -> setAmount(key, change[1], change[0]) }
+            book.state = book.state.copy(breaks = book.state.breaks - missed)
+        }
+        for ((missed, away) in aways) {
+            val percent = if (away.isLong(rules.breaks.values)) rule.long.lighterPercent else rule.medium.lighterPercent
+            val earlier = book.state.breaks[missed]
+            if (earlier?.percent == percent) continue
+            // Logged long after. What I lift by now is right.
+            if (earlier == null && daysBetween(away.back, today) >= 7 * rule.weeks) continue
+            val weights = LinkedHashMap(earlier?.weights.orEmpty())
+            for (exercise in records.exercises) {
+                val weight = exercise.weight?.takeIf { exercise.kind == "weight" && it != 0.0 } ?: continue
+                val (before, now) = weights[exercise.id] ?: listOf(weight, weight)
+                val step = exercise.step?.takeIf { it != 0.0 } ?: rules.strength.values.step.weightLb
+                val lighter = floor((before * (100 - percent) / 100 / step).rounded(6)) * step
+                if (lighter > 0 && lighter < before && setAmount(exercise.id, now, lighter)) weights[exercise.id] = listOf(before, lighter)
+            }
+            book.state = book.state.copy(breaks = book.state.breaks + (missed to StoredBreak(percent, weights)))
+        }
+    }
+
+    // --- Making it ---
+
+    /** Whether the plan has to follow. */
+    fun update(today: LocalDate): Boolean {
+        val monday = today.monday
+        var changed = closeEarlier(monday)
+        val current = book.current
+        if (current == null || monday < current.started) return changed
+        val isOpen = today == monday
+        val isNew = book.review(monday) == null
+        // The very first one waits for a Monday, so that nothing applies without a day to answer.
+        if (isNew && !isOpen && book.state.reviews.isEmpty()) return changed
+        val library = checkNotNull(book.currentLibrary)
+        val inputs = book.inputs(today, library.rules.rules, current.started)
+        if (isNew) book.save(StoredReview(book.newId(), monday.toString()))
+        val made = ReviewMaker(book, library, inputs, monday)
+        if (isOpen || isNew) {
+            val (facts, changes) = made.endurance()
+            val (lifts, notes) = made.strength()
+            store(monday, changes, isOpen)
+            storeStrength(monday, lifts, made, isOpen)
+            book.save(checkNotNull(book.review(monday)).copy(facts = facts.copy(text = facts.text + notes)))
+            return true
+        }
+        changed = close(monday) || changed
+        val later = ReviewMaker(book, library, book.inputs(today, library.rules.rules, inputs.started), monday)
+        val (lifts, _) = later.strength()
+        if (later.recovers) {
+            storeStrength(monday, lifts, later, isOpen)
+            return changed
+        }
+        // A workout that arrives later still counts for what never asks. Nothing else moves within a week.
+        val known = checkNotNull(book.review(monday)).items.map { it.subject }
+        storeStrength(monday, lifts.filter { it.change == "more" && it.subject !in known }, later, isOpen, onlyNew = true)
+        return changed
+    }
+
+    private fun closeEarlier(monday: LocalDate): Boolean {
+        val earlier = book.state.reviews.keys.filter { it < monday.toString() }
+        return earlier.map { close(LocalDate.parse(it)) }.any { it }
+    }
+
+    /** ADJ-7: what makes the week easier applies without my answer, and a larger step doesn't. */
+    private fun close(monday: LocalDate): Boolean {
+        val review = checkNotNull(book.review(monday))
+        if (review.items.none { it.status == "waiting" }) return false
+        val items = review.items.map { one ->
+            if (one.status != "waiting") return@map one
+            if (one.exerciseId != null && one.unanswered == "automatic") setAmount(one.exerciseId, one.oldValue, one.newValue)
+            one.copy(status = one.unanswered)
+        }
+        book.save(review.copy(items = items))
+        return true
+    }
+
+    private fun change(monday: LocalDate, change: (List<ReviewItem>) -> List<ReviewItem>) =
+        checkNotNull(book.review(monday)).let { book.save(it.copy(items = change(it.items))) }
+
+    /** My answer stays as long as it is about the same change. */
+    private fun store(monday: LocalDate, changes: List<ReviewItem>, isOpen: Boolean) {
+        val review = checkNotNull(book.review(monday))
+        val wanted = LinkedHashMap(changes.associateBy { it.subject })
+        for (row in review.items.filter { it.exerciseId == null }) {
+            val new = wanted.remove(row.subject)
+            if (new != null && new.change == row.change && new.after == row.after) {
+                change(monday) { all -> all.map { if (it.id == row.id) it.copy(reason = new.reason, before = new.before) else it } }
+                continue
+            }
+            if (row.statId != null) {
+                // I entered another value after I approved this one.
+                if (newestStat(row.stat).let { it != null && it.id != row.statId }) continue
+                dropStat(row)
+            }
+            change(monday) { all -> all.filter { it.id != row.id } }
+            if (new != null) wanted[new.subject] = new
+        }
+        for (one in wanted.values) {
+            // GOAL-7: a race target changes no workout, so it doesn't ask.
+            val isTarget = one.stat?.startsWith("target_") == true
+            val added = one.copy(id = book.newId(), status = if (isTarget) "applied" else if (isOpen) "waiting" else one.unanswered)
+            val made = if (isTarget) setStat(review, added) else added
+            if (made != null) change(monday) { it + made }
+        }
+    }
+
+    private fun storeStrength(monday: LocalDate, lifts: List<ReviewItem>, made: ReviewMaker, isOpen: Boolean, onlyNew: Boolean = false) {
+        val wanted = LinkedHashMap(lifts.associateBy { it.subject })
+        val rows = if (onlyNew) emptyList() else checkNotNull(book.review(monday)).items.filter { it.exerciseId != null }
+        for (row in rows) {
+            val new = wanted.remove(row.subject)
+            // An amount I edited in my answer stays too.
+            val isSame = new != null && new.oldValue == row.oldValue && new.change == row.change && (new.newValue == row.newValue || row.isAnswered)
+            if (isSame || row.subject in made.mine) continue
+            if (row.isInEffect) setAmount(row.exerciseId, row.newValue, row.oldValue)
+            change(monday) { all -> all.filter { it.id != row.id } }
+            if (new != null) wanted[new.subject] = new
+        }
+        for (one in wanted.values) {
+            val added = one.copy(id = book.newId(), status = if (one.change == "more") "applied" else if (isOpen) "waiting" else "automatic")
+            change(monday) { it + added }
+            if (added.isInEffect) setAmount(added.exerciseId, added.oldValue, added.newValue)
+        }
+    }
+
+    // --- Showing and answering it ---
+
+    /** The newest first. All of them, because I can read any on any day (REV-9). */
+    fun shown(today: LocalDate): List<ReviewOut> = book.state.reviews.values.sortedByDescending { it.monday }.map { review ->
+        val moved = review.items.filter { it.status == "applied" && it.exerciseId == null }.sortedBy { it.title }
+        val asked = review.items.filter { it.status != "applied" }
+            .sortedWith(compareBy({ SHOWN_ORDER.indexOf(it.change) }, { it.exerciseId == null }, { it.title }, { it.id }))
+        ReviewOut(
+            id = review.id, monday = review.monday, open = review.monday == today.toString(),
+            canUndo = review.monday == today.monday.toString() && today != today.monday,
+            trainingS = review.facts.trainingS, text = review.facts.text,
+            items = asked.map { one ->
+                val label = LABELS[one.stat to one.change] ?: if (one.stat == null) null else "● New value"
+                ItemOut(one.id, one.change, one.status, one.title, one.before, one.after, one.reason, editOf(one), label)
+            },
+            notable = review.facts.notable,
+            stall = if (review.facts.stall.isEmpty()) null else StallOut(review.facts.stall, review.causes),
+            weight = review.facts.weight,
+            targets = moved.map { TargetOut(it.title, it.before, it.after, it.reason) },
+            equipment = review.checks.orEmpty(),
+        )
+    }
+
+    private fun editOf(one: ReviewItem): EditOut? {
+        val row = records.find<ExerciseEntry>(one.exerciseId) ?: return null
+        val (old, new) = (one.oldValue ?: return null) to (one.newValue ?: return null)
+        val step = listOfNotNull(row.step, abs(old - new)).firstOrNull { it != 0.0 } ?: 1.0
+        return EditOut(new, old, step, row.unit)
+    }
+
+    private fun reviewOf(id: String) = book.state.reviews.values.firstOrNull { it.id == id }
+
+    fun explainStall(reviewId: String, causes: List<String>?) {
+        val review = reviewOf(reviewId)?.takeIf { it.facts.stall.isNotEmpty() } ?: throw Refusal("There is no such stall.")
+        book.save(review.copy(causes = causes?.distinct()?.sorted()))
+    }
+
+    fun answer(reviewId: String, answers: List<Answer>, today: LocalDate) {
+        val review = reviewOf(reviewId) ?: throw Refusal("There is no such review.")
+        val monday = LocalDate.parse(review.monday)
+        for (given in answers) {
+            val one = checkNotNull(book.review(monday)).items.firstOrNull { it.id == given.itemId }
+            if (one == null || one.status == "applied") throw Refusal(CHANGED)
+            val answered = answer(review, one, given, isOpen = today == monday, isThisWeek = today.monday == monday)
+            change(monday) { all -> all.map { if (it.id == one.id) answered else it } }
+        }
+    }
+
+    private fun answer(review: StoredReview, item: ReviewItem, given: Answer, isOpen: Boolean, isThisWeek: Boolean): ReviewItem {
+        val isUndoing = isThisWeek && item.status == "automatic" && given.answer == "reject"
+        if (!isOpen && !isUndoing) throw Refusal("This review is closed.")
+        if (item.exerciseId != null && item.isInEffect) setAmount(item.exerciseId, item.newValue, item.oldValue)
+        var one = dropStat(item)
+        if (given.value != null && (one.exerciseId == null || given.answer != "approve")) {
+            throw Refusal("Only a strength exercise has an amount to edit.")
+        }
+        if (given.answer == "approve" && one.stat != null) {
+            one = setStat(review, one) ?: throw Refusal("You changed ${if (one.stat == PHASE) "your weight phases" else "this value"} yourself since.")
+        }
+        if (given.answer == "approve" && one.exerciseId != null) {
+            if (given.value != null) one = edited(one, given.value)
+            if (!setAmount(one.exerciseId, one.oldValue, one.newValue)) throw Refusal("You changed this exercise yourself since.")
+        }
+        val status = when (given.answer) {
+            "approve" -> "approved"
+            "reject" -> if (isOpen) "rejected" else "undone"
+            else -> "waiting"
+        }
+        return one.copy(status = status)
+    }
+
+    private fun edited(one: ReviewItem, value: Double): ReviewItem {
+        val row = records.find<ExerciseEntry>(one.exerciseId) ?: return one
+        val isWhole = row.kind == "weight" || value >= 1 && value == floor(value)
+        if (value < 0 || value > (one.oldValue ?: 0.0) || !isWhole) throw Refusal("The amount is not possible.")
+        return one.copy(newValue = value, after = row.amountText(value))
+    }
+}
+
+private class Signal(val warning: String?, val text: String)
+
+private val SPORT = mapOf("swim" to "Swim", "bike" to "Bike", "run" to "Run", "all" to "Swim, bike and run")
+private val DOING = mapOf("swim" to "swimming", "bike" to "cycling", "run" to "running", "strength" to "strength training")
+private val ZONE = mapOf("tempo" to "tempo", "threshold" to "threshold", "vo2max" to "VO2 max")
+
+/** STR-4, STR-9 */
+private const val LONG_BREAK_DAYS = 14
+
+/** Decides what one review says, without changing anything. */
+internal class ReviewMaker(private val book: Book, private val library: Library, private val inputs: PlanInputs, private val monday: LocalDate) {
+    private val records = book.records
+    private val rules = library.rules.rules
+    private val started = inputs.started ?: monday
+    private val lastWeek = monday.minusWeeks(1)
+
+    /** Without what this review changes itself. Otherwise an approved recovery week would take back its own reason. */
+    private val others = inputs.copy(today = monday, adjustments = inputs.adjustments.filter { it.monday != monday })
+    private val weeks = Planner(library, others)
+    val recovers = inputs.adjustments.any { it.monday == monday && it.change == "recovery" }
+    private val saved = book.planned
+    private val progress = Progress(book, rules, inputs, monday, weeks)
+
+    /** The exercises I changed myself after this review did. */
+    val mine = mutableSetOf<String>()
+
+    private fun plannedMinutes(week: LocalDate, sport: String) = saved.filter { it.day >= week && it.day < week.plusWeeks(1) }.sumOf { it.minutesOf(sport) }
+
+    private fun factsOf(monday: LocalDate) = book.review(monday)?.facts ?: Facts()
+
+    fun endurance(): Pair<Facts, List<ReviewItem>> {
+        val logs = records.logged(lastWeek, monday)
+        val judge = Judge(library, progress.planned)
+        val normal = lastWeek.weeksBack(started).firstOrNull { weeks.grows(it) }
+        val first = monday.minusDays(28)
+        // As far back as the last change of my FTP, because threshold rides can be weeks apart.
+        val ftp = ftp()
+        val since = listOfNotNull(first, lastWeek.minusDays(rules.similarHr.values.earlierDays.toLong()), progress.stallSince(), ftp?.day).min()
+        val history = records.logged(since, monday).mapNotNull { judge.judge(it) }
+        val sessions = history.filter { it.day >= first }
+        val (warnings, text) = signals(logs, sessions.filter { it.day >= lastWeek }, history)
+        val paces = easyPace(history) + besides(warnings)
+        val facts = Facts(
+            trainingS = logs.sumOf { it.seconds }.whole(), warnings = warnings, text = text,
+            plannedMinutes = ENDURANCE.associateWith { listOf(plannedMinutes(lastWeek, it), plannedMinutes(monday, it)) },
+            notable = progress.notable(history), stall = progress.stall(history) { factsOf(it).stall.isNotEmpty() }, weight = progress.weightTrend(),
+        )
+        if (!weeks.grows(monday) || normal == null) return facts to paces
+        // Everything else counts from the level it replaces.
+        restart(normal)?.let { return facts to listOf(it) + paces }
+        val change = ftpChange(ftp, history, normal, warnings.size)
+        val isDue = isTimeDue(rules.timeShift.values.everyWeeks)
+        val split = if (isDue) timeSplit(warnings.size, normal) else null
+        return facts.copy(timeChecked = isDue) to changes(warnings.size, sessions, normal, change) + listOfNotNull(split) + paces
+    }
+
+    private fun item(subject: String, sport: String, zone: String, change: String, title: String, before: String, after: String, reason: String) =
+        ReviewItem("", subject, sport, zone, change, title, before, after, reason)
+
+    /** The weight phase and the race targets. They change no workout, so also in an easier week. */
+    private fun besides(warnings: List<String>): List<ReviewItem> {
+        val phase = progress.newPhase(warnings, factsOf(lastWeek).warnings)?.let {
+            item(PHASE, "all", it.kind, "value", "Weight phase", it.before, it.after, it.reason).copy(stat = PHASE, phaseEnd = it.end.toString())
+        }
+        return listOfNotNull(phase) + progress.targets(::values).map {
+            val name = "target_${it.sport}_s"
+            item("stat:$name", it.sport, "", "value", "Race target, ${it.sport}", clockText(it.old), clockText(it.new), it.reason)
+                .copy(oldValue = it.old, newValue = it.new, stat = name)
+        }
+    }
+
+    // --- Time ---
+
+    /** P42: far less than planned in 2 normal weeks in a row, without a break that already changed the plan. */
+    private fun restart(normal: LocalDate): ReviewItem? {
+        val rule = rules.breaks.values.restart
+        val last = normal.weeksBack(started).filter { weeks.grows(it) }.take(rule.weeks).toList()
+        if (last.size < rule.weeks) return null
+        if (inputs.aways.any { it.missed < normal.plusWeeks(1) && it.back > last.last() && it.days > Absence.FEW_DAYS }) return null
+        if (inputs.adjustments.any { it.change == "restart" && it.monday > last.last() && it.monday < monday }) return null
+        var plannedAll = 0.0
+        var doneAll = 0.0
+        val done = ENDURANCE.associateWith { 0.0 }.toMutableMap()
+        val longest = ENDURANCE.associateWith { 0.0 }.toMutableMap()
+        for (week in last) {
+            val planned = plannedMinutes(week, "all")
+            var real = 0.0
+            for (row in records.logged(week, week.plusWeeks(1))) {
+                if (row.plain !in done) continue
+                val minutes = row.seconds / 60
+                real += minutes
+                done.merge(row.plain, minutes / last.size, Double::plus)
+                longest.merge(row.plain, minutes, ::maxOf)
+            }
+            if (planned == 0.0 || 100 * real / planned >= rule.belowPercent) return null
+            plannedAll += planned / last.size
+            doneAll += real / last.size
+        }
+        val minutes = done.mapValues { it.value.rounded(1) } +
+            mapOf("long_ride" to longest.getValue("bike").rounded(1), "long_run" to longest.getValue("run").rounded(1))
+        return item(
+            "all:restart", "all", "restart", "restart", "Training time", "${timeText(60 * plannedAll.rounded())} a week",
+            "Restart from the ${timeText(60 * doneAll.rounded())} a week you did",
+            "You did less than ${rule.belowPercent.short()}% of the planned time in ${rule.weeks} normal weeks.",
+        ).copy(minutes = minutes)
+    }
+
+    /** P35, every 4 weeks and after a test. It only moves time, and never without my answer. */
+    private fun timeSplit(warnings: Int, normal: LocalDate): ReviewItem? {
+        val rule = rules.timeShift.values
+        val ranking = Estimator(rules, records).estimate(monday, book.weeklySeconds(monday)).ranking
+        if (ranking.size < ENDURANCE.size || warnings >= rules.signals.values.warnings.noExtra) return null
+        val (first, last) = ranking.first() to ranking.last()
+        if (first.savedS / first.weeklyS < (1 + rule.leadPercent / 100) * last.savedS / last.weeklyS) return null
+        if (first.sport == "run" && isInjured()) return null
+        val weekly = listOf(first, last).associate { it.sport to plannedMinutes(normal, it.sport) }
+        val moved = floor(min(weekly.getValue(last.sport) * rule.movedPercent / 100, rule.maxMinutes))
+        if (moved < 1) return null
+        val minutes = mapOf(first.sport to moved, last.sport to -moved)
+        val change = Adjustment(monday, first.sport, "time", "value", minutes.toList())
+        // Not if the sport is already as far from its milestones as allowed.
+        if (planWith(change).workouts == usual.workouts) return null
+        fun text(more: Double): String {
+            val gains = timeText(60 * (weekly.getValue(first.sport) + more).rounded())
+            val gives = timeText(60 * (weekly.getValue(last.sport) - more).rounded())
+            return "${DOING.getValue(first.sport).capital()} $gains, ${DOING[last.sport]} $gives a week"
+        }
+        return item(
+            "time", first.sport, "time", "value", "Time split", text(0.0), text(moved),
+            "An hour of ${DOING[first.sport]} saves the most race time now, and an hour of ${DOING[last.sport]} the least. " +
+                "It moves step by step, within the weekly limits.",
+        ).copy(minutes = minutes)
+    }
+
+    private val usual by lazy { Planner(library, others).plan() }
+
+    private fun planWith(change: Adjustment) = Planner(library, others.copy(adjustments = others.adjustments + change)).plan()
+
+    private fun isTimeDue(every: Int): Boolean {
+        if (monday.minusWeeks(every.toLong()) < started) return false
+        val since = monday.minusWeeks(every - 1L).toString()
+        if (book.state.reviews.values.none { it.monday >= since && it.monday < monday.toString() && it.facts.timeChecked }) return true
+        // TIME-5: after a test, whose result I accepted.
+        val suggested = book.suggested
+        return records.stats.any { it.name in TESTED && it.day >= lastWeek && it.day < monday && it.id !in suggested }
+    }
+
+    // --- FTP and easy pace ---
+
+    /** Without what this review changed itself, like [weeks]. */
+    private fun values(name: String): List<StatEntry> = records.history(name, monday, book.review(monday)?.items.orEmpty().mapNotNull { it.statId }.toSet())
+
+    /** The entry that last changed it. A later one with the same value starts nothing again. */
+    private fun ftp(): StatEntry? = values(FTP).fold(null as StatEntry?) { found, row -> if (found == null || row.value != found.value) row else found }
+
+    /** FTP-1 to FTP-3 (P39). Only from rides on the trainer (BIKE-3). */
+    private fun ftpChange(ftp: StatEntry?, sessions: List<Rated>, normal: LocalDate, warnings: Int): ReviewItem? {
+        val rule = rules.ftpSteps.values
+        val old = ftp?.value ?: return null
+        val rides = sessions.filter { it.row.sport == "indoor_bike" && (it.zone == "threshold" || it.zone == "vo2max") && it.day >= ftp.day }.map { one ->
+            val isEasier = one.difference.let { it != null && it < -rules.weeklyTable.values.difference }
+            HardRide(one.day, one.row.status == "completed" && !one.cut && isEasier, one.cut)
+        }
+        val new = newFtp(rule, old, rides) ?: return null
+        // Without a new hard ride there is nothing new to say.
+        if (rides.last().day < normal) return null
+        val isUp = new > old
+        if (isUp && warnings >= rules.signals.values.warnings.noExtra) return null
+        val reason = if (isUp) {
+            "Your last ${rule.easierRides} threshold or VO2 max rides felt easier than expected. Hard rides restart near the watts you finished last."
+        } else {
+            "${rule.failedRides} threshold or VO2 max rides in a row were too hard."
+        }
+        return item("stat:ftp", "bike", "", if (isUp) "more" else "less", "FTP", "${old.short()} W", "$new W", reason)
+            .copy(oldValue = old, newValue = new.toDouble(), stat = FTP)
+    }
+
+    /** TEST-6 (P40). It is offered in an easier week too, because it changes no workout. */
+    private fun easyPace(sessions: List<Rated>): List<ReviewItem> {
+        val last = values(EASY_PACE).lastOrNull()
+        // Without one, the first is offered from the same runs (P55).
+        val old = last?.value
+        if (last != null && old == null) return emptyList()
+        val rule = rules.easyRunPace.values
+        val paces = sessions.filter { it.day >= monday.minusDays(rule.days.toLong()) && it.sport == "run" && it.zone == "easy" && !it.brick }.mapNotNull { it.row.pace }
+        val new = (paces.averageOrNull() ?: 0.0).rounded()
+        if (paces.size < rule.leastRuns || old != null && abs(new - old) < rule.leastDifferenceS) return emptyList()
+        fun text(pace: Double) = pace.whole().let { "${it / 60}:${(it % 60).toString().padStart(2, '0')} per mile" }
+        val reason = "The average of your ${paces.size} easy runs in the last ${rule.days} days."
+        return listOf(
+            item("stat:easy_pace", "run", "", "value", "Easy run pace", old?.let(::text) ?: "not entered", text(new), reason)
+                .copy(oldValue = old, newValue = new, stat = EASY_PACE),
+        )
+    }
+
+    // --- The weekly table ---
+
+    /**
+     * The change and the reason for each sport and zone. [first] to [normalEnd] is the last week that built up. Later ones
+     * were easier, so they can only make the result more careful (ADJ-8).
+     */
+    private fun fromTable(sessions: List<Rated>, first: LocalDate, normalEnd: LocalDate): Map<Pair<String, String>, Pair<String, String>> {
+        val rule = rules.weeklyTable.values
+        fun rpe(values: List<Rated>): String {
+            val mine = values.map { checkNotNull(it.rated).toDouble() }.averageOrNull() ?: 0.0
+            val planned = values.map { checkNotNull(it.expected) }.averageOrNull() ?: 0.0
+            return "average RPE ${mine.rounded(1).short()}, where ${planned.rounded(1).short()} was expected"
+        }
+
+        val found = LinkedHashMap<Pair<String, String>, Pair<String, String>>()
+        val keys = sessions.mapNotNull { one -> one.zone?.let { one.sport to it } }.distinct().sortedWith(compareBy({ it.first }, { it.second }))
+        for (key in keys) {
+            val mine = sessions.filter { it.sport == key.first && it.zone == key.second }
+            var inARow = 0
+            var isCut = false
+            for (one in mine) {
+                inARow = if (one.cut) inARow + 1 else 0
+                isCut = isCut || one.day >= first && inARow >= rule.cutAfterWorkouts
+            }
+            val rated = mine.filter { it.day >= first && it.difference != null }
+            val (normal, later) = rated.partition { it.day < normalEnd }
+            fun mean(part: List<Rated>) = part.map { checkNotNull(it.difference) }.averageOrNull() ?: 0.0
+            val hard = listOf(normal, later).firstOrNull { mean(it) > rule.difference }
+            if (isCut) {
+                found[key] = "less" to "${rule.cutAfterWorkouts} workouts in a row were cut short or lowered as too hard."
+            } else if (hard != null) {
+                found[key] = "same" to "Harder than expected: ${rpe(hard)}."
+            } else if (mean(normal) < -rule.difference) {
+                found[key] = "more" to "Easier than expected: ${rpe(normal)}."
+            }
+        }
+        return found
+    }
+
+    private fun changes(warnings: Int, sessions: List<Rated>, normal: LocalDate, ftp: ReviewItem?): List<ReviewItem> {
+        val limits = rules.signals.values.warnings
+        var found = fromTable(sessions, normal, normal.plusWeeks(1))
+        // Never both at once for the same rides.
+        if (ftp?.change == "more") found = found.filter { (key, one) -> key.first != "bike" || key.second == "easy" || one.first != "more" }
+        if (warnings >= limits.noExtra) found = found.filterValues { it.first != "more" }
+        if (warnings >= limits.holdAll) {
+            // The whole sport, so nothing smaller is left to say, except to cut.
+            val again = limits.recoveryWeekAfterWeeksOfHold
+            val heldBefore = (1L until again).all { number -> book.review(monday.minusWeeks(number)).let { it != null && it.facts.warnings.size >= limits.holdAll } }
+            found = if (heldBefore) {
+                mapOf(("all" to "all") to ("recovery" to "${limits.holdAll} or more warning signs, $again weeks in a row."))
+            } else {
+                found.filterValues { it.first == "less" } + (("all" to "all") to ("same" to "$warnings warning signs last week."))
+            }
+        }
+        val result = listOfNotNull(ftp) + found.mapNotNull { (key, one) ->
+            val (sport, zone) = key
+            val (change, reason) = one
+            if (change == "more" && sport == "run" && isInjured()) return@mapNotNull null
+            val (before, after) = effect(Adjustment(monday, sport, zone, change), normal) ?: return@mapNotNull null
+            val title = if (change == "recovery") "Recovery week" else "${SPORT[sport]}, ${ZONE[zone] ?: "weekly time"}"
+            item("$sport:$zone", sport, zone, change, title, before, after, reason)
+        }
+        // The most careful first, as on the page.
+        return result.sortedWith(compareBy({ listOf("recovery", "less", "same", "more").indexOf(it.change) }, { it.subject }))
+    }
+
+    /** What an adjustment changes in the plan, in words. Both plans keep to all limits. Null if it changes nothing. */
+    private fun effect(change: Adjustment, last: LocalDate): Pair<String, String>? {
+        val new = planWith(change).workouts
+        if (change.zone == "easy" || change.zone == "all") {
+            fun minutes(workouts: List<Planned>) = workouts.filter { it.day >= monday && it.day < monday.plusWeeks(1) }.sumOf { it.minutesOf(change.sport) }
+            val (planned, changed) = minutes(usual.workouts) to minutes(new)
+            if (planned == changed) return null
+            val (before, after, not) = listOf(plannedMinutes(last, change.sport), changed, planned).map { timeText(60 * it.rounded()) }
+            return before to "$after, not $not"
+        }
+        // The next hard workout of this zone that differs.
+        val made = new.associateBy { it.day to it.workout }
+        val old = usual.workouts.firstOrNull { one ->
+            one.sport == change.sport && !one.test && library.items[one.workout]?.adjustedZone() == change.zone &&
+                made[one.day to one.workout].let { it != null && blocksText(it.steps) != blocksText(one.steps) }
+        } ?: return null
+        val now = saved.lastOrNull { it.workout == old.workout && it.day < monday }?.let { blocksText(it.steps) } ?: "Not done yet"
+        val on = if (old.day >= monday.plusWeeks(1)) " on ${old.day.shown()}" else ""
+        return now to "${blocksText(made.getValue(old.day to old.workout).steps)}$on, not ${blocksText(old.steps)}"
+    }
+
+    /** Only the hard blocks, for example "3 × 10 min at 95%". */
+    private fun blocksText(steps: List<PlannedStep>): String = steps.flatMap { step ->
+        val count = if (step.steps == null) "" else "${step.count} × "
+        (step.steps ?: listOf(step)).filter { it.role == "work" && it.minutes != null }.map { one ->
+            "$count${timeText(checkNotNull(one.minutes) * 60)}${one.pct?.let { " at ${it.short()}%" }.orEmpty()}"
+        }
+    }.joinToString(" + ")
+
+    // --- The signals (P34) ---
+
+    /** PAIN-4: until it was low enough for a week. */
+    private fun isInjured() = inputs.health?.spans(rules.injury.values).orEmpty().any { it.covers("growth", "run", lastWeek, monday.plusWeeks(1)) }
+
+    /** The warnings and the overview. */
+    private fun signals(logs: List<WorkoutEntry>, sessions: List<Rated>, history: List<Rated>): Pair<List<String>, List<String>> {
+        val rule = rules.signals.values
+        val hard = mapOf("swim" to "swims", "bike" to "rides", "run" to "runs").filterKeys { sport ->
+            (sessions.filter { it.sport == sport }.mapNotNull { it.difference }.averageOrNull() ?: 0.0) > rule.rpeAboveExpected
+        }.values.toList()
+        val found = listOfNotNull(
+            if (hard.isEmpty()) null else Signal("rpe", "Your ${hard.andText()} felt harder than expected."),
+            recoverySignal(), heartRate(history), failedLifts(), weightSignal(), timeSignal(logs).takeIf { lastWeek >= started },
+        )
+        val usual = found.filter { it.warning == null }.map { it.text }
+        val warnings = found.mapNotNull { it.warning }
+        val grows = weeks.grows(monday)
+        val text = found.filter { it.warning != null }.map { it.text }.toMutableList()
+        inputs.aways.filter { it.back >= lastWeek && it.back < monday && it.days > Absence.FEW_DAYS }
+            .forEach { text += "You are back to ${DOING[it.sport]} after ${it.days} days." }
+        if (isInjured()) text += "Running doesn't increase until your injury was at 2/10 or less for a week."
+        if (usual.isNotEmpty()) text += "Your ${usual.andText()} ${if (usual.size == 1) "was in its" else "were in their"} usual range."
+        if (warnings.isEmpty()) {
+            text += "There are no warning signs."
+        } else if (grows && warnings.size >= rule.warnings.holdAll) {
+            text += "With that many warning signs, nothing should increase this week."
+        } else if (grows && warnings.size >= rule.warnings.noExtra) {
+            text += "With ${warnings.size} warning signs, nothing takes a larger step than planned."
+        }
+        if (!grows) text += "This is an easier week, so the plan stays as it is."
+        return warnings to text
+    }
+
+    private fun recoverySignal(): Signal? {
+        val rule = rules.signals.values
+        for ((name, type) in listOf("Training Readiness" to Records.READINESS, "sleep score" to Records.SLEEP)) {
+            val scores = records.scoresIn(type, monday.minusDays(28), monday)
+            val week = scores.filterKeys { it >= lastWeek }.values.toList()
+            if (week.size < rule.leastReadings) continue
+            val lower = (scores.values.toList().averageOrNull() ?: 0.0) - (week.averageOrNull() ?: 0.0)
+            return if (lower >= rule.readinessPointsBelow) Signal("recovery", "Your $name was much lower than usual.") else Signal(null, name)
+        }
+        return null
+    }
+
+    /** P34 and P38. Each sport only with itself: it is normal that it is lower on the bike (TEST-7). */
+    private fun heartRate(sessions: List<Rated>): Signal? {
+        val rule = rules.similarHr.values
+        val recent = sessions.filter { it.day >= lastWeek.minusDays(rule.earlierDays.toLong()) }
+        val changes = listOf("runs" to "run", "rides" to "indoor_bike").mapNotNull { (name, kind) ->
+            rule.change(kind == "run", progress.efforts(recent, kind), lastWeek)?.let { name to it }
+        }
+        val high = changes.filter { it.second >= rules.signals.values.easyHrPercentAbove }.map { it.first }
+        if (high.isNotEmpty()) return Signal("heart_rate", "Your heart rate in easy ${high.andText()} was much higher than usual.")
+        return if (changes.isEmpty()) null else Signal(null, "heart rate")
+    }
+
+    private fun weightSignal(): Signal? {
+        val rule = rules.signals.values
+        val found = records.weightsIn(monday.minusWeeks(2), monday)
+        val (before, after) = found.entries.partition { it.key < lastWeek }.toList().map { part -> part.map { it.value } }
+        if (minOf(before.size, after.size) < rule.leastReadings) return null
+        val lost = 100 * (1 - (after.averageOrNull() ?: 0.0) / (before.averageOrNull() ?: 1.0))
+        val isCutting = records.phases.any { it.kind == "cut" && it.startDate < monday.toString() && it.endDate >= lastWeek.toString() }
+        if (lost > rule.weightPercentLostInWeek && !isCutting) return Signal("weight", "Your average weight fell by ${lost.fixed(1)}% in a week.")
+        return Signal(null, "weight")
+    }
+
+    /** Less than planned, unless I was travelling, had no time, or removed the workouts myself. */
+    private fun timeSignal(logs: List<WorkoutEntry>): Signal? {
+        val removed = records.planChanges.filter { it.removed }.map { it.id }.toSet()
+        val skipped = java.util.IdentityHashMap<Planned, Unit>().apply { progress.planned.forEach { (id, row) -> if (id in removed) put(row, Unit) } }
+        val minutes = saved.filter { it.sport != "race" && it.day >= lastWeek && it.day < monday && it !in skipped.keys }.sumOf { it.minutes }
+        if (minutes == 0 || logs.any { it.endReason == "time" } || records.isAway(lastWeek, monday)) return null
+        val done = logs.sumOf { it.seconds } / 60
+        val rule = rules.signals.values.donePercentBelow
+        return if (100 * done / minutes < rule) Signal("time", "You did less than ${rule.short()}% of the planned time.") else null
+    }
+
+    // --- Strength ---
+
+    private fun strengthWeeks() = book.strengthWeeks(monday, weeks::grows)
+
+    /** The first day after each long break, counted from the first planned strength workout I missed. */
+    private fun returned(weeks: List<StrengthWeek>): Set<LocalDate> {
+        val due = saved.filter { it.sport == "strength" && this.weeks.grows(it.day.monday) }.map { it.day }
+        return weeks.flatMap { week -> week.workouts.map { it.first } }.distinct().sorted().zipWithNext().mapNotNull { (before, after) ->
+            val missed = due.filter { it > before && it < after }.minOrNull()
+            after.takeIf { missed != null && daysBetween(missed, after) >= LONG_BREAK_DAYS }
+        }.toSet()
+    }
+
+    /** STR-14, with notes. In a recovery week the weights stay (STR-8), and the week before it is judged after it. */
+    fun strength(): Pair<List<ReviewItem>, List<String>> {
+        val done = strengthWeeks()
+        val returned = returned(done)
+        val applied = book.review(monday)?.items.orEmpty().filter { it.exerciseId != null }.associateBy { it.exerciseId }
+        val decisions = records.exercises.sortedWith(compareBy({ it.name }, { it.id })).mapNotNull { row ->
+            val earlier = applied[row.id]
+            if (earlier != null && row.amount != (if (earlier.isInEffect) earlier.newValue else earlier.oldValue)) {
+                mine += earlier.subject
+                return@mapNotNull null
+            }
+            val target = row.withAmount(earlier?.oldValue)
+            target to decide(target, done, rules.strength.values, returned)
+        }
+        val often = decisions.filter { it.second.skippedOften }.map { it.first.name }
+        val notes = if (often.isEmpty()) emptyList() else listOf("You often skip ${often.andText()}. Consider fewer sets or fewer exercises.")
+        if (recovers || !weeks.grows(monday)) return emptyList<ReviewItem>() to notes
+        return decisions.mapNotNull { (target, decision) ->
+            val old = target.amount ?: return@mapNotNull null
+            val new = decision.new?.amount ?: return@mapNotNull null
+            item(
+                "strength:${target.id}", "strength", "", if (new > old) "more" else "less", "Strength, ${target.name}",
+                target.amountText(old), target.amountText(new), why(decision, target),
+            ).copy(exerciseId = target.id, oldValue = old, newValue = new)
+        } to notes
+    }
+
+    private fun why(decision: LiftDecision, target: ExerciseEntry): String {
+        if (decision.result == LiftResult.DONE) return "Every set and rep done."
+        val rule = rules.strength.values
+        val short = if (target.kind == "timed") "${rule.nearMissHoldS} seconds" else "${rule.nearMissReps} reps"
+        return "Skipped, or more than $short short, ${rule.failedWeeks} weeks in a row."
+    }
+
+    /** STR-16 counts here too: a skipped exercise failed. */
+    private fun failedLifts(): Signal? {
+        if (!weeks.grows(lastWeek)) return null
+        val week = strengthWeeks().filter { it.monday == lastWeek }
+        if (week.isEmpty()) return null
+        val judged = records.exercises.mapNotNull { decide(it, week, rules.strength.values).result }
+        if (judged.isEmpty() || 100.0 * judged.count { it.isFailed } / judged.size < rules.signals.values.failedExercisesPercent) return null
+        return Signal("strength", "Half or more of your strength exercises failed.")
+    }
+
+    private companion object {
+        val TESTED = setOf(FTP, RUN_THRESHOLD, SWIM_THRESHOLD)
+    }
+}

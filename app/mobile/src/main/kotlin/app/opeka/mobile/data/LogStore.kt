@@ -38,6 +38,10 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
         if (shown == null) dao.addAndQueue(LogRow.of(id, change)) else correct(id, change, shown)
     }
 
+    /** A permanent change to an exercise, or a new one, on a device without a server (STR-2, SYS-24). */
+    suspend fun saveExercise(id: String, exercise: Exercise) =
+        if (dao.logRecord(id) == null) dao.addAndQueue(LogRow.of(id, exercise)) else dao.correctAndQueue(id, RecordType.write(exercise))
+
     /** An exercise I typed in for one workout gets a record of its own, so it can be tracked and used again (STR-6). */
     private suspend fun addNewExercises(workout: LoggedWorkout) = workout.exercises().forEach {
         if (dao.logRecord(it.exerciseId) != null) return@forEach

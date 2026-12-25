@@ -757,9 +757,10 @@ class _Planner(Filler):
         ]
         added = None
         if missing:
-            # The one that should have been there first.
+            # The one that should have been there first. One that is never added has all its sessions from the start.
             order = [name.partition("_")[0] for name in self.rules.adding_sessions.values.week.values()]
-            added = min(missing, key=lambda sport: (counts[sport] >= base[sport], order.index(sport)))
+            due_at = {sport: order.index(sport) if sport in order else -1 for sport in missing}
+            added = min(missing, key=lambda sport: (counts[sport] >= base[sport], due_at[sport]))
         minutes: dict[str, float] = {"strength": 0.0}
         new_run = self.new_session("run", last.minutes["run"]) if added == "run" and counts["run"] == 1 else None
         for sport in ENDURANCE:

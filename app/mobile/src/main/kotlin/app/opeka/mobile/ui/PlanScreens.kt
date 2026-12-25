@@ -3,10 +3,12 @@ package app.opeka.mobile.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.opeka.core.planning.NewRules
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.EVENING
 import app.opeka.mobile.data.MORNING
@@ -152,5 +155,35 @@ fun <T : Any> WithWarnings(find: (T) -> List<String>, act: (T) -> Unit, content:
             confirmButton = { Button({ asking = null; act(wanted) }) { Text("Do it anyway") } },
             dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** LIB-7, SYS-24: the plan stays as it is until I say yes. */
+@Composable
+fun NewRulesCard(rules: NewRules, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        SectionTitle("New training rules")
+        Text("This version of the app would plan ${if (rules.days.size == 1) "one day" else "${rules.days.size} days"} in another way. Your plan stays as it is until you approve that.")
+        Button(open) { Text("See the changes") }
+    }
+}
+
+@Composable
+fun NewRulesScreen(rules: NewRules?, saving: ServerSaving, approve: (String) -> Unit, back: () -> Unit) = Page("New training rules", back) {
+    if (rules == null) {
+        Text("Your plan follows the newest rules.")
+        return@Page
+    }
+    saving.message?.let { Warning(it) }
+    Text("What you did stays as it is. If you don't approve the changes, your plan goes on with the earlier rules.")
+    WideButton("Approve all changes", enabled = !saving.busy) { approve(rules.id) }
+    rules.days.forEach { (day, before, after) ->
+        Column {
+            SectionTitle(day.asLongText())
+            before.forEach { Dim("Now: $it") }
+            if (before.isEmpty()) Dim("Now: nothing")
+            after.forEach { Text("New: $it") }
+            if (after.isEmpty()) Text("New: nothing")
+        }
     }
 }

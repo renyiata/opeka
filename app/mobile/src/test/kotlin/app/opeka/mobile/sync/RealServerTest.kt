@@ -4,7 +4,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.ride.EndReason
 import app.opeka.core.strength.ExerciseKind
+import app.opeka.core.strength.StrengthSet
 import app.opeka.core.strength.WeightUnit
+import app.opeka.core.strength.WorkoutExercise
 import app.opeka.core.uuidV7
 import app.opeka.mobile.data.BodyWeight
 import app.opeka.mobile.data.CustomWorkout
@@ -12,10 +14,14 @@ import app.opeka.mobile.data.Equipment
 import app.opeka.mobile.data.Exercise
 import app.opeka.mobile.data.InjuryCheck
 import app.opeka.mobile.data.InjuryIllness
+import app.opeka.mobile.data.LogStore
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.LoggedWorkout
+import app.opeka.mobile.data.OwnPlanner
 import app.opeka.mobile.data.PlanChange
 import app.opeka.mobile.data.Race
+import app.opeka.mobile.data.Review
+import app.opeka.mobile.data.ReviewAnswer
 import app.opeka.mobile.data.RideAnswers
 import app.opeka.mobile.data.SeasonPlan
 import app.opeka.mobile.data.Settings
@@ -25,6 +31,7 @@ import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.WeightPhase
 import app.opeka.mobile.sync.SyncEngine.Outcome
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -238,5 +245,51 @@ class RealServerTest {
         tablet.store.answer(declined, RideAnswers(rpe = 5, notes = "invented: é"))
         val found = tablet.switch.check()
         assertTrue("$found", found is RideOnlySwitch.Check.Safe)
+    }
+
+    // SYS-24: weeks of planning and reviews without a server, then a server
+    @Test
+    fun `the server accepts all that a device did by itself`() = runBlocking {
+        val monday = LocalDate.parse("2027-01-11")
+        var today = monday.minusDays(3)
+        val log = LogStore(phone.own) { today }
+        val planner = OwnPlanner(phone.own, { false }, { today }, { "Europe/Berlin" })
+        listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING).forEach { log.add(UserStat(it.wire, today.toString(), 7200.0)) }
+        log.add(UserStat(Stat.LEVEL.wire, today.toString(), text = "intermediate"))
+        log.add(UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = "level"))
+        log.add(UserStat(Stat.TRAINING_FOR.wire, today.toString(), text = "sprint"))
+        val press = log.add(Exercise("Own press", ExerciseKind.WEIGHT, sets = 3, reps = 10, weight = 40.0, weightUnit = WeightUnit.LB, upperA = 1, upperB = 1))
+        val shoe = log.add(Equipment(Equipment.SHOE, "Own shoe", lifespanM = 20_000.0))
+        planner.update()
+        for (week in 0L..3L) {
+            val first = monday.plusWeeks(week)
+            today = first.plusDays(6)
+            val planned = checkNotNull(SeasonPlan.read(phone.dao.plan()?.json)).workouts.filter { it.day >= first.toString() && it.day <= today.toString() }
+            for (one in planned.filter { it.sport == LoggedSport.RUN || it.sport == LoggedSport.SWIM }) {
+                val isRun = one.sport == LoggedSport.RUN
+                log.add(LoggedWorkout(one.sport, one.day, one.minutes * 60L, rpe = 9, distanceM = one.minutes * 150.0, shoeId = shoe.takeIf { isRun }, planId = one.id, planJson = Json.encodeToString(one)))
+            }
+            val sets = listOf(WorkoutExercise(press, "Own press", ExerciseKind.WEIGHT, targetSets = 3, targetReps = 10, targetWeight = 40.0, weightUnit = WeightUnit.LB, sets = List(3) { StrengthSet(10, weight = 40.0, done = true) }))
+            log.add(LoggedWorkout(LoggedSport.STRENGTH, first.plusDays(1).toString(), 1800, rpe = 6, setsJson = Json.encodeToString(sets)))
+            today = first.plusWeeks(1)
+            planner.update()
+            val review = checkNotNull(Review.read(phone.own.watchOwn().first()?.reviewsJson)).first()
+            planner.answerReview(review.id, review.waiting(today).map { ReviewAnswer(it.id, "approve") })
+            review.toCheck(today).forEach { planner.answerCheck(review.id, it.id, "good") }
+        }
+        suspend fun mine() = phone.log.entries.first().associate { it.id to it.record }
+        val before = mine()
+        assertTrue("a review changed it", (before.getValue(press) as Exercise).weight != 40.0)
+        assertTrue("I answered a review about it", (before.getValue(shoe) as Equipment).checkedM != null)
+
+        phone.engine.login(address, password, "Test phone")
+        phone.syncs()
+        assertEquals(0, phone.dao.rejectedCount())
+        assertEquals(0, phone.dao.unsynced().first())
+        assertEquals("the plan is now the server's", true, phone.dao.plan()?.tag?.isNotEmpty())
+        tablet.engine.login(address, password, "Test tablet")
+        tablet.syncs()
+        val there = tablet.log.entries.first().associate { it.id to it.record }
+        assertEquals(before, there.filterKeys { it in before })
     }
 }

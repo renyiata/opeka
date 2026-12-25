@@ -122,6 +122,9 @@ private enum class Place {
 
     /** Makes this tablet ride-only, or on the phone adds one. */
     RIDE_ONLY,
+
+    /** What a new version of the app would change in my plan (LIB-7). */
+    NEW_RULES,
 }
 
 private enum class Tab(val place: Place, val text: String, val icon: ImageVector) {
@@ -293,8 +296,9 @@ private fun Places(
         when (route.place) {
             Place.HOME -> HomeScreen(
                 ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
-                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) },
+                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") },
             )
+            Place.NEW_RULES -> NewRulesScreen(log.newRules, answering, logActions.useNewRules, back)
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }

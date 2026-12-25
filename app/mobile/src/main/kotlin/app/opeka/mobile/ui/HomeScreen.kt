@@ -35,6 +35,7 @@ fun HomeScreen(
     answer: (String) -> Unit,
     openStats: () -> Unit,
     openSettings: () -> Unit,
+    openNewRules: () -> Unit,
 ) = Page(log.today.asLongText()) {
     ui.message?.let { Warning(it) }
     ui.unfinished?.let { Unfinished(it, actions) }
@@ -44,6 +45,8 @@ fun HomeScreen(
         OutlinedButton(openConflicts) { Text("Choose what to keep") }
     }
     if (!log.loaded) return@Page
+    if (log.planFailed) Warning("Your plan could not be updated. The earlier one stays, and everything you logged is safe.")
+    log.newRules?.let { NewRulesCard(it, openNewRules) }
     log.reasonsNeeded.forEach { ride -> ReasonCard(ride) { answer(ride.id) } }
     log.newTests.forEach { ride -> TestCard(ride) { open(ride.id) } }
     PlanNeedsCard(log, sync, openStats, openSettings) { logActions.dismiss(PLAN_NEEDS) }

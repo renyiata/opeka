@@ -1,0 +1,1016 @@
+package app.opeka.core.planning
+
+import java.time.LocalDate
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PlannedRace(val name: String, val day: Day, val priority: String)
+
+/**
+ * A change to one week from the weekly review, which the later weeks build on (ADJ-6).
+ *
+ * [zone] is `easy` for the time of the sport, a hard zone for its blocks, or `all`. A swim has only `easy`. [change] is
+ * `more`: 1.5 times the planned step (P33). `same`: last week's level. `less`: 10% less time in it (P37). `recovery`: the
+ * whole week becomes a recovery week (P7). `restart`: the time I really trained becomes the new level (P42). `value`: time
+ * moves between sports (P35).
+ */
+@Serializable
+data class Adjustment(
+    val monday: Day,
+    val sport: String,
+    val zone: String,
+    val change: String,
+    /** Minutes a week, by sport: what to restart from, or what moves. */
+    val detail: List<Pair<String, Double>> = emptyList(),
+)
+
+/** My FTP went up on this day. The hard rides restart near the watts I finished last (FTP-4). */
+@Serializable
+data class FtpRise(
+    val day: Day,
+    /** The old FTP divided by the new one. */
+    val ratio: Double,
+    /** The hard blocks of finished rides, newest first: in % of the FTP then, and in % of the new one. */
+    val finished: List<Pair<Double, Double>> = emptyList(),
+)
+
+@Serializable
+data class PlanInputs(
+    val today: Day,
+    val races: List<PlannedRace>,
+    /** The longest I can train, in minutes: is it a weekend, and the part of the day. */
+    val available: Map<Pair<Boolean, String>, Double>,
+    /** What I logged in the week before the plan started (CAL-12). */
+    val before: TrainingWeek,
+    /** Per 100 yd. */
+    val poolPaceS: Double,
+    /** The Monday on which this season's plan begins. A later plan counts from here again, but replaces only today and later. */
+    val started: Day? = null,
+    val ftpTested: Day? = null,
+    /** Of `lower`, `upper_a` and `upper_b`, from my exercises (STR-17). */
+    val strengthMinutes: Map<String, Double> = emptyMap(),
+    val adjustments: List<Adjustment> = emptyList(),
+    /** Oldest first. */
+    val rises: List<FtpRise> = emptyList(),
+    /** My injuries and illnesses of this season. Null if there are none. */
+    val health: Health? = null,
+    /** My breaks of this season, by sport. */
+    val aways: List<Away> = emptyList(),
+    val goal: Goal = Goal(),
+)
+
+data class MadePlan(
+    val workouts: List<Planned>,
+    /** What could not be done as the rules ask, in plain words. */
+    val notes: List<String>,
+)
+
+class CannotPlan(message: String) : Exception(message)
+
+/** What the last normal week had. Increases are counted from here (ADJ-8). */
+private data class Load(
+    val counts: Map<String, Int>,
+    val minutes: Map<String, Double>,
+    val longRide: Double,
+    val longRun: Double,
+    var runs: Map<String, Double> = emptyMap(),
+    var easyRide: Double = 0.0,
+    /** The length of a second run in the week it is added. The one I already did becomes the long run. */
+    val newRun: Double? = null,
+)
+
+private const val ALL_DAY = 24 * 60.0
+
+/** TEST-4: weeks between two tests of one sport. */
+private const val WEEKS_BETWEEN_TESTS = 8
+
+/** CAL-11: the most injurious first. */
+internal val SPORT_ORDER = mapOf("race" to 0, "run" to 1, "brick" to 2, "bike" to 3, "swim" to 4, "strength" to 5)
+
+/** What an adjustment of it is counted under: a hard zone, or `easy`. */
+internal fun LibraryWorkout.adjustedZone() = zone?.takeIf { it != "recovery" && it != "endurance" } ?: "easy"
+
+/**
+ * Builds the season from what I entered and the approved rules (CAL-1), for a device without a server (SYS-24). The same
+ * input gives the same plan, and the same one as the server's planner.py: PlannerTest compares them. Change both
+ * together. Every training value comes from the library. Numbers here only count weeks and days.
+ */
+class Planner(library: Library, private val inputs: PlanInputs) : Filler(library, inputs.poolPaceS) {
+    private val goal = inputs.goal
+    private val started = inputs.started ?: inputs.today
+    private val aRace = if (goal.kind == "race") comingARace(inputs.races, inputs.today) else null
+    private val end = aRace?.day ?: Shape.lastDay(goal, started)
+
+    /** The sharpening of the last week also serves the weeks of B and C races. */
+    private val sharpening = listOf("bike_hard", "run_hard").associateWith { slot ->
+        library.rules.rules.workouts.values[slot].let { it.getValue(it.keys.max()) }
+    }
+    private val shape = Shape.of(library.rules.rules, goal, end, inputs.before)
+    override val rules: Rules get() = shape.rules
+    override val anyDay: LocalDate get() = shape.week1
+    private val lastWeek = shape.lastWeek
+    private val firstTaper = shape.firstTaper
+    private val firstRunDrills = library.drills.run.stages.minOf { it.fromWeek }
+    private val isUsual = goal.key.drop(1) == Goal().key.drop(1)
+
+    private val level = rules.levels.values[goal.level]
+
+    /** No hard work before this week. */
+    private val hardFrom = level?.takeIf { it.easyWeeksAtStart > 0 }?.let { weekOf(started) + it.easyWeeksAtStart } ?: 0
+    private val newEvery = (if (goal.kind == "none") rules.levels.values.beginner else level)?.newSessionEveryWeeks ?: 1
+
+    /** The last week in which a workout was added to those I started with. */
+    private var newest = -100
+
+    /** CAL-20: without a race day, the longest sessions come first. */
+    private var isLongEnough = goal.kind != "distance"
+    private val weekendIsShorter = Shape.isWeekendShorter(inputs.available)
+    private val races: Map<Int, PlannedRace> = inputs.races.sortedByDescending { it.priority }
+        .filter { it.priority != "a" && it.day in started..end }.associateBy { weekOf(it.day) }
+    private val recovery = rules.calendar.values.recoveryWeeks.toMutableSet()
+    private val adjustments = LinkedHashMap<Int, MutableList<Adjustment>>()
+    private val notes = mutableListOf<String>()
+    private var out = mutableListOf<Planned>()
+
+    /** The level each hard workout returns with, and the one it had last. */
+    private val returns = LinkedHashMap<String, Double>()
+    private val done = HashMap<String, Double>()
+
+    /** What an FTP increase changed in its target, in points. */
+    private val moved = HashMap<String, Double>()
+
+    /** How many FTP increases and breaks it already follows. */
+    private val risen = HashMap<String, Int>()
+    private val spans = inputs.health?.spans(rules.injury.values).orEmpty().toMutableList()
+    private val stages = mutableListOf<BreakStage>()
+
+    /** The first day for the test after a long break. Hard work waits for it. */
+    private val retests = LinkedHashMap<String, LocalDate>()
+    private var uppers = 0
+    private var singles = 0
+    private var runTested = false
+    private var tests: Map<Int, Set<String>> = emptyMap()
+
+    init {
+        for (one in inputs.adjustments) {
+            adjustments.getOrPut(weekOf(one.monday)) { mutableListOf() } += one
+            if (one.change == "recovery") recovery += weekOf(one.monday)
+        }
+        comeBack()
+        placeTests()
+    }
+
+    fun plan(): MadePlan {
+        var first = weekOf(started)
+        if (first < 0) notes += "The plan starts the week before week 1. Training between seasons is not planned yet."
+        first = max(0, first)
+        var load = start(first)
+        for (week in first..lastWeek) {
+            moveTests(week)
+            adjustments[week].orEmpty().filter { it.change == "restart" }.forEach { load = restart(load, it.detail.toMap()) }
+            adjustBlocks(week)
+            if (grows(week)) {
+                load = grow(week, load)
+                if (!isLongEnough) isLongEnough = reached(load)
+                week(week, load, 1.0)
+            } else {
+                week(week, load, factor(week))
+            }
+        }
+        for (race in races.values + listOfNotNull(aRace)) out += Planned(race.day, weekOf(race.day), "morning", "race", race.name, 0)
+        for (one in out) {
+            if (one.sport == "bike" && !one.test && (one.week in races || aRace != null && one.week == lastWeek)) {
+                one.place = rules.outdoors.values.raceWeekRides
+            }
+        }
+        val plan = out.filter { it.day >= inputs.today }
+            .sortedWith(compareBy({ it.day }, { it.part != "morning" }, { SPORT_ORDER.getValue(it.sport) }))
+        return MadePlan(plan, notes)
+    }
+
+    // --- Injury, illness and breaks ---
+
+    /** P42: what each break changes on the way back. */
+    private fun comeBack() {
+        val rule = rules.breaks.values
+        for (away in inputs.aways.filter { it.sport != "strength" }) {
+            val found = away.stages(rule)
+            stages += found
+            val reason = "your break"
+            spans += found.filter { it.easy }.map { Span("hard", it.sport, it.start, it.until, reason) }
+            if (!away.isReal(rule)) continue
+            val over = found.last().until
+            spans += Span("growth", away.sport, away.missed, over, reason)
+            spans += Span("test", away.sport, away.missed, over, reason)
+            if (away.isLong(rule) && away.sport in listOf("bike", "run")) retests[away.sport] = over
+        }
+    }
+
+    /** Why there is no hard work, increase or test, or null. */
+    private fun held(kind: String, sport: String, first: LocalDate, days: Long = 1): String? {
+        spans.firstOrNull { it.covers(kind, sport, first, first.plusDays(days)) }?.let { return it.reason }
+        val retest = retests[sport]
+        return "the test after your break".takeIf { kind == "hard" && retest != null && first >= retest }
+    }
+
+    /** Without the wait for the test itself. */
+    private fun heldTest(kind: String, sport: String, day: LocalDate) = spans.firstOrNull { it.covers(kind, sport, day, day.plusDays(1)) }?.reason
+
+    private fun slotDay(week: Int, slot: String): LocalDate {
+        val at = layout(week).days.indexOfFirst { slot in it.slots }
+        return day(week, if (at < 0) DAYS.last() else DAYS[at])
+    }
+
+    /**
+     * CAL-21: with less time on the weekend, the whole week moves so that its rest day falls there. Not around a race,
+     * whose days are fixed.
+     */
+    private fun layout(week: Int) = Shape.layoutOf(rules, weekendIsShorter && week !in races && week - 1 !in races)
+
+    private fun mayBeHard(week: Int) = week >= hardFrom && isLongEnough
+
+    /** The day of a hard workout. */
+    private fun dayOf(name: String, week: Int): LocalDate {
+        val isLongRide = name.startsWith("bike-long") || name == "bike-race-effort"
+        return slotDay(week, if (isLongRide) "long_ride_or_brick" else "${name.substringBefore('-')}_hard")
+    }
+
+    /** The line that says so on the workout, or null if it can be hard. */
+    private fun whyEasy(name: String, week: Int): String? {
+        val reason = held("hard", name.substringBefore('-'), dayOf(name, week)) ?: return null
+        val zone = zone(name).let { if (it == "vo2max") "VO2 max" else it }
+        return "Easy instead of $zone, because of $reason."
+    }
+
+    /** No test while its sport is held, and one as soon as a long break is over. */
+    private fun moveTests(week: Int) {
+        val days = mapOf("swim" to "swim_1", "bike" to "bike_hard", "run" to "run_hard")
+        for (sport in tests[week].orEmpty().sorted()) {
+            val day = slotDay(week, days.getValue(sport))
+            val reason = heldTest("test", sport, day) ?: heldTest("hard", sport, day) ?: continue
+            tests = tests - week
+            notes += "Week $week: no $sport test, because of $reason."
+            postponeTest(sport, week)
+        }
+        for ((sport, first) in retests.toList()) {
+            val day = slotDay(week, days.getValue(sport))
+            if (day < first || heldTest("test", sport, day) != null || heldTest("hard", sport, day) != null) continue
+            if (sport !in tests[week].orEmpty()) {
+                if (!isFree(week, sport)) {
+                    // Near a race there is never a free week, and hard work can't wait for ever.
+                    if ((week + 1 until lastWeek).none { isFree(it, sport) }) retests -= sport
+                    continue
+                }
+                noTestSoonAfter(week, sport)
+                tests = tests + (week to setOf(sport))
+            }
+            retests -= sport
+        }
+    }
+
+    /** TEST-4: the next one is at least 8 weeks away, also after a postponed one. */
+    private fun noTestSoonAfter(week: Int, sport: String) {
+        tests = tests.filter { (one, what) -> sport !in what || one - week !in 1 until WEEKS_BETWEEN_TESTS }
+    }
+
+    /** One workout on the way back: shorter, and slower. */
+    private fun returning(one: Planned): Planned {
+        if (one.test || one.sport == "brick" || one.sport == "race") return one
+        val rule = rules.breaks.values
+        if (one.sport == "strength") {
+            val back = inputs.aways.filter {
+                it.sport == "strength" && it.days >= rule.strength.fromDays &&
+                    one.day >= it.back && one.day < it.back.plusWeeks(rule.strength.weeks.toLong())
+            }
+            if (back.any { it.isLong(rule) }) {
+                one.halfSets = true
+            } else if (back.isNotEmpty() && !one.halfSets) {
+                one.fewerSets = rule.strength.medium.fewerSets
+            }
+            return one
+        }
+        val stage = stages.filter { it.sport == one.sport && one.day >= it.start && one.day < it.until }.minByOrNull { it.percent } ?: return one
+        if (stage.percent == 100.0 && stage.slower == 0.0) return one
+        val new = shorter(one, stage.percent / 100)
+        new.day = one.day
+        new.part = one.part
+        new.hard = one.hard && new.workout == one.workout
+        new.note = one.note ?: "${stage.percent.shown()}% of the usual time after your break."
+        if (stage.slower > 0 && one.sport == "run") new.slowerPercent = stage.slower
+        if (stage.slower > 0 && one.sport == "bike" && !new.hard) {
+            fun slower(percent: Double?) = percent?.let { (it * (1 - stage.slower / 100)).rounded(1) }
+            for (part in new.steps.flatMap { it.inner }) {
+                part.pct = slower(part.pct)
+                part.fromPct = slower(part.fromPct)
+                part.toPct = slower(part.toPct)
+            }
+        }
+        return new
+    }
+
+    private fun shorter(one: Planned, share: Double): Planned {
+        val minutes = one.minutes * share
+        if (one.sport == "swim") {
+            if (one.place == "open_water") return openWater(minutes, one.week)
+            return swimItem(one.workout, minutes, one.week) ?: checkNotNull(swimItem("swim-repeats-100", minutes, one.week, shortest = true))
+        }
+        val level = if (one.hard) done[one.workout] ?: 0.0 else 0.0
+        val more = if (one.hard) moved[one.workout] ?: 0.0 else 0.0
+        val filled = fill(one.workout, minutes, level, share = if (one.hard) share else 1.0, moved = more) ?: return easy(one.sport, minutes, one.week)
+        return Planned(one.day, one.week, one.part, one.sport, one.workout, filled.minutes, place = one.place, steps = filled.steps)
+    }
+
+    /** P42: from what I really did, never more than the plan had. */
+    private fun restart(load: Load, detail: Map<String, Double>): Load {
+        val runs = load.minutes.getValue("run")
+        val ratio = if (runs > 0) min(1.0, detail.getValue("run") / runs) else 1.0
+        val minutes = ENDURANCE.associateWith {
+            min(load.minutes.getValue(it), max(detail.getValue(it), load.counts.getValue(it) * easyMinimum(it)))
+        }
+        return load.copy(
+            minutes = load.minutes + minutes,
+            longRide = min(load.longRide, max(detail.getValue("long_ride"), easyMinimum("bike"))),
+            longRun = min(load.longRun, max(detail.getValue("long_run"), easyMinimum("run"))),
+            runs = load.runs.mapValues { (_, one) -> min(one, max(one * ratio, easyMinimum("run"))) },
+        )
+    }
+
+    /** P35: what moved between the sports so far, never further from the milestones than allowed. */
+    private fun movedTime(week: Int, target: Map<String, Double>): Map<String, Double> {
+        val most = rules.timeShift.values.maxPercentFromMilestones
+        return target + ENDURANCE.associateWith { sport ->
+            val moved = adjustments.filterKeys { it <= week }.values.flatten().filter { it.zone == "time" }
+                .flatMap { it.detail }.filter { it.first == sport }.sumOf { it.second }
+            val usual = target.getValue(sport)
+            val limit = usual * most / 100
+            usual + max(-limit, min(limit, moved))
+        }
+    }
+
+    // --- The calendar ---
+
+    /** The number of its week, counted back from the A race. */
+    fun weekOf(day: LocalDate): Int = daysBetween(shape.week1, day).floorDiv(7) + 1
+
+    private fun day(week: Int, name: String): LocalDate = shape.week1.plusDays((week - 1) * 7L + DAYS.indexOf(name))
+
+    private fun phase(week: Int): String = when (rules.calendar.values.phases.all.first { (_, weeks) -> week <= weeks[1] }.first) {
+        "base" -> "base"
+        "peak", "taper" -> "peak"
+        else -> "build"
+    }
+
+    /** For a test: TEST-5, and never a second one in the same week. */
+    private fun isFree(week: Int, sport: String): Boolean {
+        val gaps = rules.calendar.values.noTestWeeksBefore
+        val all = races.toList() + listOfNotNull(aRace?.let { lastWeek to it })
+        if (all.any { (raceWeek, race) -> raceWeek - week in 0..gaps[race.priority] }) return false
+        if (sport == "swim" && week in rules.outdoors.values.openWaterWeeks) return false
+        // The run test is on Tuesday, so the Sunday before must be easy on the legs.
+        val before = week - 1
+        val isTiring = (before in races || before in rules.bricks.values || before in rules.workouts.values.longRide) && before !in recovery
+        if (sport == "run" && isTiring) return false
+        return week in max(1, weekOf(started))..lastWeek && week !in recovery && week !in tests
+    }
+
+    /** TEST-4. A test too close to a race moves to a nearby week, or is left out. */
+    private fun placeTests() {
+        val values = rules.calendar.values
+        var lastFtp = inputs.ftpTested
+        val due = ENDURANCE.flatMap { sport -> values.testWeeks[sport].map { it to sport } }.sortedWith(compareBy({ it.first }, { it.second }))
+        for ((week, sport) in due) {
+            if (week < max(1, weekOf(started))) continue
+            if (sport == "bike" && lastFtp != null && daysBetween(lastFtp, slotDay(week, "bike_hard")) < values.bikeTestMinWeeksSinceLast * 7) continue
+            val free = listOf(0, 1, -1, 2, -2, 3).map { week + it }.firstOrNull { isFree(it, sport) }
+            if (free == null) {
+                notes += "Week $week: no $sport test, because a race or another test is too close."
+                continue
+            }
+            tests = tests + (free to setOf(sport))
+            if (sport == "bike") lastFtp = slotDay(free, "bike_hard")
+        }
+    }
+
+    /** To the next week that suits it, unless that is after the next test of this sport anyway. */
+    private fun postponeTest(sport: String, week: Int) {
+        val end = tests.filter { (one, sports) -> one > week && sport in sports }.keys.minOrNull() ?: lastWeek
+        (week + 1 until end).firstOrNull { isFree(it, sport) }?.let { tests = tests + (it to setOf(sport)) }
+    }
+
+    // --- The weekly adjustment ---
+
+    /** If several apply, the most cautious one. */
+    private fun change(week: Int, sport: String, zone: String = "easy"): String? {
+        val found = adjustments[week].orEmpty().filter { it.sport in listOf(sport, "all") && it.zone in listOf(zone, "all") }.mapTo(mutableSetOf()) { it.change }
+        if (held("growth", sport, day(week, "monday"), days = 7) != null) found += "same"
+        return listOf("less", "same", "more").firstOrNull { it in found }
+    }
+
+    /** Minutes, instead of what the plan has. A larger step still keeps to ADJ-1 and ADJ-2. */
+    private fun stepped(week: Int, sport: String, before: Double, planned: Double, allowed: Double): Double = when (change(week, sport)) {
+        "same" -> min(planned, before)
+        "less" -> min(planned, floor(before * kept))
+        "more" if planned > before -> max(planned, min(allowed, floor(before + (planned - before) * rules.extraStep.values.timesPlannedStep)))
+        else -> planned
+    }
+
+    private val kept get() = 1 - rules.weeklyTable.values.cutPercent / 100
+
+    private fun zone(name: String) = library.items.getValue(name).adjustedZone()
+
+    /** Each hard workout goes on from the level it had last, so that level is what repeats. */
+    private fun adjustBlocks(week: Int) {
+        for ((name, level) in returns.toList()) {
+            when (change(week, name.substringBefore('-'), zone(name))) {
+                "same", "less" -> returns[name] = min(level, done.getValue(name))
+                "more" -> returns[name] = level + rules.extraStep.values.timesPlannedStep - 1
+            }
+        }
+        if (change(week, "swim") in listOf("same", "less")) sustained = max(0, sustained - 1)
+    }
+
+    // --- How much ---
+
+    private fun isNormal(week: Int) = week !in recovery && week !in races && week < firstTaper
+
+    /** How many sessions the plan has reached (P14). */
+    private fun due(week: Int): Map<String, Int> {
+        val counts = SPORTS.zip(rules.milestones.values.getValue(1).sessions).toMap(LinkedHashMap())
+        for ((_, session) in rules.addingSessions.values.week.filterKeys { it <= week }) {
+            val sport = session.substringBefore('_')
+            counts[sport] = max(counts.getValue(sport), session.last().digitToInt())
+        }
+        if (week > rules.tests.values.thirdStrengthSessionUntilWeek) counts["strength"] = min(counts.getValue("strength"), 2)
+        return counts
+    }
+
+    /** Even steps between the milestones, over the normal weeks only (P13). Minutes, the longest ride and the longest run. */
+    private fun milestone(week: Int): Triple<Map<String, Double>, Double, Double> {
+        val goals = rules.milestones.values
+        val before = goals.keys.filter { it <= max(week, 1) }.max()
+        val after = goals.keys.filter { it >= week }.minOrNull() ?: before
+        val steps = (before..after).filter { isNormal(it) || it == before || it == after || it == week }
+        val share = if (steps.size > 1) steps.indexOf(week).also { check(it >= 0) }.toDouble() / (steps.size - 1) else 0.0
+        fun between(low: Double, high: Double) = floor(low + (high - low) * share)
+        val a = goals.getValue(before)
+        val b = goals.getValue(after)
+        return Triple(SPORTS.indices.associate { SPORTS[it] to between(a.minutes[it], b.minutes[it]) }, between(a.longRide, b.longRide), between(a.longRun, b.longRun))
+    }
+
+    private fun start(week: Int): Load {
+        val last = inputs.before
+        val (target, longRide, longRun) = milestone(week)
+        val due = due(week)
+        val counts = SPORTS.associateWith { min(last.sessions[it] ?: 0, due.getValue(it)) }
+        // A very short session counts as the shortest one that is ever planned (P13).
+        val minutes = SPORTS.associateWith { min(max(last.minutes[it] ?: 0.0, counts.getValue(it) * easyMinimum(it)), target.getValue(it)) }
+        val runs = last.sessions["run"] ?: 0
+        val longest = max(last.longest["run"] ?: 0.0, easyMinimum("run"))
+        val other = if (runs > 1) ((last.minutes["run"] ?: 0.0) - longest) / (runs - 1) else longest
+        // My longest run stays the long run when another one is added. It must not start again from the new, short one.
+        return Load(
+            counts,
+            minutes,
+            min(longRide, max(last.longest["bike"] ?: 0.0, easyMinimum("bike"))),
+            min(longRun, longest),
+            if (runs > 0) mapOf("run_hard" to max(other, easyMinimum("run"))) else emptyMap(),
+        )
+    }
+
+    /** ADJ-1, ADJ-2, CAL-12, CAL-15: from the last normal week towards the milestones, never faster than allowed. */
+    private fun grow(week: Int, last: Load): Load {
+        val step = rules.limits.values.sportIncrease
+        val longest = rules.longestSessions.values
+        val (usual, longRide, longRun) = milestone(week)
+        val target = movedTime(week, usual)
+        val due = due(week)
+        val counts = SPORTS.associateWithTo(LinkedHashMap()) { min(last.counts.getValue(it), due.getValue(it)) }
+        // A new session would be the largest step of all.
+        val held = ENDURANCE.filter { change(week, it) in listOf("same", "less") }
+        val base = SPORTS.zip(rules.milestones.values.getValue(1).sessions).toMap()
+        // P50: those my level starts with don't wait.
+        val waits = week - newest < newEvery
+        val missing = SPORTS.filter {
+            counts.getValue(it) < due.getValue(it) && it !in held && !(waits && counts.getValue(it) >= base.getValue(it))
+        }
+        // The one that should have been there first. One that is never added has all its sessions from the start.
+        val order = rules.addingSessions.values.week.values.map { it.substringBefore('_') }
+        val added = missing.minWithOrNull(compareBy({ counts.getValue(it) >= base.getValue(it) }, { order.indexOf(it) }))
+        val minutes = mutableMapOf("strength" to 0.0)
+        val newRun = if (added == "run" && counts["run"] == 1) newSession("run", last.minutes.getValue("run")) else null
+        for (sport in ENDURANCE) {
+            val before = last.minutes.getValue(sport)
+            val count = counts.getValue(sport)
+            var allowed = before + max(step.orMinutesIfLarger, before * step.percent / 100)
+            if (count == 0) allowed = 0.0
+            if (sport == added) allowed += newSession(sport, if (count > 0) before / count else 0.0)
+            minutes[sport] = stepped(week, sport, before, min(target.getValue(sport), floor(allowed)), floor(allowed))
+        }
+        if (added != null) {
+            if (counts.getValue(added) >= base.getValue(added)) newest = week
+            counts[added] = counts.getValue(added) + 1
+        }
+        val rideStep = max(step.orMinutesIfLarger, last.longRide * step.percent / 100)
+        val mostRide = min(floor(last.longRide + rideStep), longest.bikeMinutes)
+        val mostRun = min(floor(nextRun(last.longRun)), longest.runMinutes)
+        return Load(
+            counts,
+            minutes,
+            stepped(week, "bike", last.longRide, min(longRide, mostRide), mostRide),
+            stepped(week, "run", last.longRun, min(longRun, mostRun), mostRun),
+            last.runs,
+            last.easyRide,
+            newRun,
+        )
+    }
+
+    private fun newSession(sport: String, average: Double): Double {
+        val rule = rules.limits.values.newSession
+        return max(max(rule.minMinutes, easyMinimum(sport)), average * rule.percentOfAverage / 100)
+    }
+
+    /** ADJ-2. With a week, also what the review changed there. */
+    private fun nextRun(before: Double, week: Int? = null): Double {
+        val change = week?.let { change(it, "run") }
+        if (change == "same" || change == "less") return before * (if (change == "less") kept else 1.0)
+        val rule = rules.limits.values.runSessionIncrease
+        // Plans are in whole minutes, so half the usual step must not round down to none.
+        return before + max(1.0, min(rule.orMinutesIfSmaller, before * rule.percent / 100))
+    }
+
+    private fun easyMinimum(sport: String): Double {
+        val least = rules.sessionLengths.values.easyMinMinutes
+        return when (sport) {
+            "run" -> least.run
+            "bike" -> least.bike
+            else -> 0.0
+        }
+    }
+
+    /** The share of the last normal week. In weeks 36 to 39, of week 35. */
+    private fun factor(week: Int): Double {
+        rules.taper.values.percent[week]?.let { return it / 100 }
+        if (week in recovery || week in races) return 1 - rules.recoveryWeek.values[phase(week)] / 100
+        if (isRestart(week)) return rules.raceWeeks.values.values.first() / 100
+        return 1.0
+    }
+
+    /** False for recovery, race and taper weeks, and the easier week after a race. True before the season. */
+    private fun grows(week: Int) = isNormal(week) && !isRestart(week)
+
+    fun grows(monday: LocalDate) = grows(weekOf(monday))
+
+    /** Whether the calendar has a recovery week here, without those from a weekly review. */
+    fun recovers(monday: LocalDate) = weekOf(monday) in rules.calendar.values.recoveryWeeks
+
+    /** P9: after a B race (CAL-8). */
+    private fun isRestart(week: Int) = races[week - 1]?.priority == "b"
+
+    // --- One week ---
+
+    /** Whether the longest ride and run are as long as they get. */
+    private fun reached(load: Load): Boolean {
+        val last = rules.milestones.values.let { it.getValue(it.keys.max()) }
+        return load.longRide >= floor(last.longRide) && load.longRun >= floor(last.longRun)
+    }
+
+    private fun week(week: Int, load: Load, factor: Double) {
+        if (week == lastWeek && aRace != null) raceWeek(aRace, load) else layOut(week, slots(week, load, factor))
+    }
+
+    /** Every session of the week by its slot in the layout. The days come later. */
+    private fun slots(week: Int, load: Load, factor: Double): MutableMap<String, Planned> {
+        val due = tests[week].orEmpty()
+        val slots = LinkedHashMap<String, Planned>()
+        val full = factor == 1.0
+        val runs = load.counts.getValue("run")
+        val rides = load.counts.getValue("bike")
+
+        // Runs. ADJ-2 can keep them shorter than the week aims for, and an easier week is a share of what was planned.
+        var planned = load.minutes.getValue("run")
+        if (!full && load.runs.isNotEmpty()) planned = min(planned, load.runs.values.sum())
+        var total = floor(planned * factor)
+        var longRun = if (runs > 1) floor(load.longRun * factor) else 0.0
+        var others = runs - (if (longRun > 0) 1 else 0)
+        longRun = makeRoom("run_hard", week, total, longRun, others)
+        if (others > 0) {
+            val (found, long) = runSlot(week, due, total, longRun, others, load, full)
+            longRun = long
+            val hard = within("run_hard", found)
+            slots["run_hard"] = hard
+            if (others > 1) {
+                var rest = total - longRun - hard.minutes
+                if (full) rest = min(rest, floor(nextRun(load.runs["run_3_easy"] ?: newSession("run", total / 3), week)))
+                slots["run_3_easy"] = easy("run", max(rest, easyMinimum("run")), week)
+            }
+        }
+        // Below 0 when the test alone takes more than the week had: then the shortest easy run stays.
+        if (longRun != 0.0 && week !in races) slots["long_run"] = easy("run", longRun, week, isLong = true)
+        if (full) load.runs = slots.filterValues { it.sport == "run" }.mapValues { it.value.minutes.toDouble() }
+
+        // Rides
+        total = floor(load.minutes.getValue("bike") * factor)
+        var longRide = if (rides > 1) floor(load.longRide * factor) else 0.0
+        others = rides - (if (longRide > 0) 1 else 0)
+        longRide = makeRoom("bike_hard", week, total, longRide, others)
+        if (others > 0) {
+            val hard = within("bike_hard", rideSlot(week, due, total - longRide, others))
+            slots["bike_hard"] = hard
+            if (others > 1) {
+                var rest = total - longRide - hard.minutes
+                // The short test leaves time over. It must not make the easy ride jump (ADJ-1).
+                if (hard.test) rest = min(rest, load.easyRide + rules.limits.values.sportIncrease.orMinutesIfLarger)
+                val easy = easy("bike", max(rest, easyMinimum("bike")), week)
+                slots["bike_3_easy"] = easy
+                if (full) load.easyRide = easy.minutes.toDouble()
+            }
+        }
+        if (longRide > 0) slots["long_ride_or_brick"] = longRide(week, min(longRide, limit("long_ride_or_brick", week)), full, slots)
+
+        // Swims
+        val count = load.counts.getValue("swim")
+        for (number in 1..count) {
+            val minutes = floor(load.minutes.getValue("swim") * factor / count)
+            val name = "swim_$number"
+            slots[name] = swim(name, week, min(minutes, limit(name, week)), "swim" in due && number == 1, full)
+        }
+        if (full) sustained += 1
+
+        strength(week, load.counts.getValue("strength"), full, slots)
+        return slots
+    }
+
+    /** The taper keeps its intensity (P8, P24), so the long session gives way to the short sharpening one. */
+    private fun makeRoom(slot: String, week: Int, total: Double, long: Double, others: Int): Double {
+        val name = scheduled(slot, week)
+        if (long == 0.0 || name == null || !name.endsWith("-sharpen")) return long
+        val needed = checkNotNull(fill(name, 0.0, 0.0, shortest = true))
+        val easy = if (others > 1) easyMinimum(slot.substringBefore('_')) else 0.0
+        return max(0.0, min(long, total - needed.minutes - easy))
+    }
+
+    /** The run, and the long run that is left beside it. */
+    private fun runSlot(week: Int, due: Set<String>, total: Double, longRun: Double, others: Int, load: Load, full: Boolean): Pair<Planned, Double> {
+        val easy = if (others > 1) easyMinimum("run") else 0.0
+        val room = total - longRun - easy
+        val before = load.runs["run_hard"] ?: 0.0
+        var cap = if (before > 0 && full) floor(nextRun(before, week)) else room
+        if (load.newRun != null && full) cap = floor(load.newRun)
+        if ("run" in due) {
+            val rule = rules.testRun.values
+            val need = rule.warmupMinutes + rule.testMinutes + rule.cooldownMinutes
+            val exempt = week in rules.tests.values.runLimitExemptWeeks
+            val hasRun = week - max(0, weekOf(started)) >= 4 // TEST-2
+            if (hasRun && (exempt || need <= cap)) {
+                runTested = true
+                noTestSoonAfter(week, "run")
+                return test("run", need, week) to min(longRun, total - need - easy)
+            }
+            notes += "Week $week: no run test, because ${need.shown()} minutes would be too big a step."
+            postponeTest("run", week)
+        }
+        var name = scheduled("run_hard", week)
+        if (name != null && !runTested) {
+            notes += "Week $week: the run stays easy until there is a run test."
+            name = null
+        }
+        val note = name?.let { whyEasy(it, week) }
+        if (note != null) name = null
+        if (name != null) {
+            hard(name, min(room, cap), week)?.let { return it to longRun }
+            notes += "Week $week: the run stays easy, because $name doesn't fit yet."
+        }
+        // Shared evenly, but a newer run may not grow faster than ADJ-2 allows, so this one takes the rest.
+        var share = (total - longRun) / others
+        if (others > 1 && full) {
+            val newer = load.runs["run_3_easy"] ?: newSession("run", total / 3)
+            share = max(share, total - longRun - floor(nextRun(newer, week)))
+        }
+        return easy("run", min(share, cap), week, drills = full).also { it.note = note } to longRun
+    }
+
+    private fun rideSlot(week: Int, due: Set<String>, room: Double, others: Int): Planned {
+        if ("bike" in due) return test("bike", rampMinutes(rules), week)
+        val name = scheduled("bike_hard", week)
+        val note = name?.let { whyEasy(it, week) }
+        if (name != null && note == null) {
+            hard(name, min(room - (if (others > 1) easyMinimum("bike") else 0.0), limit("bike_hard", week)), week)?.let { return it }
+            notes += "Week $week: the ride stays easy, because $name doesn't fit yet."
+        }
+        var minutes = room / others
+        if (!isUsual && grows(week)) minutes = min(max(minutes, easyMinimum("bike")), limit("bike_hard", week))
+        return easy("bike", minutes, week).also { it.note = note }
+    }
+
+    /** A test counts as a hard session (P11, P26), and the day before the bike test is easy. */
+    private fun hasRoom(slot: String, week: Int): Boolean {
+        val due = tests[week].orEmpty()
+        if (due.isEmpty()) return true
+        if (slot == "run_hard" && "bike" in due) return false
+        val limits = rules.hardSessions.values.maxPerWeek
+        val most = when {
+            week < 9 -> limits.weeks1To8
+            week < 13 -> limits.weeks9To12
+            week < 17 -> limits.weeks13To16
+            else -> limits.buildAndPeak
+        }
+        val slots = listOf("run_hard", "bike_hard", "long_ride").filter { week in rules.workouts.values[it] && it.substringBefore('_') !in due }
+        return slot !in slots.drop(max(0, most - due.size))
+    }
+
+    private fun scheduled(slot: String, week: Int): String? {
+        val schedule = rules.workouts.values[slot]
+        if (!mayBeHard(week)) return null
+        // P24: any B or C race week gets the sharpening of the taper.
+        if (week in races) return sharpening.getValue(slot)
+        if (week in recovery && week < firstTaper || isRestart(week) || !hasRoom(slot, week)) return null
+        val name = schedule[week]
+        if (name != null && name.endsWith("-sharpen") && week < firstTaper) {
+            // Written for a race that isn't there. The workout of the week before goes on.
+            return schedule.getValue(schedule.filter { (one, other) -> one < week && !other.endsWith("-sharpen") }.keys.max())
+        }
+        return name
+    }
+
+    private fun longRide(week: Int, minutes: Double, full: Boolean, slots: MutableMap<String, Planned>): Planned {
+        val values = rules.workouts.values
+        val tempo = if (full && week in values.longRide) scheduled("long_ride", week) else null
+        val note = tempo?.let { whyEasy(it, week) }
+        if (tempo != null) hard(tempo, minutes, week)?.let { return outdoors(it, week, full) }
+        val raceEffort = full && week >= values.raceEffortFromWeek && !isRestart(week)
+        var ride = if (raceEffort && mayBeHard(week)) hard("bike-race-effort", minutes, week, fill = true) else null
+        // Its blocks don't fill the longest rides.
+        if (ride != null && ride.minutes < floor(minutes) && goal.distance == "full") ride = null
+        ride = ride ?: easy("bike", minutes, week, isLong = true)
+        ride.hard = false
+        ride.note = note
+        outdoors(ride, week, full)
+        val brick = library.items[rules.bricks.values[week].orEmpty()] ?: return ride
+        val easyRun = slots["run_3_easy"]
+        if (!full || easyRun == null) return ride
+        val sunday = slotDay(week, "long_ride_or_brick")
+        val legs = listOf("bike", "run")
+        if (legs.any { held("hard", it, sunday) != null } || stages.any { it.sport in legs && sunday >= it.start && sunday < it.until }) return ride
+        val runs = brick.parts.drop(1)
+        val fixed = runs.dropLast(1).sumOf { it.minutes[0] }
+        val (low, high) = runs.last().minutes
+        val last = floor(min(max(easyRun.minutes - fixed, low), high))
+        // Too long together. The ride and the run stay apart, so none of them is lost.
+        if (ride.minutes + fixed + last > limit("long_ride_or_brick", week)) return ride
+        slots -= "run_3_easy"
+        val steps = ride.steps.map { it.copy(sport = "bike") } + runs.mapIndexed { at, part ->
+            PlannedStep(sport = "run", minutes = if (at == runs.lastIndex) last else part.minutes[0], zone = part.zone, rpe = part.rpe)
+        }
+        return Planned(day(week, "sunday"), week, "morning", "brick", brick.id, floor(ride.minutes + fixed + last).toInt(), place = ride.place, steps = steps)
+    }
+
+    /** BIKE-1, BIKE-4 */
+    private fun outdoors(ride: Planned, week: Int, full: Boolean): Planned {
+        if (full && week in rules.outdoors.values.outdoorLongRideWeeks && isOutdoorSeason(slotDay(week, "long_ride_or_brick"))) ride.place = "outdoor"
+        return ride
+    }
+
+    private fun isOutdoorSeason(day: LocalDate): Boolean {
+        if (goal.winter == null && !goal.south) return day in LocalDate.of(day.year, 3, 21)..LocalDate.of(day.year, 10, 31)
+        if (goal.winter == false) return true
+        val (first, last) = if (goal.south) rules.winter.values.south else rules.winter.values.north
+        val month = day.monthValue
+        return !(if (first <= last) month in first..last else month >= first || month <= last)
+    }
+
+    private fun strength(week: Int, count: Int, full: Boolean, slots: MutableMap<String, Planned>) {
+        val both = rules.taper.values.strengthWholeBody[week]
+        if (both != null) {
+            slots["lower_body"] = lift(both.joinToString("+"), week, half = true)
+        } else if (count == 1 && full) {
+            // STR-21: with one a week, the whole body, so nothing waits for two weeks. It has half the sets already, so an
+            // easier week has only one of its parts.
+            val pairs = rules.strengthDays.values.singleRotation
+            slots["lower_body"] = lift(pairs[singles % pairs.size].joinToString("+"), week, half = true)
+            singles += 1
+        } else if (count == 1) {
+            val rotation = rules.addingSessions.values.singleStrengthRotation
+            slots["lower_body"] = lift(rotation[singles % rotation.size], week, half = true)
+            singles += 1
+        } else if (count > 1) {
+            val pair = listOf("upper_a", "upper_b")
+            slots["lower_body"] = lift("lower", week, !full)
+            slots["upper_body"] = lift(pair[uppers % 2], week, !full)
+            uppers += 1
+            // CAL-6: Mondays stay free in recovery weeks.
+            if (count > 2 && full) slots["upper_body_2"] = lift(pair[uppers % 2], week, half = false)
+        }
+    }
+
+    private fun lift(name: String, week: Int, half: Boolean): Planned {
+        val at = min(week, firstTaper - 1)
+        val guide = milestone(at).first.getValue("strength") / max(1, due(at).getValue("strength"))
+        val minutes = name.split("+").sumOf { inputs.strengthMinutes[it] ?: guide } / (if (half) 2 else 1)
+        return Planned(anyDay, week, "evening", "strength", name, ceil(minutes).toInt(), halfSets = half)
+    }
+
+    private fun raceWeek(race: PlannedRace, last: Load) {
+        val week = lastWeek
+        val planned = HashMap<String, Int>()
+        for ((name, session) in rules.raceWeek.values.days) {
+            val day = day(week, name)
+            if (day >= race.day.minusDays(1)) continue // CAL-13
+            val sport = session.workout.substringBefore('-')
+            var minutes = session.minutes
+            if (!isUsual) {
+                // Never more sessions, or longer ones, than I am used to by then.
+                val count = last.counts.getValue(sport)
+                if ((planned[sport] ?: 0) >= count) continue
+                minutes = min(minutes, max(easyMinimum(sport), floor(last.minutes.getValue(sport) / count)))
+            }
+            planned[sport] = (planned[sport] ?: 0) + 1
+            val one = if (sport == "swim") {
+                swimItem(session.workout, minutes, week, shortest = !isUsual)
+            } else {
+                val hard = if (mayBeHard(week) && held("hard", sport, day) == null) hard(session.workout, minutes, week) else null
+                (hard ?: easy(sport, minutes, week)).also { it.hard = hard != null && session.workout.endsWith("-sharpen") }
+            }
+            if (one != null) {
+                one.day = day
+                out += returning(one)
+            }
+        }
+    }
+
+    // --- Days ---
+
+    /** The most time its place in the layout has (CAL-3). */
+    private fun limit(slot: String, week: Int): Double {
+        val at = layout(week).days.indexOfFirst { slot in it.slots }
+        return if (at < 0) 0.0 else max(time(at >= 5, "morning"), time(at >= 5, "evening"))
+    }
+
+    private fun time(weekend: Boolean, part: String) = inputs.available.getValue(weekend to part)
+
+    private fun within(slot: String, one: Planned): Planned {
+        val limit = limit(slot, one.week)
+        return if (one.minutes > limit) easy(one.sport, limit, one.week) else one
+    }
+
+    private fun layOut(week: Int, slots: MutableMap<String, Planned>) {
+        val layout = layout(week)
+        val race = races[week]
+        val water = rules.outdoors.values
+        if (week in water.openWaterWeeks && race == null && week !in recovery) {
+            slots.remove(water.openWater.replaces)?.let { slots["open_water"] = openWater(it.minutes.toDouble(), week) }
+        }
+        for ((at, name) in DAYS.withIndex()) {
+            val day = day(week, name)
+            var sessions = layout.days[at].slots.mapNotNull { slots[it] }
+            if (name == water.openWater.day) sessions = sessions + listOfNotNull(slots["open_water"])
+            if (race != null && (day == race.day || day == race.day.plusDays(1))) continue
+            if (race != null && day > race.day) sessions = sessions.map { if (it.hard) easy(it.sport, it.minutes.toDouble(), week) else it }
+            sessions.forEach { it.day = day }
+            fit(day, sessions.map(::returning), race != null && day == race.day.minusDays(1))
+        }
+    }
+
+    /** CAL-3, CAL-11, CAL-13: the mornings first, and never more than I have time for. */
+    private fun fit(day: LocalDate, sessions: List<Planned>, morningOnly: Boolean) {
+        val weekend = day.weekday >= 5
+        val left = mutableMapOf("morning" to time(weekend, "morning"), "evening" to if (morningOnly) 0.0 else time(weekend, "evening"))
+        val used = mutableSetOf<String>()
+        for (one in sessions.sortedBy { SPORT_ORDER.getValue(it.sport) }) {
+            // The other half of the day, before two in a row.
+            val part = listOf("morning", "evening").sortedBy { it in used }.firstOrNull { left.getValue(it) >= one.minutes }
+            if (part == null) {
+                if (!morningOnly) notes += "$day: no time for ${one.workout}, ${one.minutes} minutes."
+                continue
+            }
+            one.part = part
+            left[part] = left.getValue(part) - one.minutes
+            used += part
+            out += one
+        }
+    }
+
+    // --- Workouts ---
+
+    private fun test(sport: String, minutes: Double, week: Int): Planned {
+        val name = mapOf("bike" to "bike-test-ramp", "run" to "run-test-30", "swim" to "swim-test").getValue(sport)
+        return Planned(anyDay, week, "morning", sport, name, ceil(minutes).toInt(), test = true)
+    }
+
+    /** The first that fits this length. */
+    private fun easy(sport: String, minutes: Double, week: Int, isLong: Boolean = false, drills: Boolean = false): Planned {
+        if (sport == "swim") return swim("swim_1", week, minutes, isTest = false, full = false)
+        val names = (if (sport == "bike") listOf("bike-endurance", "bike-recovery") else listOf("run-easy")).toMutableList()
+        if (isLong) names.add(0, "$sport-long")
+        // Before the first stage of the library there are no drills to do.
+        if (drills && week >= firstRunDrills) names.add(0, "run-easy-drills")
+        // Shorter than the shortest: that one then.
+        val (name, filled) = names.firstNotNullOfOrNull { name -> fill(name, minutes, 0.0)?.let { name to it } }
+            ?: (names.last() to checkNotNull(fill(names.last(), minutes, 0.0, shortest = true)))
+        return Planned(anyDay, week, "morning", sport, name, filled.minutes, steps = filled.steps)
+    }
+
+    /** P21: as far as it has come, or shorter if the time is short. [fill]: the blocks take up the whole ride. */
+    private fun hard(name: String, room: Double, week: Int, fill: Boolean = false): Planned? {
+        val sport = name.substringBefore('-')
+        if ((week != lastWeek || aRace == null) && held("hard", sport, dayOf(name, week)) != null) return null
+        if (sport == "bike" && !fill) followFtp(name, week)
+        val more = moved[name] ?: 0.0
+        val start = returns[name] ?: 0.0
+        val levels = if (fill) (0 until 60).map { it.toDouble() } else listOf(start) + (floor(start).toInt() downTo 0).map { it.toDouble() }
+        val share = if (change(week, sport, zone(name)) == "less") kept else 1.0
+        var best: Pair<Double, Filled>? = null
+        for (level in levels) {
+            val filled = fill(name, room, level, share = share, moved = more)
+            if (filled == null) {
+                if (fill) break
+                continue
+            }
+            best = level to filled
+            if (!fill || filled.minutes >= floor(room)) break
+        }
+        val (level, filled) = best ?: return null
+        done[name] = level
+        returns[name] = level + 1
+        return Planned(anyDay, week, "morning", sport, name, filled.minutes, hard = true, steps = filled.steps)
+    }
+
+    /** An FTP increase, or the end of a break from the bike. */
+    private class FtpEvent(val day: LocalDate, val rise: FtpRise? = null, val away: Away? = null)
+
+    /**
+     * FTP-4 and FTP-5: after an increase, the ride restarts near the watts I finished last in its zone, but not below that
+     * zone. If that is still too large a step, the blocks get shorter.
+     */
+    private fun followFtp(name: String, week: Int) {
+        val rule = rules.ftpSteps.values
+        val day = dayOf(name, week)
+        val events = inputs.rises.map { FtpEvent(it.day, rise = it) } + inputs.aways.filter { it.sport == "bike" }.map { FtpEvent(it.back, away = it) }
+        val due = events.sortedWith(compareBy({ it.day }, { it.away != null })).filter { it.day <= day }.drop(risen[name] ?: 0)
+        risen[name] = (risen[name] ?: 0) + due.size
+        // One I haven't done yet starts at its lowest anyway.
+        if (name !in returns) return
+        val work = library.items.getValue(name).steps.flatMap { it.inner }.firstOrNull { it.type == "steady" && it.role == "work" } ?: return
+        val low = checkNotNull(work.minutes)[0]
+        val least = checkNotNull(work.pct)[0]
+        for (event in due) {
+            val level = returns.getValue(name)
+            val filled = checkNotNull(fill(name, ALL_DAY, level, moved = moved[name] ?: 0.0))
+            val block = filled.steps.flatMap { it.inner }.first { it.role == "work" }
+            val planned = checkNotNull(block.pct)
+            val edge = zoneEdge(planned)
+            if (event.rise == null) {
+                // P42: lower targets after a break, which then grow again in normal steps. My FTP stays.
+                val less = checkNotNull(event.away).slower(rules.breaks.values)
+                if (less > 0) moved[name] = (moved[name] ?: 0.0) + max(edge, floor(planned * (1 - less / 100))) - planned
+                continue
+            }
+            val last = event.rise.finished.firstOrNull { (old, _) -> zoneEdge(old) == edge }?.second ?: (planned * event.rise.ratio)
+            val target = max(edge, min(planned, floor(last)))
+            if (target > last * (1 + rule.aboveLastWattsPercent / 100)) {
+                // In half minutes, so that the next step is a whole one again.
+                val shorter = floor(checkNotNull(block.minutes) * (1 - rule.shorterPercent / 100) * 2) / 2
+                returns[name] = min(level, (shorter - low) / rules.progression.values.blockMinutes)
+                moved[name] = target - least
+            } else {
+                moved[name] = (moved[name] ?: 0.0) + target - planned
+            }
+        }
+    }
+
+    /** The lowest whole % of FTP in the zone of this one. */
+    private fun zoneEdge(percent: Double): Double = rules.zonesBike.values.ends.filter { (_, top) -> top < percent }.maxOfOrNull { (_, top) -> top + 1 } ?: 0.0
+
+    // --- Swims ---
+
+    private fun swim(slot: String, week: Int, minutes: Double, isTest: Boolean, full: Boolean): Planned {
+        if (isTest) return test("swim", minutes, week)
+        val schedule = rules.workouts.values[slot]
+        var note: String? = null
+        val name = schedule.getValue(schedule.keys.filter { it <= week }.maxOrNull() ?: schedule.keys.min())
+        // Outside normal weeks the easy repeats stand in, which suit recovery and taper.
+        val names = if (full) listOf(name, "swim-technique", "swim-repeats-100") else listOf("swim-repeats-100")
+        val reason = held("hard", "swim", slotDay(week, slot))
+        for (one in names) {
+            val planned = swimItem(one, minutes, week) ?: continue
+            if (planned.hard && reason != null) {
+                note = "Easy instead of hard, because of $reason."
+                continue
+            }
+            if (planned.hard && !mayBeHard(week)) continue
+            planned.note = note
+            return planned
+        }
+        return checkNotNull(swimItem(names.last(), minutes, week, shortest = true))
+    }
+
+    companion object {
+        fun comingARace(races: List<PlannedRace>, today: LocalDate): PlannedRace =
+            races.filter { it.priority == "a" && it.day >= today }.let {
+                it.singleOrNull() ?: throw CannotPlan(if (it.isEmpty()) "Enter your A race." else "A season has only one A race.")
+            }
+    }
+}
