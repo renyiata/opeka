@@ -125,7 +125,7 @@ def test_no_increase_is_faster_than_allowed(season: tuple[Inputs, Plan], library
     first = max(1, result.workouts[0].week)
     normal = [
         week for week in range(first + 1, 36)
-        if week not in calendar.recovery_weeks and week not in races and week != 29 and week not in after_b
+        if week not in calendar.recovery_weeks and week not in races and week not in after_b
     ]  # fmt: skip
     for before, after in zip(normal, normal[1:], strict=False):
         assert len(in_week(result, after)) <= len(in_week(result, before)) + 2, after  # a brick joins two

@@ -1,6 +1,6 @@
 # Swim workouts (LIB-1 to LIB-3). By effort only, never by pace (P2). Distances are in yards, in whole 25 yd lengths.
 schema: 1
-version: 3
+version: 4
 status: approved
 sport: swim
 drills:
@@ -66,11 +66,23 @@ workouts:
     name: Long steady swim
     rpe: 4
     phases: [build, peak]
-    purpose: Build the endurance to cover the 70.3 swim distance of 2,112 yd.
+    purpose: Build the endurance to cover the swim of your race comfortably.
     how: Swim the first half very easily. You should finish with enough energy to start a bike ride.
     steps:
       - {type: swim, role: warmup, yards: 100, rpe: 2}
       - {type: swim, role: steady, yards: [1000, 2400], rpe: 4, grows: true}
+      - {type: swim, role: cooldown, yards: 100, rpe: 2}
+
+  # Only for the 140.6 distance (P49).
+  - id: swim-long-full
+    name: Long steady swim
+    rpe: 4
+    phases: [build, peak]
+    purpose: Build the endurance to cover the 140.6 swim distance of 4,224 yd.
+    how: Swim the first half very easily. You should finish with enough energy to start a bike ride.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: swim, role: steady, yards: [1000, 4000], rpe: 4, grows: true}
       - {type: swim, role: cooldown, yards: 100, rpe: 2}
 
   - id: swim-changes

@@ -8,14 +8,15 @@ from threading import Thread
 import pytest
 
 from opeka import schedule
-from opeka.backup import HOME, Backup, list_backups, make_backup
+from opeka.backup import Backup, list_backups, make_backup
+from opeka.clock import home as zone
 from opeka.config import Config
 from opeka.notify import notify
 from opeka.schedule import daily, keep_backed_up, next_backup_time
 
 
 def home(*parts: int) -> datetime:
-    return datetime(*parts, tzinfo=HOME).astimezone(UTC)  # type: ignore[arg-type,misc]
+    return datetime(*parts, tzinfo=zone()).astimezone(UTC)  # type: ignore[arg-type,misc]
 
 
 # SYS-11
@@ -73,7 +74,7 @@ def test_one_backup_a_day_across_both_clock_changes(ready: Config, monkeypatch: 
             found.path.unlink()
         make_backup(ready, start - timedelta(hours=1))
         alerts = run_schedule(ready, monkeypatch, start, start + timedelta(days=4), make_backup)
-        times = [found.made_at.astimezone(HOME) for found in reversed(list_backups(ready))][1:]
+        times = [found.made_at.astimezone(zone()) for found in reversed(list_backups(ready))][1:]
         assert [time.date() for time in times] == [(start + timedelta(days=n)).date() for n in range(1, 5)]
         assert {time.hour for time in times} <= {2, 3}
         assert alerts == []
@@ -106,7 +107,7 @@ def test_a_failure_is_retried_before_the_storage_is_copied(ready: Config, monkey
         return make_backup(config, now)
 
     assert run_schedule(ready, monkeypatch, start, start + timedelta(hours=3), fail_twice) == []
-    assert [time.astimezone(HOME).strftime("%H:%M") for time in attempts] == ["02:00", "02:10", "02:20"]
+    assert [time.astimezone(zone()).strftime("%H:%M") for time in attempts] == ["02:00", "02:10", "02:20"]
 
 
 def test_after_a_failed_night_there_is_one_alert_and_the_next_night_works(
@@ -164,6 +165,6 @@ def test_the_review_runs_once_as_each_day_begins(start: datetime) -> None:
     clock = Clock(start, start + timedelta(days=4))
     times: list[datetime] = []
     with pytest.raises(Stop):
-        asyncio.run(daily(lambda: times.append(clock.now().astimezone(HOME)), clock.now, clock.sleep))
+        asyncio.run(daily(lambda: times.append(clock.now().astimezone(zone())), clock.now, clock.sleep))
     assert [time.date() for time in times] == [(start + timedelta(days=n)).date() for n in range(1, 5)]
     assert all(time.hour == 0 for time in times)

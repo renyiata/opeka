@@ -1,7 +1,7 @@
 # Bike workouts (LIB-1 to LIB-3). Targets are % of FTP. [low, high] is the range in which the planner may set a value.
 # The structure never changes. "grows: true" marks the part that takes up a longer session.
 schema: 1
-version: 4
+version: 5
 status: approved
 sport: bike
 workouts:
@@ -48,7 +48,7 @@ workouts:
     how: Keep the effort easy, especially in the first hour. Outdoors, ride at RPE 3-4 and let your speed drop on climbs.
     steps:
       - {type: ramp, role: warmup, minutes: 10, from_pct: 50, to_pct: 60}
-      - {type: steady, role: steady, minutes: [40, 190], pct: [57, 68], grows: true}
+      - {type: steady, role: steady, minutes: [40, 310], pct: [57, 68], grows: true}
       - {type: ramp, role: cooldown, minutes: 10, from_pct: 60, to_pct: 45}
 
   - id: bike-tempo-3
@@ -126,7 +126,7 @@ workouts:
     how: Keep the endurance sections easy. Eat and drink before each tempo block. The blocks should feel firm, not hard.
     steps:
       - {type: ramp, role: warmup, minutes: 10, from_pct: 50, to_pct: 60}
-      - {type: steady, role: steady, minutes: [40, 150], pct: [57, 68], grows: true}
+      - {type: steady, role: steady, minutes: [40, 290], pct: [57, 68], grows: true}
       - {type: repeat, count: 2, steps: [{type: steady, role: work, minutes: 20, pct: [76, 82]}, {type: steady, role: recover, minutes: 5, pct: 55}]}
       - {type: ramp, role: cooldown, minutes: 10, from_pct: 60, to_pct: 45}
 
@@ -135,7 +135,7 @@ workouts:
     zone: endurance
     phases: [build, peak]
     places: [indoor, outdoor]
-    purpose: Practice your 70.3 race effort and race nutrition during a long ride.
+    purpose: Practice your race effort and race nutrition during a long ride.
     how: Ride the blocks at your planned race effort, which should feel easy at first. Follow the eating and drinking plan you will use on race day.
     steps:
       - {type: ramp, role: warmup, minutes: 10, from_pct: 50, to_pct: 65}

@@ -50,7 +50,7 @@ def real() -> Library:
 
 # LIB-1, LIB-6
 def test_the_real_library_is_valid(real: Library) -> None:
-    assert len(list(real.items())) == 33
+    assert len(list(real.items())) == 34
     assert len(real.drills.swim.drills) == 17
 
 
@@ -162,7 +162,7 @@ def test_an_invalid_file_keeps_the_last_good_library(
     good = start(ready, folder)
     assert alerts == []
     change(folder, "rules.yaml", "percent: 5,", "percent: five,")
-    change(folder, "workouts/bike.yaml", "version: 4", "version: 5")
+    change(folder, "workouts/bike.yaml", "version: 5", "version: 6")
     rejected = start(ready, folder)
     assert rejected.status == "rejected"
     assert rejected.active == good.active
@@ -172,13 +172,13 @@ def test_an_invalid_file_keeps_the_last_good_library(
 
 def test_a_new_version_replaces_the_old_one_and_both_are_kept(ready: Config, folder: Path) -> None:
     first = start(ready, folder)
-    change(folder, "workouts/bike.yaml", "version: 4", "version: 5")
+    change(folder, "workouts/bike.yaml", "version: 5", "version: 6")
     change(folder, "workouts/bike.yaml", "minutes: [20, 45]", "minutes: [20, 40]")
     second = start(ready, folder)
     assert second.status == "ok"
     assert first.active is not None and second.active is not None
     assert first.active.id != second.active.id
-    assert second.active.content.workouts.bike.version == 5
+    assert second.active.content.workouts.bike.version == 6
     assert stored(ready) == 2
 
 

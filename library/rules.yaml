@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.17.0
+version: 1.18.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -468,3 +468,75 @@ rules:
     evidence: E-EQUIPMENT
     # Indoor rides become miles with the formula of P17, on a flat road.
     values: {shoe_from_percent: 80, shoe_every_miles: 25, bike_from_miles: 2000, bike_every_miles: 100, chain_replace_percent: 0.5}
+
+  # --- Levels, distances and goals, approved on 2026-12-25 ---
+  - id: P49-DISTANCES
+    status: decided
+    requirements: [CAL-19, CAL-20, TIME-7]
+    evidence: E-DISTANCES
+    # Of the highest week. The hours are swim, bike and run, shared as in week 35 of MILESTONES. `half` is that plan itself.
+    # sessions: [swim, bike, run]. least_weeks: with fewer, the app says that the race is too close.
+    values:
+      sprint: {race_bike_km: 20, hours: 5, sessions: [2, 2, 2], strength_at_most: 3, longest: {swim_yards: 1500, bike_minutes: 90, run_minutes: 60}, least_weeks: 8}
+      olympic: {race_bike_km: 40, hours: 7, sessions: [2, 2, 2], strength_at_most: 3, longest: {swim_yards: 2500, bike_minutes: 120, run_minutes: 75}, least_weeks: 12}
+      half: {race_bike_km: 90, hours: 9.75, sessions: [2, 3, 3], strength_at_most: 3, longest: {swim_yards: 3000, bike_minutes: 210, run_minutes: 120}, least_weeks: 20}
+      full: {race_bike_km: 180, hours: 14.75, sessions: [2, 3, 3], strength_at_most: 2, longest: {swim_yards: 4200, bike_minutes: 330, run_minutes: 150}, least_weeks: 28}
+  - id: P50-LEVELS
+    status: decided
+    requirements: [CAL-18, CAL-19, STR-11]
+    evidence: E-LEVELS
+    # sessions and minutes of week 1: [swim, bike, run, strength]. adding: as P14. increase_percent: of LIMITS.
+    # `intermediate` is the plan of MILESTONES and P14.
+    values:
+      beginner:
+        sessions: [1, 1, 1, 0]
+        minutes: [25, 40, 20, 0]
+        adding: {2: strength_1, 6: bike_2, 10: run_2, 14: strength_2, 18: swim_2, 22: bike_3, 26: run_3}
+        increase_percent: 50
+        new_session_every_weeks: 4
+        easy_weeks_at_start: 8
+      advanced:
+        sessions: [2, 2, 2, 1]
+        minutes: [70, 150, 80, 30]
+        adding: {3: strength_2, 9: bike_3, 10: run_3, 13: strength_3}
+        increase_percent: 100
+        new_session_every_weeks: 1
+        easy_weeks_at_start: 0
+  - id: P51-STRENGTH-DAYS
+    status: decided
+    requirements: [STR-11, STR-12, STR-21]
+    evidence: E-STRENGTH-DAYS
+    # One strength workout a week: the whole body, with half the sets, rounded up. Two: lower and upper. Three: lower and both upper.
+    values: {single: whole_body, single_sets: half_rounded_up, single_rotation: [[lower, upper_a], [lower, upper_b]]}
+  - id: P52-REST-DAYS
+    status: decided
+    requirements: [CAL-6, CAL-21]
+    evidence: E-LEVELS
+    # Rest is on Monday, and moves to Saturday if the weekend has less time than a weekday. With three strength workouts there may be none (P12).
+    # Beginners also rest on Friday.
+    values:
+      weekend_is_shorter: {monday_moves_to: saturday}
+      beginner:
+        tuesday: {morning: run_hard, evening: swim_2}
+        wednesday: {morning: bike_hard, evening: lower_body}
+        thursday: {morning: run_3_easy, evening: bike_3_easy}
+        saturday: {morning: long_run, evening: upper_body}
+        sunday: {morning: long_ride_or_brick, evening: swim_1}
+        single_strength_session: wednesday
+        brick_run: replaces_run_3
+  - id: P53-WINTER
+    status: decided
+    requirements: [BIKE-1, BIKE-4]
+    evidence: E-CONVENTION
+    # First and last month in which rides are indoors. It can be turned off.
+    values: {north: [10, 3], south: [4, 9]}
+  - id: P54-WITHOUT-DATE
+    status: decided
+    requirements: [CAL-2, CAL-20]
+    evidence: E-LEVELS
+    # After week 35 these weeks repeat, without a taper. A race without a date: no hard work until the longest sessions of P49 are reached.
+    # No race: at most the week of `distance`, with the increase of `increase`.
+    values:
+      repeat_weeks: [24, 35]
+      race_without_date: {hard_work: after_longest_sessions}
+      no_race: {distance: half, increase: beginner}

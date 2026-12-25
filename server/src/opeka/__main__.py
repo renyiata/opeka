@@ -10,7 +10,8 @@ from contextlib import nullcontext
 import uvicorn
 
 from opeka.app import create_app
-from opeka.backup import HOME, list_backups
+from opeka.backup import list_backups
+from opeka.clock import home
 from opeka.config import Config
 from opeka.errors import Refused
 from opeka.export import export_beside_the_server
@@ -66,7 +67,7 @@ def main() -> int:
             case "restore" if arguments.file is None:
                 check_markers(config)
                 for backup in list_backups(config):
-                    print(f"{backup.path.name}  {backup.made_at.astimezone(HOME):%a %Y-%m-%d %H:%M %Z}")
+                    print(f"{backup.path.name}  {backup.made_at.astimezone(home()):%a %Y-%m-%d %H:%M %Z}")
             case "restore":
                 aside = restore(config, arguments.file)
                 print("Restored. Start the server again. The devices will send their records again.")

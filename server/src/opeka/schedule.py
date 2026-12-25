@@ -5,7 +5,8 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, time, timedelta
 
-from opeka.backup import DUE_AFTER, HOME, LATE_AFTER, backup_age, make_backup
+from opeka.backup import DUE_AFTER, LATE_AFTER, backup_age, make_backup
+from opeka.clock import home
 from opeka.config import Config
 from opeka.notify import notify
 
@@ -24,9 +25,9 @@ def _now() -> datetime:
 
 def next_backup_time(after: datetime) -> datetime:
     """The next 2:00 AM at home, in UTC. On the night clocks go forward that is 3:00 AM, because 2:00 is skipped."""
-    day = after.astimezone(HOME).date()
+    day = after.astimezone(home()).date()
     while True:
-        due = datetime.combine(day, BACKUP_TIME, HOME).astimezone(UTC)
+        due = datetime.combine(day, BACKUP_TIME, home()).astimezone(UTC)
         if due > after:
             return due
         day += timedelta(days=1)
@@ -60,10 +61,10 @@ async def daily(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> None:
     """Never returns. Soon after each midnight at home, so the weekly review is there as Monday begins (REV-1)."""
-    day = now().astimezone(HOME).date()
+    day = now().astimezone(home()).date()
     while True:
         await sleep(LONGEST_SLEEP_S)
-        today = now().astimezone(HOME).date()
+        today = now().astimezone(home()).date()
         if today != day:
             day = today
             await asyncio.to_thread(action)

@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 from opeka import backup, server
 from opeka.app import create_app
 from opeka.backup import (
-    HOME,
     PARTIAL_NAME,
     Backup,
     backups_to_keep,
@@ -19,6 +18,7 @@ from opeka.backup import (
     make_backup,
     verify,
 )
+from opeka.clock import home
 from opeka.config import Config
 from opeka.database import connect, newest_revision
 from opeka.errors import Refused
@@ -131,8 +131,8 @@ def daily(count: int, first: datetime) -> list[Backup]:
 
 def test_retention_keeps_14_days_8_weeks_and_12_months() -> None:
     backups = daily(730, datetime(2027, 1, 1, 7, 0, tzinfo=UTC))
-    kept = sorted(backup.made_at.astimezone(HOME).date() for backup in backups_to_keep(backups))
-    days = [backup.made_at.astimezone(HOME).date() for backup in backups]
+    kept = sorted(backup.made_at.astimezone(home()).date() for backup in backups_to_keep(backups))
+    days = [backup.made_at.astimezone(home()).date() for backup in backups]
     assert kept[-14:] == days[-14:]
     assert len({day.isocalendar()[:2] for day in kept if day >= days[-50]}) == 8
     assert len({(day.year, day.month) for day in kept}) == 12

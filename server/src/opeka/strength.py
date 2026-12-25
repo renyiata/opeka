@@ -40,6 +40,8 @@ class WeekDone:
     normal: bool
     """False for a recovery, race or taper week, which counts for nothing (STR-8)."""
     workouts: tuple[tuple[date, tuple[ExerciseDone, ...]], ...]
+    half_sets: bool = False
+    """STR-21: its one workout had the whole body with half the sets, and still counts in full."""
 
 
 class Result(IntEnum):
@@ -102,7 +104,8 @@ def _failed_in_a_row(weeks: Sequence[WeekDone], results: Sequence[Result | None]
 
 def _week(target: Target, week: WeekDone, rule: StrengthSteps) -> Result | None:
     # One I swapped has the ID of its substitute, so it is not here and changes nothing (STR-6).
-    found = [_workout(target, one, rule) for _, done in week.workouts for one in done if one.exercise_id == target.id]
+    sized = replace(target, sets=(target.sets + 1) // 2) if week.half_sets else target
+    found = [_workout(sized, one, rule) for _, done in week.workouts for one in done if one.exercise_id == target.id]
     return min(found, default=None)
 
 

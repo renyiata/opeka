@@ -20,23 +20,23 @@ week  monday      swim  bike  run  brick  strength  hours  long ride  long run  
   16  2027-05-24    60   133   78      0        30    5.0         71        39
   17  2027-05-31     0   215  125      0        90    7.2        116        63
   18  2027-06-07     0   222  120      0        90    7.2        120        66
-  19  2027-06-14    40   106  111      0        90    5.8         59        70
+  19  2027-06-14    40   226  128      0        90    8.1        120        70
   20  2027-06-21    60   141   76      0        32    5.2         78        42
   21  2027-06-28    40   232  138      0        93    8.4        120        75  run-test-30
-  22  2027-07-05    40    46  124      0        96    5.1         46        80
+  22  2027-07-05    40   166  143      0        96    7.4        120        80
   23  2027-07-12    30    69   40      0        32    2.9         36         0
   24  2027-07-19    60   153   85      0        32    5.5         84        48
   25  2027-07-26    53   154  146      0        93    7.4        120        83  bike-test-ramp
-  26  2027-08-02    54    46  133      0        93    5.4         46        86
+  26  2027-08-02    54   166  148      0        93    7.7        120        86
   27  2027-08-09     0   230  147      0        90    7.8        120        90
   28  2027-08-16    33    66   40      0        30    2.8         36         0
   29  2027-08-23    74   198  110      0        30    6.9        116        67  swim-test
-  30  2027-08-30    55    46  130      0        90    5.3         46        95
+  30  2027-08-30    55   166  147      0        90    7.6        120        95
   31  2027-09-06     0   230  156      0        90    7.9        120       100
   32  2027-09-13    66   171   93      0        30    6.0        105        60
-  33  2027-09-20     0   110  148      0        84    5.7         60       103  run-test-30
+  33  2027-09-20     0   230  163      0        84    8.0        120       103  run-test-30
   34  2027-09-27    55   166  158      0        78    7.6        120       106
-  35  2027-10-04     0   110  149      0        70    5.5         60       110
+  35  2027-10-04     0   230  166      0        70    7.8        120       110
   36  2027-10-11    60   167   91      0        35    5.9        101        51
   37  2027-10-18    66   202  124      0        35    7.1        120        82
   38  2027-10-25    54   152   83      0        35    5.4         86        43
@@ -50,28 +50,22 @@ Note: 2027-06-04: no time for swim-test, 48 minutes.
 Note: 2027-06-08: no time for swim-repeats-300, 47 minutes.
 Note: 2027-06-11: no time for swim-long, 49 minutes.
 Note: 2027-06-15: no time for swim-repeats-300, 47 minutes.
-Note: 2027-06-20: no time for brick-easy, 137 minutes.
 Note: 2027-06-29: no time for swim-repeats-300, 47 minutes.
 Note: 2027-07-06: no time for swim-repeats-300, 47 minutes.
 Note: 2027-07-09: no time for bike-endurance, 69 minutes.
-Note: 2027-07-11: no time for brick-easy, 139 minutes.
 Note: 2027-07-27: no time for swim-repeats-300, 47 minutes.
 Note: 2027-07-30: no time for bike-endurance, 79 minutes.
 Note: 2027-08-03: no time for swim-repeats-300, 47 minutes.
 Note: 2027-08-06: no time for bike-endurance, 65 minutes.
-Note: 2027-08-08: no time for brick-easy, 135 minutes.
 Note: 2027-08-10: no time for swim-repeats-300, 47 minutes.
 Note: 2027-08-13: no time for swim-long, 55 minutes.
 Note: 2027-08-31: no time for swim-repeats-300, 47 minutes.
 Note: 2027-09-03: no time for bike-endurance, 67 minutes.
-Note: 2027-09-05: no time for brick-race, 137 minutes.
 Note: 2027-09-07: no time for swim-repeats-300, 47 minutes.
 Note: 2027-09-10: no time for swim-long, 55 minutes.
 Note: 2027-09-21: no time for swim-repeats-300, 47 minutes.
 Note: 2027-09-24: no time for swim-long, 55 minutes.
-Note: 2027-09-26: no time for brick-race, 135 minutes.
 Note: 2027-09-28: no time for swim-repeats-300, 47 minutes.
 Note: 2027-10-01: no time for bike-endurance, 64 minutes.
 Note: 2027-10-05: no time for swim-repeats-300, 47 minutes.
 Note: 2027-10-08: no time for swim-long, 55 minutes.
-Note: 2027-10-10: no time for brick-race, 137 minutes.

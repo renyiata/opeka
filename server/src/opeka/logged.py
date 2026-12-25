@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from opeka import fitness
 from opeka.library import Library
+from opeka.planned import rows
 from opeka.planner import zone_of
 from opeka.records import ExerciseDone
 from opeka.samples import Unreadable, unpack
@@ -178,10 +179,17 @@ def strength_weeks(session: Session, monday: date, grows: Callable[[date], bool]
         day = date.fromisoformat(row.local_date or "")
         done = tuple(_done.validate_json(row.sets_json or "[]"))
         by_week.setdefault(day - timedelta(days=day.weekday()), []).append((day, done))
+    whole_body = {
+        day - timedelta(days=day.weekday())
+        for _, planned in rows(session)
+        for one in planned
+        if one.sport == "strength" and one.half_sets and "+" in one.workout
+        for day in [date.fromisoformat(one.local_date)]
+    }
     weeks = []
     first = min(by_week, default=monday)
     while first < monday:
-        weeks.append(WeekDone(first, grows(first), tuple(by_week.get(first, []))))
+        weeks.append(WeekDone(first, grows(first), tuple(by_week.get(first, [])), first in whole_body))
         first += WEEK
     return weeks
 

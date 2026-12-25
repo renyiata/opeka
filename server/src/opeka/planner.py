@@ -21,11 +21,11 @@ from opeka.library import (
     RunWorkout,
     SwimWorkout,
 )
-from opeka.rules import LAST_WEEK, Milestone, Rules
+from opeka.rules import Milestone, Rules, WeekLayout
+from opeka.shape import DAYS, Goal, is_weekend_shorter, last_day, layout_of, shape
 
 Part = Literal["morning", "evening"]
 SPORTS = ("swim", "bike", "run", "strength")
-DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 ENDURANCE = ("swim", "bike", "run")
 ORDER = {"race": 0, "run": 1, "brick": 2, "bike": 3, "swim": 4, "strength": 5}
 """CAL-11: the most injurious first."""
@@ -101,6 +101,8 @@ class Inputs:
     """My injuries and illnesses of this season. Null if there are none."""
     aways: tuple[Away, ...] = ()
     """My breaks of this season, by sport."""
+    goal: Goal = Goal()
+    """What I train for, and my level (CAL-19, CAL-20)."""
 
 
 @dataclass
@@ -143,6 +145,9 @@ class Level:
     """The length of a second run in the week it is added. The one I already did becomes the long run."""
 
 
+SHARPENED = ("bike_hard", "run_hard")
+
+
 class CannotPlan(Exception):
     pass
 
@@ -177,6 +182,15 @@ class SeasonWeeks:
     def week(self, monday: date) -> int:
         """Its number, counted back from the A race."""
         return self._planner.week_of(monday)
+
+    def recovers(self, monday: date) -> bool:
+        """Whether the calendar has a recovery week here, without those from a weekly review."""
+        return self.week(monday) in self._planner.rules.calendar.values.recovery_weeks
+
+    @property
+    def rules(self) -> Rules:
+        """Those of my level and distance."""
+        return self._planner.rules
 
 
 def ramp_minutes(rules: Rules) -> float:
@@ -334,12 +348,34 @@ class _Planner(Filler):
         self.inputs = inputs
         self.first_run_drills = min(stage.from_week for stage in library.drills.run.stages)
         self.started = inputs.started or inputs.today
-        self.a_race = coming_a_race(inputs.races, inputs.today)
-        self.week_1 = self.a_race.day - timedelta(days=self.a_race.day.weekday(), weeks=LAST_WEEK - 1)
+        goal = inputs.goal
+        self.a_race = coming_a_race(inputs.races, inputs.today) if goal.kind == "race" else None
+        self.end = last_day(goal, self.started) if self.a_race is None else self.a_race.day
+        # The sharpening of the last week also serves the weeks of B and C races.
+        usual = self.rules.workouts.values
+        self.sharpening = {slot: schedule[max(schedule)] for slot in SHARPENED if (schedule := getattr(usual, slot))}
+        made = shape(self.rules, goal, self.end, inputs.before)
+        self.rules, self.week_1 = made.rules, made.week_1
+        self.last_week, self.first_taper = made.last_week, made.first_taper
+        self.is_usual = goal.key[1:] == Goal().key[1:]
+        self.hard_from = 0
+        """No hard work before this week."""
+        self.new_every = 1
+        self.newest = -100
+        """The last week in which a workout was added to those I started with."""
+        if self.rules.levels is not None:
+            level = getattr(self.rules.levels.values, goal.level, None)
+            if level is not None and level.easy_weeks_at_start:
+                self.hard_from = self.week_of(self.started) + level.easy_weeks_at_start
+            pace = self.rules.levels.values.beginner if goal.kind == "none" else level
+            self.new_every = 1 if pace is None else pace.new_session_every_weeks
+        self.is_long_enough = goal.kind != "distance"
+        """CAL-20: without a race day, the longest sessions come first."""
+        self.weekend_is_shorter = is_weekend_shorter((key[0], most) for key, most in inputs.available.items())
         self.races = {
             self.week_of(race.day): race
             for race in sorted(inputs.races, key=lambda race: race.priority, reverse=True)
-            if race.priority != "a" and self.started <= race.day < self.a_race.day
+            if race.priority != "a" and self.started <= race.day <= self.end
         }
         calendar = self.rules.calendar.values
         self.recovery = set(calendar.recovery_weeks)
@@ -399,12 +435,21 @@ class _Planner(Filler):
         return found
 
     def slot_day(self, week: int, slot: str) -> date:
-        layout = self.rules.week_layout.values
+        layout = self.layout(week)
         for name in DAYS:
             here = getattr(layout, name)
             if slot in (here.morning, here.evening):
                 return self.day(week, name)
         return self.day(week, "sunday")
+
+    def layout(self, week: int) -> WeekLayout:
+        """CAL-21: with less time on the weekend, the whole week moves so that its rest day falls there. Not around a
+        race, whose days are fixed."""
+        moves = self.weekend_is_shorter and week not in self.races and week - 1 not in self.races
+        return layout_of(self.rules, moves)
+
+    def may_be_hard(self, week: int) -> bool:
+        return week >= self.hard_from and self.is_long_enough
 
     def day_of(self, name: str, week: int) -> date:
         """The day of a hard workout."""
@@ -436,7 +481,7 @@ class _Planner(Filler):
             if sport not in self.tests.get(week, set()):
                 if not self.is_free(week, sport):
                     # Near a race there is never a free week, and hard work can't wait for ever.
-                    if not any(self.is_free(one, sport) for one in range(week + 1, LAST_WEEK)):
+                    if not any(self.is_free(one, sport) for one in range(week + 1, self.last_week)):
                         del self.retests[sport]
                     continue
                 # TEST-4: the next one is at least 8 weeks away.
@@ -554,7 +599,7 @@ class _Planner(Filler):
     def is_free(self, week: int, sport: str) -> bool:
         """For a test: TEST-5, and never a second one in the same week."""
         gaps = self.rules.calendar.values.no_test_weeks_before
-        races = [*self.races.items(), (LAST_WEEK, self.a_race)]
+        races = [*self.races.items(), *([] if self.a_race is None else [(self.last_week, self.a_race)])]
         if any(0 <= race_week - week <= getattr(gaps, race.priority) for race_week, race in races):
             return False
         if sport == "swim" and week in self.rules.outdoors.values.open_water_weeks:
@@ -564,7 +609,7 @@ class _Planner(Filler):
         if sport == "run" and week - 1 in tiring:
             return False
         first = max(1, self.week_of(self.started))
-        return first <= week <= LAST_WEEK and week not in self.recovery and week not in self.tests
+        return first <= week <= self.last_week and week not in self.recovery and week not in self.tests
 
     def place_tests(self) -> None:
         """TEST-4. A test too close to a race moves to a nearby week, or is left out."""
@@ -575,7 +620,7 @@ class _Planner(Filler):
         for week, sport in sorted(due):
             if week < max(1, self.week_of(self.started)):
                 continue
-            if sport == "bike" and last_ftp is not None and self.day(week, "wednesday") - last_ftp < wait:
+            if sport == "bike" and last_ftp is not None and self.slot_day(week, "bike_hard") - last_ftp < wait:
                 continue
             free = next((week + move for move in (0, 1, -1, 2, -2, 3) if self.is_free(week + move, sport)), None)
             if free is None:
@@ -583,11 +628,11 @@ class _Planner(Filler):
                 continue
             self.tests[free] = {sport}
             if sport == "bike":
-                last_ftp = self.day(free, "wednesday")
+                last_ftp = self.slot_day(free, "bike_hard")
 
     def postpone_test(self, sport: str, week: int) -> None:
         """To the next week that suits it, unless that is after the next test of this sport anyway."""
-        end = min((one for one, sports in self.tests.items() if one > week and sport in sports), default=LAST_WEEK)
+        end = min((one for one, sports in self.tests.items() if one > week and sport in sports), default=self.last_week)
         later = next((one for one in range(week + 1, end) if self.is_free(one, sport)), None)
         if later is not None:
             self.tests[later] = {sport}
@@ -640,7 +685,7 @@ class _Planner(Filler):
     # --- How much ---
 
     def is_normal(self, week: int) -> bool:
-        return week not in self.recovery and week not in self.races and week < 36
+        return week not in self.recovery and week not in self.races and week < self.first_taper
 
     def due(self, week: int) -> dict[str, int]:
         """How many sessions the plan has reached (P14)."""
@@ -702,12 +747,18 @@ class _Planner(Filler):
         counts = {sport: min(last.counts[sport], due[sport]) for sport in SPORTS}
         # A new session would be the largest step of all.
         held = {sport for sport in ENDURANCE if self.change(week, sport) in ("same", "less")}
-        missing = [sport for sport in SPORTS if counts[sport] < due[sport] and sport not in held]
+        base = dict(zip(SPORTS, self.rules.milestones.values[1].sessions, strict=True))
+        # P50: those my level starts with don't wait.
+        waits = week - self.newest < self.new_every
+        missing = [
+            sport
+            for sport in SPORTS
+            if counts[sport] < due[sport] and sport not in held and not (waits and counts[sport] >= base[sport])
+        ]
         added = None
         if missing:
             # The one that should have been there first.
             order = [name.partition("_")[0] for name in self.rules.adding_sessions.values.week.values()]
-            base = dict(zip(SPORTS, self.rules.milestones.values[1].sessions, strict=True))
             added = min(missing, key=lambda sport: (counts[sport] >= base[sport], order.index(sport)))
         minutes: dict[str, float] = {"strength": 0.0}
         new_run = self.new_session("run", last.minutes["run"]) if added == "run" and counts["run"] == 1 else None
@@ -723,6 +774,8 @@ class _Planner(Filler):
                 allowed += self.new_session(sport, average)
             minutes[sport] = self.stepped(week, sport, before, min(target[sport], floor(allowed)), floor(allowed))
         if added is not None:
+            if counts[added] >= base[added]:
+                self.newest = week
             counts[added] += 1
         ride_step = max(
             limits.sport_increase.or_minutes_if_larger, last.long_ride * limits.sport_increase.percent / 100
@@ -750,7 +803,8 @@ class _Planner(Filler):
         if change in ("same", "less"):
             return before * (self.kept if change == "less" else 1)
         rule = self.rules.limits.values.run_session_increase
-        return before + min(rule.or_minutes_if_smaller, before * rule.percent / 100)
+        # Plans are in whole minutes, so half the usual step must not round down to none.
+        return before + max(1.0, min(rule.or_minutes_if_smaller, before * rule.percent / 100))
 
     def easy_minimum(self, sport: str) -> float:
         least = self.rules.session_lengths.values.easy_min_minutes
@@ -773,7 +827,10 @@ class _Planner(Filler):
     def is_restart(self, week: int) -> bool:
         """P9, and after a B race in any other week (CAL-8)."""
         before = self.races.get(week - 1)
-        return week in self.rules.race_weeks.values or (before is not None and before.priority == "b")
+        if before is not None and before.priority == "b":
+            return True
+        # Before version 1.18.0 it was a fixed week, also without a race.
+        return self.rules.distances is None and week in self.rules.race_weeks.values
 
     # --- One week ---
 
@@ -783,7 +840,7 @@ class _Planner(Filler):
             self.notes.append("The plan starts the week before week 1. Training between seasons is not planned yet.")
         first = max(0, first)
         level = self.start(first)
-        for week in range(first, LAST_WEEK + 1):
+        for week in range(first, self.last_week + 1):
             self.move_tests(week)
             for change in self.adjustments.get(week, []):
                 if change.change == "restart":
@@ -791,21 +848,33 @@ class _Planner(Filler):
             self.adjust_blocks(week)
             if self.grows(week):
                 level = self.grow(week, level)
+                if not self.is_long_enough:
+                    self.is_long_enough = self.reached(level)
                 self.week(week, level, 1.0)
             else:
                 self.week(week, level, self.factor(week))
-        for race in (*self.races.values(), self.a_race):
+        for race in (*self.races.values(), *([] if self.a_race is None else [self.a_race])):
             self.out.append(Planned(race.day, self.week_of(race.day), "morning", "race", race.name, 0))
         for one in self.out:
-            if one.sport == "bike" and not one.test and (one.week in self.races or one.week == LAST_WEEK):
+            if (
+                one.sport == "bike"
+                and not one.test
+                and (one.week in self.races or (self.a_race is not None and one.week == self.last_week))
+            ):
                 one.place = self.rules.outdoors.values.race_week_rides
         self.out = [one for one in self.out if one.day >= self.inputs.today]
         self.out.sort(key=lambda one: (one.day, one.part != "morning", ORDER[one.sport]))
         return Plan(self.out, self.notes)
 
+    def reached(self, level: Level) -> bool:
+        """Whether the longest ride and run are as long as they get."""
+        goals = self.rules.milestones.values
+        last = goals[max(goals)]
+        return level.long_ride >= floor(last.long_ride) and level.long_run >= floor(last.long_run)
+
     def week(self, week: int, level: Level, factor: float) -> None:
-        if week == LAST_WEEK:
-            self.race_week()
+        if week == self.last_week and self.a_race is not None:
+            self.race_week(self.a_race, level)
             return
         slots = self.slots(week, level, factor)
         self.lay_out(week, slots)
@@ -861,7 +930,7 @@ class _Planner(Filler):
                     level.easy_ride = slots["bike_3_easy"].minutes
         if long_ride:
             slots["long_ride_or_brick"] = self.long_ride(
-                week, min(long_ride, self.limit("long_ride_or_brick")), full, slots
+                week, min(long_ride, self.limit("long_ride_or_brick", week)), full, slots
             )
 
         # Swims
@@ -869,7 +938,9 @@ class _Planner(Filler):
         for number in range(1, count + 1):
             minutes = floor(level.minutes["swim"] * factor / count)
             name = f"swim_{number}"
-            slots[name] = self.swim(name, week, min(minutes, self.limit(name)), "swim" in tests and number == 1, full)
+            slots[name] = self.swim(
+                name, week, min(minutes, self.limit(name, week)), "swim" in tests and number == 1, full
+            )
         if full:
             self.sustained += 1
 
@@ -936,12 +1007,17 @@ class _Planner(Filler):
         note = None if name is None else self.why_easy(name, week)
         if name is not None and note is None:
             hard = self.hard(
-                name, min(room - (self.easy_minimum("bike") if others > 1 else 0.0), self.limit("bike_hard")), week
+                name,
+                min(room - (self.easy_minimum("bike") if others > 1 else 0.0), self.limit("bike_hard", week)),
+                week,
             )
             if hard:
                 return hard
             self.notes.append(f"Week {week}: the ride stays easy, because {name} doesn't fit yet.")
-        ride = self.easy("bike", room / others, week)
+        minutes = room / others
+        if not self.is_usual and self.grows(week):
+            minutes = min(max(minutes, self.easy_minimum("bike")), self.limit("bike_hard", week))
+        ride = self.easy("bike", minutes, week)
         ride.note = note
         return ride
 
@@ -967,12 +1043,14 @@ class _Planner(Filler):
 
     def scheduled(self, slot: str, week: int) -> str | None:
         schedule: dict[int, str] = getattr(self.rules.workouts.values, slot)
+        if not self.may_be_hard(week):
+            return None
         if week in self.races:
             # P24: any B or C race week gets the sharpening of the taper.
-            return schedule[LAST_WEEK]
-        if week in self.recovery and week < 36 or self.is_restart(week) or not self.has_room(slot, week):
+            return str(self.sharpening[slot])
+        if week in self.recovery and week < self.first_taper or self.is_restart(week) or not self.has_room(slot, week):
             return None
-        if week in schedule and schedule[week].endswith("-sharpen") and week < 36:
+        if week in schedule and schedule[week].endswith("-sharpen") and week < self.first_taper:
             # Written for a race that isn't there. The workout of the week before goes on.
             earlier = [one for one in schedule if one < week and not schedule[one].endswith("-sharpen")]
             return schedule[max(earlier)]
@@ -985,7 +1063,11 @@ class _Planner(Filler):
         if tempo is not None and (ride := self.hard(tempo, minutes, week)):
             return self.outdoors(ride, week, full)
         race_effort = full and week >= values.race_effort_from_week and not self.is_restart(week)
-        ride = self.hard("bike-race-effort", minutes, week, fill=True) if race_effort else None
+        ride = (
+            self.hard("bike-race-effort", minutes, week, fill=True) if race_effort and self.may_be_hard(week) else None
+        )
+        if ride is not None and ride.minutes < floor(minutes) and self.inputs.goal.distance == "full":
+            ride = None  # Its blocks don't fill the longest rides.
         ride = ride or self.easy("bike", minutes, week, is_long=True)
         ride.hard = False
         ride.note = note
@@ -993,7 +1075,7 @@ class _Planner(Filler):
         brick = self.items.get(self.rules.bricks.values.get(week, ""))
         if not isinstance(brick, Brick) or not full or "run_3_easy" not in slots:
             return ride
-        sunday = self.day(week, "sunday")
+        sunday = self.slot_day(week, "long_ride_or_brick")
         if any(self.held("hard", sport, sunday) for sport in ("bike", "run")) or any(
             stage.sport in ("bike", "run") and stage.start <= sunday < stage.until for stage in self.stages
         ):
@@ -1002,8 +1084,10 @@ class _Planner(Filler):
             return ride
         fixed = sum(part.minutes[0] for part in brick.parts[1:-1] if isinstance(part, BrickRun))
         low, high = brick.parts[-1].minutes
-        run = slots.pop("run_3_easy").minutes
-        last = floor(min(max(run - fixed, low), high))
+        last = floor(min(max(slots["run_3_easy"].minutes - fixed, low), high))
+        if ride.minutes + fixed + last > self.limit("long_ride_or_brick", week):
+            return ride  # Too long together. The ride and the run stay apart, so none of them is lost.
+        del slots["run_3_easy"]
         steps = [{"sport": "bike", **step} for step in ride.steps]
         for part in brick.parts[1:]:
             if isinstance(part, BrickRun):
@@ -1021,12 +1105,21 @@ class _Planner(Filler):
         )
 
     def outdoors(self, ride: Planned, week: int, full: bool) -> Planned:
-        """BIKE-1"""
-        day = self.day(week, "sunday")
-        in_season = date(day.year, 3, 21) <= day <= date(day.year, 10, 31)
+        """BIKE-1, BIKE-4"""
+        day = self.slot_day(week, "long_ride_or_brick")
+        in_season = self.is_outdoor_season(day)
         if full and in_season and week in self.rules.outdoors.values.outdoor_long_ride_weeks:
             ride.place = "outdoor"
         return ride
+
+    def is_outdoor_season(self, day: date) -> bool:
+        goal, rule = self.inputs.goal, self.rules.winter
+        if rule is None or goal.winter is None and not goal.south:
+            return date(day.year, 3, 21) <= day <= date(day.year, 10, 31)
+        if goal.winter is False:
+            return True
+        first, last = rule.values.south if goal.south else rule.values.north
+        return not (first <= day.month <= last if first <= last else day.month >= first or day.month <= last)
 
     def strength(self, week: int, count: int, full: bool, slots: dict[str, Planned]) -> None:
         taper = self.rules.taper.values
@@ -1034,7 +1127,13 @@ class _Planner(Filler):
             both = taper.strength_whole_body[week]
             slots["lower_body"] = self.lift("+".join(both), week, half=True)
             return
-        if count == 1:
+        if count == 1 and full and self.rules.strength_days is not None:
+            # STR-21: with one a week, the whole body, so nothing waits for two weeks. It has half the sets already, so
+            # an easier week has only one of its parts.
+            pairs = self.rules.strength_days.values.single_rotation
+            slots["lower_body"] = self.lift("+".join(pairs[self.singles % len(pairs)]), week, half=True)
+            self.singles += 1
+        elif count == 1:
             rotation = self.rules.adding_sessions.values.single_strength_rotation
             slots["lower_body"] = self.lift(rotation[self.singles % len(rotation)], week, not full)
             self.singles += 1
@@ -1052,24 +1151,34 @@ class _Planner(Filler):
                 )
 
     def lift(self, name: str, week: int, half: bool) -> Planned:
-        guide = self.milestone(min(week, 35))[0]["strength"] / max(1, self.due(min(week, 35))["strength"])
+        at = min(week, self.first_taper - 1)
+        guide = self.milestone(at)[0]["strength"] / max(1, self.due(at)["strength"])
         parts = name.split("+")
         minutes = sum(self.inputs.strength_minutes.get(part, guide) for part in parts) / (2 if half else 1)
         return Planned(self.week_1, week, "evening", "strength", name, ceil(minutes), half_sets=half)
 
-    def race_week(self) -> None:
-        rule = self.rules.race_week.values
+    def race_week(self, race: Race, last: Level) -> None:
+        rule, week = self.rules.race_week.values, self.last_week
+        planned = dict.fromkeys(ENDURANCE, 0)
         for name in type(rule).model_fields:
             session = getattr(rule, name)
-            day = self.day(LAST_WEEK, name)
-            if day >= self.a_race.day - timedelta(days=1):  # CAL-13
+            day = self.day(week, name)
+            if day >= race.day - timedelta(days=1):  # CAL-13
                 continue
             sport = session.workout.partition("-")[0]
+            minutes = session.minutes
+            if not self.is_usual:
+                # Never more sessions, or longer ones, than I am used to by then.
+                if planned[sport] >= last.counts[sport]:
+                    continue
+                minutes = min(minutes, max(self.easy_minimum(sport), floor(last.minutes[sport] / last.counts[sport])))
+            planned[sport] += 1
             if sport == "swim":
-                one = self.swim_item(session.workout, session.minutes, LAST_WEEK)
+                one = self.swim_item(session.workout, minutes, week, shortest=not self.is_usual)
             else:
-                hard = None if self.held("hard", sport, day) else self.hard(session.workout, session.minutes, LAST_WEEK)
-                one = hard or self.easy(sport, session.minutes, LAST_WEEK)
+                can = self.may_be_hard(week) and not self.held("hard", sport, day)
+                hard = self.hard(session.workout, minutes, week) if can else None
+                one = hard or self.easy(sport, minutes, week)
                 one.hard = hard is not None and session.workout.endswith("-sharpen")
             if one is not None:
                 one.day = day
@@ -1077,9 +1186,9 @@ class _Planner(Filler):
 
     # --- Days ---
 
-    def limit(self, slot: str) -> float:
+    def limit(self, slot: str, week: int) -> float:
         """The most time its place in the layout has (CAL-3)."""
-        layout = self.rules.week_layout.values
+        layout = self.layout(week)
         for index, name in enumerate(DAYS):
             day = getattr(layout, name)
             for part in ("morning", "evening"):
@@ -1090,11 +1199,11 @@ class _Planner(Filler):
         return 0.0
 
     def within(self, slot: str, one: Planned) -> Planned:
-        limit = self.limit(slot)
+        limit = self.limit(slot, one.week)
         return self.easy(one.sport, limit, one.week) if one.minutes > limit else one
 
     def lay_out(self, week: int, slots: dict[str, Planned]) -> None:
-        layout = self.rules.week_layout.values
+        layout = self.layout(week)
         race = self.races.get(week)
         water = self.rules.outdoors.values
         if (
@@ -1174,7 +1283,7 @@ class _Planner(Filler):
     def hard(self, name: str, room: float, week: int, fill: bool = False) -> Planned | None:
         """P21: as far as it has come, or shorter if the time is short. `fill`: the blocks take up the whole ride."""
         sport = name.partition("-")[0]
-        if week != LAST_WEEK and self.held("hard", sport, self.day_of(name, week)):
+        if (week != self.last_week or self.a_race is None) and self.held("hard", sport, self.day_of(name, week)):
             return None
         if sport == "bike" and not fill:
             self.follow_ftp(name, week)
@@ -1277,6 +1386,8 @@ class _Planner(Filler):
             if planned := self.swim_item(one, minutes, week):
                 if planned.hard and reason is not None:
                     note = f"Easy instead of hard, because of {reason}."
+                    continue
+                if planned.hard and not self.may_be_hard(week):
                     continue
                 planned.note = note
                 return planned

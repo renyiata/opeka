@@ -1,6 +1,6 @@
 # Run workouts (LIB-1 to LIB-3). Pace comes from the zone (P1); before the first test only easy runs are allowed (P3).
 schema: 1
-version: 5
+version: 6
 status: approved
 sport: run
 injury_limits: {hard_runs_need_rating_at_most: 2}
@@ -30,10 +30,10 @@ workouts:
     name: Long run
     zone: endurance
     phases: [base, build, peak, recovery, taper]
-    purpose: Build the endurance to run 13.1 miles after the bike leg.
+    purpose: Build the endurance to run well after the bike leg.
     how: Start very easy and keep the effort easy throughout. Short walking breaks are fine. Carry water in warm conditions.
     steps:
-      - {type: steady, role: steady, minutes: [25, 120], zone: endurance, rpe: 3, grows: true}
+      - {type: steady, role: steady, minutes: [25, 150], zone: endurance, rpe: 3, grows: true}
 
   - id: run-tempo-3
     name: Gentle tempo 3 x 5-8 min
