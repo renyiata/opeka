@@ -63,6 +63,7 @@ class Recorder(Phone):
         answer = super().request(method, path, headers, **options)
         body = json.loads(options["content"]) if method == "POST" else None
         if path == "/sync/push":
+            assert body is not None
             applied = {one["mutation_id"] for one in answer.json()["results"] if one["status"] == "applied"}
             names = ("type", "record_id", "action", "fields", "events")
             step["records"] = [
@@ -341,7 +342,7 @@ class Athlete:
             fields = {"injury_id": self.injury[0], "local_date": day, "severity": self.injury[1], "deleted": False}
             found.append(put(fields, type="injury_check"))
             if not self.injury[1] and self.maybe(0.3):
-                found.append(edit(self.injury[0], None, cleared_on=day) | {"type": "injury_illness"})
+                found.append(edit(str(self.injury[0]), None, cleared_on=day) | {"type": "injury_illness"})
                 self.injury = []
         if self.maybe(0.03):
             start = (monday + first * DAY).isoformat()

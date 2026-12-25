@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.geometry.Offset
+import app.opeka.core.planning.DayChange
+import app.opeka.core.planning.NewRules
 import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.Equipment
@@ -106,6 +108,7 @@ class OpekaAppTest {
     private val savedExercises = mutableListOf<List<ExerciseChange>>()
     private val answers = mutableListOf<Pair<String, List<ReviewAnswer>>>()
     private val stalls = mutableListOf<Pair<String, List<String>?>>()
+    private val approvedRules = mutableListOf<String>()
     private val checked = mutableListOf<Triple<String, String, String>>()
     private var answering by mutableStateOf(ServerSaving())
     private val newHere = TestRides.home.copy(ftpWatts = null)
@@ -145,6 +148,7 @@ class OpekaAppTest {
             { log = log.copy(dismissed = log.dismissed + it) },
             { review, causes -> stalls += review to causes },
             { review, part, answer -> checked += Triple(review, part, answer) },
+            { approvedRules += it; log = log.copy(newRules = null) },
         )
         compose.setContent { OpekaApp(ui, actions, log, logActions, history, answering = answering) }
     }
@@ -247,9 +251,38 @@ class OpekaAppTest {
         show(TestRides.home, logOf(UserStat("training_for", "2027-01-05", text = "none"), UserStat("ftp", "2027-01-05", 140.0)))
         compose.onNodeWithText("Whether you trained last week", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Your FTP", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("your own server", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("The login to your server", substring = true).performScrollTo().assertIsDisplayed()
         press("Hide")
         compose.onNodeWithText("Your plan").assertDoesNotExist()
+    }
+
+    // UI-14, SYS-24
+    @Test
+    fun `a device without a server needs none for its plan`() {
+        show(TestRides.home, logOf(UserStat("training_for", "2027-01-05", text = "none")).copy(plansItself = true))
+        compose.onNodeWithText("Whether you trained last week", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("server", substring = true).assertDoesNotExist()
+    }
+
+    // LIB-7, SYS-24
+    @Test
+    fun `new training rules are used only after my yes`() {
+        val days = listOf(
+            DayChange(LocalDate.parse("2027-01-06"), listOf("Easy run, 30 min, morning"), listOf("Easy run, 40 min, morning")),
+            DayChange(LocalDate.parse("2027-01-07"), emptyList(), listOf("Easy swim, 20 min, evening")),
+        )
+        show(TestRides.home, logOf().copy(plansItself = true, newRules = NewRules("rules-1", days)))
+        compose.onNodeWithText("would plan 2 days in another way", substring = true).assertIsDisplayed()
+        press("See the changes")
+        compose.onNodeWithText("Now: Easy run, 30 min, morning").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("New: Easy run, 40 min, morning").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Now: nothing").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), approvedRules)
+        answering = ServerSaving(message = "Not saved. The plan changed. Look at it again.")
+        compose.onNodeWithText("The plan changed", substring = true).performScrollTo().assertIsDisplayed()
+        press("Approve all changes")
+        assertEquals(listOf("rules-1"), approvedRules)
+        compose.onNodeWithText("Your plan follows the newest rules.").assertIsDisplayed()
     }
 
     // SYS-17, RIDE-12: there is no default FTP

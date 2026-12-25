@@ -239,3 +239,22 @@ data class RideWithWorkout(
     /** Null if the ride has no samples. */
     @ColumnInfo(name = "shown_workout_ms") val workoutMs: Long?,
 )
+
+/**
+ * SYS-24: a part of what this device decided for my plan and my reviews while it has no server, as
+ * [app.opeka.core.planning.SavedState] writes it. Not a record of mine: those are in [LogRow].
+ */
+@Entity(tableName = "own_part", primaryKeys = ["kind", "id"])
+data class OwnPartRow(val kind: String, val id: String, val json: String)
+
+/** SYS-24: what the app shows of it. Like the columns of [SyncStateRow], which count as soon as there is a server. */
+@Entity(tableName = "own_shown")
+data class OwnShownRow(
+    @PrimaryKey val id: Int = 1,
+    @ColumnInfo(name = "estimate_json") val estimateJson: String,
+    @ColumnInfo(name = "reviews_json") val reviewsJson: String,
+    @ColumnInfo(name = "months_json") val monthsJson: String,
+    @ColumnInfo(name = "equipment_json") val equipmentJson: String,
+    /** LIB-7: what the rules of a new version of the app would change. Null if nothing waits for my yes. */
+    @ColumnInfo(name = "new_rules_json") val newRulesJson: String? = null,
+)

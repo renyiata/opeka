@@ -285,7 +285,7 @@ private fun Templates(sport: LoggedSport, log: LogUi, day: LocalDate, openExerci
             Dim(TOO_EARLY)
         }
     }
-    if (templates.isEmpty()) Text("The templates come with your plan. Sync with the server to get them.")
+    if (templates.isEmpty()) Text("The templates come with your plan." + if (log.plansItself) "" else " Sync with the server to get them.")
     templates.forEach { (template, made) ->
         val shown = remember(made) { customDay("", made) }
         val summary = listOfNotNull(durationText(made.durationS), shown.difficulty?.text(), template.purpose).joinToString(" · ")

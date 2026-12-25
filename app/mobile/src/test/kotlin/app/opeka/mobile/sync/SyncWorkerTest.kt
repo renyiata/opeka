@@ -82,6 +82,21 @@ class SyncWorkerTest {
         assertEquals(TimeUnit.HOURS.toMillis(6), waiting.firstNotNullOf { it.periodicityInfo }.repeatIntervalMillis)
     }
 
+    // SYS-24
+    @Test
+    fun `without a server the plan needs no network, and with one it ends`() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        repeat(2) { PlanWorker.regularly(app) }
+        fun waiting() = manager.getWorkInfosForUniqueWork(PlanWorker.NAME).get().filter { !it.state.isFinished }
+        assertEquals(NetworkType.NOT_REQUIRED, waiting().single().constraints.requiredNetworkType)
+        suspend fun plan() = TestListenableWorkerBuilder<PlanWorker>(app).build().doWork()
+        assertEquals(ListenableWorker.Result.success(), plan())
+        assertEquals(1, waiting().size)
+        SyncWorker.newEngine(app).login("https://opeka.test", "the right password", "Test device")
+        assertEquals(ListenableWorker.Result.success(), plan())
+        assertEquals(0, waiting().size)
+    }
+
     // SYS-10
     @Test
     fun `the screen follows the login and the first sync`() {

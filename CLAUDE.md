@@ -88,6 +88,7 @@ Run Android commands from `app/`, server commands from `server/`. If a command h
 | 3D view for the app (from `world/`, before a debug build) | `npm run build` |
 | 3D view preview (from `world/`) | `npm run dev`, then open http://localhost:5173 |
 | New sample roads | `OPEKA_WRITE_SAMPLES=1 ./gradlew :core:test --tests '*SampleRoutesTest'` |
+| New copies for the app, after a change to `library/` or the planner (then run `:core:test`) | `OPEKA_WRITE_APP_COPY=1 uv run pytest tests/test_app_copy.py tests/test_app_stories.py` |
 | Check the library | `OPEKA_LIBRARY_DIR=../library uv run python -m opeka check-library` |
 
 Debug builds use the application ID `app.opeka.debug`, so they install beside the released app and never touch its data.

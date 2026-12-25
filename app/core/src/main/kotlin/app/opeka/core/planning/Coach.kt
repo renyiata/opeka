@@ -1,5 +1,6 @@
 package app.opeka.core.planning
 
+import java.security.MessageDigest
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -34,7 +35,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
 
     val current get() = state.plans.lastOrNull()
 
-    fun library(id: String): Library = libraries.getOrPut(id) { Library.parse(state.libraries.getValue(id)) }
+    fun library(id: String): Library = libraries.getOrPut(id) { WIRE.decodeFromString<Library>(state.libraries.getValue(id)) }
 
     val currentLibrary get() = current?.let { library(it.library) }
 
@@ -195,7 +196,23 @@ internal class Book(val records: Records, var state: CoachState, private val act
 private val LocalDate.nextMonday: LocalDate get() = plusDays((-weekday).mod(7).toLong())
 
 /** The rules in this version of the app. [id] changes with every change in them. */
-class ActiveLibrary(val id: String, val library: Library)
+class ActiveLibrary(val id: String, val library: Library) {
+    companion object {
+        fun bundled(): ActiveLibrary {
+            val library = Library.bundled()
+            val hash = MessageDigest.getInstance("SHA-256").digest(library.toJson().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+            return ActiveLibrary("${library.rules.version}-$hash", library)
+        }
+    }
+}
+
+/** What new rules would change on one day (LIB-7). */
+@Serializable
+data class DayChange(val day: Day, val before: List<String>, val after: List<String>)
+
+/** [id]: to approve exactly what I saw. */
+@Serializable
+data class NewRules(val id: String, val days: List<DayChange>)
 
 /** The changes that new rules would make to the days from today on, as lines to read. */
 data class PlanDifference(val removed: List<Planned>, val added: List<Planned>)
@@ -318,6 +335,24 @@ class Coach(private val records: Records, state: CoachState, private val active:
         fun of(version: PlanVersion) = version.workouts.filter { it.day >= today && it.day >= new.firstDay }.map { it.copy(id = "") }
         val (before, after) = of(checkNotNull(book.current)) to of(new)
         return PlanDifference(before - after.toSet(), after - before.toSet())
+    }
+
+    /** The same to read, by day. */
+    fun newRules(today: LocalDate): NewRules? {
+        val changes = proposed(today) ?: return null
+        val proposal = checkNotNull(book.state.proposal)
+        fun lines(of: List<Planned>, version: PlanVersion): Map<LocalDate, List<String>> {
+            val writer = Writer(book.library(version.library), version.inputs.poolPaceS / 100, mutableMapOf())
+            return of.groupBy({ it.day }) { row ->
+                val name = if (row.sport == "race") "Race" else writer.write(row, "").joinToString(" + ") { it.name }
+                listOfNotNull(
+                    name, "${row.minutes} min".takeIf { row.sport != "race" }, row.part, "hard".takeIf { row.hard }, "fewer sets".takeIf { row.fewerSets != null },
+                    "outdoors".takeIf { row.place == "outdoor" }, "open water".takeIf { row.place == "open_water" },
+                ).joinToString(", ")
+            }
+        }
+        val (before, after) = lines(changes.removed, checkNotNull(book.current)) to lines(changes.added, proposal)
+        return NewRules(proposal.id, (before.keys + after.keys).sorted().map { DayChange(it, before[it].orEmpty(), after[it].orEmpty()) })
     }
 
     /** My yes to the changes of new rules. [id]: of the proposal I saw. */

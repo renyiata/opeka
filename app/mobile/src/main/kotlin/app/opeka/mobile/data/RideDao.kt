@@ -180,7 +180,7 @@ interface RideDao {
     suspend fun setEngineState(rideId: String, engineState: String): Int
 }
 
-private const val RIDE_WITH_WORKOUT =
+internal const val RIDE_WITH_WORKOUT =
     "SELECT ride.*, COALESCE(ride.workout_json, workout_def.json) AS shown_workout_json, " +
         "COALESCE(ride.workout_ms, (SELECT workout_ms FROM ride_sample WHERE ride_id = ride.id " +
         "ORDER BY seq DESC LIMIT 1)) AS shown_workout_ms " +

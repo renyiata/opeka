@@ -190,6 +190,7 @@ fun ServerSection(sync: SyncUi, actions: SyncActions) {
     SectionTitle("Server")
     if (sync.address == null) {
         Text("Not connected. Everything stays on this device.")
+        Dim("If you connect a server later, it gets your log. Its plan and reviews then replace the ones made here.")
     } else {
         Text(sync.address)
         Text("Last sync: ${sync.lastSyncAt?.asLocalText() ?: "never"}")

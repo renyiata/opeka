@@ -32,6 +32,7 @@ class TestDevice(name: String, api: ServerApi) {
     private val database = RideDatabase.open(context, "$name.db")
     private val startedAt = Instant.parse("2027-01-02T03:04:05.678Z")
     val dao = database.sync()
+    val own = database.own()
     val store = RideStore(dao)
     val log = LogStore(dao) { LocalDate.parse("2027-01-05") }
     val server = ServerSettings(Settings(context), FakeCipher)

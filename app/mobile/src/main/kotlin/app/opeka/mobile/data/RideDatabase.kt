@@ -26,6 +26,7 @@ import java.io.IOException
         WorkoutRow::class, RideRow::class, SampleRow::class, EventRow::class,
         OutboxRow::class, SyncStateRow::class, ConflictRow::class,
         LogRow::class, EarlierVersionRow::class, RideMetricRow::class, PlanRow::class, RideWorldRow::class,
+        OwnPartRow::class, OwnShownRow::class,
     ],
     version = RideDatabase.VERSION,
     // They only add columns and tables.
@@ -47,6 +48,7 @@ import java.io.IOException
         AutoMigration(from = 15, to = 16),
         // Earlier versions skipped the equipment.
         AutoMigration(from = 16, to = 17, spec = PullAgain::class),
+        AutoMigration(from = 17, to = 18),
     ],
 )
 abstract class RideDatabase : RoomDatabase() {
@@ -54,11 +56,14 @@ abstract class RideDatabase : RoomDatabase() {
 
     abstract fun sync(): SyncDao
 
+    /** Only while there is no server (SYS-24). */
+    abstract fun own(): OwnPlanDao
+
     /** The only one that can remove a ride. For a ride-only device (SYS-20). */
     abstract fun rideOnly(): RideOnlyDao
 
     companion object {
-        const val VERSION = 17
+        const val VERSION = 18
 
         const val FILE_NAME = "opeka.db"
 

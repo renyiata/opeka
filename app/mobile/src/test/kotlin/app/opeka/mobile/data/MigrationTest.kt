@@ -419,4 +419,28 @@ class MigrationTest {
         assertEquals(RideWorldRow("open", "simple", "dawn", "clear", seed = -7, generatorVersion = 1), dao.world("open"))
         database.close()
     }
+
+    // SYS-9, SYS-24: version 17 is app versions 0.1.0 to 0.4.0
+    @Test
+    fun `version 17 keeps everything and can save its own plan`() = runBlocking {
+        helper.createDatabase(1).use { it.addRides() }
+        for (version in 2..16) helper.runMigrationsAndValidate(version).close()
+        helper.runMigrationsAndValidate(17).use {
+            it.execSQL("INSERT INTO sync_state (id, server_id, cursor, estimate_json) VALUES (1, 'server-1', 42, '{}')")
+            it.execSQL("INSERT INTO outbox (seq, ride_id, body_json) VALUES (7, 'done', '{}')")
+            it.execSQL("INSERT INTO season_plan (id, tag, json) VALUES (1, 'tag', '{}')")
+        }
+        helper.runMigrationsAndValidate(18).close()
+
+        val database = RideDatabase.open(context, name)
+        val dao = database.own()
+        assertEquals(3, dao.samples("done").size)
+        assertEquals("active", dao.ride("open")!!.status)
+        assertEquals(listOf(OutboxRow(7, "done", "{}")), dao.outbox(0, 10))
+        assertEquals("nothing is pulled again", SyncStateRow(serverId = "server-1", cursor = 42, estimateJson = "{}"), dao.syncState())
+        assertEquals(PlanRow(tag = "tag", json = "{}"), dao.plan())
+        assertEquals("it has a server", null, dao.ownRecords())
+        assertEquals(emptyList<OwnPartRow>(), dao.ownParts())
+        database.close()
+    }
 }

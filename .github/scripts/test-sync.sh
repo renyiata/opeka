@@ -23,4 +23,4 @@ curl -sf "$OPEKA_TEST_SERVER/api/v1/health" >/dev/null || { cat "$folder/log"; e
 cd ../app
 ./gradlew :mobile:testDebugUnitTest --tests '*RealServerTest' --rerun
 # A skipped test must not look like a passed one.
-grep -q 'tests="4" skipped="0" failures="0"' mobile/build/test-results/testDebugUnitTest/TEST-*RealServerTest.xml
+grep -q 'tests="5" skipped="0" failures="0"' mobile/build/test-results/testDebugUnitTest/TEST-*RealServerTest.xml

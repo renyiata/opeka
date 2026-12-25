@@ -185,7 +185,7 @@ def test_health(ready: Config) -> None:
         body = response.json()
         # The first backup is being made in the background, so it may or may not be there yet.
         assert body.pop("backup") in {"none", "ok"}
-        assert body == {"version": "0.29.0", "database": "ok", "library": "none"}
+        assert body == {"version": "0.30.0", "database": "ok", "library": "none"}
         assert client.get("/docs").status_code == client.get("/openapi.json").status_code == 404
 
         # SYS-13: storage that disappears while the server runs

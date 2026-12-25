@@ -3,6 +3,8 @@ package app.opeka.mobile.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.DisplayUnit
+import app.opeka.core.planning.NewRules
+import app.opeka.core.planning.Refusal
 import app.opeka.mobile.data.BikeLthr
 import app.opeka.mobile.data.BodyWeight
 import app.opeka.mobile.data.CustomWorkout
@@ -17,6 +19,7 @@ import app.opeka.mobile.data.LogRecord
 import app.opeka.mobile.data.LogStore
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.MaxHr
+import app.opeka.mobile.data.OwnShownRow
 import app.opeka.mobile.data.PlanChange
 import app.opeka.mobile.data.PlanNeeds
 import app.opeka.mobile.data.Race
@@ -33,6 +36,7 @@ import app.opeka.mobile.data.Settings
 import app.opeka.mobile.data.SleepScore
 import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.StrengthWorkout
+import app.opeka.mobile.data.SyncStateRow
 import app.opeka.mobile.data.TimeToTrain
 import app.opeka.mobile.data.TrainingReadiness
 import app.opeka.mobile.data.UserStat
@@ -46,6 +50,8 @@ import app.opeka.mobile.data.planChanges
 import app.opeka.mobile.data.plannedIn
 import app.opeka.mobile.data.removedWorkouts
 import app.opeka.mobile.data.sessions
+import app.opeka.mobile.ride.RideService
+import app.opeka.mobile.sync.PlanWorker
 import app.opeka.mobile.sync.SyncException
 import app.opeka.mobile.sync.SyncWorker
 import java.time.LocalDate
@@ -59,12 +65,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 /** Injury, illness or travel. */
 data class Mark(val id: String, val record: InjuryIllness) {
@@ -95,6 +103,10 @@ data class LogUi(
     val stats: List<Saved<UserStat>> = emptyList(),
     val phases: List<Saved<WeightPhase>> = emptyList(),
     val races: List<Saved<Race>> = emptyList(),
+    /** SYS-24: this device never had a server, so it plans by itself. */
+    val plansItself: Boolean = false,
+    /** LIB-7: what a new version of the app would change in my plan. Only without a server. */
+    val newRules: NewRules? = null,
     /** Null until the server has sent one. */
     val estimate: RaceEstimate? = null,
     /** Every weekly review, newest first (REV-9). */
@@ -255,7 +267,7 @@ data class LogUi(
 /** A permanent change to an exercise, or a new one with an ID that is not known yet. */
 data class ExerciseChange(val id: String, val exercise: Exercise)
 
-/** Saving exercises or answering a review needs the server, so it can take a moment or fail (STR-2, ADJ-6). */
+/** Saving exercises or answering a review needs the server if there is one, so it can take a moment or fail (STR-2, ADJ-6). */
 data class ServerSaving(val busy: Boolean = false, val message: String? = null)
 
 class LogActions(
@@ -278,6 +290,8 @@ class LogActions(
     val explainStall: (reviewId: String, causes: List<String>?) -> Unit = { _, _ -> },
     /** GEAR-6: `good`, `replaced` or `discarded`. */
     val answerCheck: (reviewId: String, equipmentId: String, answer: String) -> Unit = { _, _, _ -> },
+    /** LIB-7: the ID of the [NewRules] I saw. */
+    val useNewRules: (id: String) -> Unit = {},
 )
 
 /** Everything logged and everything to do today. */
@@ -286,7 +300,8 @@ const val PLAN_NEEDS = "plan-needs"
 
 class LogViewModel(app: Application) : AndroidViewModel(app) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val dao = RideDatabase.get(app).sync()
+    private val dao = RideDatabase.get(app).own()
+    private val planner = PlanWorker.planner(app)
     private val log = LogStore(dao)
     private val rides = RideStore(dao)
     private val settings = Settings(app)
@@ -304,17 +319,28 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         scope.launch {
-            val estimate = dao.watchState().map { it?.estimateJson }.distinctUntilChanged().map(RaceEstimate::read)
-            val reviews = dao.watchState().map { it?.reviewsJson }.distinctUntilChanged().map { Review.read(it).orEmpty() }
+            // From the server, or from this device if there never was one (SYS-24).
+            fun <T> made(server: (SyncStateRow) -> T, here: (OwnShownRow) -> T): Flow<T?> =
+                combine(dao.watchState(), dao.watchOwn()) { state, own -> if (state != null) server(state) else own?.let(here) }.distinctUntilChanged()
+            val estimate = made({ it.estimateJson }, { it.estimateJson }).map(RaceEstimate::read)
+            val reviews = made({ it.reviewsJson }, { it.reviewsJson }).map { Review.read(it).orEmpty() }
             val fromServer = combine(estimate, reviews, dao.watchPlan().distinctUntilChanged().map { SeasonPlan.read(it?.json) }, ::Triple)
-            val months = dao.watchState().map { it?.monthsJson }.distinctUntilChanged().map { MonthReview.read(it).orEmpty() }
-            val wear = dao.watchState().map { it?.equipmentJson }.distinctUntilChanged().map { found -> Wear.read(found).orEmpty().associateBy { it.id } }
+            val months = made({ it.monthsJson }, { it.monthsJson }).map { MonthReview.read(it).orEmpty() }
+            val wear = made({ it.equipmentJson }, { it.equipmentJson }).map { found -> Wear.read(found).orEmpty().associateBy { it.id } }
             combine(log.entries, rides.history, rides.metrics, days(), fromServer) { entries, history, metrics, today, (newest, all, plan) ->
                 LogUi.of(entries, history, metrics, today, ZoneId.systemDefault(), plan).copy(estimate = newest, reviews = all)
-            }.combine(months) { all, found -> all.copy(months = found) }.combine(wear) { all, found -> all.copy(wear = found) }.combine(settings.dismissed) { all, dismissed -> all.copy(dismissed = dismissed) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
+            }.combine(months) { all, found -> all.copy(months = found) }.combine(wear) { all, found -> all.copy(wear = found) }.combine(settings.dismissed) { all, dismissed -> all.copy(dismissed = dismissed) }
+                .combine(dao.watchState().map { it == null }.distinctUntilChanged()) { all, alone -> all.copy(plansItself = alone) }
+                .combine(made({ null }, { it.newRulesJson })) { all, found -> all.copy(newRules = readNewRules(found)) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
         }
         // Again after every change, because samples from the other device can arrive later.
         scope.launch(Dispatchers.Default) { rides.history.collect(rides::calculateMetrics) }
+        // SYS-24: at the start, after every change, on a new day and after a ride. With a server it does nothing.
+        scope.launch(Dispatchers.Default) {
+            if (planner.isInCharge()) PlanWorker.regularly(app)
+            combine(log.entries.distinctUntilChanged(), rides.history.distinctUntilChanged(), days(), RideService.active.map { it == null }.distinctUntilChanged()) { _, _, _, _ -> }
+                .conflate().collect { planner.update() }
+        }
     }
 
     /** Today, and the new day soon after midnight, also if the device slept through it. */
@@ -342,18 +368,29 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch { settings.dismiss(key) }
     }
 
-    fun saveExercises(changes: List<ExerciseChange>, saved: () -> Unit) = withServer(mutableSaving, saved) {
-        engine.saveOnServer { changes.mapNotNull { dao.permanentChange(it.id, it.exercise) } }
+    fun saveExercises(changes: List<ExerciseChange>, saved: () -> Unit) = saving(mutableSaving, saved) {
+        if (planner.isInCharge()) {
+            changes.forEach { log.saveExercise(it.id, it.exercise) }
+        } else {
+            engine.saveOnServer { changes.mapNotNull { dao.permanentChange(it.id, it.exercise) } }
+        }
     }
 
-    fun answerReview(reviewId: String, answers: List<ReviewAnswer>) = withServer(mutableAnswering) { engine.answerReview(reviewId, answers) }
+    fun answerReview(reviewId: String, answers: List<ReviewAnswer>) = saving(mutableAnswering) {
+        if (planner.isInCharge()) planner.answerReview(reviewId, answers) else engine.answerReview(reviewId, answers)
+    }
 
-    fun explainStall(reviewId: String, causes: List<String>?) = withServer(mutableAnswering) { engine.explainStall(reviewId, causes) }
+    fun explainStall(reviewId: String, causes: List<String>?) = saving(mutableAnswering) {
+        if (planner.isInCharge()) planner.explainStall(reviewId, causes) else engine.explainStall(reviewId, causes)
+    }
 
-    fun answerCheck(reviewId: String, equipmentId: String, answer: String) =
-        withServer(mutableAnswering) { engine.answerCheck(reviewId, equipmentId, answer) }
+    fun answerCheck(reviewId: String, equipmentId: String, answer: String) = saving(mutableAnswering) {
+        if (planner.isInCharge()) planner.answerCheck(reviewId, equipmentId, answer) else engine.answerCheck(reviewId, equipmentId, answer)
+    }
 
-    private fun withServer(state: MutableStateFlow<ServerSaving>, saved: () -> Unit = {}, action: suspend () -> Unit) {
+    fun useNewRules(id: String) = saving(mutableAnswering) { planner.useNewRules(id) }
+
+    private fun saving(state: MutableStateFlow<ServerSaving>, saved: () -> Unit = {}, action: suspend () -> Unit) {
         if (state.value.busy) return
         state.value = ServerSaving(busy = true)
         scope.launch {
@@ -362,6 +399,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 null
             } catch (e: SyncException) {
                 "Not saved. ${e.problem.text()}"
+            } catch (e: Refusal) {
+                "Not saved. ${e.message}"
             }
             state.value = ServerSaving(message = message)
             if (message == null) saved()
@@ -375,6 +414,13 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
             action()
             SyncWorker.soon(getApplication())
         }
+    }
+
+    /** Null also if an earlier version of the app wrote it in another way. It is written again at once. */
+    private fun readNewRules(json: String?): NewRules? = try {
+        json?.let { Json.decodeFromString<NewRules>(it) }
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     private companion object {

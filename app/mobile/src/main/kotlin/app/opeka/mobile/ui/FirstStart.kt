@@ -158,15 +158,14 @@ fun FirstStartScreen(
         Step.PLACE -> Page("Where your data is kept", back) {
             ProsAndCons(
                 "Only on this device",
-                listOf("No server or network needed", "Works anywhere, at any time", "Nothing ever leaves this device"),
-                // SYS-1: the planner is part of the server.
-                listOf("No season plan, reviews or race estimate yet: the server makes them", "One device only", "No copy: if you lose the device, your log is gone"),
+                listOf("Makes your season plan, with weekly and monthly reviews", "No server or network needed", "Nothing ever leaves this device"),
+                listOf("One device only", "No backup by itself: save an encrypted file now and then, in Settings"),
             )
             WideButton("Use only this device") { step = Step.VALUES }
             ProsAndCons(
                 "With your own server",
                 listOf(
-                    "Makes your season plan, with weekly and monthly reviews",
+                    "Makes the same season plan and reviews",
                     "Keeps your phone and tablet the same",
                     "A tablet can be ride-only, with nothing personal on it",
                     "Makes a checked backup every night",
@@ -174,7 +173,7 @@ fun FirstStartScreen(
                 listOf("Needs a computer at home that is always on", "Takes some setup, explained in docs/setup.md", "Syncs only while the app can reach it. In between, the app works offline"),
             )
             WideButton("Connect my server") { step = Step.SERVER }
-            Dim("You can connect a server later, in Settings. Everything on this device is then sent there.")
+            Dim("You can connect a server later, in Settings. Your log is then sent there, and the server makes the plan from then on.")
         }
         Step.SERVER -> Page("Your server", back) {
             ServerSection(sync, syncActions)
@@ -219,7 +218,7 @@ private val TOUR = listOf(
     Triple(BrickIcons.calendar, "Calendar", "Your plan and everything you did. Hold a workout to move it to another day."),
     Triple(BrickIcons.analytics, "Analytics", "How your training and fitness change over time."),
     Triple(BrickIcons.report, "Reports", "A review of each week, with changes to your plan that you can approve or reject, and one of each month."),
-    Triple(BrickIcons.settings, "Settings", "Your values and races under User stats, strength exercises, your trainer and your server."),
+    Triple(BrickIcons.settings, "Settings", "Your values and races under User stats, strength exercises, your trainer, and your backup or your server."),
 )
 
 @Composable
@@ -247,16 +246,18 @@ fun PlanNeedsCard(log: LogUi, sync: SyncUi, openStats: () -> Unit, openSettings:
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SectionTitle("Your plan")
-            if (needs.isEmpty() && sync.address != null) {
+            if (needs.isEmpty() && log.plansItself) {
+                Text("Everything is entered. The plan appears here in a moment and starts on a Monday.")
+            } else if (needs.isEmpty() && sync.address != null) {
                 Text("Everything is entered. The plan comes with the next sync and starts on a Monday.")
             } else {
                 Text("Before there is a plan, these are missing:")
                 needs.forEach { Text("• $it") }
-                if (sync.address == null) Text("• A connection to your own server, which makes the plan")
+                if (sync.address == null && !log.plansItself) Text("• The login to your server, which makes the plan")
                 Dim("You can already log workouts and ride your own.")
             }
             if (needs.isNotEmpty()) OutlinedButton(openStats) { Text("User stats") }
-            if (sync.address == null) OutlinedButton(openSettings) { Text("Connect a server") }
+            if (sync.address == null && !log.plansItself) OutlinedButton(openSettings) { Text("Connect a server") }
             OutlinedButton(hide) { Text("Hide") }
         }
     }

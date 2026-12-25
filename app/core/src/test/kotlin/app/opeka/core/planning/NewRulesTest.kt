@@ -1,7 +1,11 @@
 package app.opeka.core.planning
 
 import app.opeka.core.uuidV7
+import java.io.File
 import java.time.LocalDate
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -93,5 +97,67 @@ class NewRulesTest {
         assertEquals(3, coach.missing.size)
         assertTrue(coach.season(monday).workouts.isEmpty())
         assertTrue(coach.reviews(monday).isEmpty())
+    }
+
+    @Test
+    fun `the changes can be read by day`() {
+        val today = monday.plusDays(1)
+        val coach = coach(changed, coach(old).state)
+        val shown = checkNotNull(coach.newRules(today))
+        assertEquals(coach.state.proposal?.id, shown.id)
+        assertEquals(shown.days.sortedBy { it.day }, shown.days)
+        assertTrue(shown.days.flatMap { it.before + it.after }.all { it.isNotBlank() && "null" !in it })
+        assertTrue(shown.days.flatMap { it.before }.any { "outdoors" in it })
+        assertNull(coach(old).newRules(today))
+    }
+
+    @Test
+    fun `it is saved in parts, and only what changed`() {
+        val before = coach(changed, coach(old).state).state
+        val all = SavedState.changes(CoachState(), before)
+        assertEquals(before, SavedState.read(all.mapValues { checkNotNull(it.value) }))
+        assertTrue(SavedState.changes(before, before).isEmpty())
+        val without = SavedState.changes(before, before.copy(proposal = null))
+        assertEquals(mapOf(PartKey("proposal", "") to null), without)
+    }
+
+    /**
+     * What version 0.5.0 saved. If this fails, the new version could not go on with the plan of anyone who uses it
+     * without a server: give new fields a default value, and never write this file again.
+     */
+    @Test
+    fun `it reads what the first version saved`() {
+        val name = "/planning/saved-0.5.0.json.gz"
+        if (System.getenv("OPEKA_WRITE_FIRST_STATE") == "1") {
+            val parts = SavedState.changes(CoachState(), checkNotNull(reviewed())).map { (key, json) -> listOf(key.kind, key.id, checkNotNull(json)) }
+            GZIPOutputStream(File("src/test/resources$name").outputStream()).writer().use { it.write(Json.encodeToString(parts)) }
+        }
+        val file = checkNotNull(javaClass.getResource(name)) { "$name is missing" }
+        val parts = GZIPInputStream(file.openStream()).reader().use { Json.decodeFromString<List<List<String>>>(it.readText()) }
+        val state = SavedState.read(parts.associate { (kind, id, json) -> PartKey(kind, id) to json })
+        assertTrue(state.plans.size > 1 && state.reviews.size > 2 && state.months.isNotEmpty())
+        val coach = Coach(records, state, ActiveLibrary("newer", old)) { uuidV7().toString() }
+        coach.update(monday.plusWeeks(6))
+        assertTrue(coach.season(monday.plusWeeks(6)).workouts.isNotEmpty())
+        assertTrue(coach.reviews(monday.plusWeeks(6)).size > 3)
+    }
+
+    /** Six weeks of a season, with reviews. */
+    private fun reviewed(): CoachState {
+        var state = coach(old).state
+        for (day in 2L..42L) {
+            val coach = Coach(records, state, ActiveLibrary(old.rules.version, old)) { uuidV7().toString() }
+            coach.update(monday.plusDays(day))
+            val yesterday = monday.plusDays(day - 1)
+            coach.season(monday.plusDays(day)).workouts.filter { it.localDate == yesterday.toString() && it.sport == "run" }.forEach {
+                val fields = mapOf(
+                    "sport" to JsonPrimitive("run"), "local_date" to JsonPrimitive(it.localDate), "status" to JsonPrimitive("completed"),
+                    "duration_s" to JsonPrimitive(it.minutes * 60), "rpe" to JsonPrimitive(8), "plan_id" to JsonPrimitive(it.id),
+                )
+                records.put(Records.WORKOUT, uuidV7().toString(), JsonObject(fields))
+            }
+            state = coach.state
+        }
+        return state
     }
 }

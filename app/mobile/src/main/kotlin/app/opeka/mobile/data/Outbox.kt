@@ -36,7 +36,13 @@ object Outbox {
     /** The whole ride: new, or sent again after a restore. */
     fun put(found: RideWithWorkout, events: List<EventRow>, sampleCount: Int): String {
         val ride = found.ride
-        val fields = buildJsonObject {
+        return entry(RecordType.WORKOUT.wire, ride.id, ride.revisionId, "put", whole(found, sampleCount), events)
+    }
+
+    /** The ride as the server knows it. */
+    fun whole(found: RideWithWorkout, sampleCount: Int?): JsonObject {
+        val ride = found.ride
+        return buildJsonObject {
             put("source", "recorded")
             put("sport", "indoor_bike")
             put("started_at", ride.startedAt)
@@ -53,7 +59,6 @@ object Outbox {
             put("workout_ms", found.workoutMs)
             put("sample_count", sampleCount)
         }
-        return entry(RecordType.WORKOUT.wire, ride.id, ride.revisionId, "put", fields, events)
     }
 
     /** What a ride-only device sends: what was recorded, RPE and heart rates (SYS-18). */
