@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from opeka import auth, equipment, estimate, export, review_api, rides, samples, season, sync
+from opeka import auth, certificate, equipment, estimate, export, review_api, rides, samples, season, sync
 from opeka.backup import LATE_AFTER, backup_age
 from opeka.errors import Refused
 from opeka.limits import BodyLimit
@@ -64,6 +64,7 @@ def create_app(opener: Callable[[], AbstractContextManager[Server]]) -> FastAPI:
     app.state.enrollment = auth.Enrollment()
     app.add_middleware(BodyLimit)
     app.include_router(auth.router)
+    app.include_router(certificate.router)
     app.include_router(sync.router)
     app.include_router(samples.router)
     app.include_router(export.router)

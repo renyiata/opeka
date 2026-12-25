@@ -21,12 +21,12 @@ def try_login(client: TestClient, password: str) -> int:
 
 
 # SYS-7
-def test_every_route_except_health_login_and_enroll_needs_a_token(client: TestClient) -> None:
+def test_every_route_that_is_not_public_needs_a_token(client: TestClient) -> None:
     routes = [
         (method.upper(), path)
         for path, item in client.app.openapi()["paths"].items()  # type: ignore[attr-defined]
         for method in item
-        if path not in {"/api/v1/health", "/api/v1/login", "/api/v1/enroll"}
+        if path not in {"/api/v1/health", "/api/v1/certificate", "/api/v1/login", "/api/v1/enroll"}
     ]
     assert ("GET", "/api/v1/devices") in routes
     for method, path in routes:

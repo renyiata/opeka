@@ -17,6 +17,8 @@ class Config:
     ntfy_token: str | None = field(default=None, repr=False)
     library_dir: Path = Path("/library")
     """The rules, workouts and drills from the repository, read only."""
+    root_certificate: Path | None = None
+    """The public root certificate of the proxy, if it has its own. The app asks for it once (SYS-22)."""
 
     @property
     def database(self) -> Path:
@@ -28,6 +30,7 @@ class Config:
             data_dir=Path(env.get("OPEKA_DATA_DIR") or "/data"),
             backup_dir=Path(env.get("OPEKA_BACKUP_DIR") or "/backups"),
             library_dir=Path(env.get("OPEKA_LIBRARY_DIR") or "/library"),
+            root_certificate=Path(env["OPEKA_ROOT_CERTIFICATE"]) if env.get("OPEKA_ROOT_CERTIFICATE") else None,
             ntfy_url=env.get("OPEKA_NTFY_URL") or None,
             ntfy_token=env.get("OPEKA_NTFY_TOKEN") or None,
         )

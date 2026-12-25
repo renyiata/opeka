@@ -21,11 +21,14 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.content.ByteArrayContent
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -41,9 +44,13 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Why syncing did not work. The names are stored, so don't rename them. */
-enum class SyncProblem { OFFLINE, NO_PERMISSION, CERTIFICATE, LOGIN, WRONG_PASSWORD, TOO_MANY_TRIES, REJECTED, SERVER, NOT_ACCEPTED, RIDING, WRONG_CODE, REVIEW_CHANGED }
+enum class SyncProblem { OFFLINE, NO_PERMISSION, CERTIFICATE, LOGIN, WRONG_PASSWORD, TOO_MANY_TRIES, REJECTED, SERVER, NOT_ACCEPTED, RIDING, WRONG_CODE, REVIEW_CHANGED, NO_ROOT }
 
 class SyncException(val problem: SyncProblem, cause: Throwable? = null) : Exception(problem.name, cause)
+
+/** Only to see that this is an Opeka server. */
+@Serializable
+data class Health(val version: String, val library: String)
 
 @Serializable
 data class LoginAnswer(val token: String, @SerialName("server_id") val serverId: String)
@@ -108,13 +115,38 @@ class ServerApi(engine: HttpClientEngine? = null) {
         }
     }
     private val client = if (engine == null) HttpClient(Android, setUp) else HttpClient(engine, setUp)
+    private val isTest = engine != null
+    private val withOwnRoot = ConcurrentHashMap<String, HttpClient>()
 
-    suspend fun login(address: String, password: String, deviceName: String): LoginAnswer {
+    /** One client for each certificate, so a connection made for one is never used for another. */
+    private fun client(certificate: String?): HttpClient = if (certificate == null || isTest) client else withOwnRoot.getOrPut(certificate) {
+        val only = RootCertificate.of(certificate).socketFactory()
+        HttpClient(Android) {
+            setUp()
+            engine { sslManager = { it.sslSocketFactory = only } }
+        }
+    }
+
+    /**
+     * Before the first login at [address]: null if it is an Opeka server that Android or the app already trusts,
+     * otherwise the root certificate that I have to confirm (SYS-22). Sends nothing of mine.
+     */
+    suspend fun unknownRoot(address: String): RootCertificate? {
+        try {
+            send(HttpMethod.Get, address, null, "/health").read<Health>()
+            return null
+        } catch (e: SyncException) {
+            if (e.problem != SyncProblem.CERTIFICATE) throw e
+        }
+        return guarded { withContext(Dispatchers.IO) { RootCertificate.offeredBy(address) } } ?: throw SyncException(SyncProblem.NO_ROOT)
+    }
+
+    suspend fun login(address: String, password: String, deviceName: String, certificate: String? = null): LoginAnswer {
         val body = buildJsonObject {
             put("password", password)
             put("device_name", deviceName)
         }
-        val answer = send(HttpMethod.Post, address, "/login") { json(body) }
+        val answer = send(HttpMethod.Post, address, certificate, "/login") { json(body) }
         return when (answer.status.value) {
             200 -> answer.read()
             401 -> throw SyncException(SyncProblem.WRONG_PASSWORD)
@@ -127,14 +159,14 @@ class ServerApi(engine: HttpClientEngine? = null) {
     suspend fun newCode(server: Server): EnrollmentCode =
         send(HttpMethod.Post, server, "/devices/code") { json(JsonObject(emptyMap())) }.ok().read()
 
-    /** [before] is the token this device has now. It ends with this. */
-    suspend fun enroll(address: String, code: String, deviceName: String, before: Server?): LoginAnswer {
+    /** [before] is the token this device has now. It ends with this, and only its own server ever gets it. */
+    suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String, before: Server?): LoginAnswer {
         val body = buildJsonObject {
             put("code", code)
             put("device_name", deviceName)
         }
-        val answer = send(HttpMethod.Post, address, "/enroll") {
-            before?.let { header(HttpHeaders.Authorization, "Bearer ${it.token}") }
+        val answer = send(HttpMethod.Post, chosen.address, chosen.certificate, "/enroll") {
+            before?.takeIf { it.address == chosen.address }?.let { header(HttpHeaders.Authorization, "Bearer ${it.token}") }
             json(body)
         }
         if (answer.status.value == 401 || answer.status.value == 422) throw SyncException(SyncProblem.WRONG_CODE)
@@ -284,7 +316,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
         path: String,
         prepare: HttpRequestBuilder.() -> Unit = {},
     ): HttpResponse {
-        val answer = send(method, server.address, path) {
+        val answer = send(method, server.address, server.certificate, path) {
             header(HttpHeaders.Authorization, "Bearer ${server.token}")
             prepare()
         }
@@ -295,10 +327,11 @@ class ServerApi(engine: HttpClientEngine? = null) {
     private suspend fun send(
         method: HttpMethod,
         address: String,
+        certificate: String?,
         path: String,
         prepare: HttpRequestBuilder.() -> Unit = {},
     ): HttpResponse = guarded {
-        client.request("$address/api/v1$path") {
+        client(certificate).request("$address/api/v1$path") {
             this.method = method
             prepare()
         }

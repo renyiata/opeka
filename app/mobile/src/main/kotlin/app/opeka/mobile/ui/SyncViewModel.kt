@@ -2,6 +2,7 @@ package app.opeka.mobile.ui
 
 import android.app.Application
 import android.os.Build
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.workout.InvalidWorkoutException
 import app.opeka.core.workout.WorkoutJson
@@ -27,11 +28,14 @@ import app.opeka.mobile.data.TrainingReadiness
 import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.WeightPhase
 import app.opeka.mobile.data.text
-import app.opeka.mobile.sync.ServerSettings
+import app.opeka.mobile.sync.ChosenServer
+import app.opeka.mobile.sync.RootCertificate
+import app.opeka.mobile.sync.ServerApi
 import app.opeka.mobile.sync.SyncEngine
 import app.opeka.mobile.sync.SyncException
 import app.opeka.mobile.sync.SyncProblem
 import app.opeka.mobile.sync.SyncWorker
+import app.opeka.mobile.sync.serverAddress
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -64,9 +68,20 @@ data class SyncUi(
     val conflicts: List<ConflictUi> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
+    /** The root certificate of the server I log in to now, if I confirmed one. */
+    val certificate: String? = null,
+    /** A server I entered, until I log in there. */
+    val chosen: ChosenServer? = null,
+    val question: CertificateQuestion? = null,
 ) {
     val needsLogin get() = address != null && problem == SyncProblem.LOGIN
+
+    /** Where the next login goes. Null if I have to enter a server first. */
+    val loginAt get() = chosen ?: address?.let { ChosenServer(it, certificate) }
 }
+
+/** Is this my server's certificate? (SYS-22) */
+class CertificateQuestion(val server: ChosenServer, val fingerprint: String)
 
 /** Two answers to the same question. */
 data class ConflictUi(
@@ -82,6 +97,12 @@ data class ConflictUi(
 )
 
 class SyncActions(
+    /** Looks for a server at the address I typed. Changes nothing yet. */
+    val connect: (address: String) -> Unit = {},
+    /** My answer to [SyncUi.question]. */
+    val trust: (Boolean) -> Unit = {},
+    /** Back to the server I use now. */
+    val keepServer: () -> Unit = {},
     val login: (password: String) -> Unit = {},
     val syncNow: () -> Unit = {},
     val uploadEarlier: (Boolean) -> Unit = {},
@@ -97,7 +118,11 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<SyncUi> = mutableUi
 
     init {
-        scope.launch { Settings(app).server.collect { saved -> mutableUi.update { it.copy(address = saved?.address) } } }
+        scope.launch { Settings(app).server.collect { saved -> mutableUi.update { ui ->
+                    // Once I am logged in there, it is no longer only chosen.
+                    val same = ui.chosen != null && ui.chosen == saved?.let { ChosenServer(it.address, it.certificate) }
+                    ui.copy(address = saved?.address, certificate = saved?.certificate, chosen = ui.chosen.takeUnless { same })
+                } } }
         scope.launch {
             // Before the first login there is nothing to decide, count or report.
             combine(dao.watchState(), dao.undecidedRides(), dao.unsynced()) { state, earlier, unsynced ->
@@ -117,8 +142,33 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun connect(typed: String) {
+        val address = serverAddress(typed)
+        if (address == null) {
+            mutableUi.update { it.copy(message = "Enter only the server's name, for example opeka.example.com. It must use HTTPS.") }
+            return
+        }
+        busy {
+            val root = findRoot(address)
+            mutableUi.update {
+                if (root == null) {
+                    it.copy(chosen = ChosenServer(address), question = null)
+                } else {
+                    it.copy(chosen = null, question = CertificateQuestion(ChosenServer(address, root.encoded), root.fingerprint))
+                }
+            }
+            null
+        }
+    }
+
+    fun trust(isMine: Boolean) = mutableUi.update { it.copy(chosen = it.question?.server.takeIf { isMine }, question = null, message = null) }
+
+    fun keepServer() = mutableUi.update { it.copy(chosen = null, question = null, message = null) }
+
     fun login(password: String) = busy {
-        engine.login(ServerSettings.ADDRESS, password, Build.MODEL)
+        val server = ui.value.loginAt ?: return@busy null
+        engine.login(server.address, password, Build.MODEL, server.certificate)
+        mutableUi.update { it.copy(address = server.address, certificate = server.certificate, chosen = null) }
         SyncWorker.regularly(getApplication())
         engine.sync()
         null
@@ -143,6 +193,10 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() = scope.cancel()
+
+    /** Tests replace this to run without a server. */
+    @VisibleForTesting
+    internal var findRoot: suspend (address: String) -> RootCertificate? = { ServerApi().unknownRoot(it) }
 
     /** [action] returns what to tell me, or null if the screen says enough by itself. */
     private fun busy(action: suspend () -> String?) {

@@ -94,7 +94,7 @@ def check_manifest() -> None:
 def check_resources() -> None:
     config = ET.parse("mobile/src/main/res/xml/network_security_config.xml").getroot()
     expect(all(e.get("cleartextTrafficPermitted") == "false" for e in config), "Cleartext is allowed")
-    expect([c.get("src") for c in config.iter("certificates")] == ["@raw/caddy_root"], "Another certificate is trusted")
+    expect([c.get("src") for c in config.iter("certificates")] == ["system", "@raw/caddy_root"], "Another certificate is trusted")
     expect([d.text for d in config.iter("domain")] == ["brickyard.home.arpa"], "Another host is trusted")
     expect(config.find("debug-overrides") is None, "There are debug overrides")
     rules = ET.parse("mobile/src/main/res/xml/data_extraction_rules.xml").getroot()

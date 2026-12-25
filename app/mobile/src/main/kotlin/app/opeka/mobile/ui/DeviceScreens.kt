@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import app.opeka.mobile.sync.ChosenServer
 import app.opeka.mobile.sync.RideOnlySwitch.Check
 import app.opeka.mobile.sync.RideOnlySwitch.Obstacle
 
@@ -37,7 +38,7 @@ fun AddTabletScreen(device: DeviceUi, actions: DeviceActions, back: () -> Unit) 
 
 /** On the tablet: checks that nothing would be lost, asks, then takes the code (SYS-20). */
 @Composable
-fun BecomeRideOnlyScreen(device: DeviceUi, actions: DeviceActions, back: () -> Unit) = Page("Use this tablet only for rides", back) {
+fun BecomeRideOnlyScreen(device: DeviceUi, actions: DeviceActions, sync: SyncUi, syncActions: SyncActions, back: () -> Unit) = Page("Use this tablet only for rides", back) {
     var agreed by remember { mutableStateOf(false) }
     val check = device.check
     if (check == null || check is Check.Blocked) {
@@ -61,9 +62,15 @@ fun BecomeRideOnlyScreen(device: DeviceUi, actions: DeviceActions, back: () -> U
             Button({ agreed = true }) { Text("Remove it from this tablet") }
         }
         else -> {
-            Text("On your phone, open Settings and tap \"Add a ride-only tablet\". Enter the code here.")
-            Text("The app closes when it is done. Open it again to ride.")
-            CodeEntry(device.busy, actions.enroll)
+            sync.message?.takeIf { !sync.busy }?.let { Warning(it) }
+            val code: @Composable (ChosenServer) -> Unit = { server ->
+                Text("On your phone, open Settings and tap \"Add a ride-only tablet\". Enter the code here.")
+                Text("The app closes when it is done. Open it again to ride.")
+                CodeEntry(device.busy) { actions.enroll(server, it) }
+            }
+            // A tablet that was in use stays with its server, which was just compared with it.
+            val now = sync.address
+            if (now != null) code(ChosenServer(now, sync.certificate)) else ServerChoice(sync, syncActions, connected = {}, login = code)
         }
     }
 }

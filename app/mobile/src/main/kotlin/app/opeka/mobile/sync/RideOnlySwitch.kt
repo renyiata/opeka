@@ -90,14 +90,14 @@ class RideOnlySwitch(
      * Only after [check] was safe and I agreed. The old data is deleted when the app starts again, which has to be
      * right after this. Returns the obstacle if something was added meanwhile.
      */
-    suspend fun enroll(code: String, deviceName: String): Check.Blocked? = SyncEngine.ONE_AT_A_TIME.withLock {
+    suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String): Check.Blocked? = SyncEngine.ONE_AT_A_TIME.withLock {
         obstacle()?.let { return it }
         dao.unsynced().first().takeIf { it > 0 }?.let { return Check.Blocked(Obstacle.UNSENT, it) }
-        val answer = api.enroll(ServerSettings.ADDRESS, code, deviceName, server.current())
+        val answer = api.enroll(chosen, code, deviceName, server.current())
         // In this order: after a stop in between, the device is ride-only and asks for a new code.
         RideDatabase.becomeRideOnly(context, answer.serverId)
         Settings(context).forgetOldFtp()
-        server.save(Server(ServerSettings.ADDRESS, answer.token))
+        server.save(Server(chosen.address, answer.token, chosen.certificate))
         null
     }
 

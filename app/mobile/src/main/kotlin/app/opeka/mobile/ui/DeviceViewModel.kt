@@ -7,6 +7,7 @@ import app.opeka.mobile.data.RideDatabase
 import app.opeka.mobile.data.Settings
 import app.opeka.mobile.sync.KeystoreCipher
 import app.opeka.mobile.sync.RideOnlySwitch
+import app.opeka.mobile.sync.ChosenServer
 import app.opeka.mobile.sync.ServerApi
 import app.opeka.mobile.sync.ServerSettings
 import app.opeka.mobile.sync.SyncException
@@ -38,7 +39,7 @@ class DeviceActions(
     val check: () -> Unit = {},
     val uploadDeclined: () -> Unit = {},
     /** Only after a safe check and my agreement. */
-    val enroll: (code: String) -> Unit = {},
+    val enroll: (server: ChosenServer, code: String) -> Unit = { _, _ -> },
 )
 
 /** What a device may do: making this one ride-only, or a code for another (SYS-18 to SYS-20). */
@@ -75,14 +76,14 @@ class DeviceViewModel(app: Application) : AndroidViewModel(app) {
         mutableUi.update { it.copy(check = found) }
     }
 
-    fun enroll(code: String) = busy {
+    fun enroll(server: ChosenServer, code: String) = busy {
         if (RideDatabase.isRideOnly(getApplication())) {
-            SyncWorker.newRideOnlySync(getApplication()).enroll(code, Build.MODEL)
+            SyncWorker.newRideOnlySync(getApplication()).enroll(server, code, Build.MODEL)
             SyncWorker.regularly(getApplication())
             SyncWorker.syncNow(getApplication())
             return@busy
         }
-        val blocked = switch.enroll(code, Build.MODEL)
+        val blocked = switch.enroll(server, code, Build.MODEL)
         if (blocked != null) mutableUi.update { it.copy(check = blocked) } else restart.value = true
     }
 

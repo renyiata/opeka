@@ -80,7 +80,7 @@ class RideOnlyTest {
         Settings(context).clear()
     }
 
-    private suspend fun enrolled() = tablet.rideOnly.enroll("12345678", "Test tablet", ADDRESS)
+    private suspend fun enrolled() = tablet.rideOnly.enroll(ChosenServer(ADDRESS), "12345678", "Test tablet")
 
     // SYS-20
     @Test
@@ -255,7 +255,7 @@ class RideOnlyTest {
         full.finish(open)
         fake.rejectWith = "invalid"
         assertTrue(full.switch.check() is Check.Blocked)
-        assertEquals(Obstacle.UNSENT, full.switch.enroll("12345678", "Test tablet")!!.obstacle)
+        assertEquals(Obstacle.UNSENT, full.switch.enroll(ChosenServer(ADDRESS), "12345678", "Test tablet")!!.obstacle)
         assertFalse(RideDatabase.isRideOnly(context))
     }
 
@@ -268,11 +268,11 @@ class RideOnlyTest {
         RideDatabase.closeShared()
         val old = context.getDatabasePath(RideDatabase.FILE_NAME)
         full.engine.login(ADDRESS, "the right password", "Test tablet")
-        val problem = runCatching { full.switch.enroll("00000000", "Test tablet") }.exceptionOrNull() as SyncException
+        val problem = runCatching { full.switch.enroll(ChosenServer(ADDRESS), "00000000", "Test tablet") }.exceptionOrNull() as SyncException
         assertEquals(SyncProblem.WRONG_CODE, problem.problem)
         assertFalse(RideDatabase.isRideOnly(context))
 
-        assertNull(full.switch.enroll("12345678", "Test tablet"))
+        assertNull(full.switch.enroll(ChosenServer(ADDRESS), "12345678", "Test tablet"))
         assertEquals("ride-token", full.server.current()!!.token)
         assertTrue(RideDatabase.isRideOnly(context))
         assertTrue("not before the next start", old.exists())
@@ -287,7 +287,7 @@ class RideOnlyTest {
     fun `a new device can be enrolled without a password`() = runBlocking {
         assertEquals(Check.Safe(0, 0), full.switch.check())
         assertEquals("nothing to back up", 0, fake.backups)
-        assertNull(full.switch.enroll("12345678", "Test tablet"))
+        assertNull(full.switch.enroll(ChosenServer(ADDRESS), "12345678", "Test tablet"))
         assertFalse(fake.requests.any { "login" in it })
     }
 }

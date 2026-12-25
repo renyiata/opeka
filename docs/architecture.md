@@ -218,11 +218,12 @@ Important constraints:
 
 ### API
 
-All routes are under `/api/v1` and use JSON. All but `/health`, `/login` and `/enroll` need a device token. Routes under `/ride` are only for ride-only devices, and all others only for full ones. A test goes through every route, so a new one fails until it belongs to a role.
+All routes are under `/api/v1` and use JSON. All but `/health`, `/certificate`, `/login` and `/enroll` need a device token. Routes under `/ride` are only for ride-only devices, and all others only for full ones. A test goes through every route, so a new one fails until it belongs to a role.
 
 | Route | Purpose |
 |---|---|
 | `GET /health` | Version, database check, and whether the newest backup is `ok`, `late` or missing (`none`) |
+| `GET /certificate` | The proxy's public root certificate (PEM), if `OPEKA_ROOT_CERTIFICATE` is set. For the first connection of a device (SYS-22) |
 | `POST /login` | Password → token of a full device; rate limited |
 | `POST /devices/code` | A code to enroll a ride-only device (SYS-19) |
 | `POST /enroll` | Code → token of a ride-only device. The device sends its earlier token along, which ends with it |
@@ -346,8 +347,10 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 ## 6. Security
 
 - Reach the server only on the home network or through a VPN into it. Never forward a port to it.
-- Caddy provides HTTPS with its internal certificate authority. The app bundles the public root certificate and trusts only that, only for `brickyard.home.arpa` (SYS-22). It trusts nothing for any other host, and no certificate installed on the device. The server's address is fixed in the app. Never disable certificate checks, and never bundle `root.key`.
-- If Caddy gets a new root, release the app with the new certificate **before** Caddy uses it, or the devices can't sync until they are updated. `.github/caddy-root.sha256` holds the fingerprint, and CI fails 180 days before the certificate ends.
+- I enter the server's address at login or enrollment (SYS-22). The app accepts only HTTPS and only a name with an optional port. A new address needs a new login, and a token is only ever sent to the server it came from.
+- Certificates that Android trusts, such as those of Let's Encrypt, work at once. Certificates installed on the device are never trusted.
+- For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app asks once for the root certificate: the last one the server shows, or `GET /certificate`, because Caddy shows only its intermediate one, which changes every few days. The app checks that the server's own certificate comes from it and shows the SHA-256 fingerprint. That first connection is not protected, so it carries nothing of mine. After I confirm, `RootCertificate.kt` trusts only this root, for this address, and Android still checks the name. Never disable certificate checks anywhere else, and never give the server `root.key`.
+- The root certificate of the first server, `brickyard.home.arpa`, is bundled and trusted only for that name, so devices that use it need no confirmation. `.github/caddy-root.sha256` holds its fingerprint, and CI fails 180 days before it ends. If that Caddy gets a new root, release the app with it first, or enter the address again on each device and confirm the new fingerprint.
 - A token has the role `full` or `ride` (SYS-18). Anything else is refused. Tokens from before server 0.20.0 are full, because they came from my password.
 - An enrollment code is kept only in memory: a restart ends it, and it is in no backup.
 - After 5 wrong passwords, logins wait 1 minute†, doubling up to 15†. The limit counts all logins together, because behind Caddy they share one address. Devices that are logged in keep working.

@@ -123,11 +123,11 @@ private fun RideOnlySettings(
     Dim("This tablet is only for rides. A ride is removed from it once the server has it in a backup.")
     val problem = device.message ?: sync.message ?: sync.problem?.text()
     if (problem != null && !sync.busy && !device.busy) Warning(problem)
-    if (sync.address == null || sync.needsLogin) {
-        Text("On your phone, open Settings and tap \"Add a ride-only tablet\". Enter the code here.")
-        CodeEntry(device.busy, deviceActions.enroll)
-    } else {
+    ServerChoice(sync, syncActions, connected = {
         OutlinedButton(syncActions.syncNow, enabled = !sync.busy) { Text(if (sync.busy) "Syncing" else "Sync now") }
+    }) { server ->
+        Text("On your phone, open Settings and tap \"Add a ride-only tablet\". Enter the code here.")
+        CodeEntry(device.busy) { deviceActions.enroll(server, it) }
     }
 }
 

@@ -43,7 +43,6 @@ One question at the start sets the first weeks:
 ## Also needed for others
 
 - Metric units.
-- A server address and certificate that can be set in the app.
 - Planning without a server. The planner is now part of the server.
 
 Other trainers are not planned: they can't be tested.
