@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="cream" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="180"><stop offset="0" stop-color="#FFF9EF"/><stop offset="1" stop-color="#F1D5AE"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#3F8FE0"/><stop offset="1" stop-color="#0F4C8E"/></linearGradient>
+    <linearGradient id="green" x1="0.4" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4CC77C"/><stop offset="1" stop-color="#1F7A42"/></linearGradient>
+    <linearGradient id="rust" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#DB5A34"/><stop offset="1" stop-color="#9C2D13"/></linearGradient>
+    <linearGradient id="recess" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A1C0B"/><stop offset="1" stop-color="#9A3015"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#AEB7C6"/></linearGradient>
+    <radialGradient id="shadow"><stop offset="0" stop-color="#2A0B04" stop-opacity="0.5"/><stop offset="1" stop-color="#2A0B04" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="background">
+    <rect x="-45" y="-45" width="270" height="270" fill="url(#cream)"/>
+  </g>
+  <g id="foreground" transform="translate(13.5 7.5) scale(0.85)">
+    <ellipse cx="90" cy="160" rx="76" ry="14" fill="url(#shadow)"/>
+    <polygon points="-0.5,-65 40.4,-65 106,88 72,88" fill="url(#blue)"/>
+    <polygon points="180.5,-65 139.6,-65 74,88 108,88" fill="url(#green)"/>
+    <rect x="66" y="74" width="48" height="26" rx="9" fill="url(#metal)"/>
+    <rect x="28" y="90" width="124" height="68" rx="16" fill="#651A09"/>
+    <rect x="28" y="90" width="124" height="58" rx="16" fill="url(#rust)"/>
+    <path d="M44 94H136" fill="none" stroke="#FFC3A8" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+    <rect x="50" y="106" width="80" height="26" rx="10" fill="url(#recess)"/>
+  </g>
+</svg>

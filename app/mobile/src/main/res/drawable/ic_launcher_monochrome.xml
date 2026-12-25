@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The medal of docs/icon/opeka.svg in one color, for themed icons. The recessed panel of the brick is cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="270"
+    android:viewportHeight="270">
+    <group
+        android:scaleX="0.85"
+        android:scaleY="0.85"
+        android:translateX="58.5"
+        android:translateY="52.5">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M-0.5,-65L40.4,-65L97.4,68L62.5,68ZM139.6,-65L180.5,-65L117.5,68L82.6,68Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M75,74H105A9,9 0,0 1,114 83V90H136A16,16 0,0 1,152 106V142A16,16 0,0 1,136 158H44A16,16 0,0 1,28 142V106A16,16 0,0 1,44 90H66V83A9,9 0,0 1,75 74ZM60,106A10,10 0,0 0,50 116V122A10,10 0,0 0,60 132H120A10,10 0,0 0,130 122V116A10,10 0,0 0,120 106Z" />
+    </group>
+</vector>
