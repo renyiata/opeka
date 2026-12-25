@@ -1,0 +1,100 @@
+# Run drills (CAL-10, LIB-1). Done after 10 minutes of easy running, on a flat, soft surface if possible.
+schema: 1
+version: 2
+status: approved
+sport: run
+rules:
+  - 'Do 3 drills, 2 x 20 m each, and walk back after each one. This takes about 5 minutes.'
+  - 'Skip the drills if you have any pain, and for the whole week if you have a running injury.'
+stages:
+  - {stage: 1, name: Posture, from_week: 5, drills: [march, ankling, butt-kicks]}
+  - {stage: 2, name: Rhythm, from_week: 13, drills: [a-skip, high-knees, butt-kicks]}
+drills:
+  - id: march
+    name: 'March'
+    amount: '2 x 20 m'
+    why: 'Teaches upright posture and foot placement under the body. It is the foundation for the A-skip.'
+    how:
+      - 'Walk tall and raise one thigh until it is about level.'
+      - 'Pull the toes of the raised foot up.'
+      - 'Place the foot under your hips, landing on the ball of the foot.'
+      - 'Swing the opposite arm as you do when running.'
+    feel:
+      - 'Your posture is tall from hips to head.'
+      - 'The standing leg is straight and firm.'
+    mistakes:
+      - wrong: 'Leaning back to raise the knee'
+        fix: 'Raise the knee less'
+      - wrong: 'Hips tilting from side to side'
+        fix: 'Slow down and engage the glute on the standing side'
+    sources: [marathon-handbook]
+
+  - id: ankling
+    name: 'Ankling'
+    amount: '2 x 20 m'
+    why: 'Develops a quick step rate and light ground contact.'
+    how:
+      - 'Take very short steps.'
+      - 'Push off from the toes and let the heel touch the ground only lightly.'
+      - 'Start slowly, then increase the rhythm without lengthening the steps.'
+    feel:
+      - 'Your ankles are springy.'
+      - 'Your feet land quietly.'
+    mistakes:
+      - wrong: 'Steps becoming longer'
+        fix: 'Move forward only one foot length at a time'
+    sources: [trainingpeaks]
+
+  - id: butt-kicks
+    name: 'Heel lifts (butt kicks)'
+    amount: '2 x 20 m'
+    why: 'Teaches you to bring the heel up under the body, which shortens and speeds up the leg swing.'
+    how:
+      - 'Jog slowly on the spot, then move forward.'
+      - 'Pull each heel straight up under your glutes.'
+      - 'Let the knee move slightly forward.'
+    feel:
+      - 'The movement resembles high knees with a folded leg.'
+      - 'Ground contact is quick and light.'
+    mistakes:
+      - wrong: 'Kicking the heel out behind you'
+        fix: 'Pull it up alongside the other leg'
+    sources: [trainingpeaks]
+
+  - id: a-skip
+    name: 'A-skip'
+    amount: '2 x 20 m'
+    why: 'Adds rhythm and an active push into the ground to the march.'
+    how:
+      - 'Start with the march.'
+      - 'Add a small hop on the standing foot.'
+      - 'Bring the raised foot down quickly under your hips.'
+      - 'Swing your arms in rhythm.'
+    feel:
+      - 'Each step and hop follows an even beat.'
+      - 'The foot moves down and back as it meets the ground.'
+    mistakes:
+      - wrong: 'Foot landing far in front'
+        fix: 'Bring it down under your body'
+      - wrong: 'Losing the rhythm'
+        fix: 'Return to the march and add one hop at a time'
+    sources: [marathon-handbook, trainingpeaks]
+
+  - id: high-knees
+    name: 'High knees'
+    amount: '2 x 20 m'
+    why: 'Develops a quick step rate with an upright posture.'
+    how:
+      - 'Run almost on the spot with short steps.'
+      - 'Push the foot down and let it rebound from the ground.'
+    feel:
+      - 'You push down, and the knee rises in response.'
+      - 'Your upper body stays upright.'
+    mistakes:
+      - wrong: 'Leaning back'
+        fix: 'Raise the knees less and look ahead'
+    sources: [trainingpeaks]
+
+sources:
+  trainingpeaks: https://www.trainingpeaks.com/blog/drills-for-proper-running-form/
+  marathon-handbook: https://marathonhandbook.com/a-skips/

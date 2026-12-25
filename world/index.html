@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual ride preview</title>
+<style>
+:root{color-scheme:dark;--panel:rgba(20,17,15,.9);--line:#3a332f;--text:#f4f1ea;--dim:#b3a79f;--brick:#e2673f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#14110f;color:var(--text);font:15px system-ui,"Segoe UI",Roboto,sans-serif}
+body>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pan{position:absolute;background:var(--panel);border-radius:10px;padding:10px 14px}
+#facts{left:12px;top:12px;font-variant-numeric:tabular-nums}#facts dl{display:grid;grid-template-columns:auto auto;gap:2px 16px;margin:0}#facts dt{color:var(--dim)}#facts dd{margin:0;text-align:right}
+#setup{right:12px;top:12px;display:grid;gap:8px;grid-template-columns:auto auto;align-items:center}#setup button{grid-column:1/-1}
+#ride{left:12px;right:12px;bottom:12px}#ride .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#profile{width:100%;height:56px;display:block;margin-bottom:8px}
+button,select{font:inherit;color:var(--text);background:#2a2421;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}button[aria-pressed=true]{background:var(--brick);border-color:var(--brick);color:#1b0d07}
+#error{left:50%;top:40%;transform:translateX(-50%);max-width:420px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="pan" id="facts"><dl></dl></div>
+<div class="pan" id="setup">
+  <label for="workout">Workout</label><select id="workout"></select>
+  <label for="time">Time of day</label><select id="time"></select>
+  <label for="fast">Speed-up</label><select id="fast"></select>
+  <button id="again">New ride with other bends</button>
+</div>
+<div class="pan" id="ride"><canvas id="profile"></canvas><div class="row" id="buttons"></div></div>
+<div class="pan" id="error" hidden></div>
+<script type="module" src="./preview/main.ts"></script>
+</body>
+</html>

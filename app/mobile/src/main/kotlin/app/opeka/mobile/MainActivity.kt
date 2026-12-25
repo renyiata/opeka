@@ -1,0 +1,162 @@
+package app.opeka.mobile
+
+import android.Manifest
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import app.opeka.mobile.ble.TrainerScanner
+import app.opeka.mobile.data.RideDatabase
+import app.opeka.mobile.sync.SyncWorker
+import app.opeka.mobile.ui.OpekaApp
+import app.opeka.mobile.ui.OpekaTheme
+import app.opeka.mobile.ui.DeviceActions
+import app.opeka.mobile.ui.DeviceViewModel
+import app.opeka.mobile.ui.HistoryActions
+import app.opeka.mobile.ui.HistoryViewModel
+import app.opeka.mobile.ui.LogActions
+import app.opeka.mobile.ui.LogViewModel
+import app.opeka.mobile.ui.RideActions
+import app.opeka.mobile.ui.RideOnlyApp
+import app.opeka.mobile.ui.RideViewModel
+import app.opeka.mobile.ui.RideWorld
+import app.opeka.mobile.ui.SyncActions
+import app.opeka.mobile.ui.SyncViewModel
+import app.opeka.mobile.world.WorldView
+import app.opeka.mobile.world.WorldViewModel
+import kotlin.system.exitProcess
+
+class MainActivity : ComponentActivity() {
+    private val model: RideViewModel by viewModels()
+
+    private val history: HistoryViewModel by viewModels()
+
+    private val sync: SyncViewModel by viewModels()
+
+    private val log: LogViewModel by viewModels()
+
+    private val device: DeviceViewModel by viewModels()
+
+    private val world: WorldViewModel by viewModels()
+
+    private val networkChanged = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = SyncWorker.soon(applicationContext)
+    }
+
+    private var afterPermission: (() -> Unit)? = null
+    private val askPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (model.hasPermissions()) afterPermission?.invoke() else model.permissionsRefused()
+            afterPermission = null
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val isRideOnly = RideDatabase.isRideOnly(this)
+        if (isRideOnly) {
+            shield()
+            // Here, because the app ended right after it became ride-only.
+            SyncWorker.regularly(this)
+        }
+        enableEdgeToEdge()
+        val actions = RideActions(
+            saveFtp = model::saveFtp,
+            useOtherFtp = model::useOtherFtp,
+            scan = { withPermissions(model::startScan) },
+            stopScan = model::stopScan,
+            choose = model::choose,
+            startWorkout = { id -> withPermissions { model.startWorkout(id) } },
+            resumeUnfinished = { withPermissions(model::resumeUnfinished) },
+            finishUnfinished = model::finishUnfinished,
+            onRide = model::onRide,
+            leaveFinish = model::leaveFinish,
+        )
+        val historyActions = HistoryActions(
+            detail = history::detail,
+            answer = history::answer,
+            delete = history::delete,
+        )
+        val logActions = LogActions(log::add, log::correct, log::delete, log::changePlan, log::replace, log::saveExercises, log::answerReview, log::dismiss, log::explainStall, log::answerCheck)
+        val syncActions = SyncActions(sync::login, sync::syncNow, sync::uploadEarlier, sync::settle)
+        val deviceActions = DeviceActions(device::newCode, device::forgetCode, device::check, device::uploadDeclined, device::enroll)
+        setContent {
+            val syncUi by sync.ui.collectAsState()
+            val ui by model.ui.collectAsState()
+            val logUi by log.ui.collectAsState()
+            val saving by log.saving.collectAsState()
+            val answering by log.answering.collectAsState()
+            val deviceUi by device.ui.collectAsState()
+            val worldUi by world.ui.collectAsState()
+            val restart by device.restart.collectAsState()
+            LaunchedEffect(restart) { if (restart) closeForGood() }
+            val rideWorld = worldUi.world?.let { row ->
+                RideWorld(worldUi.isOn, worldUi.time, world::turn, world::choose, worldUi.notice) { ride, modifier ->
+                    WorldView(ride, row.seed, worldUi.time, world::mark, world::stopped, modifier)
+                }
+            }
+            OpekaTheme {
+                Scaffold { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                        if (isRideOnly) {
+                            RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld)
+                        } else {
+                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Reports the current network at once and again after a change, for example when I come home (SYS-3).
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkChanged)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkChanged)
+        // The ride itself goes on: the service owns it.
+        model.stopScan()
+    }
+
+    /** SYS-21. Dialogs and popups take the flag over from this window. */
+    private fun shield() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+    }
+
+    /** This device just became ride-only (SYS-20). Nothing may go on with the old database, so the process ends. */
+    private fun closeForGood() {
+        finishAndRemoveTask()
+        exitProcess(0)
+    }
+
+    private fun withPermissions(action: () -> Unit) {
+        if (model.hasPermissions()) {
+            action()
+        } else {
+            afterPermission = action
+            // The notification is asked for too, but a ride works without it.
+            askPermissions.launch(TrainerScanner.PERMISSIONS + Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

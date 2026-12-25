@@ -1,0 +1,141 @@
+package app.opeka.mobile.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.opeka.core.strength.WeightUnit
+import app.opeka.mobile.data.BodyWeight
+import app.opeka.mobile.data.LogRecord
+import app.opeka.mobile.data.SleepScore
+import app.opeka.mobile.data.Stat
+import app.opeka.mobile.data.TrainingReadiness
+import app.opeka.mobile.data.UserStat
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+/** What I read off on waking, before breakfast or any workout: once a day, and the waist once a week. */
+enum class Reading(val title: String, val digits: Int, val decimals: Boolean) {
+    WEIGHT("Weight", 3, true),
+    SLEEP("Sleep score", 3, false),
+    READINESS("Training Readiness", 3, false),
+    WAIST("Waist", 3, true),
+    ;
+
+    fun of(log: LogUi): List<Saved<LogRecord>> = when (this) {
+        WEIGHT -> log.weights
+        SLEEP -> log.sleep
+        READINESS -> log.readiness
+        WAIST -> log.history(Stat.WAIST)
+    }
+
+    /** WT-9: the waist only on Mondays. */
+    fun isDue(day: LocalDate) = this != WAIST || day.dayOfWeek == DayOfWeek.MONDAY
+
+    fun label(unit: WeightUnit = WeightUnit.LB) = when (this) {
+        WEIGHT -> "Weight (${unit.label})"
+        WAIST -> "Waist (in), optional"
+        else -> "$title (0-100)"
+    }
+
+    /** Null if it can't be right. */
+    fun parse(typed: String, day: LocalDate): LogRecord? = when (this) {
+        WEIGHT -> typed.toDoubleOrNull()?.takeIf { it > 0 }?.let { BodyWeight(day.toString(), it, WeightUnit.LB) }
+        SLEEP -> typed.toIntOrNull()?.takeIf { it in SleepScore.RANGE }?.let { SleepScore(day.toString(), it) }
+        READINESS -> typed.toIntOrNull()?.takeIf { it in TrainingReadiness.RANGE }?.let { TrainingReadiness(day.toString(), it) }
+        WAIST -> Stat.WAIST.type.parse(listOf(typed))?.let { UserStat(Stat.WAIST.wire, day.toString(), it) }
+    }
+}
+
+private fun LogRecord.readingText() = when (this) {
+    is BodyWeight -> weightText(weight, unit)
+    is SleepScore -> "$score"
+    is TrainingReadiness -> "$score"
+    is UserStat -> shownText()
+    else -> error("Not a reading")
+}
+
+/** WT-1, SLEEP-1, SLEEP-3. Each part leaves once it is saved for today, and the card with the last one. */
+@Composable
+fun BodyCard(log: LogUi, save: (LogRecord) -> Unit) {
+    val open = Reading.entries.filter { reading -> reading.isDue(log.today) && reading.of(log).none { it.record.day == log.today.toString() } }
+    if (open.isEmpty()) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            Dim("Morning Stats")
+            open.forEach { reading ->
+                // By its own name, or what is typed in one is lost when the one above it leaves.
+                key(reading) { ReadingRow(reading, log.today, save) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadingRow(reading: Reading, today: LocalDate, save: (LogRecord) -> Unit) {
+    // With the day, so that nothing typed yesterday is left over.
+    var typed by rememberSaveable(reading.name, today.toString()) { mutableStateOf("") }
+    val record = reading.parse(typed, today)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { NumberField(reading.label(), typed, reading.digits, reading.decimals) { typed = it } }
+        // A screen reader still says which one.
+        val name = "Save ${reading.title.lowercase()}"
+        Button({ save(checkNotNull(record)) }, Modifier.semantics { contentDescription = name }, enabled = record != null) { Text("Save") }
+    }
+    if (reading == Reading.WAIST) Dim("Relaxed, at the navel.")
+}
+
+/** Every reading, newest first, to correct or delete. */
+@Composable
+fun ReadingsScreen(reading: Reading, log: LogUi, actions: LogActions, back: () -> Unit) = Page(reading.title, back) {
+    val readings = reading.of(log).asReversed()
+    if (readings.isEmpty()) Text("Nothing saved yet.")
+    if (readings.groupBy { it.record.day }.any { it.value.size > 1 }) Dim("If a day has two entries, the upper one counts.")
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    readings.forEach { (id, record) ->
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp)) {
+                Text("${LocalDate.parse(record.day).asLongText()}: ${record.readingText()}")
+                if (editing == id) {
+                    var typed by rememberSaveable(id) { mutableStateOf("") }
+                    val unit = (record as? BodyWeight)?.unit ?: WeightUnit.LB
+                    val new = reading.parse(typed, LocalDate.parse(record.day)).let { if (it is BodyWeight) it.copy(unit = unit) else it }
+                    NumberField(reading.label(unit), typed, reading.digits, reading.decimals) { typed = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button({ editing = null; actions.correct(id, checkNotNull(new), record) }, enabled = new != null) { Text("Save") }
+                        OutlinedButton({ editing = null }) { Text("Cancel") }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ editing = id }) { Text("Edit") }
+                        OutlinedButton({ deleting = id }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+    }
+    deleting?.let { id ->
+        DeleteDialog("Delete this entry?", "It is removed from both devices and all charts.", { deleting = null }) {
+            deleting = null
+            actions.delete(id)
+        }
+    }
+}

@@ -1,0 +1,45 @@
+# See docs/architecture.md section 7 and docs/operations.md.
+name: opeka
+
+services:
+  server:
+    build: ./server
+    restart: unless-stopped
+    user: "10080:10080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: .env
+    tmpfs:
+      - /tmp:mode=1777,size=64m,noexec,nosuid,nodev
+    volumes:
+      # Docker must never create these. A missing folder means the encrypted storage is locked (SYS-13).
+      - type: bind
+        source: ${OPEKA_STORAGE:-/srv/opeka}/data
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${OPEKA_STORAGE:-/srv/opeka}/backups
+        target: /backups
+        bind: {create_host_path: false}
+      # From this repository. The server checks it at every start (LIB-6).
+      - type: bind
+        source: ./library
+        target: /library
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [proxy]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels:
+      # Built here, so there is nothing for Watchtower to pull.
+      com.centurylinklabs.watchtower.enable: "false"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,551 @@
+{
+ "Endurance ride": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Endurance ride",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 60.0,
+    "seconds": 300
+   },
+   {
+    "type": "steady",
+    "role": "steady",
+    "pct": 62.0,
+    "seconds": 2100
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 300
+   }
+  ]
+ },
+ "Long ride": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Long ride",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 60.0,
+    "seconds": 600
+   },
+   {
+    "type": "steady",
+    "role": "steady",
+    "pct": 62.0,
+    "seconds": 3960
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ },
+ "Ramp test": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Ramp test",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "steady",
+    "role": "warmup",
+    "seconds": 600,
+    "pct": 50.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 50.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 56.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 62.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 68.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 74.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 80.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 86.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 92.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 98.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 104.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 110.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 116.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 122.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 128.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 134.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 140.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 146.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 152.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 158.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 164.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 170.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 176.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 182.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 188.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 194.0
+   },
+   {
+    "type": "steady",
+    "role": "test",
+    "seconds": 60,
+    "pct": 200.0
+   },
+   {
+    "type": "steady",
+    "role": "cooldown",
+    "seconds": 600,
+    "pct": 50.0
+   }
+  ]
+ },
+ "Recovery ride": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Recovery ride",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "steady",
+    "role": "steady",
+    "pct": 50.0,
+    "seconds": 1560
+   }
+  ]
+ },
+ "VO2 max 4 x 4 min": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "VO2 max 4 x 4 min",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 75.0,
+    "seconds": 600
+   },
+   {
+    "type": "repeat",
+    "count": 4,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 112.0,
+      "seconds": 240
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 180
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 480
+   }
+  ]
+ },
+ "Threshold 3 x 8-12 min": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Threshold 3 x 8-12 min",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 75.0,
+    "seconds": 600
+   },
+   {
+    "type": "repeat",
+    "count": 3,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 91.0,
+      "seconds": 600
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 300
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ },
+ "Long ride with tempo": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Long ride with tempo",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 60.0,
+    "seconds": 600
+   },
+   {
+    "type": "steady",
+    "role": "steady",
+    "pct": 62.0,
+    "seconds": 7080
+   },
+   {
+    "type": "repeat",
+    "count": 2,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 80.0,
+      "seconds": 1200
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 300
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ },
+ "Brick ride": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Brick ride",
+  "sport": "bike",
+  "steps": [
+   {
+    "role": "warmup",
+    "type": "ramp",
+    "from_pct": 50.0,
+    "to_pct": 65.0,
+    "seconds": 600
+   },
+   {
+    "role": "steady",
+    "type": "steady",
+    "pct": 62.0,
+    "seconds": 4380
+   },
+   {
+    "type": "repeat",
+    "count": 3,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "steady",
+      "pct": 72.0,
+      "seconds": 1740
+     },
+     {
+      "type": "steady",
+      "role": "steady",
+      "pct": 57.0,
+      "seconds": 300
+     }
+    ]
+   },
+   {
+    "role": "cooldown",
+    "type": "ramp",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ },
+ "Short sharpening ride": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Short sharpening ride",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 65.0,
+    "seconds": 600
+   },
+   {
+    "type": "repeat",
+    "count": 3,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 80.0,
+      "seconds": 240
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 180
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 480
+   }
+  ]
+ },
+ "Sprint race practice, 4 x 5 min": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Sprint race practice, 4 x 5 min",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 75.0,
+    "seconds": 720
+   },
+   {
+    "type": "repeat",
+    "count": 4,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 98.0,
+      "seconds": 300
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 240
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ },
+ "Threshold 2 x 14-20 min": {
+  "schema": 1,
+  "id": "test",
+  "version": 1,
+  "name": "Threshold 2 x 14-20 min",
+  "sport": "bike",
+  "steps": [
+   {
+    "type": "ramp",
+    "role": "warmup",
+    "from_pct": 50.0,
+    "to_pct": 75.0,
+    "seconds": 600
+   },
+   {
+    "type": "repeat",
+    "count": 2,
+    "steps": [
+     {
+      "type": "steady",
+      "role": "work",
+      "pct": 91.0,
+      "seconds": 960
+     },
+     {
+      "type": "steady",
+      "role": "recover",
+      "pct": 55.0,
+      "seconds": 360
+     }
+    ]
+   },
+   {
+    "type": "ramp",
+    "role": "cooldown",
+    "from_pct": 60.0,
+    "to_pct": 45.0,
+    "seconds": 600
+   }
+  ]
+ }
+}

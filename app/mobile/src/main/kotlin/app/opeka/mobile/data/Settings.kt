@@ -1,0 +1,118 @@
+package app.opeka.mobile.data
+
+import android.content.Context
+import androidx.annotation.VisibleForTesting
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.opeka.mobile.ble.SavedTrainer
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    // Settings can be entered again, so an unreadable file must not stop the app from opening.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+/** Settings in the app's private storage (SYS-15). Personal values have no defaults (SYS-17). */
+class Settings(context: Context) {
+    private val store = context.applicationContext.settingsStore
+
+    /** From before version 0.5, until [FtpStore] has moved it to User stats. */
+    val oldFtpWatts: Flow<Int?> = store.data.map { it[FTP] }
+
+    val trainer: Flow<SavedTrainer?> = store.data.map { saved ->
+        val address = saved[TRAINER_ADDRESS] ?: return@map null
+        val type = saved[TRAINER_ADDRESS_TYPE] ?: return@map null
+        SavedTrainer(address, type, saved[TRAINER_NAME])
+    }
+
+    class SavedServer(val address: String, val encryptedToken: String)
+
+    val server: Flow<SavedServer?> = store.data.map { saved ->
+        val address = saved[SERVER_ADDRESS] ?: return@map null
+        SavedServer(address, saved[SERVER_TOKEN] ?: return@map null)
+    }
+
+    suspend fun setServer(address: String, encryptedToken: String) {
+        store.edit {
+            it[SERVER_ADDRESS] = address
+            it[SERVER_TOKEN] = encryptedToken
+        }
+    }
+
+    /** What I answered on Home with "Keep the run" or "OK", so it isn't shown again on this device. */
+    val dismissed: Flow<Set<String>> = store.data.map { it[DISMISSED].orEmpty() }
+
+    suspend fun dismiss(key: String) {
+        store.edit { it[DISMISSED] = it[DISMISSED].orEmpty() + key }
+    }
+
+    /** My last choice between the 3D view and the standard ride screen (VIEW-1). */
+    val wantsWorld: Flow<Boolean> = store.data.map { it[WORLD] == true }
+
+    suspend fun setWantsWorld(wanted: Boolean) {
+        store.edit { it[WORLD] = wanted }
+    }
+
+    /** Set while a ride is shown in 3D. If it is still set when the app starts, the app closed during 3D. */
+    suspend fun markWorldShown(shown: Boolean) {
+        store.edit { if (shown) it[WORLD_SHOWN] = true else it.remove(WORLD_SHOWN) }
+    }
+
+    /** After such an end the standard screen comes first, until I turn 3D on again (VIEW-4). True if it was needed. */
+    suspend fun turnWorldOffAfterCrash(): Boolean {
+        var crashed = false
+        store.edit {
+            crashed = it[WORLD_SHOWN] == true
+            if (!crashed) return@edit
+            it.remove(WORLD_SHOWN)
+            it[WORLD] = false
+        }
+        return crashed
+    }
+
+    suspend fun forgetOldFtp() {
+        store.edit { it.remove(FTP) }
+    }
+
+    /** As version 0.4 did. */
+    @VisibleForTesting
+    internal suspend fun setOldFtp(watts: Int) {
+        store.edit { it[FTP] = watts }
+    }
+
+    suspend fun setTrainer(trainer: SavedTrainer) {
+        store.edit {
+            it[TRAINER_ADDRESS] = trainer.address
+            it[TRAINER_ADDRESS_TYPE] = trainer.addressType
+            if (trainer.name == null) it.remove(TRAINER_NAME) else it[TRAINER_NAME] = trainer.name
+        }
+    }
+
+    /** Every test in a process shares one settings file, so a test that writes to it has to empty it again. */
+    @VisibleForTesting
+    internal suspend fun clear() {
+        store.edit { it.clear() }
+    }
+
+    private companion object {
+        val FTP = intPreferencesKey("ftp_watts")
+        val TRAINER_ADDRESS = stringPreferencesKey("trainer_address")
+        val TRAINER_ADDRESS_TYPE = intPreferencesKey("trainer_address_type")
+        val TRAINER_NAME = stringPreferencesKey("trainer_name")
+        val DISMISSED = stringSetPreferencesKey("dismissed")
+        val WORLD = booleanPreferencesKey("world")
+        val WORLD_SHOWN = booleanPreferencesKey("world_shown")
+        val SERVER_ADDRESS = stringPreferencesKey("server_address")
+        val SERVER_TOKEN = stringPreferencesKey("server_token")
+    }
+}

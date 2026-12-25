@@ -1,0 +1,289 @@
+package app.opeka.mobile.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.opeka.core.ftms.Readings
+import app.opeka.core.ride.RideState
+import app.opeka.core.ride.RideStatus
+import app.opeka.core.ride.TrainerProblem
+import app.opeka.core.route.TimeOfDay
+import app.opeka.core.workout.Role
+import app.opeka.core.workout.WorkoutStep
+import kotlin.math.sin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+// Native graphics, because the default measures text with made-up sizes.
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w412dp-h850dp-xxhdpi")
+class RideScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var ride by mutableStateOf(TestRides.riding)
+    private var taps = 0
+
+    /** Null on a phone. */
+    private var world by mutableStateOf<RideWorld?>(null)
+
+    private fun world(isOn: Boolean, notice: String? = null): RideWorld =
+        RideWorld(isOn, TimeOfDay.SUNSET, { world = world(it) }, { chosen += it }, notice) { _, modifier -> Box(modifier.testTag("3D")) }
+
+    private val chosen = mutableListOf<TimeOfDay>()
+
+    private fun show(state: RideState) {
+        ride = state
+        compose.setContent { RideScreen(ride, { taps++ }, world = world) }
+    }
+
+    private fun assertTextFits(text: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        // The button merges its text, so look for the text itself.
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read -> assertTrue(read(layouts)) }
+        assertFalse("the text is cut off", layouts.single().multiParagraph.didExceedMaxLines)
+    }
+
+    /** Every state must keep all numbers and controls on screen, and the controls in one place (RIDE-11). */
+    private fun checkEveryState() {
+        show(TestRides.riding)
+        fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
+        val controls = listOf("−5%", "+5%", "+1 min", "Skip step", "End ride")
+        val places = controls.map(::top)
+        val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
+
+        val states = RideStatus.entries.map { TestRides.riding.copy(status = it) } + listOf(
+            TestRides.riding.copy(status = RideStatus.RECONNECTING, offerTrainerChoices = true),
+            TestRides.riding.copy(status = RideStatus.RELEASED, offerLowerIntensity = true),
+            TestRides.riding.copy(problem = TrainerProblem.TARGET_FAILED),
+        )
+        states.forEach { state ->
+            ride = state
+            compose.waitForIdle()
+            val name = "${state.status}, choices ${state.offerTrainerChoices}"
+            controls.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp) }
+            assertEquals(name, places, controls.map(::top))
+            assertTrue(name, compose.onNodeWithText("End ride").getUnclippedBoundsInRoot().bottom <= bottom)
+
+            val next = compose.onNodeWithText("Next: recover 5:00 at 77 W").assertIsDisplayed()
+            val elapsed = compose.onNodeWithText("29:18 elapsed").assertIsDisplayed()
+            assertTrue(
+                "$name: the numbers run into the progress line",
+                next.getUnclippedBoundsInRoot().bottom <= elapsed.getUnclippedBoundsInRoot().top,
+            )
+            val target = compose.onNodeWithText("Target", substring = true).assertIsDisplayed()
+            assertTrue(
+                "$name: the target runs into the progress line",
+                target.getUnclippedBoundsInRoot().bottom <= elapsed.getUnclippedBoundsInRoot().top,
+            )
+            if (state.offerTrainerChoices) assertTextFits("Continue without trainer")
+            state.notice()?.let { notice ->
+                val message = compose.onNodeWithText(notice.title, substring = true).getUnclippedBoundsInRoot()
+                val power = compose.onNodeWithText("Power").getUnclippedBoundsInRoot()
+                assertTrue("$name: the message covers the power", message.bottom <= power.top)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `everything fits on the tablet`() = checkEveryState()
+
+    @Test
+    @Config(qualifiers = "w924dp-h1480dp-xhdpi")
+    fun `everything fits on the tablet held upright`() = checkEveryState()
+
+    @Test
+    fun `everything fits on the phone`() = checkEveryState()
+
+    @Test
+    @Config(qualifiers = "w850dp-h380dp-xxhdpi")
+    fun `everything fits on the phone on its side`() = checkEveryState()
+
+    // VIEW-8
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `everything fits over the 3D view`() {
+        world = world(true)
+        checkEveryState()
+    }
+
+    // VIEW-8
+    @Test
+    @Config(qualifiers = "w924dp-h1480dp-xhdpi")
+    fun `everything fits over the 3D view held upright`() {
+        world = world(true)
+        checkEveryState()
+    }
+
+    // VIEW-8
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-xhdpi")
+    fun `everything fits over the 3D view on a small tablet`() {
+        world = world(true)
+        checkEveryState()
+    }
+
+    // VIEW-1
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `the view changes during a ride, and every control still acts on the ride`() {
+        world = world(false)
+        show(TestRides.riding)
+        compose.onNodeWithTag("3D").assertDoesNotExist()
+        compose.onNodeWithText("3D view").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithTag("3D").assertExists()
+        listOf("Pause", "−5%", "+5%", "+1 min", "Skip step").forEach { compose.onNodeWithText(it).performClick() }
+        assertEquals(5, taps)
+        compose.onNodeWithText("End ride").performClick()
+        assertEquals("it asks first", 5, taps)
+        compose.onNodeWithText("Standard view").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithTag("3D").assertDoesNotExist()
+        compose.onNodeWithText("3D view").assertIsDisplayed()
+    }
+
+    // VIEW-12
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `the time of day can be chosen only before the start`() {
+        world = world(true)
+        show(TestRides.riding.copy(status = RideStatus.READY, started = false))
+        listOf("Dawn", "Midday", "Sunset", "Night").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
+        assertEquals(TimeOfDay.entries, chosen)
+        ride = TestRides.riding
+        compose.onNodeWithText("Dawn").assertDoesNotExist()
+    }
+
+    // VIEW-4
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `the standard screen says why it is back`() {
+        world = world(false, "The 3D view stopped. Your ride goes on.")
+        show(TestRides.riding)
+        compose.onNodeWithText("The 3D view stopped.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("3D view").assertIsDisplayed()
+    }
+
+    // VIEW-1
+    @Test
+    fun `there is no switch without a 3D view`() {
+        show(TestRides.riding)
+        compose.onNodeWithText("3D view").assertDoesNotExist()
+    }
+
+    // RIDE-3
+    @Test
+    fun `it shows power, target, cadence, time left and the next step`() {
+        show(TestRides.riding)
+        listOf("134 W", "Target 133 W · 95%", "86 rpm", "5:42", "Work 2 of 3", "Next: recover 5:00 at 77 W").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+    }
+
+    // RIDE-3
+    @Test
+    fun `missing readings show dashes, not zero`() {
+        show(TestRides.riding.copy(readings = Readings(null, null, null, trainerSendsCadence = true)))
+        compose.onNodeWithText("-- W").assertIsDisplayed()
+        compose.onNodeWithText("-- rpm").assertIsDisplayed()
+    }
+
+    // RIDE-6
+    @Test
+    fun `a release shows the released target`() {
+        show(TestRides.riding.copy(status = RideStatus.RELEASED, sentWatts = 50))
+        compose.onNodeWithText("Target 50 W · released").assertIsDisplayed()
+        compose.onNodeWithText("Spin up to continue", substring = true).assertIsDisplayed()
+    }
+
+    // RIDE-6
+    @Test
+    fun `it says so when the trainer sends no cadence`() {
+        show(TestRides.riding.copy(readings = Readings(null, null, 82, trainerSendsCadence = false)))
+        compose.onNodeWithText("The trainer sends no cadence", substring = true).assertIsDisplayed()
+    }
+
+    // RIDE-4
+    @Test
+    fun `ending a ride takes two taps`() {
+        show(TestRides.riding)
+        compose.onNodeWithText("End ride").performClick()
+        assertEquals(0, taps)
+        compose.onNodeWithText("Keep riding").performClick()
+        compose.onNodeWithText("End and save").assertDoesNotExist()
+        compose.onNodeWithText("End ride").performClick()
+        compose.onNodeWithText("End and save").performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun `before the start only Start and Cancel work`() {
+        show(TestRides.riding.copy(status = RideStatus.READY, started = false))
+        compose.onNodeWithText("Start").assertIsEnabled()
+        compose.onNodeWithText("Skip step").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(1, taps)
+        ride = ride.copy(status = RideStatus.CONNECTING)
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+    }
+
+    // RIDE-1
+    @Test
+    fun `losing the trainer for long offers three choices`() {
+        show(TestRides.riding.copy(status = RideStatus.RECONNECTING, offerTrainerChoices = true))
+        listOf("Keep trying", "Continue without trainer", "Finish and save").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed().performClick()
+        }
+        assertEquals(3, taps)
+    }
+
+    // RIDE-3
+    @Test
+    fun `a tap on the graph switches between the workout and this step`() {
+        ride = TestRides.riding
+        val trace = (0L..1758L).map { TracePoint(it * 1000, (120 + 25 * sin(it / 9.0)).toInt(), 84 + 5 * sin(it / 17.0)) }
+        compose.setContent { RideScreen(ride, { taps++ }, trace = trace) }
+        compose.onNodeWithContentDescription("Whole workout with power and cadence").performClick()
+        compose.onNodeWithContentDescription("This step with power and cadence").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Whole workout with power and cadence").assertIsDisplayed()
+        assertEquals("the trainer gets no command", 0, taps)
+    }
+
+    // TEST-1
+    @Test
+    fun `the ramp of a test can only be stopped`() {
+        val ramp = List(3) { WorkoutStep(Role.TEST, 60, 50.0 + 6 * it, 50.0 + 6 * it, null) }
+        val ride = TestRides.riding.copy(steps = ramp, stepsMs = List(3) { 60_000L }, stepIndex = 1, step = ramp[1], nextStep = ramp[2])
+        compose.setContent { RideScreen(ride, { taps++ }, world = world) }
+        for (button in listOf("−5%", "+5%", "+1 min", "Skip step")) compose.onNodeWithText(button).assertIsNotEnabled()
+        compose.onNodeWithText("Pause").assertDoesNotExist()
+        compose.onNodeWithText("Stop test").performClick()
+        assertEquals(1, taps)
+    }
+}

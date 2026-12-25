@@ -1,0 +1,48 @@
+# Secrets and personal data
+private/
+opeka-private/
+profile.md
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.b64
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.db.*
+server/.dev/
+/data/
+/backups/
+exports/
+
+# Android
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+captures/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# 3D view
+node_modules/
+world/dist/
+CLAUDE.local.md

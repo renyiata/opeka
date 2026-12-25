@@ -1,0 +1,47 @@
+From 2027-05-10. Races: A 2027-11-07, B 2027-08-21, C 2027-07-17
+
+week  monday      swim  bike  run  brick  strength  hours  long ride  long run  tests
+  14  2027-05-10    28   115   60      0        27    3.8         70        33
+  15  2027-05-17    30   125   65      0        60    4.7         80        36
+  16  2027-05-24    33    81   42      0        30    3.1         52         0
+  17  2027-05-31    65   135   70      0        90    6.0         90        39  swim-test
+  18  2027-06-07    96   145   76      0        90    6.8        100        42
+  19  2027-06-14    87   191   83      0        90    7.5        110        46
+  20  2027-06-21    60   120   49      0        32    4.3         66        27
+  21  2027-06-28    87   201  115      0        93    8.3        120        50
+  22  2027-07-05    87    81   99    150        96    8.6        150        55
+  23  2027-07-12    60    66   42      0        32    3.3         36         0
+  24  2027-07-19    60   132   75      0        32    5.0         78        33
+  25  2027-07-26   100   219  137      0        93    9.2        140        60  bike-test-ramp
+  26  2027-08-02   101    82  117    170        93    9.4        170        65
+  27  2027-08-09   102   243  150      0        90    9.8        155        70
+  28  2027-08-16    66    66   48      0        30    3.5         36         0
+  29  2027-08-23    74   182  112      0        30    6.6        116        52  swim-test
+  30  2027-08-30   102    90  120    185        90    9.8        185        75  run-test-30
+  31  2027-09-06   102   267  157      0        90   10.3        175        80
+  32  2027-09-13    66   162   94      0        30    5.9        105        48
+  33  2027-09-20   102    99  124    201        84   10.2        201        85
+  34  2027-09-27   102   294  166      0        78   10.7        188        90
+  35  2027-10-04   102   110  133    215        70   10.5        215        95
+  36  2027-10-11    60   167   93      0        35    5.9        101        52
+  37  2027-10-18    66   228  127      0        35    7.6        146        71
+  38  2027-10-25    54   152   85      0        35    5.4         86        45
+  39  2027-11-01    30    84   30      0         0    2.4         45         0
+
+Note: Week 14: the run stays easy until there is a run test.
+Note: Week 14: the ride stays easy, because bike-vo2-4x4 doesn't fit yet.
+Note: Week 15: the run stays easy until there is a run test.
+Note: Week 15: the ride stays easy, because bike-vo2-4x4 doesn't fit yet.
+Note: Week 17: the run stays easy until there is a run test.
+Note: Week 17: the ride stays easy, because bike-vo2-4x4 doesn't fit yet.
+Note: Week 18: the run stays easy until there is a run test.
+Note: Week 18: the ride stays easy, because bike-threshold-3 doesn't fit yet.
+Note: Week 19: the run stays easy until there is a run test.
+Note: Week 19: the ride stays easy, because bike-threshold-3 doesn't fit yet.
+Note: Week 21: no run test, because 45 minutes would be too big a step.
+Note: Week 21: the ride stays easy, because bike-threshold-3 doesn't fit yet.
+Note: Week 22: the run stays easy until there is a run test.
+Note: Week 23: the run stays easy until there is a run test.
+Note: Week 26: the run stays easy until there is a run test.
+Note: Week 27: the run stays easy until there is a run test.
+Note: Week 28: the run stays easy until there is a run test.

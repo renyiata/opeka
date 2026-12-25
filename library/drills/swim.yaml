@@ -1,0 +1,432 @@
+# Swim drills (CAL-10, LIB-1). For a swimmer with no training, a pull buoy and a kickboard.
+# One stage at a time. Never add a new focus before the last one feels normal.
+# "sources: [own]" means general coaching knowledge, written without a source. See docs/evidence.md, E-SWIM-DRILLS.
+schema: 1
+version: 2
+status: approved
+sport: swim
+rules:
+  - 'Swim every drill slowly. Drills develop control, not fitness.'
+  - 'Focus on one technique point per length.'
+  - 'After each 25 yd of drill, swim 25 yd of normal freestyle and apply the same technique.'
+  - 'Rest at the wall until your breathing is calm.'
+  - 'Never hold your breath for long or test how far you can swim without air. You can lose consciousness without warning. Swim only where a lifeguard can see you.'
+  - 'Stop if you feel shoulder pain.'
+stages:
+  - {stage: 1, name: Breathe out and float, from_week: 0, drills: [bobs, front-float, push-and-glide]}
+  - {stage: 2, name: 'Long, quiet kick', from_week: 5, drills: [board-kick, side-kick]}
+  - {stage: 3, name: Roll to breathe, from_week: 9, drills: [side-kick-roll, one-goggle, buoy-breathing]}
+  - {stage: 4, name: Reach forward, from_week: 13, drills: [one-arm, extend-and-catch]}
+  - {stage: 5, name: Hold the water, from_week: 17, drills: [front-scull, fists, dog-paddle]}
+  - {stage: 6, name: Rhythm and open water, from_week: 25, drills: [stroke-count, both-sides, kick-rhythm]}
+extra:
+  - {drills: [sighting], from_week: 17, reason: The first open-water swim is in week 19}
+
+drills:
+  - id: bobs
+    name: 'Bobs'
+    equipment: []
+    amount: '10 bobs, rest, 10 more'
+    why: 'Teaches continuous exhalation. Holding your breath lets carbon dioxide build up, which causes breathlessness even in fit swimmers.'
+    how:
+      - 'Stand in chest-deep water with one hand on the wall.'
+      - 'Inhale through your mouth, then bend your knees until your head is under water.'
+      - 'Exhale steadily through your nose and mouth for as long as you are under.'
+      - 'Push up, and finish exhaling just before your mouth leaves the water.'
+      - 'Take one quick breath and go straight down again, without a pause.'
+    feel:
+      - 'You release a steady stream of bubbles, not one burst at the end. Humming under water helps.'
+      - 'Inhaling takes little effort, because your lungs are empty.'
+      - 'Shoulders, jaw and face stay relaxed.'
+    mistakes:
+      - wrong: 'Holding your breath under water and exhaling above it'
+        fix: 'Start exhaling as soon as your face is in the water'
+      - wrong: 'Inhaling too deeply'
+        fix: 'Take only as much air as you need for talking'
+      - wrong: 'Water entering your nose'
+        fix: 'Keep a little air flowing out through your nose'
+    ready_when: 'You can do 10 in a row and stay calm, without shortness of breath.'
+    sources: [usms-breathing, usms-guide]
+
+  - id: front-float
+    name: 'Front float with chest press'
+    equipment: []
+    amount: '6 floats of 5-10 seconds'
+    why: 'Teaches a level body position. Your lungs float while your legs sink, so pressing the chest down raises the hips. A level body creates much less drag.'
+    how:
+      - 'In shallow water, inhale, place your face in the water and extend both arms forward.'
+      - 'Let your legs rise behind you. Look straight down at the bottom of the pool.'
+      - 'Exhale slowly and notice your hips and feet begin to sink.'
+      - 'Press your upper chest gently down and draw your navel toward your spine.'
+      - 'Feel your hips rise. Stand up whenever you need air.'
+    feel:
+      - 'Water touches the back of your head, and your neck is relaxed.'
+      - 'Your weight rests on your chest, not your legs.'
+      - 'Your hips and heels are close to the surface.'
+    mistakes:
+      - wrong: 'Looking forward'
+        fix: 'Look at the line on the bottom directly below you. Raising your head pushes your legs down'
+      - wrong: 'Arching your back to lift the legs'
+        fix: 'Tuck your pelvis slightly and engage your lower abdominals'
+      - wrong: 'Legs still sinking slightly'
+        fix: 'This is normal for many swimmers. Aim to improve the position, not to perfect it'
+    ready_when: 'You can raise your hips by pressing your chest down, without kicking.'
+    sources: [usms-sinking, usms-basics]
+
+  - id: push-and-glide
+    name: 'Push and glide'
+    equipment: []
+    amount: '6 glides, then 4 x 25 yd that start with one'
+    why: 'Teaches the straight, streamlined position to keep while swimming.'
+    how:
+      - 'Stand with your back to the wall and one foot against it. Place one hand on top of the other, with straight arms and your upper arms against your ears.'
+      - 'Place your face in the water, push off just below the surface and hold the position.'
+      - 'Exhale gently as you glide.'
+      - 'Stand up when you slow down. In the 25 yd swims, start kicking and swimming before you stop.'
+    feel:
+      - 'Your body is long and narrow.'
+      - 'Water flows evenly along both sides of your body.'
+      - 'Your eyes look down, your core is engaged and your legs are together.'
+    mistakes:
+      - wrong: 'Rising to the surface quickly'
+        fix: 'Lower your head, look down and press your arms against your ears'
+      - wrong: 'Legs dropping immediately'
+        fix: 'Press your chest down, as in the front float'
+    ready_when: 'You can glide about one and a half times your height without moving.'
+    sources: [own]
+
+  - id: board-kick
+    name: 'Kickboard kick, face down'
+    equipment: [kickboard]
+    amount: '4 x 25 yd, 20-30 seconds rest'
+    why: 'Develops a small, relaxed kick that supports body position and rotation, and saves your legs for the bike and run.'
+    how:
+      - 'Hold the bottom edge of the board with straight, relaxed arms.'
+      - 'Place your face in the water and look down.'
+      - 'Kick from the hips with long, relaxed legs. Keep the kick small, about the depth of your body.'
+      - 'Exhale into the water. To inhale, raise your mouth forward briefly, then return your face to the water.'
+    feel:
+      - 'The work comes from your thighs, glutes and lower abdominals, not your knees.'
+      - 'Your ankles are relaxed, and your big toes almost touch.'
+      - 'Your heels just break the surface, with little splash.'
+    mistakes:
+      - wrong: 'Bending the knees too much'
+        fix: 'Start the movement at the hip and keep the knee only slightly bent'
+      - wrong: 'Pointing the toes hard, which can cause cramps'
+        fix: 'Relax the foot and curl the toes lightly'
+      - wrong: 'Keeping your head up throughout'
+        fix: 'Keep your face in the water between breaths. A raised head pushes your hips down'
+      - wrong: 'Moving forward very slowly'
+        fix: 'This is common with stiff ankles, especially in runners and cyclists. Stay relaxed and do not force the kick'
+    ready_when: 'You can kick 25 yd without your thighs burning.'
+    sources: [usms-guide, own]
+
+  - id: side-kick
+    name: 'Side kick'
+    equipment: []
+    amount: '4 x 25 yd, change side each length'
+    why: 'Teaches balance on your side. Freestyle rotates from side to side and is not swum flat.'
+    how:
+      - 'Push off and turn onto your side. Extend the lower arm forward, palm down, about a hand''s width below the surface. Rest the upper arm along your thigh.'
+      - 'Look straight down, with your ear against your lower shoulder.'
+      - 'Kick gently and exhale.'
+      - 'To inhale, turn your face to the side until your mouth is clear of the water, then turn it back down.'
+    feel:
+      - 'Your weight rests on your armpit and the side of your chest.'
+      - 'The upper hip and shoulder are near the surface, one above the other.'
+      - 'The front arm is extended and relaxed, and does not push down.'
+    mistakes:
+      - wrong: 'Sinking when you breathe'
+        fix: 'Turn your head without lifting it, and kick slightly faster during the breath'
+      - wrong: 'Pressing down with the front hand'
+        fix: 'Reach forward with the fingertips'
+      - wrong: 'Rolling onto your back or front'
+        fix: 'Engage your core and look for the line on the bottom'
+      - wrong: 'Being unable to complete 25 yd'
+        fix: 'Kick half a length on your side, then swim the rest'
+    ready_when: 'You can take two breaths in 25 yd on each side without stopping.'
+    sources: [own]
+
+  - id: side-kick-roll
+    name: 'Side kick with rotation'
+    equipment: []
+    amount: '4 x 25 yd, change side each length'
+    why: 'Combines rotation with breathing, so that your body brings your mouth to the air instead of your neck.'
+    how:
+      - 'Kick face down with both arms extended for 10 kicks, exhaling.'
+      - 'Pull one arm back to your thigh and rotate your whole body to that side.'
+      - 'Take one to three calm breaths while you kick on your side.'
+      - 'Rotate back face down as that arm swings forward again.'
+      - 'When this feels easy, use 8 kicks, then 6.'
+    feel:
+      - 'Hips and shoulders rotate together.'
+      - 'Your navel turns toward the side wall, and your mouth follows.'
+      - 'The front arm stays extended and does not sink.'
+    mistakes:
+      - wrong: 'Turning only the head'
+        fix: 'Start the rotation at the hip'
+      - wrong: 'Drifting sideways'
+        fix: 'Keep the front arm in line with its shoulder'
+      - wrong: 'Rolling onto your back'
+        fix: 'Stop on your side. Normal freestyle rotates less, about 40 degrees'
+    ready_when: 'You can breathe without feeling rushed.'
+    sources: [usms-basics]
+
+  - id: one-goggle
+    name: 'One goggle in the water'
+    equipment: []
+    amount: '6 x 25 yd of slow freestyle'
+    why: 'Teaches a low breath. Lifting the head to breathe drops the hips, while a low breath keeps your body level.'
+    how:
+      - 'Swim slow freestyle and exhale for as long as your face is in the water.'
+      - 'As one arm pulls back, rotate your body and turn your face to that side.'
+      - 'Keep one goggle under water and one above. Inhale from the small trough that forms beside your head.'
+      - 'Return your face to the water before the recovering arm passes your head.'
+    feel:
+      - 'The top of your head points toward the far wall, including while you breathe.'
+      - 'Your ear rests on the extended arm.'
+      - 'You see the side wall, not the ceiling or the far end.'
+      - 'The breath is short and quick.'
+    mistakes:
+      - wrong: 'Both goggles leaving the water'
+        fix: 'Rotate your body more and turn your head less'
+      - wrong: 'Front arm dropping as you breathe'
+        fix: 'Keep reaching forward during every breath'
+      - wrong: 'Breathing late and swallowing water'
+        fix: 'Start turning as soon as the arm on that side begins to pull'
+      - wrong: 'Running out of time to inhale'
+        fix: 'Finish exhaling under water'
+    ready_when: 'You can swim 50 yd without taking in water or pausing your stroke.'
+    sources: [usms-breathing, usms-basics]
+
+  - id: buoy-breathing
+    name: 'Pull buoy breathing'
+    equipment: [pull buoy]
+    amount: '4 x 50 yd, 20 seconds rest'
+    why: 'Supports your legs so that you can focus on breathing and rotation. It also shows how a high body position feels.'
+    how:
+      - 'Hold the buoy high between your thighs with light pressure. Let your legs trail.'
+      - 'Swim slowly and keep one goggle in the water at each breath.'
+      - 'Then swim 25 yd without the buoy and try to keep your hips equally high.'
+    feel:
+      - 'Your hips stay at the surface.'
+      - 'Your hips and the buoy rotate with your shoulders.'
+    mistakes:
+      - wrong: 'Legs swaying from side to side'
+        fix: 'A hand is crossing in front of your head. Enter in line with your shoulder'
+      - wrong: 'Using the buoy for the whole swim'
+        fix: 'Use it only in this drill. It hides sinking legs without correcting them'
+    ready_when: 'You notice little difference with and without the buoy. To check, count your strokes for one length each way. Far fewer strokes with the buoy means that your hips still sink.'
+    sources: [usms-sinking, own]
+
+  - id: one-arm
+    name: 'One-arm freestyle'
+    equipment: []
+    amount: '4 x 25 yd, change arm each length'
+    why: 'Isolates one arm so that you can focus on hand entry and reach.'
+    how:
+      - 'Keep one arm extended forward and swim with the other.'
+      - 'Breathe toward the working arm.'
+      - 'Enter the water about 12-18 inches in front of your head, middle finger first, in line with your shoulder. Then extend forward under water.'
+      - 'Extend the arm fully before you start the pull.'
+    feel:
+      - 'Your shoulder and hip move forward with the hand.'
+      - 'The hand enters quietly, with few bubbles.'
+      - 'The recovering arm is relaxed, and the elbow is its highest point.'
+    mistakes:
+      - wrong: 'Hand crossing the center line'
+        fix: 'Enter in line with the shoulder on the same side'
+      - wrong: 'Slapping the water or entering thumb first'
+        fix: 'Enter with the fingertips first, palm down. A thumb-first entry strains the shoulder'
+      - wrong: 'Reaching upward with the fingers raised'
+        fix: 'Reach forward and slightly down, with the wrist a little lower than the elbow'
+    ready_when: 'Your hand enters the water quietly on both sides.'
+    sources: [usms-pull, own]
+
+  - id: extend-and-catch
+    name: 'Extend and catch'
+    equipment: []
+    amount: '6 x 25 yd'
+    why: 'Teaches you to extend the arm before pulling. If you pull too early, the hand slips through bubbles without gripping the water.'
+    how:
+      - 'Swim slow freestyle.'
+      - 'As the hand enters and reaches forward, think "extend".'
+      - 'As the fingertips tilt down and you feel pressure from the water, think "catch". Then pull.'
+      - 'Check for bubbles around your hand by moving only your eyes.'
+    feel:
+      - 'There is a brief moment of full extension without a stop, while the other arm is already moving.'
+      - 'You feel pressure on your palm as soon as the pull begins.'
+    mistakes:
+      - wrong: 'Gliding and slowing down'
+        fix: 'Keep moving. Start the catch as soon as the arm is fully extended'
+      - wrong: 'Many bubbles trailing from your hand'
+        fix: 'You are pulling too early. Finish the extension first'
+      - wrong: 'Lifting your head to look'
+        fix: 'Move only your eyes'
+    ready_when: 'You take fewer strokes per length than before, without gliding.'
+    sources: [usms-pull]
+
+  - id: front-scull
+    name: 'Front scull'
+    equipment: [pull buoy]
+    amount: '4 x half a length, then swim to the wall'
+    why: 'Develops a feel for water pressure on the hands, which makes the pull more effective.'
+    how:
+      - 'Hold the buoy between your thighs, with your face in the water, your arms extended slightly wider than your shoulders and your elbows near the surface.'
+      - 'Tilt your fingers slightly down.'
+      - 'Sweep both hands slightly outward, then inward. Tilt the palms a little into each sweep.'
+      - 'Move only your forearms and hands. You will move forward very slowly.'
+      - 'Lift your head to breathe when you need to.'
+    feel:
+      - 'There is steady pressure on your palms in both directions.'
+      - 'Your elbows stay high and still. Your fingers are relaxed, with small gaps.'
+      - 'Your wrist is straight, in line with your hand and forearm.'
+    mistakes:
+      - wrong: 'Not moving forward'
+        fix: 'This is normal at first. Focus on pressure, not speed'
+      - wrong: 'Paddling or pulling back'
+        fix: 'Move your hands only from side to side'
+      - wrong: 'Tensing or cupping your hands'
+        fix: 'Keep them flat and relaxed'
+    ready_when: 'You feel constant pressure on your palms and move forward slightly.'
+    sources: [usms-scull, usms-progression]
+
+  - id: fists
+    name: 'Fist swimming'
+    equipment: []
+    amount: '4 x (25 yd with fists, 25 yd with open hands)'
+    why: 'Teaches you to pull with the whole forearm, not only the hand.'
+    how:
+      - 'Close your hands loosely and swim slow freestyle.'
+      - 'After the hand enters, keep your elbow high and tilt your forearm down until it points at the bottom of the pool.'
+      - 'Press the inside of the forearm backward.'
+      - 'After 25 yd, open your hands and notice the difference.'
+    feel:
+      - 'You feel pressure along the whole forearm, from wrist to elbow.'
+      - 'The elbow stays high as the forearm presses back past your hip.'
+      - 'With open hands, you feel a much larger pulling surface.'
+    mistakes:
+      - wrong: 'Elbow dropping and leading the pull'
+        fix: 'Move the fingertips down first and keep the elbow near the surface'
+      - wrong: 'Speeding up your arms to compensate'
+        fix: 'Keep the same slow rhythm. Moving slowly is fine'
+      - wrong: 'Wrist bending'
+        fix: 'Keep the hand and forearm in one straight line'
+    ready_when: 'Swimming with fists feels only slightly slower than with open hands.'
+    sources: [usms-fists, usms-basics]
+
+  - id: dog-paddle
+    name: 'Long dog paddle'
+    equipment: []
+    amount: '4 x 25 yd'
+    why: 'Keeps your arms under water so that you can watch and correct the whole pull.'
+    how:
+      - 'Place your face in the water, kick gently and extend your arms forward.'
+      - 'Tilt the fingertips of one hand down, then press the hand and forearm straight back to your hip.'
+      - 'Return that hand forward under water, close to your body, while the other arm pulls.'
+      - 'Rotate slightly from side to side. Lift your head forward or turn it to breathe.'
+    feel:
+      - 'The pull starts gently and accelerates toward the hip.'
+      - 'The hand moves straight back under its own shoulder.'
+      - 'Your body moves past your hand, and the hand does not slip.'
+    mistakes:
+      - wrong: 'Pushing down on the water'
+        fix: 'Bring the forearm vertical first, then press back. Pushing down only lifts your head'
+      - wrong: 'Ending the pull at your stomach'
+        fix: 'Finish beside your hip'
+      - wrong: 'Pulling at one constant speed'
+        fix: 'Start slowly and finish faster'
+    ready_when: 'You can see your fingertips point down before each pull.'
+    sources: [usms-progression, usms-basics]
+
+  - id: stroke-count
+    name: 'Stroke count'
+    equipment: []
+    amount: '6 x 25 yd, 15 seconds rest'
+    why: 'Measures whether your technique holds as you tire.'
+    how:
+      - 'Count every hand entry for one length at an easy effort and remember the number.'
+      - 'Repeat, and try to stay within one stroke of it.'
+      - 'Count again at the end of a longer swim and compare.'
+    feel:
+      - 'Your strokes are long and smooth, with the same rhythm on both sides.'
+    mistakes:
+      - wrong: 'Gliding to lower the count'
+        fix: 'Aim for a consistent count, not the lowest one'
+      - wrong: 'Count rising quickly'
+        fix: 'You are tiring. Return to one technique point, such as full arm extension'
+    ready_when: 'The count at the end of a long swim is at most 2 higher than at the start.'
+    sources: [own]
+
+  - id: both-sides
+    name: 'Bilateral breathing'
+    equipment: []
+    amount: '4 x 50 yd, one length to each side'
+    why: 'Balances your rotation, and lets you turn away from waves, sun and other swimmers in open water.'
+    how:
+      - 'Swim one length breathing only to your usual side, then one length breathing only to the other.'
+      - 'Later, breathe every third stroke for one length.'
+      - 'In long swims, return to breathing every second stroke whenever you need more air.'
+    feel:
+      - 'Your rhythm is exhale, exhale, inhale.'
+      - 'You rotate equally to both sides.'
+    mistakes:
+      - wrong: 'Running short of air'
+        fix: 'Slow down or breathe every second stroke. Do not force it'
+      - wrong: 'Head lifting on the weaker side'
+        fix: 'Practice the one-goggle drill on that side for a few lengths'
+    ready_when: 'You can swim 100 yd breathing to your weaker side.'
+    sources: [usms-breathing, usms-guide]
+
+  - id: kick-rhythm
+    name: 'Kick timing'
+    equipment: []
+    amount: '4 x 50 yd, rest until calm'
+    why: 'Helps you find the most economical kick for long swims. For many swimmers, this is one light kick per arm stroke.'
+    how:
+      - 'First 50: use only your arms, with relaxed legs and no buoy.'
+      - 'Second 50: kick once per arm stroke. As the right hand reaches forward, the left leg kicks down.'
+      - 'Third 50: kick a little more, at a natural rhythm.'
+      - 'Fourth 50: use three small kicks per arm stroke.'
+      - 'Notice which rhythm feels steady and takes the least effort.'
+    feel:
+      - 'Each kick helps the opposite arm reach forward.'
+      - 'Your body stays aligned, without twisting.'
+    mistakes:
+      - wrong: 'Forgetting to exhale while focusing on the kick'
+        fix: 'Establish steady breathing first, then add the kick'
+      - wrong: 'Legs spreading wide for balance'
+        fix: 'Keep them close together and engage your core'
+    ready_when: 'You know which kick rhythm suits you for long swims.'
+    sources: [usms-guide]
+
+  - id: sighting
+    name: 'Sighting for open water'
+    equipment: []
+    amount: '4 x 50 yd, look twice each length'
+    why: 'Teaches you to stay on course in open water, where there is no line to follow.'
+    how:
+      - 'Swim normally. Just before a breath, press lightly on the front arm and lift only your eyes above the water.'
+      - 'Look briefly at an object at the end of the pool.'
+      - 'Lower your face, turn to the side and breathe as usual.'
+      - 'In open water, look about every 6-10 strokes. Aim for a large landmark behind the buoy.'
+    feel:
+      - 'Looking and breathing form one smooth movement.'
+      - 'Your hips drop briefly. A few firmer kicks raise them again.'
+    mistakes:
+      - wrong: 'Lifting your whole head and breathing forward'
+        fix: 'Look first, then breathe to the side'
+      - wrong: 'Not seeing the target'
+        fix: 'Look again on the next stroke instead of holding your head up'
+    ready_when: 'You can look twice per length without losing your rhythm.'
+    sources: [own]
+
+sources:
+  usms-guide: https://www.usms.org/-/media/usms/pdfs/ebooks/master_your_freestyle_guide_usmastersswimming.pdf
+  usms-breathing: https://www.usms.org/fitness-and-training/guides/freestyle/breathing
+  usms-basics: https://www.usms.org/fitness-and-training/guides/swimming-101/the-stroke-basics
+  usms-sinking: https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-tell-if-your-feet-and-hips-are-sinking-while-youre-swimming-and-how-to-fix-it
+  usms-pull: https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-get-more-from-your-freestyle-pull
+  usms-scull: https://www.usms.org/fitness-and-training/articles-and-videos/articles/teaching-hand-pitch-with-scull-drills
+  usms-fists: https://www.usms.org/fitness-and-training/articles-and-videos/articles/swimming-with-fists-a-drill-to-be-more-efficient-on-all-four-strokes
+  usms-progression: https://www.usms.org/fitness-and-training/articles-and-videos/videos/learn-to-swim-freestyle-with-this-drill-progression

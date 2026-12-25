@@ -1,0 +1,16 @@
+# Opeka
+
+Opeka helps triathletes build training plans that fit their races, their time and their current fitness. It runs indoor bike workouts on a smart trainer (FTMS over Bluetooth), shows a 3D ride view and keeps a training log. There is no AI in the app, no account and no tracking.
+
+The season plan and the weekly and monthly reviews come from an optional server that you run yourself. They follow fixed rules. Some come from sports science, others are coaching conventions or our own choices; `docs/evidence.md` says which is which.
+
+**Limits today:** the main race must be a 70.3, with a season of up to 39 weeks. One athlete per server. Only the Wahoo KICKR CORE 2 has been tested.
+
+This is a personal project in development. It is not medical advice.
+
+- What it does: `docs/requirements.md`
+- How it is built: `docs/architecture.md`
+- Building and running it: `docs/setup.md`
+- What is planned: `docs/roadmap.md`
+
+Opeka is free software under the GNU Affero General Public License, version 3 (`LICENSE`).

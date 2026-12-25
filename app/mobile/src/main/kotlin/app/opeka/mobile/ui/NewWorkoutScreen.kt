@@ -1,0 +1,345 @@
+package app.opeka.mobile.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.opeka.core.load.StrengthSets
+import app.opeka.core.load.durationText
+import app.opeka.core.strength.WorkoutExercise
+import app.opeka.core.uuidV7
+import app.opeka.core.workout.CustomStep
+import app.opeka.core.workout.Role
+import app.opeka.core.workout.Workout
+import app.opeka.core.workout.WorkoutJson
+import app.opeka.core.workout.customRide
+import app.opeka.mobile.data.CustomWorkout
+import app.opeka.mobile.data.DayWorkout
+import app.opeka.mobile.data.LoggedSport
+import app.opeka.mobile.data.PlannedWorkout
+import app.opeka.mobile.data.RideAnswers
+import app.opeka.mobile.data.StrengthWorkout
+import app.opeka.mobile.data.customDay
+import app.opeka.mobile.data.isRampTest
+import app.opeka.mobile.data.rideOrNull
+import app.opeka.mobile.data.strengthOrNull
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+import kotlinx.serialization.json.Json
+
+/** Everything typed on the page. Text, so a half-typed number survives a rotation. */
+data class CustomInput(
+    val sport: LoggedSport = LoggedSport.INDOOR_BIKE,
+    val name: String = "",
+    val hours: String = "",
+    val minutes: String = "",
+    val effort: Int? = null,
+    /** Minutes and % of FTP of each step. A new ride starts with one empty step (CUST-7). */
+    val steps: List<Pair<String, String>> = listOf("" to ""),
+    /** What to do in a strength workout, in this order. */
+    val exercises: List<WorkoutExercise> = emptyList(),
+    /** The one I am typing. The workout can't be saved while it is open, or it would be lost. */
+    val open: OpenExercise? = null,
+) {
+    val strength: StrengthSets? get() = StrengthSets.of(exercises)
+
+    /** Null if something is missing. */
+    fun toCustom(day: LocalDate): CustomWorkout? {
+        val name = name.trim().ifEmpty { sport.kind.text }
+        val blank = CustomWorkout(sport, name, day.toString(), durationS = 0)
+        return when (sport) {
+            LoggedSport.INDOOR_BIKE -> {
+                val parsed = steps.filter { it != "" to "" }.map { (minutes, percent) ->
+                    val time = minutes.toIntOrNull()?.takeIf { it in 1..CustomStep.MAX_MINUTES } ?: return null
+                    CustomStep(time, percent.toIntOrNull()?.takeIf { it in 1..CustomStep.MAX_PERCENT } ?: return null)
+                }
+                if (parsed.isEmpty()) return null
+                customOf(customRide(uuidV7().toString(), name, parsed), day)
+            }
+            LoggedSport.STRENGTH -> customOf(name, exercises, day).takeIf { open == null }
+            else -> {
+                val seconds = mapOf(Field.HOURS to hours, Field.MINUTES to minutes).enteredSeconds() ?: return null
+                blank.copy(durationS = seconds, targetRpe = effort?.toDouble() ?: return null)
+            }
+        }
+    }
+
+    companion object {
+        val Saver = listSaver<CustomInput, Any?>(
+            save = {
+                listOf(it.sport.name, it.name, it.hours, it.minutes, it.effort, Json.encodeToString(it.exercises), Json.encodeToString(it.open)) +
+                    it.steps.flatMap { (minutes, percent) -> listOf(minutes, percent) }
+            },
+            restore = { saved ->
+                val steps = saved.drop(7).chunked(2) { (minutes, percent) -> (minutes as String) to (percent as String) }
+                CustomInput(
+                    LoggedSport.valueOf(saved[0] as String), saved[1] as String, saved[2] as String, saved[3] as String,
+                    saved[4] as Int?, steps, Json.decodeFromString(saved[5] as String),
+                    Json.decodeFromString(saved[6] as String),
+                )
+            },
+        )
+
+        /** To change a workout. A ramp becomes a step at its middle, because a custom step has one target. */
+        fun of(custom: CustomWorkout): CustomInput {
+            val minutes = wholeMinutes(custom.durationS)
+            // The ramp of a test is no ride to change.
+            val steps = custom.rideOrNull()?.expand()?.takeIf { it.none { step -> step.role == Role.TEST } }?.map {
+                wholeMinutes(it.seconds.toLong()).coerceAtLeast(1).toString() to ((it.fromPct + it.toPct) / 2).roundToInt().toString()
+            }
+            return CustomInput(
+                sport = custom.sport,
+                name = custom.name,
+                hours = (minutes / 60).takeIf { it > 0 }?.toString().orEmpty(),
+                minutes = (minutes % 60).toString(),
+                effort = custom.targetRpe?.roundToInt(),
+                steps = steps ?: listOf("" to ""),
+                exercises = custom.strengthOrNull()?.exercises.orEmpty(),
+            )
+        }
+    }
+}
+
+fun customOf(ride: Workout, day: LocalDate) = CustomWorkout(
+    sport = LoggedSport.INDOOR_BIKE,
+    name = ride.name,
+    day = day.toString(),
+    durationS = ride.expand().sumOf { it.seconds.toLong() },
+    workoutJson = WorkoutJson.write(ride),
+)
+
+/** A copy of a template for one day (CUST-2). Null if this version of the app can't read its ride. */
+fun customOf(template: PlannedWorkout, day: LocalDate): CustomWorkout? {
+    val isRidden = template.sport == LoggedSport.INDOOR_BIKE
+    // A new ID: a ride keeps pointing to the steps it was ridden with.
+    val ride = if (isRidden) template.rideOrNull()?.copy(id = uuidV7().toString()) ?: return null else null
+    return CustomWorkout(
+        sport = template.sport,
+        name = template.name,
+        day = day.toString(),
+        durationS = template.minutes * 60L,
+        targetRpe = template.rpe.takeIf { !isRidden },
+        workoutJson = ride?.let(WorkoutJson::write),
+        // The steps of an indoor ride are already in the workout.
+        templateJson = (if (isRidden) template.copy(ride = null) else template).toJson(),
+    )
+}
+
+/** Null without any exercises. Its duration and effort come from the sets (STR-17). */
+fun customOf(name: String, exercises: List<WorkoutExercise>, day: LocalDate): CustomWorkout? = StrengthSets.of(exercises)?.let {
+    CustomWorkout(LoggedSport.STRENGTH, name, day.toString(), it.seconds, targetRpe = it.rpe, workoutJson = Json.encodeToString(it))
+}
+
+/** What to start from when I change a planned workout for its day (CUST-1). A test has nothing to start from. */
+fun DayWorkout.asCustom() = CustomWorkout(
+    sport = sport,
+    name = name,
+    day = day.toString(),
+    durationS = seconds,
+    targetRpe = expectedRpe.takeIf { sport != LoggedSport.INDOOR_BIKE },
+    workoutJson = when (sport) {
+        LoggedSport.INDOOR_BIKE -> workout?.takeIf { !isRampTest }?.let(WorkoutJson::write)
+        else -> StrengthSets.of(exercises)?.let { Json.encodeToString(it) }
+    },
+)
+
+/** Adds a workout for today or a later day, or changes one: a template from the library, or a custom one (CUST-1 to CUST-7). */
+@Composable
+fun NewWorkoutScreen(
+    /** The workout to change, or null for a new one. */
+    current: CustomWorkout?,
+    log: LogUi,
+    openExercises: () -> Unit,
+    save: (CustomWorkout) -> Unit,
+    back: () -> Unit,
+    /** The one it takes the place of. */
+    instead: DayWorkout? = null,
+    corner: @Composable () -> Unit = {},
+) = Page(if (current == null) "New workout" else "Edit workout", back, corner) {
+    var ahead by rememberSaveable { mutableIntStateOf(0) }
+    val day = instead?.day ?: log.today.plusDays(ahead.toLong())
+    if (current == null) DayStepper(day, log.today) { ahead = it }
+    WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, save) { check ->
+    var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let(CustomInput::of) ?: CustomInput()) }
+    // To change one, I start from its values.
+    var custom by rememberSaveable { mutableStateOf(current != null) }
+    var incomplete by rememberSaveable { mutableStateOf(false) }
+
+    SportPicker(input.sport.kind) {
+        input = input.copy(sport = it.sport)
+        incomplete = false
+    }
+    if (input.sport.kind == SportKind.BIKE) {
+        val places = listOf(LoggedSport.INDOOR_BIKE.name to "Indoors", LoggedSport.OUTDOOR_BIKE.name to "Outdoors")
+        Choice(places, input.sport.name) { it?.let { place -> input = input.copy(sport = LoggedSport.valueOf(place)) } }
+    }
+    val list = @Composable { Templates(input.sport, log, day, openExercises, check) }
+    val form = @Composable {
+        CustomForm(input) {
+            input = it
+            incomplete = false
+        }
+        if (incomplete) {
+            Warning(
+                when (input.sport) {
+                    LoggedSport.INDOOR_BIKE -> "Enter minutes and % of FTP, up to ${CustomStep.MAX_PERCENT}."
+                    LoggedSport.STRENGTH -> if (input.open == null) "Add at least one exercise." else "Add or cancel the open exercise first."
+                    else -> "Enter a duration and how hard it should be."
+                },
+            )
+        }
+        val whenText = if (day == log.today) "today" else day.format(BUTTON_DAY)
+        WideButton(if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
+            val made = input.toCustom(day)
+            if (made == null) incomplete = true else check(made)
+        }
+    }
+    when {
+        LocalIsTablet.current -> TwoColumns(
+            {
+                SectionTitle("Choose a template")
+                list()
+            },
+            {
+                SectionTitle("Or make a custom one")
+                form()
+            },
+        )
+        else -> {
+            Choice(listOf("template" to "Template", "custom" to "Custom"), if (custom) "custom" else "template") {
+                custom = if (it == null) custom else it == "custom"
+            }
+            if (custom) form() else list()
+        }
+    }
+    }
+}
+
+/** One day earlier or later, from today on (CAL-4). */
+@Composable
+private fun DayStepper(day: LocalDate, today: LocalDate, choose: (daysAhead: Int) -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val ahead = ChronoUnit.DAYS.between(today, day).toInt()
+        IconButton({ choose(ahead - 1) }, enabled = ahead > 0) { BrickIcon(BrickIcons.back, "Earlier day") }
+        Text(if (ahead == 0) "Today, ${day.format(BUTTON_DAY)}" else day.asLongText())
+        IconButton({ choose(ahead + 1) }, enabled = ahead < DAYS_AHEAD) {
+            Box(Modifier.rotate(180f)) { BrickIcon(BrickIcons.back, "Later day") }
+        }
+    }
+
+/** SYS-2: a year. */
+private const val DAYS_AHEAD = 365
+val BUTTON_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d")
+
+/** The workouts of the library, and my own strength workouts (CUST-2, CUST-3). One tap chooses one. */
+@Composable
+private fun Templates(sport: LoggedSport, log: LogUi, day: LocalDate, openExercises: () -> Unit, use: (CustomWorkout) -> Unit) {
+    if (sport == LoggedSport.STRENGTH) {
+        val filled = StrengthWorkout.entries.map { it to log.exercisesOf(it) }.filter { (_, exercises) -> exercises.isNotEmpty() }
+        if (filled.isEmpty()) {
+            Text("Add your exercises first.")
+            OutlinedButton(openExercises) { Text("Strength exercises") }
+        }
+        filled.forEach { (which, exercises) ->
+            val made = customOf(which.text, exercises.map { it.record.toDo(it.id, lower = which == StrengthWorkout.LOWER) }, day) ?: return@forEach
+            TemplateCard(which.text, "${summaryOf(exercises)}, ${durationText(made.durationS)}", customDay("", made).blocks) { use(made) }
+        }
+        return
+    }
+    val templates = remember(log.plan, sport, day) {
+        log.plan?.templates.orEmpty().filter { it.sport == sport }.mapNotNull { one -> customOf(one, day)?.let { one to it } }
+    }
+    if (templates.isEmpty()) Text("The templates come with your plan. Sync with the server to get them.")
+    templates.forEach { (template, made) ->
+        val shown = remember(made) { customDay("", made) }
+        val summary = listOfNotNull(durationText(made.durationS), shown.difficulty?.text(), template.purpose).joinToString(" · ")
+        TemplateCard(template.name, summary, shown.blocks) { use(made) }
+    }
+}
+
+@Composable
+private fun SportPicker(chosen: SportKind, choose: (SportKind) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    SportKind.entries.forEach { kind ->
+        OutlinedButton(
+            onClick = { choose(kind) },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = kind == chosen },
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = if (kind == chosen) Brick.of(kind.sport) else Brick.panel,
+                contentColor = Brick.text,
+            ),
+        ) { BrickIcon(BrickIcons.of(kind.sport), kind.text) }
+    }
+}
+
+@Composable
+private fun CustomForm(input: CustomInput, change: (CustomInput) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    OutlinedTextField(
+        input.name,
+        { change(input.copy(name = it.take(MAX_NAME))) },
+        Modifier.fillMaxWidth(),
+        label = { Text("Name (optional)") },
+        singleLine = true,
+    )
+    when (input.sport) {
+        LoggedSport.INDOOR_BIKE -> Steps(input.steps) { change(input.copy(steps = it)) }
+        LoggedSport.STRENGTH -> {
+            SectionTitle("Exercises")
+            ExerciseBuilder(input.exercises, input.open) { exercises, open -> change(input.copy(exercises = exercises, open = open)) }
+            input.strength?.let { Dim("About ${durationText(it.seconds)}") }
+        }
+        else -> {
+            SideBySide({ NumberField("Hours", input.hours, 2) { change(input.copy(hours = it)) } }) {
+                NumberField("Minutes", input.minutes, 3) { change(input.copy(minutes = it)) }
+            }
+            RatingSlider(
+                "How hard should it be?", input.effort, RideAnswers.RPE_RANGE, { change(input.copy(effort = it)) }, unset = "Not chosen",
+            )
+        }
+    }
+}
+
+@Composable
+private fun Steps(steps: List<Pair<String, String>>, change: (List<Pair<String, String>>) -> Unit) {
+    steps.forEachIndexed { index, (minutes, percent) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                NumberField("Minutes", minutes, 3) { change(steps.replaced(index, it to percent)) }
+            }
+            Column(Modifier.weight(1f)) {
+                NumberField("% of FTP", percent, 3) { change(steps.replaced(index, minutes to it)) }
+            }
+            IconButton({ change(steps.filterIndexed { other, _ -> other != index }) }) {
+                BrickIcon(BrickIcons.close, "Remove step ${index + 1}")
+            }
+        }
+    }
+    OutlinedButton({ change(steps + ("" to "")) }) { Text("Add a step") }
+}
+
+private fun <T> List<T>.replaced(index: Int, value: T) = mapIndexed { other, old -> if (other == index) value else old }
+
+/** The server's limit. */
+private const val MAX_NAME = 100

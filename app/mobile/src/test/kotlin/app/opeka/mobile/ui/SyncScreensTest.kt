@@ -1,0 +1,111 @@
+package app.opeka.mobile.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.opeka.mobile.data.UnfinishedRide
+import app.opeka.mobile.sync.SyncProblem
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+class SyncScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var ui by mutableStateOf(TestRides.home)
+    private val log = LogUi(LocalDate.parse("2027-01-05"), loaded = true)
+    private var sync by mutableStateOf(SyncUi())
+    private val done = mutableListOf<String>()
+
+    private val connected = SyncUi(address = "https://opeka.test", lastSyncAt = Instant.parse("2027-01-05T12:00:00Z"))
+    private val conflict = ConflictUi("conflict-1", "Endurance 45 min", "Jan 2, 2027", "RPE", "5", "7", "revision-1")
+
+    private fun show(state: SyncUi) {
+        sync = state
+        val actions = SyncActions(
+            login = { password -> done += password },
+            syncNow = { done += "sync" },
+            uploadEarlier = { done += "upload $it" },
+            settle = { conflict, keepOther -> done += "${conflict.id} $keepOther" },
+        )
+        compose.setContent { OpekaApp(ui, RideActions(), log, LogActions(), HistoryActions(), sync, actions) }
+    }
+
+    private fun openSettings() = compose.onNodeWithContentDescription("Settings").performClick()
+
+    @Test
+    fun `logging in passes on only the password`() {
+        show(SyncUi())
+        openSettings()
+        compose.onNodeWithText("Not connected", substring = true).assertExists()
+        compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
+        compose.onNode(hasSetTextAction() and hasText("Password")).performScrollTo().performTextInput("invented")
+        compose.onNodeWithText("Log in").performScrollTo().performClick()
+        assertEquals(listOf("invented"), done)
+        compose.onNodeWithText("Log in").assertIsNotEnabled()
+    }
+
+    // SYS-10
+    @Test
+    fun `settings show the last sync, what is waiting and why`() {
+        show(connected.copy(unsynced = 2, problem = SyncProblem.OFFLINE))
+        openSettings()
+        compose.onNodeWithText("Last sync: ", substring = true).assertExists()
+        compose.onNodeWithText("Not synced yet: 2").assertExists()
+        compose.onNodeWithText("can't be reached", substring = true).assertExists()
+        compose.onNodeWithText("Sync now").performScrollTo().performClick()
+        assertEquals(listOf("sync"), done)
+    }
+
+    @Test
+    fun `earlier rides are asked about once, after an interrupted ride is dealt with`() {
+        ui = TestRides.home.copy(unfinished = UnfinishedRide("ride-1", "Endurance 45 min", Instant.EPOCH))
+        show(connected.copy(earlierRides = 3))
+        compose.onNodeWithText("Resume").assertIsDisplayed()
+        ui = TestRides.home
+        compose.onNodeWithText("This device has 3 rides", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This choice is final", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Keep only on this device").performClick()
+        assertEquals(listOf("upload false"), done)
+        sync = connected
+        compose.onNodeWithText("Nothing planned today.").performScrollTo().assertIsDisplayed()
+    }
+
+    // SYS-6
+    @Test
+    fun `a conflict shows both answers and I choose`() {
+        show(connected.copy(conflicts = listOf(conflict)))
+        compose.onNodeWithText("Choose what to keep").performScrollTo().performClick()
+        compose.onNodeWithText("RPE now: 5").assertIsDisplayed()
+        compose.onNodeWithText("The other answer: 7").assertIsDisplayed()
+        compose.onNodeWithText("Use the other").performClick()
+        compose.onNodeWithText("Keep it").performClick()
+        assertEquals(listOf("conflict-1 true", "conflict-1 false"), done)
+        sync = connected
+        compose.onNodeWithText("There is nothing left to choose.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a login that stopped working is shown on the first screen`() {
+        show(connected.copy(problem = SyncProblem.LOGIN))
+        compose.onNodeWithText("Log in to the server again in Settings", substring = true).assertExists()
+        openSettings()
+        compose.onNodeWithText("Log in").assertExists()
+    }
+}

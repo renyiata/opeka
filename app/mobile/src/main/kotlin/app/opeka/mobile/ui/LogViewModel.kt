@@ -1,0 +1,357 @@
+package app.opeka.mobile.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import app.opeka.core.DisplayUnit
+import app.opeka.mobile.data.BikeLthr
+import app.opeka.mobile.data.BodyWeight
+import app.opeka.mobile.data.CustomWorkout
+import app.opeka.mobile.data.DayWorkout
+import app.opeka.mobile.data.Equipment
+import app.opeka.mobile.data.Exercise
+import app.opeka.mobile.data.Health
+import app.opeka.mobile.data.InjuryCheck
+import app.opeka.mobile.data.InjuryIllness
+import app.opeka.mobile.data.LogEntry
+import app.opeka.mobile.data.LogRecord
+import app.opeka.mobile.data.LogStore
+import app.opeka.mobile.data.LoggedSport
+import app.opeka.mobile.data.MaxHr
+import app.opeka.mobile.data.PlanChange
+import app.opeka.mobile.data.Race
+import app.opeka.mobile.data.RaceEstimate
+import app.opeka.mobile.data.RideDatabase
+import app.opeka.mobile.data.MonthReview
+import app.opeka.mobile.data.Review
+import app.opeka.mobile.data.ReviewAnswer
+import app.opeka.mobile.data.RideMetricRow
+import app.opeka.mobile.data.RideStore
+import app.opeka.mobile.data.RideSummary
+import app.opeka.mobile.data.SeasonPlan
+import app.opeka.mobile.data.Settings
+import app.opeka.mobile.data.SleepScore
+import app.opeka.mobile.data.Stat
+import app.opeka.mobile.data.StrengthWorkout
+import app.opeka.mobile.data.TimeToTrain
+import app.opeka.mobile.data.TrainingReadiness
+import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.Wear
+import app.opeka.mobile.data.WeightPhase
+import app.opeka.mobile.data.dayWorkouts
+import app.opeka.mobile.data.newWarnings
+import app.opeka.mobile.data.isHard
+import app.opeka.mobile.data.isRampTest
+import app.opeka.mobile.data.planChanges
+import app.opeka.mobile.data.plannedIn
+import app.opeka.mobile.data.removedWorkouts
+import app.opeka.mobile.data.sessions
+import app.opeka.mobile.sync.SyncException
+import app.opeka.mobile.sync.SyncWorker
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Injury, illness or travel. */
+data class Mark(val id: String, val record: InjuryIllness) {
+    val first: LocalDate get() = LocalDate.parse(record.day)
+    val last: LocalDate get() = record.endDay?.let(LocalDate::parse) ?: first
+    val isTravel get() = record.kind == "travel"
+
+    fun covers(day: LocalDate) = day in first..last
+}
+
+/** A record of one kind with its ID. */
+data class Saved<out T : LogRecord>(val id: String, val record: T)
+
+private inline fun <reified T : LogRecord> List<LogEntry>.only(): List<Saved<T>> =
+    mapNotNull { entry -> (entry.record as? T)?.let { Saved(entry.id, it) } }
+
+data class LogUi(
+    val today: LocalDate,
+    /** Oldest first: everything done, and everything planned that isn't. */
+    val workouts: List<DayWorkout> = emptyList(),
+    val marks: List<Mark> = emptyList(),
+    /** Every reading, oldest first. If a day has two, from two devices, the last one counts. */
+    val weights: List<Saved<BodyWeight>> = emptyList(),
+    val sleep: List<Saved<SleepScore>> = emptyList(),
+    val readiness: List<Saved<TrainingReadiness>> = emptyList(),
+    val exercises: List<Saved<Exercise>> = emptyList(),
+    /** Oldest first, so the last one of each [Stat] applies now. */
+    val stats: List<Saved<UserStat>> = emptyList(),
+    val phases: List<Saved<WeightPhase>> = emptyList(),
+    val races: List<Saved<Race>> = emptyList(),
+    /** Null until the server has sent one. */
+    val estimate: RaceEstimate? = null,
+    /** Every weekly review, newest first (REV-9). */
+    val reviews: List<Review> = emptyList(),
+    val months: List<MonthReview> = emptyList(),
+    /** GEAR-1, oldest first. */
+    val equipment: List<Saved<Equipment>> = emptyList(),
+    /** By the ID of the equipment. */
+    val wear: Map<String, Wear> = emptyMap(),
+    /** Null until the server has sent one. Its workouts are in [workouts]. */
+    val plan: SeasonPlan? = null,
+    /** What I took out of the plan from today on, and my changes by the ID they belong to (CAL-4). */
+    val removed: List<DayWorkout> = emptyList(),
+    val changes: Map<String, PlanChange> = emptyMap(),
+    val checks: List<Saved<InjuryCheck>> = emptyList(),
+    /** Cards on Home that I answered. */
+    val dismissed: Set<String> = emptySet(),
+    /** What was calculated from the samples of each ride. */
+    val metrics: Map<String, RideMetricRow> = emptyMap(),
+    /** False until the database has answered. */
+    val loaded: Boolean = false,
+) {
+    /** UI-2. A brick stays until both parts are done. */
+    val left get() = workouts.filter { it.day == today }.sessions().filter { session -> session.any { !it.isDone } }
+
+    val health by lazy { Health(today, marks.map { it.id to it.record }, checks.map { it.record }, workouts, plan) }
+
+    /** PAIN-2: an injury and today's run, which another sport can replace. */
+    val runOffer get() = health.otherSport?.takeIf { (_, run) -> keepKey(run.id) !in dismissed }
+
+    /** From the first day back. During the break the server counts as if I trained today, so only if that sport is planned. */
+    val breaks get() = plan?.breaks.orEmpty().filter { one ->
+        one.key !in dismissed && (one.back < today.toString() || workouts.any { it.day == today && it.sport.plain() == one.sport })
+    }
+
+    /** Rides from the ride-only tablet that were cut short or felt unusual (SYS-21), oldest first. */
+    val reasonsNeeded get() = workouts.filter { it.ride?.reasonNeeded == true }
+
+    /** Ramp tests from the other device in the last days, while no FTP was saved since (TEST-1). */
+    val newTests get() = workouts.filter { one ->
+        one.ride?.samplesFollow == true && one.isRampTest && one.day > today.minusDays(TEST_SHOWN_DAYS) &&
+            history(Stat.FTP).lastOrNull()?.let { LocalDate.parse(it.record.day) < one.day } != false
+    }
+
+    /** Rules that it would break to have [added] instead of [instead] (CAL-4). */
+    fun warnings(added: List<DayWorkout>, instead: List<DayWorkout>): List<String> {
+        val gone = instead.map { it.id }.toSet()
+        // What I missed puts no load on a day or a week.
+        val now = workouts.filter { it.isDone || it.day >= today }
+        val time = TimeToTrain(stats.map { it.record })
+        // P3
+        val tooEarly = added.any { it.sport == LoggedSport.RUN && it.isHard && it.content?.test != true } && history(Stat.RUN_THRESHOLD).isEmpty()
+        return listOfNotNull("Until your first run test, all runs should be easy.".takeIf { tooEarly }) +
+            newWarnings(now, now.filter { it.id !in gone } + added, races.map { it.record }, time, plan?.weeks.orEmpty())
+    }
+
+    /** CAL-16: the season needs its A race, or has one too many. */
+    val racesNeedMe get() = loaded && Race.comingARaces(races.map { it.record }, today).size != 1
+
+    /** REV-9: until I answered everything, or Monday is over. */
+    val reviewNeedsMe get() = reviews.any { it.needsMe(today) }
+
+    val shoes get() = equipment.filter { it.record.kind == Equipment.SHOE }
+
+    /** The newest, should two devices have entered one. */
+    fun part(kind: String) = equipment.lastOrNull { it.record.kind == kind }
+
+    /** Until the first sync, what I entered. */
+    fun wearOf(id: String, part: Equipment) = wear[id]?.wearM ?: part.startM
+
+    /** What the workouts of the week before this Monday cost. Null if none of them has a value. */
+    fun stressBefore(monday: LocalDate): Double? =
+        workouts.filter { it.isDone && it.day >= monday.minusWeeks(1) && it.day < monday }.mapNotNull { it.stress }.takeIf { it.isNotEmpty() }?.sum()
+
+    /** Everything done from [first] until the day [end]. */
+    fun doneIn(first: LocalDate, end: LocalDate) = workouts.filter { it.isDone && it.day >= first && it.day < end }
+
+    /** The planned load of each sport from [first] until the day [end] (REV-11). */
+    fun plannedLoad(first: LocalDate, end: LocalDate): Map<SportKind, Double> =
+        plan?.plannedIn(first, end, changes, exercises.map { it.id to it.record }).orEmpty()
+            .groupBy { it.sport.kind }.mapValues { (_, same) -> same.sumOf { it.stress ?: 0.0 } }
+
+    /** How far back the monthly review compares, from Settings. */
+    fun reviewWeeks(which: MonthReview.Weeks): Int =
+        stats.lastOrNull { it.record.name == which.wire }?.record?.value?.toInt() ?: which.usual
+
+    val maxHr get() = MaxHr(stats.map { it.record }, today)
+    val bikeLthr get() = BikeLthr(stats.map { it.record })
+
+    /** UI-9: newest first. */
+    val injuries get() = marks.filter { it.record.kind == "injury" }.sortedByDescending { it.first }
+
+    /** UI-9: every swim in open water I logged, newest first. */
+    val openWaterSwims get() = workouts.filter { it.log != null && it.isOpenWater }.asReversed()
+
+    /** Every value of one kind, oldest first. */
+    fun history(stat: Stat) = stats.filter { it.record.stat == stat }
+
+    /** P2: my swim target over the distance of the next A race. Only a reference, because RPE decides. Null if either is missing. */
+    val raceSwimPace: UserStat? get() {
+        val target = history(Stat.TARGET_SWIM).lastOrNull()?.record?.value ?: return null
+        val meters = Race.comingARaces(races.map { it.record }, today).minByOrNull { it.day }?.swimM?.takeIf { it > 0 } ?: return null
+        return UserStat(Stat.POOL_PACE.wire, today.toString(), target / DisplayUnit.YARDS.fromStored(meters) * 100)
+    }
+
+    /** In the order they are done. */
+    fun exercisesOf(workout: StrengthWorkout) =
+        exercises.filter { it.record.position(workout) != null }.sortedWith(compareBy({ it.record.position(workout) }, { it.id }))
+
+    companion object {
+        /** Like the times of a race (RACE-1). */
+        private const val TEST_SHOWN_DAYS = 3L
+
+        fun of(entries: List<LogEntry>, rides: List<RideSummary>, metrics: Map<String, RideMetricRow>, today: LocalDate, zone: ZoneId, plan: SeasonPlan? = null) = LogUi(
+            today = today,
+            workouts = dayWorkouts(entries, rides, metrics.mapNotNull { (id, it) -> it.stress?.let { stress -> id to stress } }.toMap(), today, zone, plan),
+            plan = plan,
+            removed = removedWorkouts(entries, today, plan),
+            changes = planChanges(entries),
+            marks = entries.only<InjuryIllness>().map { Mark(it.id, it.record) },
+            checks = entries.only(),
+            weights = entries.only(),
+            sleep = entries.only(),
+            readiness = entries.only(),
+            exercises = entries.only(),
+            stats = entries.only(),
+            phases = entries.only(),
+            races = entries.only(),
+            equipment = entries.only<Equipment>().sortedBy { it.id },
+            metrics = metrics,
+            loaded = true,
+        )
+    }
+}
+
+/** A permanent change to an exercise, or a new one with an ID that is not known yet. */
+data class ExerciseChange(val id: String, val exercise: Exercise)
+
+/** Saving exercises or answering a review needs the server, so it can take a moment or fail (STR-2, ADJ-6). */
+data class ServerSaving(val busy: Boolean = false, val message: String? = null)
+
+class LogActions(
+    val add: (LogRecord) -> Unit = {},
+    /** Saves what differs between the record and the one that was shown. */
+    val correct: (id: String, record: LogRecord, shown: LogRecord) -> Unit = { _, _, _ -> },
+    /** Only after I confirmed it (LOG-9). */
+    val delete: (String) -> Unit = {},
+    /** With the ID of a planned workout or a whole brick. */
+    val changePlan: (id: String, change: PlanChange) -> Unit = { _, _ -> },
+    /** Saves a new record and removes the one with this ID. */
+    val replace: (id: String, record: LogRecord) -> Unit = { _, _ -> },
+    /** Permanent, so only with the server. Calls back once it is saved there. */
+    val saveExercises: (List<ExerciseChange>, saved: () -> Unit) -> Unit = { _, _ -> },
+    /** Needs the server too. */
+    val answerReview: (reviewId: String, List<ReviewAnswer>) -> Unit = { _, _ -> },
+    /** Hides a card on Home on this device. */
+    val dismiss: (String) -> Unit = {},
+    /** What may explain a stall, or null to take that back. */
+    val explainStall: (reviewId: String, causes: List<String>?) -> Unit = { _, _ -> },
+    /** GEAR-6: `good`, `replaced` or `discarded`. */
+    val answerCheck: (reviewId: String, equipmentId: String, answer: String) -> Unit = { _, _, _ -> },
+)
+
+/** Everything logged and everything to do today. */
+class LogViewModel(app: Application) : AndroidViewModel(app) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val dao = RideDatabase.get(app).sync()
+    private val log = LogStore(dao)
+    private val rides = RideStore(dao)
+    private val settings = Settings(app)
+
+    private val engine by lazy { SyncWorker.newEngine(app) }
+
+    private val mutableSaving = MutableStateFlow(ServerSaving())
+    val saving: StateFlow<ServerSaving> = mutableSaving
+
+    private val mutableAnswering = MutableStateFlow(ServerSaving())
+    val answering: StateFlow<ServerSaving> = mutableAnswering
+
+    private val mutableUi = MutableStateFlow(LogUi(LocalDate.now()))
+    val ui: StateFlow<LogUi> = mutableUi
+
+    init {
+        scope.launch {
+            val estimate = dao.watchState().map { it?.estimateJson }.distinctUntilChanged().map(RaceEstimate::read)
+            val reviews = dao.watchState().map { it?.reviewsJson }.distinctUntilChanged().map { Review.read(it).orEmpty() }
+            val fromServer = combine(estimate, reviews, dao.watchPlan().distinctUntilChanged().map { SeasonPlan.read(it?.json) }, ::Triple)
+            val months = dao.watchState().map { it?.monthsJson }.distinctUntilChanged().map { MonthReview.read(it).orEmpty() }
+            val wear = dao.watchState().map { it?.equipmentJson }.distinctUntilChanged().map { found -> Wear.read(found).orEmpty().associateBy { it.id } }
+            combine(log.entries, rides.history, rides.metrics, days(), fromServer) { entries, history, metrics, today, (newest, all, plan) ->
+                LogUi.of(entries, history, metrics, today, ZoneId.systemDefault(), plan).copy(estimate = newest, reviews = all)
+            }.combine(months) { all, found -> all.copy(months = found) }.combine(wear) { all, found -> all.copy(wear = found) }.combine(settings.dismissed) { all, dismissed -> all.copy(dismissed = dismissed) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
+        }
+        // Again after every change, because samples from the other device can arrive later.
+        scope.launch(Dispatchers.Default) { rides.history.collect(rides::calculateMetrics) }
+    }
+
+    /** Today, and the new day soon after midnight, also if the device slept through it. */
+    private fun days(): Flow<LocalDate> = flow {
+        while (true) {
+            emit(LocalDate.now())
+            delay(CLOCK_CHECK_MS)
+        }
+    }.distinctUntilChanged()
+
+    /** A custom workout is never for a past day (CUST-5), also if the page was opened before midnight. */
+    fun add(record: LogRecord) = change {
+        log.add(if (record is CustomWorkout) record.copy(day = maxOf(record.day, LocalDate.now().toString())) else record)
+    }
+
+    fun correct(id: String, record: LogRecord, shown: LogRecord) = change { log.correct(id, record, shown) }
+
+    fun delete(id: String) = change { log.delete(id) }
+
+    fun replace(id: String, record: LogRecord) = change { log.replace(id, record) }
+
+    fun changePlan(id: String, planChange: PlanChange) = change { log.changePlan(id, planChange) }
+
+    fun dismiss(key: String) {
+        scope.launch { settings.dismiss(key) }
+    }
+
+    fun saveExercises(changes: List<ExerciseChange>, saved: () -> Unit) = withServer(mutableSaving, saved) {
+        engine.saveOnServer { changes.mapNotNull { dao.permanentChange(it.id, it.exercise) } }
+    }
+
+    fun answerReview(reviewId: String, answers: List<ReviewAnswer>) = withServer(mutableAnswering) { engine.answerReview(reviewId, answers) }
+
+    fun explainStall(reviewId: String, causes: List<String>?) = withServer(mutableAnswering) { engine.explainStall(reviewId, causes) }
+
+    fun answerCheck(reviewId: String, equipmentId: String, answer: String) =
+        withServer(mutableAnswering) { engine.answerCheck(reviewId, equipmentId, answer) }
+
+    private fun withServer(state: MutableStateFlow<ServerSaving>, saved: () -> Unit = {}, action: suspend () -> Unit) {
+        if (state.value.busy) return
+        state.value = ServerSaving(busy = true)
+        scope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) { action() }
+                null
+            } catch (e: SyncException) {
+                "Not saved. ${e.problem.text()}"
+            }
+            state.value = ServerSaving(message = message)
+            if (message == null) saved()
+        }
+    }
+
+    override fun onCleared() = scope.cancel()
+
+    private fun change(action: suspend () -> Unit) {
+        scope.launch {
+            action()
+            SyncWorker.soon(getApplication())
+        }
+    }
+
+    private companion object {
+        const val CLOCK_CHECK_MS = 10_000L
+    }
+}

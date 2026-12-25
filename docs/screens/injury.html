@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opeka injury and breaks</title>
+<style>
+:root{--bg:#14110f;--panel:#1f1a17;--line:#3a322d;--text:#f6f1ec;--dim:#b5a9a0;--brick:#e2673f;--ok:#7cc58f;--warn:#f2b84b;--c-run:#7d2a25;--c-swim:#1f4b82;--c-bike:#1f5c3b;--c-strength:#735a0c}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4df;color:#2a2420;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+.note{max-width:760px;margin:0 auto}.note h1{font-size:22px;margin:0 0 4px}.note p{margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px}.ctl button{font:inherit;font-size:15px;padding:6px 11px;border:1px solid #8c7f76;background:#fff;border-radius:6px;cursor:pointer;color:inherit}
+.ctl button[aria-pressed=true]{background:#2a2420;color:#fff}
+.scr{width:360px;max-width:100%;height:800px;margin:18px auto 0;background:var(--bg);color:var(--text);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.body>*{flex-shrink:0}
+h2{font-size:25px;line-height:1.2;font-weight:600;margin:0}h3{font-size:18px;font-weight:600;margin:0}p{margin:0}.dim{color:var(--dim)}.small{font-size:14px}
+.scr button{font:600 16px system-ui,"Segoe UI",Roboto,sans-serif;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#2b2420;color:var(--text);cursor:pointer}
+.scr button.p{background:var(--brick);border-color:var(--brick);color:#1b0d07}.scr button.full{width:100%;min-height:56px}
+.scr button:focus-visible,.ctl button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.bar{border-left:6px solid var(--c)}.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row{display:flex;gap:8px}.row>button{flex:1;padding:8px 4px}.change{font-size:19px;font-weight:600}
+.scr button.head{background:none;border:0;padding:0;width:100%;text-align:left;font-weight:400;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.state{font-weight:600}.yes{color:var(--ok)}.no{color:var(--dim)}.warn{color:var(--warn)}
+.edit{display:flex;gap:8px;align-items:center}.edit button{width:52px}.edit b{flex:1;text-align:center;font-size:19px}
+.nav{display:flex;border-top:1px solid var(--line);background:var(--panel)}.nav span{flex:1;min-height:60px;display:grid;place-items:center;color:var(--dim);font-size:13px}.nav .on{color:var(--brick)}
+.badge{display:inline-block;width:18px;height:18px;border-radius:9px;background:var(--warn);color:#241a05;font:700 13px/18px system-ui;text-align:center}
+.tag{font-size:14px;font-weight:600}input[type=range]{width:100%;accent-color:var(--brick);height:40px}.big{font-size:22px;font-weight:700}
+.scr button[aria-pressed=true]{border-color:var(--brick);border-width:2px}
+</style></head><body>
+<div class="note"><h1>Injury and breaks</h1><p>Sketch of the new cards. All values are invented. The buttons work.</p>
+<div class="ctl" id="ctl"></div><p id="about" style="margin-top:10px"></p></div>
+<div class="scr"><div class="body" id="body"></div><div class="nav" id="nav"></div></div>
+<script>
+const $=i=>document.getElementById(i);
+const V={
+"Check-in":"On Home on each day with a planned workout, while an injury is open. Saving hides it until the next day.",
+"Another sport":"On Home, instead of the card of the next run. From 4/10 in the foot, knee or hip, or when the rating rises over 2 runs.",
+"Illness":"On Home while an illness is open. Hard workouts are easy until then.",
+"Log an illness":"One new question on the page that exists. Only a yes asks later whether you are cleared.",
+"Cleared to train":"On Home after an injury, or an illness with fever or chest symptoms, before hard work returns.",
+"Workout made easy":"How a workout looks that was hard before the injury.",
+"After a break":"On Home on the first day back, and in the next weekly review."};
+let view="Check-in",s={};
+const btn=(t,a,c="")=>`<button class="${c}" data-a="${a}">${t}</button>`;
+const pick=(k,o)=>`<div class="row">${o.map(t=>`<button data-a="set:${k}:${t}" aria-pressed="${s[k]===t}">${t}</button>`).join("")}</div>`;
+const card=(h,c="")=>`<div class="card ${c?"bar":""}" style="--c:${c}">${h}</div>`;
+const home=h=>`<h2>Tuesday, January 12</h2>${h}`;
+const run=(t,m)=>card(`<div class="between"><h3>${t}</h3><span class="dim">${m}</span></div><p class="dim small">Morning · RPE 3</p>`,"var(--c-run)");
+const done=t=>card(`<p class="state yes">✓ ${t}</p>${btn("Undo","reset")}`);
+const P={
+"Check-in"(){const n=s.n??3;return home((s.saved?done(`Saved: left knee ${n}/10`):card(`<h3>How is your left knee today?</h3><p class="dim small">Since January 4. Last time: 3/10.</p>
+ <div class="between"><span class="dim">Right now</span><span class="big" id="n">${n}/10</span></div><input type="range" min="0" max="10" value="${n}" aria-label="Severity from 0 to 10">
+ <p>Does it affect walking?</p>${pick("walk",["No","Yes"])}${s.walk==="Yes"?'<p class="warn">Consider having it looked at by a professional.</p>':""}${btn("Save","save","p full")}`))+run("Easy run","30 min"))},
+"Another sport"(){return home(s.did?done({bike:"Easy ride, 30 min, instead of the run",swim:"Easy swim, 30 min, instead of the run",run:"The run stays"}[s.did]):card(`<b class="small warn">Left knee 5/10</b><h3>Easy run, 30 min</h3><p>Your knee is at 4/10 or more. Do another sport instead?</p>
+ ${btn("Easy ride, 30 min","did:bike","p full")}${btn("Easy swim, 30 min","did:swim","full")}${btn("Keep the run","did:run","full")}`,"var(--warn)"))},
+"Illness"(){return home((s.well?done("Marked as well again"):card(`<h3>You are ill since January 10</h3><p class="dim small">Hard workouts are easy until you are well.</p>${btn("I'm well again","well","p full")}`))+run("Easy run","30 min"))},
+"Log an illness"(){return `<h2>Log Injury, Illness or Travel</h2><div class="row"><button>Injury</button><button aria-pressed="true">Illness</button><button>Travel</button></div>
+ <h3>Fever or chest symptoms?</h3>${pick("fever",["No","Yes"])}${s.fever==="Yes"?'<p class="warn">Don\'t train with a fever or chest symptoms.</p>':""}<h3>Notes</h3><div class="card dim">Optional</div>${btn("Save","","p full")}`},
+"Cleared to train"(){return home((s.ok==="yes"?done("Hard workouts return with the next one"):s.ok==="no"?done("Hard workouts stay easy. Asked again in a week"):card(`<h3>Are you cleared to train hard?</h3><p>Your left knee was at 2/10 or less for a week. Your next hard workout is on Thursday.</p><div class="row">${btn("Yes","ok:yes","p")}${btn("Not yet","ok:no")}</div>`))+run("Easy run","30 min"))},
+"Workout made easy"(){return home(card(`<div class="between"><h3>Easy run</h3><span class="dim">35 min</span></div><p class="dim small">Morning · RPE 3</p><p class="small warn">Easy instead of threshold, because of your left knee.</p>`,"var(--c-run)"))},
+"After a break"(){return home(card(`<h3>Back to running after 14 days</h3><p>Your other sports go on as planned.</p>
+ <div class="between"><span class="dim">January 12 to 18</span><b>50%, easy</b></div><div class="between"><span class="dim">January 19 to 25</span><b>75%</b></div><div class="between"><span class="dim">From January 26</span><b>Full</b></div>
+ <p class="dim small">Paces are 3% slower. Expected race time: 6:42, 5 min slower than before.</p>${btn("OK","")}`)+run("Easy run","20 min"))}};
+function draw(){$("ctl").innerHTML=Object.keys(V).map(v=>`<button aria-pressed="${v===view}" data-v="${v}">${v}</button>`).join("");$("about").textContent=V[view];$("body").innerHTML=P[view]();
+ $("nav").innerHTML=["Home","Calendar","Analytics","Reports","Settings"].map(p=>`<span class="${p==="Home"?"on":""}">${p}</span>`).join("")}
+document.addEventListener("input",e=>{if(e.target.type==="range"){s.n=+e.target.value;$("n").textContent=s.n+"/10"}});
+document.addEventListener("click",e=>{const v=e.target.closest("[data-v]"),b=e.target.closest("[data-a]");if(v){view=v.dataset.v;s={};return draw()}if(!b||!b.dataset.a)return;
+ const[a,k,x]=b.dataset.a.split(":");if(a==="reset")s={};if(a==="save")s.saved=1;if(a==="well")s.well=1;if(a==="set")s[k]=x;if(a==="did")s.did=k;if(a==="ok")s.ok=k;draw()});
+draw();
+</script></body></html>

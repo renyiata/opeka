@@ -1,0 +1,180 @@
+package app.opeka.mobile.data
+
+import app.opeka.core.workout.InvalidWorkoutException
+import app.opeka.core.workout.Workout
+import app.opeka.core.workout.WorkoutJson
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/** The plan as the server last sent it: server/src/opeka/season.py. The app never calculates or changes it. */
+@Serializable
+data class SeasonPlan(
+    /** In order, also the days that are over. Without the races, which are [Race] records. */
+    val workouts: List<PlannedWorkout> = emptyList(),
+    /** Empty from an older server. */
+    val weeks: List<WeekLimits> = emptyList(),
+    val drills: Map<String, DrillGuide> = emptyMap(),
+    /** By sport. */
+    @SerialName("drill_rules") val drillRules: Map<String, List<String>> = emptyMap(),
+    /** What I can choose for an extra workout (CUST-2). Without a day, and with the ID of the library. */
+    val templates: List<PlannedWorkout> = emptyList(),
+    /** The first day of the season's plan. */
+    val started: String? = null,
+    /** Those I am still coming back from (P42). */
+    val breaks: List<Break> = emptyList(),
+    /** Null from an older server, which asks nothing. */
+    val injury: InjuryRules? = null,
+) {
+    @Serializable
+    data class Break(
+        /** The sport and the first missed day. */
+        val id: String,
+        /** `swim`, `bike`, `run` or `strength`. */
+        val sport: String,
+        val days: Int,
+        /** The day I trained again. Today while I haven't. */
+        val back: String,
+        /** Empty for strength. */
+        val stages: List<Stage> = emptyList(),
+        @SerialName("slower_percent") val slowerPercent: Double = 0.0,
+        @SerialName("lighter_percent") val lighterPercent: Double? = null,
+        @SerialName("expected_s") val expectedS: Long? = null,
+        @SerialName("slower_s") val slowerS: Long? = null,
+    ) {
+        /** What is remembered once I have seen it. A longer break is a new one. */
+        val key get() = "break:$id:$days"
+    }
+
+    @Serializable
+    data class Stage(val first: String, val last: String, val percent: Double, val easy: Boolean = false)
+
+    /** The limits of PAIN-2, PAIN-4 and PAIN-5. */
+    @Serializable
+    data class InjuryRules(
+        @SerialName("other_sport_from") val otherSportFrom: Int,
+        @SerialName("other_sport_locations") val otherSportLocations: List<String>,
+        @SerialName("healed_at_most") val healedAtMost: Int,
+        @SerialName("healed_days") val healedDays: Int,
+        @SerialName("advice_after_days") val adviceAfterDays: Int,
+    )
+
+    fun toJson() = Json.encodeToString(this)
+
+    companion object {
+        private val JSON = Json { ignoreUnknownKeys = true }
+
+        /** Null if there is none, or a newer server sent something this version can't read. */
+        fun read(json: String?): SeasonPlan? = try {
+            json?.let { JSON.decodeFromString<SeasonPlan>(it) }
+        } catch (_: IllegalArgumentException) { // Includes SerializationException
+            null
+        }
+    }
+}
+
+/** What the plan allows in a week, for the warnings when I move something (CAL-4). */
+@Serializable
+data class WeekLimits(
+    val monday: String,
+    /** The most hard workouts. Null if the plan has no limit for them. */
+    val hard: Int? = null,
+    /** Why a test doesn't belong here: `recovery` or `race`. */
+    @SerialName("no_test") val noTest: String? = null,
+)
+
+@Serializable
+data class PlannedWorkout(
+    /** The same in every version of the plan: it stands for this sport on this day (SYS-5). */
+    val id: String,
+    @SerialName("local_date") val day: String,
+    /** `morning` or `evening`. */
+    val part: String,
+    val sport: LoggedSport,
+    val name: String,
+    val purpose: String? = null,
+    val how: String? = null,
+    val minutes: Int,
+    /** What it is designed for. Null for a test, and for strength, whose sets give it. */
+    val rpe: Double? = null,
+    val test: Boolean = false,
+    /** What its result is calculated with, from the server's rules. See TestResults.kt. */
+    @SerialName("test_values") val testValues: Map<String, Double> = emptyMap(),
+    val hard: Boolean = false,
+    @SerialName("long_run") val longRun: Boolean = false,
+    /** `pool`, `open_water` or `outdoor`. */
+    val place: String? = null,
+    /** What to do. Empty for an indoor ride, which is shown in watts. */
+    val lines: List<String> = emptyList(),
+    /** Seconds and RPE of each block, for the graph. */
+    val blocks: List<List<Double>> = emptyList(),
+    val ride: JsonObject? = null,
+    @SerialName("easy_pace") val easyPace: Boolean = false,
+    /** For once a test gave my threshold pace. */
+    val paces: List<Pace> = emptyList(),
+    /** Of an outdoor ride (BIKE-3). */
+    @SerialName("heart_rates") val heartRates: List<HeartRate> = emptyList(),
+    val drills: List<String> = emptyList(),
+    /** Which of my strength workouts, as in [StrengthWorkout.wire]. */
+    val strength: List<String> = emptyList(),
+    @SerialName("half_sets") val halfSets: Boolean = false,
+    /** This many sets less of each exercise, after a break (STR-9). */
+    @SerialName("fewer_sets") val fewerSets: Int? = null,
+    /** How much slower every pace is after a break (P42). */
+    @SerialName("slower_percent") val slowerPercent: Double? = null,
+    /** Why it differs from the usual plan. */
+    val note: String? = null,
+    val brick: Brick? = null,
+) {
+    /** The range of one effort, in % of the threshold pace in time per mile. Without [slow] there is no slow end. */
+    @Serializable
+    data class Pace(val effort: String, val fast: Double, val slow: Double? = null)
+
+    /** The range of one effort, in % of the threshold heart rate on the bike. */
+    @Serializable
+    data class HeartRate(val effort: String, val low: Double, val high: Double)
+
+    /** What the ride and the run of one brick have in common (CAL-9). */
+    @Serializable
+    data class Brick(val id: String, val name: String, val purpose: String, val how: String, val minutes: Int)
+
+    /** The steps in % of FTP. Null if this isn't a ride. */
+    fun rideOrNull(): Workout? = ride?.let {
+        try {
+            WorkoutJson.parse(it.toString())
+        } catch (_: InvalidWorkoutException) {
+            null
+        }
+    }
+
+    fun toJson() = Json.encodeToString(this)
+
+    companion object {
+        private val JSON = Json { ignoreUnknownKeys = true }
+
+        /** From the copy in a log. Null if that is of a custom workout. */
+        fun read(json: String): PlannedWorkout? = try {
+            JSON.decodeFromString<PlannedWorkout>(json)
+        } catch (_: SerializationException) {
+            null
+        }
+    }
+}
+
+/** How to do one drill (CAL-10). */
+@Serializable
+data class DrillGuide(
+    val name: String,
+    val equipment: List<String> = emptyList(),
+    val amount: String,
+    val why: String,
+    val how: List<String>,
+    val feel: List<String>,
+    val mistakes: List<Mistake>,
+    @SerialName("ready_when") val readyWhen: String? = null,
+) {
+    @Serializable
+    data class Mistake(val wrong: String, val fix: String)
+}

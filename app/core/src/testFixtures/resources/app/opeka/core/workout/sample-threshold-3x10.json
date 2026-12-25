@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "sample-threshold-3x10",
+  "version": 1,
+  "name": "Threshold 3 x 10",
+  "sport": "bike",
+  "steps": [
+    {"type": "ramp", "role": "warmup", "seconds": 600, "from_pct": 50, "to_pct": 75},
+    {"type": "repeat", "count": 3, "steps": [
+      {"type": "steady", "role": "work", "seconds": 600, "pct": 95},
+      {"type": "steady", "role": "recover", "seconds": 300, "pct": 55}
+    ]},
+    {"type": "ramp", "role": "cooldown", "seconds": 600, "from_pct": 60, "to_pct": 45}
+  ]
+}

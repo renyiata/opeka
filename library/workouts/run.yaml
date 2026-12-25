@@ -1,0 +1,100 @@
+# Run workouts (LIB-1 to LIB-3). Pace comes from the zone (P1); before the first test only easy runs are allowed (P3).
+schema: 1
+version: 5
+status: approved
+sport: run
+injury_limits: {hard_runs_need_rating_at_most: 2}
+workouts:
+  - id: run-easy
+    name: Easy run
+    zone: endurance
+    phases: [base, build, peak, taper, recovery]
+    purpose: Build aerobic endurance and condition your legs and joints for running.
+    how: Run slowly enough to talk in full sentences. Take short walking breaks whenever you need them.
+    steps:
+      - {type: steady, role: steady, minutes: [15, 60], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-easy-drills
+    name: Easy run with drills and strides
+    zone: endurance
+    phases: [base, build, peak]
+    purpose: Improve running posture and foot placement at a low training load.
+    how: Do the drills after the warm-up. For each 20-second stride, accelerate gradually to a quick, relaxed pace, without sprinting. Then walk until your breathing settles.
+    steps:
+      - {type: steady, role: steady, minutes: 10, zone: endurance, rpe: 3}
+      - {type: drills, minutes: 5, drills: current_stage}
+      - {type: repeat, count: 4, steps: [{type: stride, role: steady, seconds: 20}, {type: rest, seconds: 75}]}
+      - {type: steady, role: steady, minutes: [5, 35], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-long
+    name: Long run
+    zone: endurance
+    phases: [base, build, peak, recovery, taper]
+    purpose: Build the endurance to run 13.1 miles after the bike leg.
+    how: Start very easy and keep the effort easy throughout. Short walking breaks are fine. Carry water in warm conditions.
+    steps:
+      - {type: steady, role: steady, minutes: [25, 120], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-tempo-3
+    name: Gentle tempo 3 x 5-8 min
+    zone: tempo
+    phases: [base, build, recovery]
+    purpose: Introduce faster running in short, controlled blocks.
+    how: Run at a firm, controlled effort at which you can speak in short sentences. You should finish able to complete one more block.
+    steps:
+      - {type: steady, role: warmup, minutes: 10, zone: endurance, rpe: 3}
+      - {type: repeat, count: 3, steps: [{type: steady, role: work, minutes: [5, 8], zone: tempo, rpe: 5}, {type: steady, role: recover, minutes: 2, zone: recovery, rpe: 2}]}
+      - {type: steady, role: cooldown, minutes: [5, 10], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-tempo-steady
+    name: Steady tempo 15-25 min
+    zone: tempo
+    phases: [build, peak]
+    purpose: Develop the ability to hold a firm pace without a break.
+    how: Settle into the pace during the first 3 minutes, then hold it to the end of the block.
+    steps:
+      - {type: steady, role: warmup, minutes: 10, zone: endurance, rpe: 3}
+      - {type: steady, role: work, minutes: [15, 25], zone: tempo, rpe: 6}
+      - {type: steady, role: cooldown, minutes: [5, 10], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-threshold-4
+    name: Threshold 4 x 4-6 min
+    zone: threshold
+    phases: [build, peak]
+    purpose: Raise the pace you can sustain for a long effort.
+    how: Run each block at a hard, even effort at which you can say only a few words. Jog or walk between blocks.
+    steps:
+      - {type: steady, role: warmup, minutes: 10, zone: endurance, rpe: 3}
+      - {type: repeat, count: 4, steps: [{type: steady, role: work, minutes: [4, 6], zone: threshold, rpe: 7}, {type: steady, role: recover, minutes: 2, zone: recovery, rpe: 2}]}
+      - {type: steady, role: cooldown, minutes: [5, 10], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-hills
+    name: Hill repeats
+    zone: vo2max
+    phases: [build, peak]
+    purpose: Develop aerobic power and leg strength at lower speeds than flat intervals.
+    how: Choose a hill that takes at least 90 seconds to climb. Run up at a very hard effort, but not a sprint, with short, quick steps. Walk or jog down slowly. Pace by effort, not speed. Stop if you feel pain in your calf or Achilles tendon.
+    steps:
+      - {type: steady, role: warmup, minutes: 10, zone: endurance, rpe: 3}
+      - {type: repeat, count: 6, steps: [{type: steady, role: work, minutes: [1, 1.5], zone: vo2max, rpe: 8.5}, {type: steady, role: recover, minutes: 2, zone: recovery, rpe: 2}]}
+      - {type: steady, role: cooldown, minutes: [5, 10], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-sharpen
+    name: Short sharpening run
+    zone: tempo
+    phases: [build, peak, taper]
+    purpose: Maintain running speed while training volume drops before a race.
+    how: Run the short blocks with quick, relaxed steps. You should finish feeling fresh.
+    steps:
+      - {type: steady, role: warmup, minutes: 10, zone: endurance, rpe: 3}
+      - {type: repeat, count: 3, steps: [{type: steady, role: work, minutes: [2, 3], zone: tempo, rpe: 6}, {type: steady, role: recover, minutes: 2, zone: recovery, rpe: 2}]}
+      - {type: steady, role: cooldown, minutes: [3, 10], zone: endurance, rpe: 3, grows: true}
+
+  - id: run-test-30
+    name: 30-minute test
+    zone: test
+    phases: [base, build, peak]
+    test: P5-TEST-RUN
+    purpose: Determine your threshold pace and threshold heart rate.
+    how: 'Run alone on a flat route. Start slightly slower than you think you can hold, and speed up after 10 minutes if you can. Use the Laps feature of your watch: press Lap when the 30 minutes start, after 10 minutes and at the end. Add the distances of the two laps to get your total. The average heart rate of the second lap is the value for the last 20 minutes.'
+    steps: from_rule

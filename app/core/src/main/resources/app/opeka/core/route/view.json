@@ -1,0 +1,12 @@
+{
+  "slope": { "levelAtPct": 60, "perPct": 0.2, "min": -3, "max": 15 },
+  "joinSeconds": 4,
+  "speedMps": 12,
+  "viewM": 400,
+  "bends": { "minM": 250, "maxM": 600, "maxDeg": 35, "straightPart": 0.25 },
+  "scenery": { "minMinutes": 10, "maxMinutes": 20, "kinds": 4 },
+  "motion": { "easeSeconds": 2, "jumpBeyondM": 100, "blendSeconds": 2, "glowSeconds": 0.8 },
+  "onTarget": { "withinPct": 5, "seconds": 3 },
+  "startLimitSeconds": 10,
+  "mostPixels": 1600
+}

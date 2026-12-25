@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SYS-22: HTTPS only, and only to my own server. The app trusts the public root certificate of my Caddy and nothing
+    else: no certificate from Android or installed on the device, and no other host at all.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors />
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">brickyard.home.arpa</domain>
+        <trust-anchors>
+            <certificates src="@raw/caddy_root" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

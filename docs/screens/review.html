@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opeka weekly review</title>
+<style>
+:root{--bg:#14110f;--panel:#1f1a17;--line:#3a322d;--text:#f6f1ec;--dim:#b5a9a0;--brick:#e2673f;--ok:#7cc58f;--warn:#f2b84b;--c-run:#7d2a25;--c-swim:#1f4b82;--c-bike:#1f5c3b;--c-strength:#735a0c}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4df;color:#2a2420;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+.note{max-width:760px;margin:0 auto}.note h1{font-size:22px;margin:0 0 4px}.note p{margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px}.ctl button{font:inherit;font-size:15px;padding:6px 11px;border:1px solid #8c7f76;background:#fff;border-radius:6px;cursor:pointer;color:inherit}
+.ctl button[aria-pressed=true]{background:#2a2420;color:#fff}
+.scr{width:360px;max-width:100%;height:800px;margin:18px auto 0;background:var(--bg);color:var(--text);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.body>*{flex-shrink:0}
+h2{font-size:25px;line-height:1.2;font-weight:600;margin:0}h3{font-size:18px;font-weight:600;margin:0}p{margin:0}.dim{color:var(--dim)}.small{font-size:14px}
+.scr button{font:600 16px system-ui,"Segoe UI",Roboto,sans-serif;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#2b2420;color:var(--text);cursor:pointer}
+.scr button.p{background:var(--brick);border-color:var(--brick);color:#1b0d07}.scr button.full{width:100%;min-height:56px}
+.scr button:focus-visible,.ctl button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.bar{border-left:6px solid var(--c)}.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row{display:flex;gap:8px}.row>button{flex:1;padding:8px 4px}.change{font-size:19px;font-weight:600}
+.scr button.head{background:none;border:0;padding:0;width:100%;text-align:left;font-weight:400;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.state{font-weight:600}.yes{color:var(--ok)}.no{color:var(--dim)}.warn{color:var(--warn)}
+.edit{display:flex;gap:8px;align-items:center}.edit button{width:52px}.edit b{flex:1;text-align:center;font-size:19px}
+.nav{display:flex;border-top:1px solid var(--line);background:var(--panel)}.nav span{flex:1;min-height:60px;display:grid;place-items:center;color:var(--dim);font-size:13px}.nav .on{color:var(--brick)}
+.badge{display:inline-block;width:18px;height:18px;border-radius:9px;background:var(--warn);color:#241a05;font:700 13px/18px system-ui;text-align:center}
+</style></head><body>
+<div class="note"><h1>Weekly review</h1><p>Sketch of the page in Reports. All values are invented. The buttons work.</p>
+<div class="ctl" id="ctl"></div></div>
+<div class="scr"><div class="body" id="body"></div><div class="nav" id="nav"></div></div>
+<script>
+const DIR={more:["#7cc58f","▲ Larger step than planned"],same:["#f2b84b","■ Same as last week"],less:["#ff6b5e","▼ Decrease"]};
+const make=()=>[{id:"p",dir:"less",name:"Strength, invented pulldown",from:100,to:95,unit:"lb",why:"More than 3 reps short, 2 weeks in a row."},
+ {id:"r",dir:"same",name:"Run, easy",a:"30 min",z:"30 min, not 33",why:"Harder than expected: RPE 5 where 3-4 was expected."},
+ {id:"b",dir:"more",name:"Bike, threshold",a:"3 × 10 min at 95%",z:"3 × 11.5 min at 95%, not 11",why:"Easier than expected: RPE 6 where 7-8 was expected."}];
+let d=make(),st={},edit=null,view="Normal Monday";
+const waits=()=>d.filter(x=>!st[x.id]);
+const btn=(t,a,c="")=>`<button class="${c}" data-a="${a}">${t}</button>`;
+const answer=(x)=>edit===x.id?`<div class="edit">${btn("−","m:"+x.id)}<b>${x.to} ${x.unit}</b>${btn("+","u:"+x.id)}${btn("OK","y:"+x.id,"p")}</div>`
+ :st[x.id]?`<div class="between"><span class="state ${st[x.id]==="y"?"yes":"no"}">${st[x.id]==="y"?"✓ Approved":x.dir==="less"?"Rejected, stays at "+x.from+" "+x.unit:"Rejected, the plan goes on"}</span>${btn("Undo","x:"+x.id)}</div>`
+ :`<div class="row">${btn("Approve","y:"+x.id)}${x.unit?btn("Edit","e:"+x.id):""}${btn("Reject","n:"+x.id)}</div>`;
+const card=x=>`<div class="card bar" style="--c:${DIR[x.dir][0]}"><b class="small" style="color:${DIR[x.dir][0]}">${DIR[x.dir][1]}</b><h3>${x.name}</h3>
+ <p><span class="dim">Before: </span>${x.a||x.from+" "+x.unit}</p><p><span class="dim">After: </span><b>${x.z||x.to+" "+x.unit}</b></p><p class="dim small">${x.why}</p>${answer(x)}</div>`;
+function draw(){
+ const n=waits().length,late=view==="Not answered in time";
+ ctl.innerHTML=["Normal Monday","Monday's workout already done","Not answered in time"].map(v=>`<button aria-pressed="${v===view}" data-v="${v}">${v}</button>`).join("");
+ if(late)body.innerHTML=`<h2>Week of January 4</h2><p class="dim">You didn't answer by the end of Monday. The app chose the careful option.</p>
+ <div class="card"><h3>Applied</h3><p>Invented pulldown: 100 → 95 lb</p><p>Easy runs stay at 30 min</p>${btn("Undo these","none")}</div>`;
+ else body.innerHTML=`<h2>Week of January 4</h2><p class="dim">${n?`${n} ${n>1?"changes wait":"change waits"} for you until the end of Monday.`:"All answered. The rest of the week is up to date."}</p>
+ <div class="card"><div class="between"><span class="dim">Training</span><b>7 hr, 10 min</b></div><div class="between"><span class="dim">Stress</span><b>310</b></div><p class="dim small">Sleep, readiness, heart rate and weight are in their usual range. Easy runs felt harder than expected, and it is the only warning sign.</p></div>
+ ${view.startsWith("Monday")?`<p class="small">Today's strength workout is done and stays as you logged it. A decrease starts next time.</p>`:""}
+ ${n>1?btn(`Approve all ${n} changes`,"all","p full"):""}${d.map(card).join("")}
+ <p class="dim small">Without an answer, decreases and repeated weeks apply, and larger steps don't.</p>`;
+ nav.innerHTML=["Home","Calendar","Analytics","Reports","Settings"].map(p=>`<span class="${p==="Reports"?"on":""}">${p}${p==="Reports"&&n&&!late?' <i class="badge" style="font-style:normal">!</i>':""}</span>`).join("");}
+document.addEventListener("click",e=>{const v=e.target.closest("[data-v]"),b=e.target.closest("[data-a]");
+ if(v){view=v.dataset.v;st={};edit=null;d=make();body.scrollTop=0;return draw()}
+ if(!b)return;const[a,k]=b.dataset.a.split(":"),x=d.find(q=>q.id===k);
+ if(a==="all")waits().forEach(q=>st[q.id]="y");
+ if(a==="y"||a==="n"){st[k]=a;edit=null}if(a==="x")delete st[k];if(a==="e")edit=k;if(a==="u")x.to=Math.min(x.from,x.to+5);if(a==="m")x.to=Math.max(0,x.to-5);draw()});
+draw();
+</script></body></html>

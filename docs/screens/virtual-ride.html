@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opeka virtual ride</title>
+<style>
+:root{--bg:#14110f;--panel:#1f1a17;--line:#3a322d;--text:#f6f1ec;--dim:#b5a9a0;--brick:#e2673f;--ok:#7cc58f;--warn:#f2b84b}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4df;color:#2a2420;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;padding:24px}
+.note{max-width:1180px;margin:0 auto 16px}.note h1{font-size:22px;margin:0 0 4px}.note p{margin:0 0 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{font:inherit;padding:8px 14px;border:1px solid #8c7f76;background:#fff;border-radius:6px;cursor:pointer;color:inherit}
+.tabs button[aria-pressed=true]{background:#2a2420;color:#fff;border-color:#2a2420}
+.frames{display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:flex-start;margin-top:20px}
+figure{margin:0}figcaption{font-size:14px;margin-bottom:6px}
+.scr{background:var(--bg);color:var(--text);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.tab{width:1000px;height:625px;padding:18px 26px;gap:12px}
+.pho{width:360px;height:800px;padding:18px 16px;gap:12px}
+.top{display:flex;justify-content:space-between;gap:12px;font-size:17px;color:var(--dim)}
+.top b{color:var(--text);font-weight:600}.st::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}
+.msg{border-radius:8px;padding:12px 16px;font-size:20px;font-weight:600;background:var(--warn);color:#241a05}
+.msg small{display:block;font-weight:400;font-size:16px}
+.main{flex:1;display:grid;grid-template-columns:1.35fr 1fr;gap:26px;min-height:0;align-items:center}
+.lab{font-size:16px;color:var(--dim)}
+.pw{font-size:150px;line-height:.95;font-weight:700;letter-spacing:-.03em}
+.pw i{font-style:normal;font-size:34px;color:var(--dim);letter-spacing:0;margin-left:10px;font-weight:500}
+.tg{font-size:30px;margin-top:8px}.tg b{color:var(--brick)}
+.side{display:grid;gap:10px}
+.big{font-size:62px;line-height:1;font-weight:650;letter-spacing:-.02em}.big i{font-style:normal;font-size:24px;color:var(--dim);margin-left:8px;letter-spacing:0}
+.next{font-size:20px;border-top:1px solid var(--line);padding-top:12px}
+.graph svg{display:block;width:100%}
+.gl{display:flex;justify-content:space-between;font-size:15px;color:var(--dim);margin-top:4px}
+.ctl{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1fr 1fr;gap:10px}
+.ctl button{font:600 18px system-ui,"Segoe UI",Roboto,sans-serif;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px}
+.ctl .p{background:var(--brick);border-color:var(--brick);color:#1b0d07;font-size:22px}
+.pho .main{display:block;flex:1}.pho .pw{font-size:112px}.pho .pw i{font-size:24px}.pho .tg{font-size:22px;margin:4px 0 16px}
+.pho .side{grid-template-columns:1fr 1fr;gap:12px}.pho .big{font-size:46px}.pho .big i{font-size:16px;margin-left:4px}.pho .next{grid-column:1/-1;font-size:17px}
+.pho .ctl{grid-template-columns:repeat(3,1fr)}.pho .ctl .p{grid-column:1/-1}.pho .ctl button{font-size:16px;min-height:56px}.pho .ctl .p{font-size:20px}.pho .msg{font-size:17px;padding:10px 12px}.pho .msg small{font-size:14px}.pho .top{font-size:15px}
+.wide{overflow-x:auto;max-width:100%}
+.tab .msg{padding:8px 16px}.tab .msg small{display:inline;margin-left:14px}.pho .pw{font-size:100px}.pho .tg{margin-bottom:10px}
+.tab{position:relative;padding:0}.sky{position:absolute;inset:0;width:100%;height:100%}
+.pan{position:absolute;background:rgba(20,17,15,.88);border-radius:10px;padding:10px 16px}
+.tab .top{left:16px;right:16px;top:14px;padding:8px 16px}.tab .msg{position:absolute;left:16px;right:16px;top:86px;z-index:5}
+.l{left:16px;bottom:182px}.r{right:16px;bottom:182px;width:250px}.l .pw{font-size:92px}.l .pw i{font-size:26px}.l .tg{font-size:24px;margin-top:4px}
+.r .big{font-size:44px}.r .next{font-size:17px;padding-top:8px;margin-top:8px}.b{left:16px;right:16px;bottom:14px}.b .ctl{margin-top:8px}.b .ctl button{min-height:60px}
+.top button{font:600 16px system-ui,sans-serif;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;min-height:48px;padding:0 14px}.top{align-items:center}
+</style></head><body>
+<div class="note"><h1>Virtual ride overlay sketch</h1>
+<p>Tablet only (VIEW-1). The scene is a placeholder; what counts is the overlay: the same numbers, warnings and controls as in ride.html, on dark panels over a bright and a dark world (VIEW-8). "Standard view" switches back at any time. Theme, time and weather are chosen before the ride.</p>
+<div class="tabs" id="tabs"></div><div class="tabs" id="worlds" style="margin-top:8px"></div></div>
+<div class="frames"><figure class="wide"><figcaption>Tablet, landscape</figcaption><div class="scr tab" id="t"></div></figure></div>
+<script>
+const FTP=140,steps=[[600,50,75],[600,95,95],[300,55,55],[600,95,95],[300,55,55],[600,95,95],[300,55,55],[600,60,45]];
+const total=steps.reduce((a,s)=>a+s[0],0),now=600+600+300+258;
+const f=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const S={
+ riding:{n:"Riding",pw:134,cad:86,st:"KICKR connected",c:"--ok",p:"Pause",tg:133},
+ released:{n:"Cadence too low",pw:48,cad:44,st:"KICKR connected",c:"--ok",p:"Pause",tg:50,m:["Spin up to continue","Resistance released. It returns gradually above 65 rpm."]},
+ lost:{n:"Reconnecting",pw:"--",cad:"--",st:"Reconnecting",c:"--warn",p:"Pause",tg:133,m:["Trainer signal lost. Reconnecting…","Workout clock paused. Your ride so far is saved."]},
+ paused:{n:"Paused",pw:0,cad:0,st:"KICKR connected",c:"--ok",p:"Resume",tg:133,m:["Paused","Resistance is off. Resume ramps back over 10 seconds."]}};
+function graph(h){let x=0,o="";const W=1000,H=100,y=v=>H-v*0.95;
+ for(const[d,a,b]of steps){const x2=x+d/total*W;o+=`<polygon points="${x},${H} ${x},${y(a)} ${x2-2},${y(b)} ${x2-2},${H}" fill="${a>=91?'#e2673f':'#7a6a60'}"/>`;x=x2}
+ const n=now/total*W;return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${h}px" role="img" aria-label="Workout profile with current position"><g>${o}</g><rect x="0" y="0" width="${n}" height="${H}" fill="#14110f" opacity=".55"/><rect x="${n-2}" y="0" width="4" height="${H}" fill="#f6f1ec"/></svg>`}
+const W={snow:{n:"Snow, midday",sky:"#cfe6f7",far:"#f4f8fb",land:"#ffffff",road:"#8d949b"},night:{n:"City, night",sky:"#0d1026",far:"#1b2045",land:"#12142a",road:"#33364a"}};
+let state="riding",world="snow";
+const scene=w=>`<svg class="sky" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"><rect width="1000" height="625" fill="${w.sky}"/><polygon points="0,300 180,150 330,270 520,110 720,280 860,180 1000,290 1000,625 0,625" fill="${w.far}"/><rect y="300" width="1000" height="325" fill="${w.land}"/><polygon points="485,250 535,250 760,625 250,625" fill="${w.road}"/><rect x="462" y="355" width="86" height="44" rx="10" fill="#e2673f"/><rect x="476" y="338" width="58" height="26" rx="8" fill="#2a2420"/></svg>`;
+const view=(s,w)=>`${scene(w)}<div class="top pan"><b>Threshold 3 × 10</b><span class="st" style="--c:var(${s.c})">${s.st}</span><button>Standard view</button></div>
+${s.m?`<div class="msg">${s.m[0]}<small>${s.m[1]}</small></div>`:""}
+<div class="pan l"><div class="lab">Power</div><div class="pw">${s.pw}<i>W</i></div><div class="tg">Target <b>${s.tg} W</b>${s.tg==133?" · 95%":" · released"}</div></div>
+<div class="pan r"><div class="lab">Left in step</div><div class="big">${f(600-258)}</div><div class="lab">Cadence</div><div class="big">${s.cad}<i>rpm</i></div><div class="next">Work 2 of 3<br><span style="color:var(--dim)">Next: recover 5:00 at 77 W</span></div></div>
+<div class="pan b"><div class="graph">${graph(44)}<div class="gl"><span>${f(now)} elapsed</span><span>Intensity 100%</span><span>${f(total-now)} left</span></div></div>
+<div class="ctl"><button class="p">${s.p}</button><button>−5%</button><button>+5%</button><button>+1 min</button><button>Skip step</button><button>End ride</button></div></div>`;
+function draw(){t.innerHTML=view(S[state],W[world]);for(const b of document.querySelectorAll(".tabs button"))b.setAttribute("aria-pressed",b.dataset.k===state||b.dataset.k===world);}
+for(const[o,box,set]of[[S,tabs,k=>state=k],[W,worlds,k=>world=k]])for(const k in o){const b=document.createElement("button");b.textContent=o[k].n;b.dataset.k=k;b.onclick=()=>{set(k);draw()};box.append(b)}
+const h=location.hash.slice(1).split(",");if(S[h[0]])state=h[0];if(W[h[1]])world=h[1];draw();
+</script></body></html>

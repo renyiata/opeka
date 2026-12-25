@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "endurance-60",
+  "version": 1,
+  "name": "Endurance 60 min",
+  "sport": "bike",
+  "steps": [
+    {"type": "steady", "role": "steady", "seconds": 3600, "pct": 63}
+  ]
+}

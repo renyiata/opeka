@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opeka reports</title>
+<style>
+:root{--bg:#14110f;--panel:#1f1a17;--line:#3a322d;--text:#f6f1ec;--dim:#b5a9a0;--brick:#e2673f;--ok:#7cc58f;--warn:#f2b84b;--c-run:#7d2a25;--c-swim:#1f4b82;--c-bike:#1f5c3b;--c-strength:#735a0c}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4df;color:#2a2420;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+.note{max-width:760px;margin:0 auto}.note h1{font-size:22px;margin:0 0 4px}.note p{margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px}.ctl button{font:inherit;font-size:15px;padding:6px 11px;border:1px solid #8c7f76;background:#fff;border-radius:6px;cursor:pointer;color:inherit}
+.ctl button[aria-pressed=true]{background:#2a2420;color:#fff}
+.scr{width:360px;max-width:100%;height:800px;margin:18px auto 0;background:var(--bg);color:var(--text);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.body>*{flex-shrink:0}
+h2{font-size:25px;line-height:1.2;font-weight:600;margin:0}h3{font-size:18px;font-weight:600;margin:0}p{margin:0}.dim{color:var(--dim)}.small{font-size:14px}
+.scr button{font:600 16px system-ui,"Segoe UI",Roboto,sans-serif;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#2b2420;color:var(--text);cursor:pointer}
+.scr button.p{background:var(--brick);border-color:var(--brick);color:#1b0d07}.scr button.full{width:100%;min-height:56px}
+.scr button:focus-visible,.ctl button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.bar{border-left:6px solid var(--c)}.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row{display:flex;gap:8px}.row>button{flex:1;padding:8px 4px}.change{font-size:19px;font-weight:600}
+.scr button.head{background:none;border:0;padding:0;width:100%;text-align:left;font-weight:400;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.state{font-weight:600}.yes{color:var(--ok)}.no{color:var(--dim)}.warn{color:var(--warn)}
+.edit{display:flex;gap:8px;align-items:center}.edit button{width:52px}.edit b{flex:1;text-align:center;font-size:19px}
+.nav{display:flex;border-top:1px solid var(--line);background:var(--panel)}.nav span{flex:1;min-height:60px;display:grid;place-items:center;color:var(--dim);font-size:13px}.nav .on{color:var(--brick)}
+.badge{display:inline-block;width:18px;height:18px;border-radius:9px;background:var(--warn);color:#241a05;font:700 13px/18px system-ui;text-align:center}
+.item:first-child{border-top:0;padding-top:0}.scr input[type=text]{font:inherit;width:100%;min-height:48px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.tick{display:flex;gap:10px;align-items:center;min-height:44px}.tick input{width:22px;height:22px;accent-color:var(--brick)}label.f{display:flex;flex-direction:column;gap:4px}
+</style></head><body>
+<div class="note"><h1>Reports, Phase 5a</h1><p>Sketch of what is new. All values are invented. The buttons work. The changes that ask for an answer stay as in review.html.</p>
+<div class="ctl" id="ctl"></div></div>
+<div class="scr"><div class="body" id="body"></div><div class="nav" id="nav"></div></div>
+<script>
+const VIEWS=["Everything at once","Weekly review","Stall","Weight phase","Race target moved","Monthly review","Waist on Home"];
+let view=VIEWS[0],open={},said={};
+const fact=(n,v)=>`<div class="between"><span class="dim">${n}</span><b>${v}</b></div>`;
+const btn=(t,a,c="")=>`<button class="${c}" data-a="${a}">${t}</button>`;
+const fold=(id,title,inside)=>`<div class="card"><button class="head" data-a="o:${id}" aria-expanded="${!!open[id]}"><h3>${title}</h3><span class="dim">${open[id]?"▲":"▼"}</span></button>${open[id]?inside:""}</div>`;
+const note=(day,name,text)=>`<div class="item"><b>${day}: ${name}</b><p class="dim small">${text}</p></div>`;
+const overview=`<div class="card">${fact("Training","7 hr, 10 min")}${fact("Stress","310")}<p class="dim small">Your sleep score, heart rate and weight were in their usual range. There are no warning signs.</p></div>`;
+const notable=()=>fold("n","3 notable workouts",note("Tuesday","Tempo Run","RPE 10, where 6 was expected. Your reason: weather.")+note("Thursday","Easy Ride","Cut short after 25 min. Your reason: time.")+note("Saturday","Long Run","Not done."));
+const answer=(id,yes)=>said[id]?`<div class="between"><span class="state ${said[id]==="y"?"yes":"no"}">${said[id]==="y"?"✓ "+yes:"Rejected, nothing changes"}</span>${btn("Undo","x:"+id)}</div>`:`<div class="row">${btn("Approve","y:"+id)}${btn("Reject","n:"+id)}</div>`;
+const week=t=>`<h2>Week of ${t}</h2>`;
+const stall=()=>said.s?line("s","Progress is flat"):pages.Stall().slice((week("February 8")+overview).length);
+const line=(id,title)=>`<div class="card"><div class="between"><span class="state ${said[id]==="n"?"no":"yes"}">${said[id]==="n"?"Rejected":"✓"} ${title}</span>${btn("Undo","x:"+id)}</div></div>`;
+const pages={
+"Everything at once":()=>{const ask=[["w","Cut for 6 weeks",()=>`<div class="card bar" style="--c:var(--dim)"><b class="small dim">● New weight phase</b><h3>Cut for 6 weeks</h3><p><span class="dim">Before: </span>Gain</p><p><span class="dim">After: </span><b>Cut, at most 0.5% a week</b></p>${answer("w","")}</div>`],["s","Progress is flat",stall]];
+ return `<div class="row"><button class="p" data-v="Everything at once">Weekly</button><button class="" data-v="Monthly review">Monthly</button></div>`+week("March 15")+overview+ask.filter(x=>!said[x[0]]).map(x=>x[2]()).join("")+ask.filter(x=>said[x[0]]).map(x=>line(x[0],x[1])).join("")+`<div class="card"><h3>Race target, bike</h3><p>3:20:00 → <b>3:17:00</b></p></div>`+notable()+`<h3>Earlier</h3>${btn("Week of March 8","none","full")}`},
+"Weekly review":()=>week("January 4")+overview+notable()+`<p class="dim">Nothing needs your answer this week.</p>`,
+"Stall":()=>week("February 8")+overview+`<div class="card bar" style="--c:var(--warn)"><b class="small warn">■ Progress is flat</b><p>Over the last 3 normal weeks, these improved by less than 1%:</p><p>Heart rate in easy runs<br>Strength score</p><p class="dim small">This can have many causes. Does one of these apply? Your plan stays as it is.</p>${said.s?`<div class="between"><span class="state yes">✓ Saved</span>${btn("Undo","x:s")}</div>`:["Poor sleep","Eating too little","Illness","Stress","Something else"].map(t=>`<label class="tick"><input type="checkbox">${t}</label>`).join("")+btn("Save","y:s","p")}</div>`,
+"Weight phase":()=>week("March 15")+overview+`<div class="card"><h3>Body weight</h3>${fact("Trend, 2 weeks","+0.9% a week")}${fact("Aim","up to +0.5% a week")}<p class="dim small">You are gaining faster than planned. Eat a little less.</p></div>
+ <div class="card bar" style="--c:var(--dim)"><b class="small dim">● New weight phase</b><h3>Cut for 6 weeks</h3><p><span class="dim">Before: </span>Gain</p><p><span class="dim">After: </span><b>Cut, at most 0.5% a week</b></p><p class="dim small">Your waist grew 2.4% in 8 weeks, and your strength score 1.1%.</p>${answer("w","Approved, starts today")}</div><p class="dim small">Without an answer, your phase stays.</p>`,
+"Race target moved":()=>week("March 22")+overview+`<div class="card"><h3>Race target, bike</h3><p><span class="dim">Before: </span>3:20:00</p><p><span class="dim">After: </span><b>3:17:00</b></p><p class="dim small">Your FTP rose from 200 to 206 W in 12 weeks. This is what you can reach by race day at half that rate. No workout changes.</p></div>`,
+"Monthly review":()=>`<div class="row"><button class="" data-v="Everything at once">Weekly</button><button class="p" data-v="Monthly review">Monthly</button></div><h2>January</h2><div class="card">${fact("Training","29 hr, 40 min")}${fact("Stress","1,280")}${fact("Done of the plan","92%")}<p class="dim small">Nothing here needs an answer.</p></div>`
+ +fold("m1","Training",[["Swim","4 hr, 10 min"],["Bike","12 hr, 30 min"],["Run","7 hr"],["Strength","6 hr"],["Easy","84%"],["Medium","16%"],["Hard","0%"],["Longest ride","1 hr, 20 min"],["Longest run","40 min"]].map(x=>fact(...x)).join(""))
+ +fold("m2","Progress",[["FTP","200 W, no change"],["W/kg","2.7, no change"],["Heart rate, easy runs","2% lower"],["Strength score","100 → 103"],["Race estimate","6:48 → 6:44"]].map(x=>fact(...x)).join("")+`<p class="dim small">No stall.</p>`)
+ +fold("m3","Body and recovery",[["Weight","+0.8%"],["Sleep score","78, was 76"],["Training Readiness","64, was 66"],["Days with injury or illness","0"]].map(x=>fact(...x)).join(""))
+ +fold("m4","Changes",note("January 11","Easy run pace","12:30 → 12:15 per mile, approved")+note("January 18","Run, easy","Stayed at 30 min, applied without your answer"))
+ +fold("m5","Notable workouts",note("January 5","Tempo Run","RPE 10, where 6 was expected. Your reason: weather."))
+ +`<h3>Earlier</h3>${btn("Week of January 25","none","full")}${btn("Week of January 18","none","full")}`,
+"Waist on Home":()=>`<h2>Monday, January 11</h2><div class="card"><h3>Morning Stats</h3>${["Weight (lb)","Sleep score","Training Readiness"].map(t=>`<label class="f"><span class="dim small">${t}</span><input type="text" inputmode="decimal"></label>`).join("")}<label class="f"><span class="dim small">Waist (in), optional</span><input type="text" inputmode="decimal"><span class="dim small">Relaxed, at the navel.</span></label>${btn("Save","none","p")}</div>`};
+function draw(){
+ ctl.innerHTML=VIEWS.map(v=>`<button aria-pressed="${v===view}" data-v="${v}">${v}</button>`).join("");
+ body.innerHTML=pages[view]();const page=view==="Waist on Home"?"Home":"Reports";
+ nav.innerHTML=["Home","Calendar","Analytics","Reports","Settings"].map(p=>`<span class="${p===page?"on":""}">${p}${p==="Reports"&&view==="Weight phase"&&!said.w?' <i class="badge" style="font-style:normal">!</i>':""}</span>`).join("");}
+document.addEventListener("click",e=>{const v=e.target.closest("[data-v]"),b=e.target.closest("[data-a]");
+ if(v){view=v.dataset.v;open={};said={};body.scrollTop=0;return draw()}
+ if(!b)return;const[a,k]=b.dataset.a.split(":");
+ if(a==="o")open[k]=!open[k];else if(a==="x")delete said[k];else if(a==="y"||a==="n")said[k]=a;else return;draw()});
+draw();
+</script></body></html>

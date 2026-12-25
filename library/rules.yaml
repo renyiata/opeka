@@ -1,0 +1,470 @@
+# Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
+# status: decided = I approved it; proposed = waits for my approval and must not be used.
+schema: 1
+version: 1.17.0
+rules:
+  # --- Decided ---
+  - id: ZONES-BIKE
+    status: decided
+    requirements: [RPE-1, RPE-2, RPE-3]
+    evidence: E-BIKE-ZONES
+    unit: percent of FTP, upper end of each zone
+    values: {recovery: 55, endurance: 75, tempo: 90, threshold: 105, vo2max: 120, anaerobic: null}
+  - id: RPE-BASE
+    status: decided
+    requirements: [RPE-1, RPE-2, RPE-3]
+    evidence: E-CONVENTION
+    values:
+      midpoint: {recovery: 1.5, endurance: 3.5, tempo: 5.5, threshold: 7.5, vo2max: 8.5, anaerobic: 9.5}
+      duration_zones: [recovery, endurance, tempo]
+      under_45_min: -1
+      from_45_to_119_min: 0
+      from_120_min: 1
+      lowest: 1.5
+      position_weight: {start: 1, end: 3}
+  - id: STRESS-PER-HOUR
+    status: decided
+    requirements: [LOAD-1]
+    evidence: E-STRESS
+    values: {1: 20, 2: 30, 3: 40, 4: 50, 5: 60, 6: 70, 7: 80, 8: 100, 9: 120, 10: 140}
+  - id: LIMITS
+    status: decided
+    requirements: [ADJ-1, ADJ-2, ADJ-8, CAL-12, CAL-15]
+    evidence: E-LOAD-LIMITS
+    values:
+      sport_increase: {percent: 5, or_minutes_if_larger: 10}
+      run_session_increase: {percent: 10, or_minutes_if_smaller: 5}
+      new_sessions_per_week: 1
+      new_session: {percent_of_average: 50, min_minutes: 15}
+      new_session_strength_exempt: true  # full volume from the first session
+  - id: LONGEST-SESSIONS
+    status: decided
+    requirements: [TIME-7]
+    evidence: E-CONVENTION
+    values: {swim_yards: 3000, bike_minutes: 210, run_minutes: 120}
+  - id: CALENDAR
+    status: decided
+    requirements: [CAL-1, CAL-6, TEST-4, TEST-5]
+    evidence: E-CONVENTION
+    values:
+      # Weeks are counted back from the A race, which is in the last week.
+      phases:
+        base: [1, 16]
+        build: [17, 22]
+        c_race: [23, 23]
+        recovery_after_c: [24, 24]
+        build_2: [25, 27]
+        b_race: [28, 28]
+        build_3: [29, 32]
+        peak: [33, 37]
+        taper: [38, 39]
+      recovery_weeks: [4, 8, 12, 16, 20, 24, 28, 32, 36]
+      # Each sport every 12 weeks, and never two in one week. All of them follow a recovery week.
+      test_weeks: {bike: [1, 13, 25], swim: [5, 17, 29], run: [9, 21, 33]}
+      bike_test_min_weeks_since_last: 7
+      no_test_weeks_before: {a: 2, b: 2, c: 1}
+  - id: MILESTONES
+    status: decided
+    requirements: [CAL-1, ADJ-5]
+    evidence: E-CONVENTION
+    # sessions and minutes: [swim, bike, run, strength]. Strength minutes are only a guide: STR-17 gives the real ones.
+    values:
+      1: {sessions: [1, 2, 2, 0], minutes: [35, 105, 55, 0], long_ride: 60, long_run: 30}
+      3: {sessions: [1, 2, 2, 1], minutes: [45, 115, 60, 30], long_ride: 70, long_run: 35}
+      7: {sessions: [2, 2, 2, 2], minutes: [70, 140, 74, 60], long_ride: 80, long_run: 40}
+      11: {sessions: [2, 3, 3, 2], minutes: [85, 185, 105, 60], long_ride: 95, long_run: 50}
+      15: {sessions: [2, 3, 3, 3], minutes: [95, 215, 120, 90], long_ride: 110, long_run: 60}
+      19: {sessions: [2, 3, 3, 3], minutes: [100, 240, 135, 90], long_ride: 130, long_run: 70}
+      22: {sessions: [2, 3, 3, 3], minutes: [105, 255, 145, 95], long_ride: 140, long_run: 80}
+      27: {sessions: [2, 3, 3, 3], minutes: [110, 265, 150, 90], long_ride: 155, long_run: 90}
+      31: {sessions: [2, 3, 3, 3], minutes: [110, 285, 160, 90], long_ride: 175, long_run: 100}
+      35: {sessions: [2, 3, 3, 2], minutes: [110, 305, 170, 70], long_ride: 195, long_run: 110}
+  - id: MAINTENANCE
+    status: decided
+    requirements: [TIME-4]
+    evidence: E-CONVENTION
+    values: {swim: 1, bike: 2, run: 2}
+
+  # --- Values missing in the requirements, approved on 2026-12-23 ---
+  - id: P1-ZONES-RUN
+    status: decided
+    requirements: [RPE-1, TEST-2]
+    evidence: E-RUN-ZONES
+    unit: percent of threshold pace in time per mile, so above 100 is slower; slowest end of each zone
+    values: {recovery: null, endurance: 129, tempo: 113, threshold: 105, vo2max: 96, anaerobic: 90}
+  - id: P2-SWIM-EFFORT
+    status: decided
+    requirements: [RPE-1, TIME-3, TIME-7, CAL-10]
+    evidence: E-CONVENTION
+    # No swim zones. RPE decides; the app shows the race target pace only as a reference. The start and end come from my example; the steps between are set in the library.
+    values:
+      target: rpe
+      focus: [distance, drills, sustained_effort]
+      sustained_effort: {start: {yards: 500, rpe: 3}, end: {yards: 1000, rpe: 6}}
+      extra_time_from_ranking: true  # P35
+  - id: P3-BEFORE-FIRST-TEST
+    status: decided
+    requirements: [GOAL-8, CAL-12]
+    evidence: E-CONVENTION
+    values: {run_easy: entered_easy_run_pace, run_highest_zone: endurance}
+  - id: P4-TEST-BIKE
+    status: decided
+    requirements: [TEST-1]
+    evidence: E-RAMP-TEST
+    values: {warmup_minutes: 10, warmup_percent: 50, start_percent: 50, step_percent: 6, step_seconds: 60, ftp_percent_of_best_minute: 75, cooldown_minutes: 10, cooldown_percent: 50}
+  - id: P5-TEST-RUN
+    status: decided
+    requirements: [TEST-2]
+    evidence: E-RUN-TEST
+    values: {warmup_minutes: 10, test_minutes: 30, cooldown_minutes: 5, threshold_pace: average_of_30_minutes, threshold_hr: average_of_last_20_minutes}
+  - id: P6-TEST-SWIM
+    status: decided
+    requirements: [TEST-3]
+    evidence: E-SWIM-TEST
+    values: {warmup_yards: 200, order_yards: [400, 200], easy_minutes_between: 8, threshold_pace: "(time_400 - time_200) / 2", used_for: [progress, race_time]}
+  - id: P7-RECOVERY-WEEK
+    status: decided
+    requirements: [CAL-6, ADJ-4]
+    evidence: E-RECOVERY-WEEK
+    unit: percent less swim, bike and run time than the last normal week, for each session
+    values: {base: 35, build: 40, peak: 45, sessions: unchanged, hard_sessions: 1}
+  - id: P8-TAPER
+    status: decided
+    requirements: [ADJ-4, STR-12]
+    evidence: E-TAPER
+    unit: percent of week 35 swim, bike and run time; race not counted
+    values:
+      percent: {36: 55, 37: 75, 38: 50, 39: 25}
+      strength_sessions: {36: 1, 37: 1, 38: 1, 39: 0}
+      strength_whole_body: {36: [lower, upper_a], 37: [lower, upper_b], 38: [lower, upper_a]}
+      strength_sets: half_rounded_up
+      keep: [sessions, intensity]
+      sessions_unchanged_until_week: 38
+      long_sessions_in_race_week: false
+  - id: P9-RACE-WEEKS
+    status: decided
+    requirements: [CAL-8, ADJ-4]
+    evidence: E-CONVENTION
+    unit: percent of the last normal week's swim, bike and run time, race included
+    values: {29: 75}  # the C race week follows P24
+  - id: P10-EASIER-DAYS-B-RACE
+    status: decided
+    requirements: [CAL-8]
+    evidence: E-CONVENTION
+    values: {days: 4}
+  - id: P11-HARD-SESSIONS
+    status: decided
+    requirements: [CAL-7, PAIN-3]
+    evidence: E-INTENSITY
+    # Hard here means a main set in tempo or above, or RPE 5 or more for a swim. Short pickups don't count.
+    values:
+      max_per_week: {weeks_1_to_8: 0, weeks_9_to_12: 1, weeks_13_to_16: 2, build_and_peak: 3, recovery: 1, taper: 2}
+      max_per_sport: {swim: 1, bike: 2, run: 1}
+      min_easy_share_percent: 75
+      same_sport_on_consecutive_days: false
+  - id: P12-WEEK-LAYOUT
+    status: decided
+    requirements: [CAL-6, CAL-7, CAL-9, CAL-11]
+    evidence: E-CONVENTION
+    values:
+      monday: {evening: upper_body_2}  # from week 13 (P14)
+      tuesday: {morning: run_hard, evening: swim_2}
+      wednesday: {morning: bike_hard, evening: upper_body}
+      thursday: {morning: run_3_easy, evening: lower_body}
+      friday: {morning: bike_3_easy, evening: swim_1}
+      saturday: {morning: long_run}
+      sunday: {morning: long_ride_or_brick}
+      single_strength_session: thursday
+      brick_run: replaces_run_3
+  - id: P13-SESSION-LENGTHS
+    status: decided
+    requirements: [CAL-1, ADJ-1, ADJ-2]
+    evidence: E-CONVENTION
+    values: {between_milestones: even_steps, hard_sessions_first: true, easy_sessions: split_the_rest_evenly, easy_min_minutes: {run: 15, bike: 30}, rounding: down_to_whole_minutes}
+  - id: P14-ADDING-SESSIONS
+    status: decided
+    requirements: [CAL-12, STR-11]
+    evidence: E-CONVENTION
+    values:
+      week: {2: strength_1, 5: swim_2, 6: strength_2, 9: bike_3, 10: run_3, 13: strength_3}
+      single_strength_rotation: [lower, upper_a, lower, upper_b]
+      strength_volume: all_exercises_sets_and_reps
+  - id: P15-OUTDOORS
+    status: decided
+    requirements: [BIKE-1, BIKE-2, CAL-14]
+    evidence: E-CONVENTION
+    # Every ride in the week of a race is outdoors, in any season. A test stays indoors.
+    values: {outdoor_long_ride_weeks: [13, 15, 17, 19, 22, 25, 27, 30, 33, 35], race_week_rides: outdoor, open_water_weeks: [19, 21, 22], open_water: {day: saturday, after: long_run, replaces: swim_1}}
+  - id: P17-RACE-TIME
+    status: decided
+    requirements: [TIME-1, GOAL-4]
+    evidence: E-RACE-TIME
+    values:
+      endurance_exponent: 1.06
+      swim_threshold_distance_yards: 1500
+      run_threshold_minutes: 30
+      run_after_bike_percent_slower: 5
+      bike_percent_of_ftp: 72
+      cda_m2: 0.35
+      rolling_resistance: 0.005
+      drivetrain_loss_percent: 3
+      air_density_kg_m3: 1.2
+      bike_and_gear_kg: 11
+      distances: {swim_yards: 2112, bike_miles: 56, run_miles: 13.1}
+  - id: P18-POOR-CONDITIONS
+    status: decided
+    requirements: [GOAL-4]
+    evidence: E-HEAT
+    values: {fitness_percent_lower: 5, bike_power_percent_lower: 5, run_percent_slower: 10}
+  - id: P19-TIME-RANKING
+    status: decided
+    requirements: [TIME-2]
+    evidence: E-CONVENTION
+    values: {score: minutes_saved_by_1_percent_better_threshold / weekly_hours_now}
+
+  # --- Planner values, approved on 2026-12-23 ---
+  - id: P20-WORKOUTS
+    status: decided
+    requirements: [CAL-1, CAL-10, LIB-3]
+    evidence: E-PLANNER
+    # The workout of each slot by week. A week that isn't listed has an easy one: recovery weeks and week 29.
+    # At most one VO2 max session a week. Aims for 80% easy, 15% tempo and threshold and 5% VO2 max, by the time of whole sessions.
+    values:
+      bike_hard: {10: bike-tempo-3, 11: bike-tempo-3, 14: bike-vo2-4x4, 15: bike-vo2-4x4, 17: bike-vo2-4x4, 18: bike-threshold-3, 19: bike-threshold-3, 21: bike-threshold-3, 22: bike-vo2-4x4, 23: bike-sharpen, 26: bike-vo2-4x4, 27: bike-sprint-race, 28: bike-sharpen, 30: bike-vo2-4x4, 31: bike-threshold-2, 33: bike-threshold-2, 34: bike-vo2-4x4, 35: bike-threshold-2, 36: bike-sharpen, 37: bike-sharpen, 38: bike-sharpen, 39: bike-sharpen}
+      run_hard: {14: run-tempo-3, 15: run-tempo-3, 17: run-tempo-3, 18: run-hills, 19: run-hills, 22: run-threshold-4, 23: run-sharpen, 26: run-threshold-4, 27: run-hills, 28: run-sharpen, 30: run-tempo-steady, 31: run-hills, 34: run-tempo-steady, 35: run-hills, 36: run-sharpen, 37: run-sharpen, 38: run-sharpen, 39: run-sharpen}
+      long_ride: {18: bike-long-tempo, 21: bike-long-tempo, 27: bike-long-tempo, 31: bike-long-tempo, 34: bike-long-tempo}
+      swim_1: {1: swim-sustained, 18: swim-long}  # from this week on
+      swim_2: {5: swim-technique, 17: swim-repeats-300}  # from this week on
+      sustained_effort_max_rpe: 4
+      race_effort_from_week: 30
+  - id: P21-PROGRESSION
+    status: decided
+    requirements: [ADJ-1, ADJ-3]
+    evidence: E-PROGRESSION
+    # Starts with the shortest blocks at the lowest target. Each return adds a minute per block, up to the longest, then a point of FTP.
+    values: {start: shortest_and_lowest, block_minutes: 1, then_percent_of_ftp: 1}
+  - id: P22-EASY-RIDES
+    status: decided
+    requirements: [RPE-1]
+    evidence: E-EASY-RIDES
+    unit: percent of FTP
+    values: {easy: 62, race_effort: 72}
+  - id: P23-BRICKS
+    status: decided
+    requirements: [CAL-9, GOAL-5]
+    evidence: E-BRICKS
+    values: {19: brick-easy, 22: brick-easy, 26: brick-easy, 30: brick-race, 33: brick-race, 35: brick-race}
+  - id: P24-B-AND-C-RACE-WEEKS
+    status: decided
+    requirements: [CAL-8, ADJ-4]
+    evidence: E-TAPER
+    # Replaces the 80% of P9 for the C race. The two sharpening sessions may exceed the 1 hard session of a recovery week.
+    values: {race_replaces: long_run, day_after: rest, other_sessions: recovery_length_and_easy, hard_sessions: 2}
+  - id: P25-RACE-WEEK
+    status: decided
+    requirements: [ADJ-4]
+    evidence: E-TAPER
+    unit: minutes
+    values:
+      tuesday: {workout: run-sharpen, minutes: 30}
+      wednesday: {workout: bike-sharpen, minutes: 40}
+      thursday: {workout: swim-repeats-100, minutes: 30}
+      friday: {workout: bike-endurance, minutes: 45}
+  - id: P26-TESTS
+    status: decided
+    requirements: [TEST-4, ADJ-2]
+    evidence: E-RUN-SPIKES
+    values: {replace: slot_workout, count_as_hard: true, run_limit_exempt_weeks: [9, 33], long_run_shortened_to_keep_total: true, third_strength_session_until_week: 34}
+
+  # --- Race estimate values, approved on 2026-12-24 ---
+  - id: P27-RACE-CORRECTION
+    status: decided
+    requirements: [RACE-3]
+    evidence: E-RACE-CORRECTION
+    # Real time / estimated time of each sport, averaged. A shorter bike leg is ridden harder than P17 assumes, so it has its own effort,
+    # corrects by only a share of the difference, and counts only until a bike leg of the full distance does.
+    values:
+      newest_races: 3
+      months: 24
+      largest_percent: 15
+      bike_distance_percent_apart: 10
+      shorter_bike:
+        share_percent: 50
+        efforts: [{miles: [0, 15], percent_of_ftp: 100}, {miles: [20, 30], percent_of_ftp: 95}]
+  - id: P28-PACE-BEFORE-TEST
+    status: decided
+    requirements: [TIME-1]
+    evidence: E-RACE-CORRECTION
+    # Only for the estimate, never for a workout.
+    values: {easy_run_percent_of_threshold: 114, swim: pool_pace_is_threshold_pace}
+  - id: P29-ZONES-BIKE-HR
+    status: decided
+    requirements: [BIKE-3]
+    evidence: E-BIKE-HR
+    # Only shown on outdoor rides, as a check beside RPE. It never changes a workout.
+    unit: percent of threshold heart rate on the bike, lowest and highest
+    values: {endurance: [81, 89], tempo: [90, 93], threshold: [94, 99]}
+  - id: P30-POOL-PACE
+    status: decided
+    requirements: [TEST-3]
+    evidence: E-POOL-PACE
+    # Offered with the result of a swim test.
+    values: {seconds_per_100yd_over_threshold: 8}
+  - id: P31-MAX-HR-ESTIMATE
+    status: decided
+    requirements: [TEST-6]
+    evidence: E-MAX-HR
+    # base - per_year_of_age x age, until I enter a measured one. Calculated in the app (HeartRate.kt). It never sets a zone.
+    values: {base: 208, per_year_of_age: 0.7}
+  - id: P32-BIKE-LTHR-ESTIMATE
+    status: decided
+    requirements: [TEST-6]
+    evidence: E-BIKE-LTHR
+    # Run LTHR minus this, until I enter one for the bike. Calculated in the app (HeartRate.kt).
+    values: {bpm_below_run: 5}
+
+  # --- Weekly adjustment, approved on 2026-12-24 ---
+  - id: P33-EXTRA-STEP
+    status: decided
+    requirements: [ADJ-1, ADJ-3]
+    evidence: E-TIME-SHIFT
+    # After a week easier than expected: this many times what the plan adds (P21 for intervals). LIMITS still apply.
+    values: {times_planned_step: 1.5}
+  - id: P34-SIGNALS
+    status: decided
+    requirements: [SLEEP-4]
+    evidence: E-SIGNALS
+    # Each value that is passed is one warning. They only make a week more cautious.
+    values:
+      rpe_above_expected: 1
+      readiness_points_below_28_days: 10  # or the sleep score, never both
+      easy_hr_percent_above_28_days: 5
+      failed_exercises_percent: 50
+      done_percent_below: 80  # of the planned time, without travel or lack of time
+      weight_percent_lost_in_week: 1  # outside a cut
+      least_readings: 4  # in a 7-day average
+      warnings: {no_extra: 2, hold_all: 3, recovery_week_after_weeks_of_hold: 2}
+  - id: P35-TIME-SHIFT
+    status: decided
+    requirements: [TIME-3, TIME-5, TIME-6]
+    evidence: E-TIME-SHIFT
+    # From the last of swim, bike and run in the ranking (P19) to the first.
+    values: {every_weeks: 4, lead_percent: 20, moved_percent: 5, max_minutes: 10, max_percent_from_milestones: 15, run_max_injury: 2}
+  - id: P36-STRENGTH
+    status: decided
+    requirements: [STR-3, STR-4, STR-6, STR-10, STR-16]
+    evidence: E-CONVENTION
+    # The usual steps, unless an exercise has its own. All values are from the requirements.
+    values:
+      step: {weight_lb: 5, hold_s: 5, reps_percent: 5}
+      max_reps: 50
+      near_miss_reps: 3
+      near_miss_hold_s: 5
+      failed_weeks: 2
+      skipped_often: {weeks: 2, of_last: 3}
+  - id: P37-WEEKLY-TABLE
+    status: decided
+    requirements: [RPE-4, ADJ-1, ADJ-3]
+    evidence: E-CONVENTION
+    # The table in section 7 of the requirements. RPE this much above or below expected, on average.
+    values: {difference: 1, cut_after_workouts: 2, cut_percent: 10}
+  - id: P38-SIMILAR-HR
+    status: decided
+    requirements: [SLEEP-4]
+    evidence: E-SIMILAR-HR
+    # What P34 compares: easy runs with easy runs at a similar pace, easy indoor rides with rides at a similar power.
+    values:
+      run_pace_s_per_mi: 30
+      ride_power_percent: 5
+      earlier_days: 28
+      least_in_week: 2
+      least_earlier: 3
+      longest_times: 1.5  # longer than the earlier one
+  - id: P39-FTP
+    status: decided
+    requirements: [FTP-1, FTP-2, FTP-3, FTP-5]
+    evidence: E-FTP-STEPS
+    values: {easier_rides: 3, failed_rides: 2, percent: 3, above_last_watts_percent: 3, shorter_percent: 20}
+  - id: P40-EASY-RUN-PACE
+    status: decided
+    requirements: [TEST-6]
+    evidence: E-CONVENTION
+    values: {days: 14, least_runs: 2, least_difference_s_per_mi: 5}
+  - id: P41-INJURY
+    status: decided
+    requirements: [PAIN-1, PAIN-2, PAIN-4, PAIN-5, TEST-2]
+    evidence: E-CONVENTION
+    # Ratings from 0 to 10. All values are from the requirements.
+    values:
+      other_sport_from: 4
+      other_sport_locations: [foot, knee, hip]
+      rising_over_runs: 2
+      healed_at_most: 2
+      healed_days: 7
+      advice_after_days: 14
+      run_test_weeks: 4
+  - id: P42-BREAK
+    status: decided
+    requirements: [STR-9, ADJ-4]
+    evidence: E-BREAK
+    values:
+      full_volume_days: 5  # Easy for as many days as were missed.
+      long_after_days: 28
+      # Each stage lasts this share of the break.
+      medium: {volume_percent: [50, 75], stage_share: 0.5}
+      long: {volume_percent: [33, 50, 75], stage_share: 0.3333, stage_max_weeks: 4}
+      hard_from_volume_percent: 75
+      slower_percent_from_days: {7: 1, 14: 3, 21: 5, 28: 7}
+      strength:
+        from_days: 14
+        medium: {lighter_percent: 10, fewer_sets: 1}
+        long: {lighter_percent: 20, sets_percent: 50}
+        weeks: 1
+      restart: {below_percent: 60, weeks: 2}  # Of the planned time, in normal weeks.
+
+  # --- Reviews, approved on 2026-12-24 ---
+  - id: P43-NOTABLE
+    status: decided
+    requirements: [REV-8, RPE-6]
+    evidence: E-CONVENTION
+    # Beside RPE far from expected (RPE-5), workouts cut short, and test and race results. Similar workouts are those of P38.
+    values: {easy_hr_percent_above_similar: 5, missed: [long, test]}
+  - id: P44-STALL
+    status: decided
+    requirements: [PROG-4, PROG-5, PROG-6]
+    evidence: E-STALL
+    # The last normal weeks against as many before them. It only asks me to check my recovery; the plan stays.
+    values: {weeks: 3, flat_metrics: 2, flat_below_percent: 1, least_done_percent: 80, again_after_weeks: 3, least_workouts: 3, swim_rpe_apart: 1}
+  - id: P45-WEIGHT-PHASES
+    status: decided
+    requirements: [WT-5, WT-8]
+    evidence: E-WEIGHT-PHASES
+    unit: percent of body weight a week, unless the name says otherwise
+    values:
+      trend_days: 14
+      off_target: 0.25
+      gain_at_most: 0.5
+      cut_at_most: 0.5
+      cut_weeks: [4, 8]
+      switch_after_weeks: 4
+      hold_from_week: 30
+      cut_if: {waist_percent_up: 2, in_weeks: 8, more_than_strength_score: true, readings_at_each_end: 2}
+      stop_cut_if: {strength_score_percent_down: 3, recovery_warning_weeks: 2}
+  - id: P46-RACE-TARGETS
+    status: decided
+    requirements: [GOAL-1, GOAL-2, GOAL-6, GOAL-7]
+    evidence: E-CONVENTION
+    # The entered target stays until a second value shows a trend. Then today's estimate, plus this share of my rate of progress until the taper.
+    values: {share_of_progress_percent: 50, most_percent_faster: 5}
+  - id: P47-MONTHLY-REVIEW
+    status: decided
+    requirements: [REV-6, REV-9, REV-10, REV-11]
+    evidence: E-CONVENTION
+    # After each planned recovery week, and after the A race.
+    values: {follows_late_logs_days: 7, short_weeks: 4, long_weeks: 12}
+  - id: P48-EQUIPMENT
+    status: decided
+    requirements: [GEAR-4, GEAR-5]
+    evidence: E-EQUIPMENT
+    # Indoor rides become miles with the formula of P17, on a flat road.
+    values: {shoe_from_percent: 80, shoe_every_miles: 25, bike_from_miles: 2000, bike_every_miles: 100, chain_replace_percent: 0.5}

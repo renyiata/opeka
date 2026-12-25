@@ -1,0 +1,137 @@
+package app.opeka.mobile.world
+
+import android.app.Application
+import android.database.SQLException
+import androidx.lifecycle.AndroidViewModel
+import app.opeka.core.route.RouteGenerator
+import app.opeka.core.route.TimeOfDay
+import app.opeka.mobile.data.RideDatabase
+import app.opeka.mobile.data.RideWorldRow
+import app.opeka.mobile.data.Settings
+import app.opeka.mobile.ride.RideService
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class WorldUi(
+    /** Null without a ride, and until the settings and the saved world are read. */
+    val world: RideWorldRow? = null,
+    /** My choice, kept for the next ride. */
+    val wanted: Boolean = false,
+    /** It stopped during this ride. */
+    val failed: Boolean = false,
+    val notice: String? = null,
+) {
+    val isOn get() = world != null && wanted && !failed
+    val time get() = world?.let { TimeOfDay.of(it.time) } ?: TimeOfDay.MIDDAY
+}
+
+/** Whether a ride is shown in 3D, and in which world (VIEW-1, VIEW-4, VIEW-13). It can't change anything about the ride. */
+class WorldViewModel(app: Application) : AndroidViewModel(app) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val settings = Settings(app)
+
+    private val mutableUi = MutableStateFlow(WorldUi())
+    val ui: StateFlow<WorldUi> = mutableUi
+
+    init {
+        // VIEW-1: a phone has no 3D view.
+        if (app.resources.configuration.smallestScreenWidthDp >= 600) follow()
+    }
+
+    private fun follow() {
+        if (RideService.active.value == null) WebViewStart.begin(getApplication())
+        scope.launch {
+            // While a ride goes on, only the screen was closed, not the app.
+            if (RideService.active.value == null && settings.turnWorldOffAfterCrash()) {
+                mutableUi.update { it.copy(notice = "The app closed during the 3D view, so this is the standard view.") }
+            }
+            launch { settings.wantsWorld.collect { wanted -> mutableUi.update { it.copy(wanted = wanted) } } }
+            RideService.active.collectLatest { active ->
+                if (active == null) {
+                    // A notice from the start of the app waits for its ride.
+                    mutableUi.update { if (it.world == null) it else WorldUi(wanted = it.wanted) }
+                    return@collectLatest
+                }
+                val rideId = active.engine.rideId
+                val saved = saved(rideId)
+                mutableUi.update { it.copy(world = saved ?: newWorld(rideId), failed = false) }
+                active.engine.state.first { it.started }
+                if (saved == null) mutableUi.value.world?.let { save(it) }
+            }
+        }
+    }
+
+    fun turn(on: Boolean) {
+        mutableUi.update { it.copy(wanted = on, failed = false, notice = null) }
+        lasting.launch {
+            settings.setWantsWorld(on)
+            if (!on) settings.markWorldShown(false)
+        }
+    }
+
+    /** Only before the start (VIEW-12). */
+    fun choose(time: TimeOfDay) {
+        if (RideService.active.value?.engine?.state?.value?.started != false) return
+        mutableUi.update { it.copy(world = it.world?.copy(time = time.wire)) }
+    }
+
+    fun stopped() {
+        mutableUi.update { it.copy(failed = true, notice = "The 3D view stopped. Your ride goes on.") }
+        lasting.launch { settings.markWorldShown(false) }
+    }
+
+    /** Notes that 3D is on. It stays noted in the background too, until 3D is off again or the ride has ended (VIEW-4). */
+    suspend fun mark() {
+        lasting.launch {
+            settings.markWorldShown(true)
+            if (rideEnd?.isActive != true) {
+                rideEnd = lasting.launch {
+                    RideService.active.first { it == null }
+                    settings.markWorldShown(false)
+                }
+            }
+        }.join()
+    }
+
+    override fun onCleared() = scope.cancel()
+
+    private fun newWorld(rideId: String) =
+        RideWorldRow(rideId, THEME, TimeOfDay.entries.random().wire, WEATHER, Random.nextInt(), RouteGenerator.VERSION)
+
+    // Without a saved world the ride only gets other bends after a restart.
+
+    private suspend fun saved(rideId: String) = try {
+        RideDatabase.get(getApplication()).rides().world(rideId)
+    } catch (_: SQLException) {
+        null
+    }
+
+    private suspend fun save(world: RideWorldRow) = try {
+        RideDatabase.get(getApplication()).rides().saveWorld(world)
+    } catch (_: SQLException) {
+        Unit
+    }
+
+    private companion object {
+        /** Until there are real themes and weather. */
+        const val THEME = "simple"
+        const val WEATHER = "clear"
+
+        /**
+         * Goes on after the screen is closed, or a normal end would look like a crash. One at a time, so the notes stay
+         * in order, and never on the main thread.
+         */
+        val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+        var rideEnd: Job? = null
+    }
+}

@@ -1,0 +1,219 @@
+package app.opeka.mobile.ui
+
+import android.app.Application
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import app.opeka.core.workout.InvalidWorkoutException
+import app.opeka.core.workout.WorkoutJson
+import app.opeka.mobile.data.BodyWeight
+import app.opeka.mobile.data.CUSTOM_PREFIX
+import app.opeka.mobile.data.ConflictWithRecord
+import app.opeka.mobile.data.ConflictWithRide
+import app.opeka.mobile.data.CustomWorkout
+import app.opeka.mobile.data.Equipment
+import app.opeka.mobile.data.Exercise
+import app.opeka.mobile.data.InjuryCheck
+import app.opeka.mobile.data.InjuryIllness
+import app.opeka.mobile.data.LogRecord
+import app.opeka.mobile.data.LoggedWorkout
+import app.opeka.mobile.data.Outbox
+import app.opeka.mobile.data.PlanChange
+import app.opeka.mobile.data.Race
+import app.opeka.mobile.data.RecordType
+import app.opeka.mobile.data.RideDatabase
+import app.opeka.mobile.data.Settings
+import app.opeka.mobile.data.SleepScore
+import app.opeka.mobile.data.TrainingReadiness
+import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.WeightPhase
+import app.opeka.mobile.data.text
+import app.opeka.mobile.sync.ServerSettings
+import app.opeka.mobile.sync.SyncEngine
+import app.opeka.mobile.sync.SyncException
+import app.opeka.mobile.sync.SyncProblem
+import app.opeka.mobile.sync.SyncWorker
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+data class SyncUi(
+    /** Null until the first login. */
+    val address: String? = null,
+    val lastSyncAt: Instant? = null,
+    val problem: SyncProblem? = null,
+    val unsynced: Int = 0,
+    /** Rides from before the first connection that I still have to decide about. */
+    val earlierRides: Int = 0,
+    val conflicts: List<ConflictUi> = emptyList(),
+    val busy: Boolean = false,
+    val message: String? = null,
+) {
+    val needsLogin get() = address != null && problem == SyncProblem.LOGIN
+}
+
+/** Two answers to the same question. */
+data class ConflictUi(
+    val id: String,
+    val name: String,
+    /** When it was. */
+    val time: String,
+    val field: String,
+    val current: String,
+    val other: String,
+    /** The version of the record these answers belong to. */
+    val revisionId: String,
+)
+
+class SyncActions(
+    val login: (password: String) -> Unit = {},
+    val syncNow: () -> Unit = {},
+    val uploadEarlier: (Boolean) -> Unit = {},
+    val settle: (ConflictUi, keepOther: Boolean) -> Unit = { _, _ -> },
+)
+
+class SyncViewModel(app: Application) : AndroidViewModel(app) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val dao = RideDatabase.get(app).sync()
+    private val engine by lazy { SyncWorker.newEngine(app) }
+
+    private val mutableUi = MutableStateFlow(SyncUi())
+    val ui: StateFlow<SyncUi> = mutableUi
+
+    init {
+        scope.launch { Settings(app).server.collect { saved -> mutableUi.update { it.copy(address = saved?.address) } } }
+        scope.launch {
+            // Before the first login there is nothing to decide, count or report.
+            combine(dao.watchState(), dao.undecidedRides(), dao.unsynced()) { state, earlier, unsynced ->
+                { ui: SyncUi ->
+                    ui.copy(
+                        lastSyncAt = state?.lastSyncAt?.let(Instant::parse),
+                        problem = SyncProblem.entries.find { it.name == state?.problem },
+                        unsynced = unsynced,
+                        earlierRides = if (state == null) 0 else earlier,
+                    )
+                }
+            }.collectLatest { change -> mutableUi.update(change) }
+        }
+        scope.launch {
+            combine(dao.conflicts(), dao.logConflicts()) { rides, logs -> rides.mapNotNull(::shown) + logs.mapNotNull(::shown) }
+                .collect { found -> mutableUi.update { it.copy(conflicts = found) } }
+        }
+    }
+
+    fun login(password: String) = busy {
+        engine.login(ServerSettings.ADDRESS, password, Build.MODEL)
+        SyncWorker.regularly(getApplication())
+        engine.sync()
+        null
+    }
+
+    fun syncNow() = busy {
+        when (SyncWorker.syncNow(getApplication())) {
+            SyncEngine.Outcome.POSTPONED -> "Syncing continues after the ride."
+            else -> null
+        }
+    }
+
+    fun uploadEarlier(upload: Boolean) {
+        scope.launch {
+            dao.decideEarlierRides(upload)
+            if (upload) SyncWorker.soon(getApplication())
+        }
+    }
+
+    fun settle(conflict: ConflictUi, keepOther: Boolean) = busy {
+        if (engine.settle(conflict.id, keepOther, conflict.revisionId)) null else "It changed since. Look at it again."
+    }
+
+    override fun onCleared() = scope.cancel()
+
+    /** [action] returns what to tell me, or null if the screen says enough by itself. */
+    private fun busy(action: suspend () -> String?) {
+        if (mutableUi.value.busy) return
+        mutableUi.update { it.copy(busy = true, message = null) }
+        scope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) { action() }
+            } catch (e: SyncException) {
+                e.problem.text()
+            }
+            mutableUi.update { it.copy(busy = false, message = message) }
+        }
+    }
+
+    /** Null for a field that this version doesn't know. */
+    private fun shown(found: ConflictWithRide): ConflictUi? {
+        val field = CONFLICT_FIELDS[found.field] ?: return null
+        return ConflictUi(
+            id = found.id,
+            name = try {
+                WorkoutJson.parse(found.workoutJson).name
+            } catch (_: InvalidWorkoutException) {
+                found.ride.workoutId
+            },
+            time = Instant.parse(found.ride.startedAt).asLocalText(),
+            field = field,
+            current = answerText(found.field, Outbox.answers(found.ride).getValue(found.field)),
+            other = answerText(found.field, Json.parseToJsonElement(found.otherJson)),
+            revisionId = found.ride.revisionId ?: return null,
+        )
+    }
+
+    private fun shown(found: ConflictWithRecord): ConflictUi? {
+        val field = CONFLICT_FIELDS[found.field] ?: return null
+        val fields = Json.parseToJsonElement(found.record.fieldsJson).jsonObject
+        val record = (RecordType.of(found.record.type) ?: return null).read(fields)
+        return ConflictUi(
+            id = found.id,
+            name = when (record) {
+                is LoggedWorkout -> record.sport.text()
+                is CustomWorkout -> CUSTOM_PREFIX + record.name
+                is InjuryIllness -> record.kind.replaceFirstChar { it.uppercase() }
+                is InjuryCheck -> "Injury check-in"
+                is Exercise -> record.name
+                is BodyWeight -> "Weight"
+                is SleepScore -> "Sleep score"
+                is TrainingReadiness -> "Training Readiness"
+                is UserStat -> record.stat?.let { "${it.group.title}: ${it.title}" } ?: record.name
+                is WeightPhase -> "Weight phase"
+                is Race -> record.name
+                is PlanChange -> record.name
+                is Equipment -> record.name
+            },
+            time = when (record) {
+                is Exercise -> "Strength exercise"
+                is Equipment -> "Equipment"
+                is PlanChange -> "Your change to the plan"
+                else -> LocalDate.parse(record.day).asLongText()
+            },
+            field = field,
+            current = text(record, found.field, fields[found.field] ?: JsonNull),
+            other = text(record, found.field, Json.parseToJsonElement(found.otherJson)),
+            revisionId = found.record.revisionId ?: return null,
+        )
+    }
+
+    /** What a user stat's number means depends on which one it is. */
+    private fun text(record: LogRecord, field: String, value: JsonElement): String = when {
+        record is UserStat && field == "value" -> record.copy(value = value.jsonPrimitive.doubleOrNull).shownText()
+        record is UserStat && field == "text" -> record.copy(text = value.jsonPrimitive.contentOrNull).shownText()
+        else -> answerText(field, value, (record as? LoggedWorkout)?.sport)
+    }
+}

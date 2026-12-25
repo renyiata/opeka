@@ -1,0 +1,24 @@
+# Bricks (CAL-9): a bike workout, then a run straight after it. They count as one workout.
+schema: 1
+version: 2
+status: approved
+sport: brick
+workouts:
+  - id: brick-easy
+    name: Brick, easy run
+    phases: [build, recovery]
+    purpose: Adapt to running directly after cycling, and practice the bike-to-run transition.
+    how: Set out your running shoes before the ride. Start the run with short, quick steps. Heavy legs are normal for the first 10 minutes.
+    parts:
+      - {sport: bike, workout: bike-long}
+      - {sport: run, minutes: [10, 20], zone: endurance, rpe: 3}
+
+  - id: brick-race
+    name: Brick, race effort
+    phases: [build, peak]
+    purpose: Practice pacing the bike leg so that you can run well afterward.
+    how: Ride the blocks at the planned effort, not above it. Run the first 5 minutes easily, then settle into your planned race effort. Follow your race nutrition plan.
+    parts:
+      - {sport: bike, workout: bike-race-effort}
+      - {sport: run, minutes: 5, zone: endurance, rpe: 3}
+      - {sport: run, minutes: [5, 15], zone: endurance, rpe: 4}

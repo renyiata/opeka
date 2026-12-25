@@ -1,0 +1,54 @@
+package app.opeka.mobile.data
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** A race of the season. A blank distance is not known yet; a flat course has a climb of zero. */
+@Serializable
+data class Race(
+    val name: String,
+    @SerialName("local_date") override val day: String,
+    /** `a`, `b` or `c`. */
+    val priority: String,
+    @SerialName("swim_m") val swimM: Double? = null,
+    @SerialName("bike_m") val bikeM: Double? = null,
+    @SerialName("run_m") val runM: Double? = null,
+    /** Of the bike course. */
+    @SerialName("climb_m") val climbM: Double? = null,
+    /** RACE-1: how it went. Blank before the race, and for a part I don't know. */
+    @SerialName("swim_s") val swimS: Long? = null,
+    @SerialName("t1_s") val t1S: Long? = null,
+    @SerialName("bike_s") val bikeS: Long? = null,
+    @SerialName("t2_s") val t2S: Long? = null,
+    @SerialName("run_s") val runS: Long? = null,
+    override val deleted: Boolean = false,
+) : LogRecord {
+    override val type get() = RecordType.RACE
+    val isWhole get() = swimM != null && bikeM != null && runM != null && climbM != null
+
+    /** In the order of the race. */
+    val splits get() = listOf(swimS, t1S, bikeS, t2S, runS)
+    val hasResult get() = splits.any { it != null }
+
+    /** RACE-1: Home asks for the splits on race day and for 3 days after it. */
+    fun asksForSplits(today: LocalDate) = !hasResult && today in LocalDate.parse(day)..LocalDate.parse(day).plusDays(ASK_DAYS)
+
+    companion object {
+        const val A = "a"
+        const val B = "b"
+        const val C = "c"
+        private const val ASK_DAYS = 3L
+
+        /**
+         * The A races still to come, today included. A season ends on the day of its A race, and the next one starts the
+         * day after, so there should be exactly one (CAL-16).
+         */
+        fun comingARaces(races: List<Race>, today: LocalDate): List<Race> =
+            races.filter { it.priority == A && !it.deleted && LocalDate.parse(it.day) >= today }
+
+        fun aRaceDays(races: List<Race>): List<LocalDate> =
+            races.filter { it.priority == A && !it.deleted }.map { LocalDate.parse(it.day) }.sorted()
+    }
+}

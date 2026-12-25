@@ -1,0 +1,139 @@
+name: Device tests
+
+# Opens the real 3D view on an emulator, crashes it during a ride and checks that no sample is lost (VIEW-4). An emulator
+# is slow, so this runs only when the 3D view or the ride changes.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/device.yml"
+      - "world/**"
+      - "app/gradle/**"
+      - "app/core/src/main/**"
+      - "app/mobile/build.gradle.kts"
+      - "app/mobile/src/androidTest/**"
+      - "app/mobile/src/sharedTest/**"
+      - "app/mobile/src/main/AndroidManifest.xml"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/MainActivity.kt"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/ble/**"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/data/Ride*"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/ride/**"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/ui/Ride*"
+      - "app/mobile/src/main/kotlin/app/opeka/mobile/world/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Saves minutes: only what changed is checked, and main not again after a pull request that passed.
+  changes:
+    name: What to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      device: ${{ steps.parts.outputs.device }}
+    steps:
+      # Actions are pinned to a commit, so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - id: parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # With pipefail, so that a failure stops here instead of skipping every check.
+        shell: bash
+        run: .github/scripts/what-to-check.sh device.yml | tee -a "$GITHUB_OUTPUT"
+
+  emulator:
+    needs: changes
+    if: needs.changes.outputs.device == 'true'
+    name: 3D view on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The app bundles the 3D view. No package needs to run anything while it is installed.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Build the 3D view
+        working-directory: world
+        run: npm ci --ignore-scripts && npm run build
+
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Build the app and its device tests
+        working-directory: app
+        run: ./gradlew assembleDebug assembleDebugAndroidTest
+
+      # Tools of GitHub's machine that this job doesn't use. The machine is thrown away afterwards.
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          df -h /
+
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          disk-size: 4096M
+          emulator-boot-timeout: 300
+          # The profile has its own size, and the emulator uses the first one in the file.
+          pre-emulator-launch-script: sed -i '/^disk.dataPartition.size *= *6/d' ~/.android/avd/test.avd/config.ini && grep dataPartition ~/.android/avd/test.avd/config.ini
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader_indirect
+          working-directory: app
+          # Android's own services are still busy for a while after the start, and would slow down the ride in the test.
+          # When one of them hangs, Android must not cover the app with a window about it. If the app itself crashes, the
+          # test still fails.
+          # Fewer pixels at the same size in dp: this machine has no graphics card, and would draw less than one picture a
+          # second.
+          script: adb shell wm size 640x400 && adb shell wm density 80 && adb shell settings put global hide_error_dialogs 1 && sleep 60 && { ./gradlew :mobile:connectedDebugAndroidTest; result=$?; adb pull /data/local/tmp/3d.png 3d.png; exit $result; }
+
+      - name: Save the picture of the 3D view
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture
+          path: app/3d.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-reports
+          path: |
+            app/mobile/build/reports/androidTests/
+            app/mobile/build/outputs/androidTest-results/
+          retention-days: 7

@@ -1,0 +1,270 @@
+package app.opeka.mobile.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.opeka.core.load.durationText
+import app.opeka.mobile.data.DayWorkout
+import app.opeka.mobile.data.LoggedSport
+import app.opeka.mobile.data.LoggedWorkout
+import app.opeka.mobile.data.RideDetail
+import app.opeka.mobile.data.RideRow
+import app.opeka.mobile.data.UserStat
+import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlinx.serialization.json.Json
+
+class WorkoutPageActions(
+    val back: () -> Unit,
+    val ride: () -> Unit,
+    val chooseTrainer: () -> Unit,
+    val change: () -> Unit,
+    val newWorkout: () -> Unit,
+    val openInjury: () -> Unit,
+    val save: (LoggedWorkout) -> Unit,
+    /** Also saves the values I accepted (TEST-2, TEST-3). */
+    val saveTest: (LoggedWorkout, List<UserStat>) -> Unit,
+    val useFtp: (Int) -> Unit,
+    val edit: () -> Unit,
+    val delete: () -> Unit,
+)
+
+/** A workout to do, or one that is done (UI-7). [detail] is only for a recorded ride, and null while loading. */
+@Composable
+fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions) =
+    Page(workout.name, actions.back) {
+        ui.message?.let { Warning(it) }
+        Dim("${workout.day.asLongText()} · ${durationText(workout.seconds)}")
+        Marks(workout)
+        if (workout.isDone) {
+            if (detail != null) FtpResult(detail, log, use = actions.useFtp)
+            CleanBikeReminder(workout, log)
+            Done(workout, detail, actions)
+        } else {
+            if (workout.day >= log.today) OutlinedButton(actions.change) { Text("Edit workout") }
+            ToDo(workout, ui, log, actions)
+        }
+        if (workout.day == log.today) NewWorkoutButton(actions.newWorkout)
+    }
+
+@Composable
+private fun Marks(workout: DayWorkout) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    val near = Arrangement.spacedBy(7.dp)
+    workout.difficulty?.let {
+        Row(horizontalArrangement = near, verticalAlignment = Alignment.CenterVertically) {
+            DifficultyBars(it)
+            Text(it.text())
+        }
+    }
+    if (workout.sport.kind == SportKind.BIKE) {
+        Row(horizontalArrangement = near, verticalAlignment = Alignment.CenterVertically) {
+            PlaceIcon(workout)
+            Text(if (workout.sport == LoggedSport.INDOOR_BIKE) "Indoors" else "Outdoors")
+        }
+    }
+    if (workout.isOpenWater) {
+        Row(horizontalArrangement = near, verticalAlignment = Alignment.CenterVertically) {
+            PlaceIcon(workout)
+            Text("Open water")
+        }
+    }
+    workout.stress?.let { Text("Stress ${it.roundToInt()}") }
+}
+
+/** On the trainer, today. A ride whose day is over can only be logged. */
+fun DayWorkout.isRidden(today: LocalDate) = sport == LoggedSport.INDOOR_BIKE && workout != null && day == today
+
+@Composable
+private fun ColumnScope.ToDo(workout: DayWorkout, ui: RideUi, log: LogUi, actions: WorkoutPageActions) {
+    val content = workout.content
+    content?.purpose?.let { Text(it) }
+    content?.how?.let { Text(it) }
+    SectionTitle("What to do")
+    Steps(workout, ui.ftpWatts, log)
+    Drills(workout, log)
+    if (workout.needsFuel) FuelReminder()
+    CleanBikeReminder(workout, log)
+    ExpectedEffort(workout.blocks)
+    // A future workout can never be logged (LOG-3).
+    if (workout.day > log.today) return
+    when {
+        workout.isRidden(log.today) -> StartRide(ui, actions.chooseTrainer, actions.ride)
+        content?.testValues?.isNotEmpty() == true && workout.sport != LoggedSport.INDOOR_BIKE ->
+            LogTest(workout, content, log, actions.openInjury, actions.saveTest)
+        else -> LogTogether(listOf(workout), log, actions.openInjury) { it.forEach(actions.save) }
+    }
+}
+
+@Composable
+fun StartRide(ui: RideUi, chooseTrainer: () -> Unit, ride: () -> Unit) {
+    if (ui.savedTrainer == null) {
+        Text("Choose your trainer before the first ride.")
+        OutlinedButton(chooseTrainer) { Text("Choose trainer") }
+    }
+    if (ui.unfinished != null) Text("Resume or save the unfinished ride on Home first.")
+    WideButton("Ride", enabled = ui.savedTrainer != null && ui.unfinished == null, onClick = ride)
+}
+
+/** LOG-2: only the duration is filled in, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
+fun DayWorkout.newLog() = LoggedWorkout(
+    sport = sport,
+    day = day.toString(),
+    durationS = seconds,
+    water = (if (isOpenWater) "open_water" else "pool").takeIf { sport == LoggedSport.SWIM },
+    planId = planId,
+    planJson = planJson,
+    setsJson = exercises.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
+)
+
+@Composable
+private fun Done(workout: DayWorkout, detail: RideDetail?, actions: WorkoutPageActions) {
+    var deleting by rememberSaveable(workout.id) { mutableStateOf(false) }
+    if (workout.ride != null) {
+        if (detail != null) RideFacts(detail)
+    } else if (workout.log != null) {
+        LogFacts(workout.log)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(actions.edit) { Text("Edit") }
+        OutlinedButton({ deleting = true }) { Text("Delete") }
+    }
+    if (detail != null) RideRecording(detail)
+    if (deleting) {
+        // LOG-9
+        DeleteDialog(
+            "Delete this workout?",
+            "What you logged is removed from both devices and all totals. The app can't bring it back.",
+            cancel = { deleting = false },
+        ) {
+            deleting = false
+            actions.delete()
+        }
+    }
+}
+
+@Composable
+fun DeleteDialog(title: String, text: String, cancel: () -> Unit, yes: String = "Delete it", no: String = "Keep it", delete: () -> Unit) = AlertDialog(
+    onDismissRequest = cancel,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { Button(delete) { Text(yes) } },
+    dismissButton = { TextButton(cancel) { Text(no) } },
+)
+
+@Composable
+private fun LogFacts(log: LoggedWorkout) {
+    Text(endText(log.status == RideRow.COMPLETED, answerText("end_reason", log.endReason)))
+    Facts {
+        Fact("Duration", durationText(log.durationS))
+        log.distanceM?.let { Fact("Distance", "${distanceText(it, log.sport)} ${distanceUnit(log.sport).label}") }
+        log.elevationM?.let { Fact("Elevation", "${elevationText(it)} ft") }
+        log.rpe?.let { Fact("RPE", "$it") }
+        log.avgHr?.let { Fact("Average HR", "$it bpm") }
+        log.maxHr?.let { Fact("Highest HR", "$it bpm") }
+        answerText("heat", log.heat)?.let { Fact("Heat", it) }
+        answerText("water", log.water)?.let { Fact("Water", it) }
+        FuelFacts(log.carbsG, log.fluidsMl, log.sodiumMg)
+    }
+    if (log.setsJson != null) {
+        SectionTitle("Exercises")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            log.exercises().forEach { Text("${it.name}: ${it.doneText()}") }
+        }
+    }
+    Notes("Notes", log.notes)
+    Notes("Fuel notes", log.fuelNotes)
+}
+
+/** What was recorded, with the FTP of the time. Something missing shows as dashes, never 0. */
+@Composable
+fun RideFacts(ride: RideDetail) {
+    val summary = ride.summary
+    Text(endText(summary.completed, summary.endReason?.text()))
+    Facts {
+        Fact("Workout time", summary.workoutMs.asClock())
+        Fact("Average power", "${ride.averagePower?.roundToInt() ?: "--"} W")
+        Fact("Average cadence", "${ride.averageCadence?.roundToInt() ?: "--"} rpm")
+        Fact("FTP used", "${summary.ftpUsed} W")
+        summary.rpe?.let { Fact("RPE", "$it") }
+        summary.avgHr?.let { Fact("Average HR", "$it bpm") }
+        summary.maxHr?.let { Fact("Highest HR", "$it bpm") }
+        FuelFacts(summary.carbsG, summary.fluidsMl, summary.sodiumMg)
+    }
+    Notes("Notes", summary.notes)
+    Notes("Fuel notes", summary.fuelNotes)
+}
+
+@Composable
+private fun RideRecording(ride: RideDetail) {
+    if (ride.awaitsSamples) {
+        Dim("The graph and averages have not arrived from the other device yet.")
+    } else {
+        RideGraph(ride.samples, Modifier.fillMaxWidth())
+    }
+    if (ride.summary.onlyHere) Dim("Only on this device.")
+    if (ride.events.isEmpty()) return
+    SectionTitle("Events")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ride.events.forEach { event ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(event.tMs.asClock(), Modifier.widthIn(min = 56.dp), color = Brick.dim)
+                Text(event.text())
+            }
+        }
+    }
+}
+
+private fun endText(completed: Boolean, reason: String?) = when {
+    completed -> "Workout completed."
+    reason != null -> "Cut short: ${reason.lowercase()}."
+    else -> "Cut short."
+}
+
+@Composable
+private fun Notes(title: String, text: String?) {
+    if (text == null) return
+    SectionTitle(title)
+    Text(text)
+}
+
+@Composable
+private fun FuelFacts(carbsG: Int?, fluidsMl: Int?, sodiumMg: Int?) {
+    carbsG?.let { Fact("Carbs", "$it g") }
+    fluidsMl?.let { Fact("Fluids", "${fluidsText(it)} fl oz") }
+    sodiumMg?.let { Fact("Sodium", "$it mg") }
+}
+
+@Composable
+private fun Facts(content: @Composable () -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(28.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) { content() }
+
+@Composable
+private fun Fact(name: String, value: String) = Column(Modifier.semantics(mergeDescendants = true) {}) {
+    Dim(name)
+    Text(value, style = MaterialTheme.typography.titleLarge)
+}

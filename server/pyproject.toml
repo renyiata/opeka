@@ -1,0 +1,42 @@
+[project]
+name = "opeka"
+version = "0.26.0"
+description = "Opeka server"
+requires-python = "==3.13.*"
+dependencies = [
+    "alembic",
+    "argon2-cffi",
+    # The standard extras without the hosting provider's upload tool.
+    "fastapi[standard-no-fastapi-cloud-cli]",
+    "pydantic",
+    "pyyaml",
+    "sqlalchemy",
+]
+
+[dependency-groups]
+dev = ["httpx", "mypy", "pytest", "ruff"]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.17.0"]
+build-backend = "uv_build"
+
+[tool.fastapi]
+entrypoint = "opeka.main:app"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "PTH", "SIM", "UP"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+# The package has no types of its own.
+module = "yaml"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]

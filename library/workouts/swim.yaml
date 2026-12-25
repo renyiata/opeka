@@ -1,0 +1,107 @@
+# Swim workouts (LIB-1 to LIB-3). By effort only, never by pace (P2). Distances are in yards, in whole 25 yd lengths.
+schema: 1
+version: 3
+status: approved
+sport: swim
+drills:
+  # Each drill in a workout: 4 x (25 yd drill, 25 yd swim), unless the drill says otherwise.
+  from: current_stage
+  rest_seconds: 20
+  minutes_per_25_yards_of_drill: 1  # for the planned duration only
+# One step a week, except in recovery and taper weeks. Each step raises the distance or the effort, never both (ADJ-3).
+# Repeat a step until it ends no harder than its RPE.
+sustained_effort_steps:  # [yards, rpe]
+  [[500, 3], [600, 3], [700, 3], [800, 3], [600, 4], [700, 4], [800, 4], [900, 4], [600, 5], [700, 5], [800, 5], [900, 5], [1000, 5], [700, 6], [800, 6], [900, 6], [1000, 6]]
+workouts:
+  - id: swim-technique
+    name: Technique
+    rpe: 3
+    phases: [base, build, peak, recovery]
+    purpose: Improve swimming efficiency, which saves energy at every distance.
+    how: Focus on one technique point per length. Rest as long as you need. End a drill when you can no longer do it with good form.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: drill, count: 2}
+      - {type: repeat, count: 4, steps: [{type: swim, role: steady, yards: [50, 300], rpe: 3, grows: true}, {type: rest, seconds: 20}]}
+      - {type: swim, role: cooldown, yards: 100, rpe: 2}
+
+  - id: swim-sustained
+    name: Sustained swim
+    rpe: from_steps
+    phases: [base, build, peak]
+    purpose: Increase the distance, then the effort, you can swim without stopping.
+    how: Start at a controlled pace and keep the same stroke rhythm to the end. If you need to stop, rest for 20 seconds and continue.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: drill, count: 1}
+      - {type: swim, role: work, yards: from_sustained_effort_steps, rpe: from_sustained_effort_steps}
+      - {type: rest, seconds: 60}
+      - {type: swim, role: cooldown, yards: [100, 300], rpe: 2, grows: true}
+
+  - id: swim-repeats-100
+    name: Easy repeats, 6 x 50-150 yd
+    rpe: 3
+    phases: [base, recovery, taper]
+    purpose: Add distance while maintaining good technique.
+    how: Swim every repeat with the same form as the first. Exhale continuously while your face is in the water.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: drill, count: 1}
+      - {type: repeat, count: 6, steps: [{type: swim, role: steady, yards: [50, 150], rpe: 3, grows: true}, {type: rest, seconds: 20}]}
+      - {type: swim, role: cooldown, yards: 100, rpe: 2}
+
+  - id: swim-repeats-300
+    name: Long repeats, 4 x 200-400 yd
+    rpe: 4
+    phases: [build, peak]
+    purpose: Build toward the race distance in shorter sections.
+    how: Swim with long, relaxed strokes. Count your strokes in the first and last length of each repeat to check that your technique holds.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: drill, count: 1}
+      - {type: repeat, count: 4, steps: [{type: swim, role: steady, yards: [200, 400], rpe: 4, grows: true}, {type: rest, seconds: 30}]}
+      - {type: swim, role: cooldown, yards: 100, rpe: 2}
+
+  - id: swim-long
+    name: Long steady swim
+    rpe: 4
+    phases: [build, peak]
+    purpose: Build the endurance to cover the 70.3 swim distance of 2,112 yd.
+    how: Swim the first half very easily. You should finish with enough energy to start a bike ride.
+    steps:
+      - {type: swim, role: warmup, yards: 100, rpe: 2}
+      - {type: swim, role: steady, yards: [1000, 2400], rpe: 4, grows: true}
+      - {type: swim, role: cooldown, yards: 100, rpe: 2}
+
+  - id: swim-changes
+    name: Changes of effort, 6 x 100 yd
+    rpe: 5
+    phases: [build, peak, taper]
+    purpose: Practice a fast start followed by settling into a steady pace, as in a race.
+    how: Swim 25 yd strong, then 75 yd relaxed without stopping. Exhale fully after the strong section to settle your breathing.
+    steps:
+      - {type: swim, role: warmup, yards: 200, rpe: 2}
+      - {type: drill, count: 1}
+      - {type: repeat, count: 6, steps: [{type: swim, role: work, yards: 25, rpe: 7}, {type: swim, role: work, yards: 75, rpe: 4}, {type: rest, seconds: 20}]}
+      - {type: swim, role: cooldown, yards: [100, 400], rpe: 2, grows: true}
+
+  - id: swim-open-water
+    name: Open-water practice
+    rpe: 3
+    phases: [build, peak]
+    places: [open_water]
+    purpose: Get used to cold water and to swimming without walls or lane lines.
+    how: Never swim alone, and use a brightly colored swim buoy. Enter slowly and exhale until your breathing is calm. Swim parallel to the shore, look ahead every 6-10 strokes, and turn onto your back whenever you need a break.
+    steps:
+      - {type: float, role: warmup, minutes: 5}
+      - {type: swim, role: steady, minutes: [10, 30], rpe: 3, grows: true}
+      - {type: swim, role: cooldown, minutes: 5, rpe: 2}
+
+  - id: swim-test
+    name: 400 and 200 yd test
+    rpe: test
+    phases: [base, build, peak]
+    test: P6-TEST-SWIM
+    purpose: Determine your threshold swim pace and track your progress.
+    how: 'Swim each distance as fast as you can at an even pace. The 200 should be slightly faster per length than the 400. Use the Laps feature of your watch: press Lap at the start and finish of each swim to record its time. Skip the test if you cannot yet swim 400 yd without stopping.'
+    steps: from_rule

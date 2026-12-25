@@ -1,0 +1,6 @@
+# Only what the image needs. Local databases and settings must never reach it (SYS-13).
+*
+!pyproject.toml
+!uv.lock
+!src
+**/__pycache__

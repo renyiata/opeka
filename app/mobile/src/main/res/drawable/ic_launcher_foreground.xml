@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three courses of brick. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E2673F"
+        android:pathData="M30,36h22v10h-22zM56,36h22v10h-22zM30,49h9v10h-9zM43,49h22v10h-22zM69,49h9v10h-9zM30,62h22v10h-22zM56,62h22v10h-22z" />
+</vector>
