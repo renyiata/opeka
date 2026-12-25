@@ -2,20 +2,22 @@ package app.opeka.core.planning
 
 import java.time.LocalDate
 import kotlin.math.ceil
+import kotlinx.serialization.Serializable
 
 /**
  * Injury, illness and breaks: what they change in the plan (PAIN-1 to PAIN-4, STR-9, P41 and P42). Only calculations,
  * as in the server's health.py.
  */
+@Serializable
 data class Injury(
     /** As in "because of your left knee". */
     val name: String,
     val location: String?,
     /** Oldest first, one a day, from the day it was logged for. A day without one keeps the last. */
-    val ratings: List<Pair<LocalDate, Int>>,
+    val ratings: List<Pair<Day, Int>>,
     /** The sports I cut short because of it, and when. */
-    val stopped: List<Pair<String, LocalDate>> = emptyList(),
-    val cleared: LocalDate? = null,
+    val stopped: List<Pair<String, Day>> = emptyList(),
+    val cleared: Day? = null,
 ) {
     /** Since when it has been low enough without a higher rating. Null if it isn't. */
     fun lowSince(rule: InjuryRule): LocalDate? =
@@ -32,23 +34,26 @@ data class Injury(
     }
 }
 
+@Serializable
 data class Illness(
-    val start: LocalDate,
-    val well: LocalDate? = null,
+    val start: Day,
+    val well: Day? = null,
     /** Or chest symptoms. Then I have to be cleared too. */
     val fever: Boolean = false,
-    val cleared: LocalDate? = null,
+    val cleared: Day? = null,
 )
 
 /** I stopped for an injury or illness that I haven't logged yet. */
-data class Stop(val sport: String, val day: LocalDate, val reason: String)
+@Serializable
+data class Stop(val sport: String, val day: Day, val reason: String)
 
+@Serializable
 data class Health(
     val injuries: List<Injury>,
     val illnesses: List<Illness>,
     val stops: List<Stop>,
     /** Nobody knows when an open one ends. The plan stays easy until this day, which moves on every week. */
-    val ahead: LocalDate,
+    val ahead: Day,
 ) {
     fun spans(rule: InjuryRule): List<Span> {
         val found = stops.mapTo(mutableListOf()) { Span("hard", it.sport, it.day, ahead, it.reason) }
@@ -73,7 +78,8 @@ data class Health(
 }
 
 /** A break in one sport: from the first missed workout to the day I trained it again, or to today. */
-data class Away(val sport: String, val missed: LocalDate, val back: LocalDate) {
+@Serializable
+data class Away(val sport: String, val missed: Day, val back: Day) {
     val days get() = daysBetween(missed, back)
 
     fun isLong(rule: BreakRule) = days > rule.longAfterDays

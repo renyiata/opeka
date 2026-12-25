@@ -39,6 +39,9 @@ class PlannerTest {
     @Test
     fun `a race that is too close gives the same plan as on the server`() = compare("late")
 
+    @Test
+    fun `a start below the level gives the same plan as on the server`() = compare("below")
+
     // CAL-1
     @Test
     fun `the same input gives the same plan`() {

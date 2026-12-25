@@ -17,9 +17,10 @@ import pytest
 from test_planner import NORMAL, SCENARIOS, WEEK_1, library
 from test_shape import OPEN, RACES, inputs_of, name
 
+from opeka.clock import SOUTHERN, SOUTHERN_AREAS
 from opeka.health import Away, Health, Illness, Injury, Stop
 from opeka.library import Library
-from opeka.planner import Adjustment, Inputs, Rise, plan
+from opeka.planner import Adjustment, Inputs, Rise, Week, plan
 from opeka.shape import Goal
 
 __all__ = ["library"]
@@ -41,6 +42,7 @@ def adjusted(*changes: tuple[int, str, str, str], detail: tuple[tuple[str, float
 
 
 KNEE = Injury("your left knee", "knee", ((monday(10), 5), (monday(11), 2), (monday(13), 1)), (("run", monday(10)),))
+LITTLE = (("bike", 20.0), ("long_ride", 10.0), ("long_run", 10.0), ("run", 20.0), ("swim", 15.0))
 RESTART = (("swim", 40.0), ("bike", 90.0), ("run", 45.0), ("long_ride", 50.0), ("long_run", 25.0))
 CHANGED = {
     "more and less": adjusted(
@@ -54,6 +56,14 @@ CHANGED = {
             Adjustment(monday(11), "all", "all", "recovery"),
             Adjustment(monday(17), "all", "all", "restart", RESTART),
         ),
+    ),
+    # Less than the shortest sessions that the library has.
+    "a restart from almost nothing": replace(
+        NORMAL, adjustments=(Adjustment(monday(9), "all", "restart", "restart", LITTLE),),
+    ),
+    "a restart from almost nothing at the start": replace(
+        inputs_of(Goal(level="beginner"), 30),
+        adjustments=(Adjustment(monday(13), "all", "restart", "restart", LITTLE),),
     ),
     "time moved": adjusted(
         (8, "all", "time", "value"), (20, "all", "time", "value"), detail=(("swim", 15.0), ("run", -15.0)),
@@ -97,10 +107,15 @@ CHANGED = {
 
 
 def inputs() -> dict[str, Inputs]:
+    few = Week(
+        {"swim": 0, "bike": 1, "run": 1, "strength": 0}, {"bike": 40.0, "run": 25.0}, {"bike": 40.0, "run": 25.0}
+    )
     found = {f"usual, {title}": one for title, one in SCENARIOS.items()}
     found |= {f"changed, {title}": one for title, one in CHANGED.items()}
     found |= {f"goal, {name(goal)}": inputs_of(goal) for goal in RACES + OPEN}
     found |= {f"late, {name(goal)}": inputs_of(goal, 14) for goal in RACES}
+    # Fewer sessions than the level starts with. An advanced one of these had no plan at all before version 0.30.
+    found |= {f"below, {name(goal)}": replace(inputs_of(goal), before=few) for goal in RACES + OPEN}
     return found
 
 
@@ -130,8 +145,13 @@ def test_the_app_has_this_library(library: Library) -> None:
     compare(LIBRARY, library.model_dump(mode="json", by_alias=True))
 
 
+# SYS-24, CAL-22
+def test_the_app_knows_the_same_southern_time_zones() -> None:
+    compare(LIBRARY.with_name("southern-zones.json"), sorted({*SOUTHERN, *SOUTHERN_AREAS}))
+
+
 # SYS-24
-@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late"])
+@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below"])
 def test_the_app_is_compared_with_these_plans(kind: str, library: Library) -> None:
     made = {}
     for title, one in inputs().items():

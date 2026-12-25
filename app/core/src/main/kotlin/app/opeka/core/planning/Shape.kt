@@ -3,6 +3,7 @@ package app.opeka.core.planning
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.serialization.Serializable
 
 internal const val LAST_WEEK = 39
 
@@ -13,6 +14,7 @@ internal const val LAST_NORMAL = 35
 private const val WEEKS_AHEAD = 26L
 
 /** What I train for, and my level (CAL-19, CAL-20). */
+@Serializable
 data class Goal(
     /** `race`: an A race with its date. `distance`: a race without one. `none`: no race. */
     val kind: String = "race",
@@ -31,6 +33,7 @@ data class Goal(
 }
 
 /** A week of training, by sport: what I logged before the plan started (CAL-12), or what a level begins with. */
+@Serializable
 data class TrainingWeek(
     val sessions: Map<String, Int>,
     val minutes: Map<String, Double>,
@@ -102,6 +105,9 @@ internal class Shape(
             }
             return Shape(rules, end.monday.minusWeeks(goal.lastWeek - 1L), goal.lastWeek, if (goal.kind == "race") LAST_NORMAL + 1 else goal.lastWeek + 1)
         }
+
+        /** The longest ride and run of these milestones, in minutes. */
+        fun reach(rules: Rules): Pair<Int, Int> = rules.milestones.values.let { it.getValue(it.keys.max()) }.let { it.longRide.toInt() to it.longRun.toInt() }
 
         /** Whether the weekend has less time than the other days. The key: is it a weekend, and the part of the day. */
         fun isWeekendShorter(available: Map<Pair<Boolean, String>, Double>): Boolean {

@@ -5,8 +5,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.serialization.Serializable
 
-data class PlannedRace(val name: String, val day: LocalDate, val priority: String)
+@Serializable
+data class PlannedRace(val name: String, val day: Day, val priority: String)
 
 /**
  * A change to one week from the weekly review, which the later weeks build on (ADJ-6).
@@ -16,8 +18,9 @@ data class PlannedRace(val name: String, val day: LocalDate, val priority: Strin
  * whole week becomes a recovery week (P7). `restart`: the time I really trained becomes the new level (P42). `value`: time
  * moves between sports (P35).
  */
+@Serializable
 data class Adjustment(
-    val monday: LocalDate,
+    val monday: Day,
     val sport: String,
     val zone: String,
     val change: String,
@@ -26,16 +29,18 @@ data class Adjustment(
 )
 
 /** My FTP went up on this day. The hard rides restart near the watts I finished last (FTP-4). */
+@Serializable
 data class FtpRise(
-    val day: LocalDate,
+    val day: Day,
     /** The old FTP divided by the new one. */
     val ratio: Double,
     /** The hard blocks of finished rides, newest first: in % of the FTP then, and in % of the new one. */
     val finished: List<Pair<Double, Double>> = emptyList(),
 )
 
+@Serializable
 data class PlanInputs(
-    val today: LocalDate,
+    val today: Day,
     val races: List<PlannedRace>,
     /** The longest I can train, in minutes: is it a weekend, and the part of the day. */
     val available: Map<Pair<Boolean, String>, Double>,
@@ -44,8 +49,8 @@ data class PlanInputs(
     /** Per 100 yd. */
     val poolPaceS: Double,
     /** The Monday on which this season's plan begins. A later plan counts from here again, but replaces only today and later. */
-    val started: LocalDate? = null,
-    val ftpTested: LocalDate? = null,
+    val started: Day? = null,
+    val ftpTested: Day? = null,
     /** Of `lower`, `upper_a` and `upper_b`, from my exercises (STR-17). */
     val strengthMinutes: Map<String, Double> = emptyMap(),
     val adjustments: List<Adjustment> = emptyList(),
@@ -492,9 +497,9 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         val missing = SPORTS.filter {
             counts.getValue(it) < due.getValue(it) && it !in held && !(waits && counts.getValue(it) >= base.getValue(it))
         }
-        // The one that should have been there first.
+        // The one that should have been there first. One that is never added has all its sessions from the start.
         val order = rules.addingSessions.values.week.values.map { it.substringBefore('_') }
-        val added = missing.minWithOrNull(compareBy({ counts.getValue(it) >= base.getValue(it) }, { order.indexOf(it).also { at -> check(at >= 0) } }))
+        val added = missing.minWithOrNull(compareBy({ counts.getValue(it) >= base.getValue(it) }, { order.indexOf(it) }))
         val minutes = mutableMapOf("strength" to 0.0)
         val newRun = if (added == "run" && counts["run"] == 1) newSession("run", last.minutes.getValue("run")) else null
         for (sport in ENDURANCE) {
@@ -603,7 +608,8 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
                 slots["run_3_easy"] = easy("run", max(rest, easyMinimum("run")), week)
             }
         }
-        if (longRun > 0 && week !in races) slots["long_run"] = easy("run", longRun, week, isLong = true)
+        // Below 0 when the test alone takes more than the week had: then the shortest easy run stays.
+        if (longRun != 0.0 && week !in races) slots["long_run"] = easy("run", longRun, week, isLong = true)
         if (full) load.runs = slots.filterValues { it.sport == "run" }.mapValues { it.value.minutes.toDouble() }
 
         // Rides

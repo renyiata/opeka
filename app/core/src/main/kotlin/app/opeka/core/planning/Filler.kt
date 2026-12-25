@@ -41,8 +41,9 @@ private fun LibraryStep.toPlanned(): PlannedStep = PlannedStep(
     steps = if (type == LibraryStep.REPEAT) steps.map { it.toPlanned() } else null,
 )
 
+@Serializable
 data class Planned(
-    var day: LocalDate,
+    var day: Day,
     val week: Int,
     var part: String,
     val sport: String,
@@ -58,6 +59,8 @@ data class Planned(
     /** Why it differs from the usual plan. */
     var note: String? = null,
     val steps: List<PlannedStep> = emptyList(),
+    /** Of this workout in a saved plan. */
+    val id: String = "",
 )
 
 /** Chooses the values of a library workout within its ranges (LIB-3). The templates use it too (CUST-2). */
@@ -68,7 +71,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double)
     /** Only the planner knows the day of a workout. */
     protected open val anyDay: LocalDate get() = LocalDate.EPOCH
 
-    protected class Filled(val steps: List<PlannedStep>, val minutes: Int)
+    class Filled(val steps: List<PlannedStep>, val minutes: Int)
 
     /**
      * Chooses a value in every range of a ride or run. Null if it doesn't fit the time.
@@ -76,7 +79,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double)
      * [share] shortens the hard blocks, in half minutes, also below their range (ADJ-4). A level below 0 does too, by
      * that many steps. [moved] is added to the target of the hard blocks (FTP-4).
      */
-    protected fun fill(name: String, minutes: Double, level: Double, shortest: Boolean = false, share: Double = 1.0, moved: Double = 0.0): Filled? {
+    fun fill(name: String, minutes: Double, level: Double, shortest: Boolean = false, share: Double = 1.0, moved: Double = 0.0): Filled? {
         val item = library.items.getValue(name)
         val steps = item.steps.map { it.toPlanned() }
         val progress = rules.progression.values
@@ -125,7 +128,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double)
     }
 
     /** By distance. My pool pace only turns it into time (P2). */
-    protected fun swimItem(name: String, minutes: Double, week: Int, shortest: Boolean = false): Planned? {
+    fun swimItem(name: String, minutes: Double, week: Int, shortest: Boolean = false): Planned? {
         val item = library.items.getValue(name)
         val pace = poolPaceS / 6000 // minutes per yard
         val file = library.workouts.swim
@@ -179,7 +182,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double)
         return Planned(anyDay, week, "morning", "swim", name, ceil(time).toInt(), hard = (item.rpe ?: 0.0) >= 5, steps = steps, place = "pool")
     }
 
-    protected fun openWater(minutes: Double, week: Int): Planned {
+    fun openWater(minutes: Double, week: Int): Planned {
         val item = library.items.getValue("swim-open-water")
         val steps = item.steps.map { it.toPlanned() }
         val left = minutes - item.steps.filter { !it.grows }.sumOf { checkNotNull(it.minutes)[0] }
