@@ -93,7 +93,7 @@ class Judge:
         if content.get("brick"):
             zone = "easy"
         expected = content.get("rpe", copy.get("target_rpe"))
-        if row.workout_json and not test and not content.get("brick"):
+        if row.workout_json and not test and not content.get("brick") and not fitness.without_ftp(row):
             expected, zone = self.ridden(row) or (expected, zone)
         if zone is None and expected is not None and expected < self.rules.rpe_base.values.midpoint.tempo - 0.5:
             zone = "easy"

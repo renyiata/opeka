@@ -8,14 +8,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import EXERCISE, INJURY, RIDE, SWIM, Phone, log_in, put
+from conftest import EXERCISE, INJURY, RIDE, SWIM, Phone, edit, log_in, put
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 from test_plans import REAL, everything
 
-from opeka import plans
+from opeka import fitness, plans
 from opeka.app import create_app
 from opeka.config import Config
+from opeka.database import open_engine
+from opeka.library import read_library
+from opeka.logged import Judge
 from opeka.server import open_server
+from opeka.tables import CompletedWorkout
 
 START = date(2027, 2, 8)
 """The Monday of week 1."""
@@ -488,6 +493,35 @@ def test_an_ftp_i_enter_later_stays(season: Season) -> None:
     assert max(ftps(season)) == 120
     season.go(season.today + timedelta(days=1))
     assert max(ftps(season)) == 120
+
+
+# TEST-6, CAL-24
+def test_a_first_easy_run_pace_is_offered(season: Season) -> None:
+    paces = {key: one for key, one in season.phone.pull().items() if one.get("name") == "easy_run_pace_s_per_mi"}
+    for key, one in paces.items():
+        season.phone.apply(edit(key, one["revision_id"], deleted=True) | {"type": "user_stat"})
+    for days in (1, 3):
+        easy_run(season, START + timedelta(days=days), 665)
+    season.go(START + WEEK)
+    item = season.items()["Easy run pace"]
+    assert (item["before"], item["after"]) == ("not entered", "11:05 per mile")
+    assert season.answer("Easy run pace", "approve").status_code == 200
+    season.go(season.today + timedelta(days=1))
+    assert season.items()["Easy run pace"]["status"] == "approved"
+
+
+# RIDE-12: its steps are no percentages of an FTP
+def test_a_ride_by_feel_counts_as_the_ride_it_was_planned_as(season: Season, ready: Config) -> None:
+    steps = {"steps": [{"type": "steady", "role": "steady", "seconds": 1800, "pct": 50}], "reference_watts": 100}
+    plan = json.dumps({"template_json": json.dumps({"rpe": 3.5})})
+    ride = {"local_date": START.isoformat(), "workout_json": json.dumps(steps), "plan_json": plan, "rpe": 4}
+    sent = put(RIDE | ride)
+    season.phone.apply(sent)
+    with Session(open_engine(ready.database, read_only=True)) as session:
+        row = session.get_one(CompletedWorkout, sent["record_id"])
+        rated = Judge(session, read_library(REAL), {}).judge(row)
+        assert rated is not None and (rated.expected, rated.zone) == (3.5, "easy")
+        assert fitness.without_ftp(row) and not fitness.lowered(session, row)
 
 
 def easy_run(season: Season, day: date, pace: float, hr: int | None = None) -> None:

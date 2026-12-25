@@ -557,7 +557,7 @@ def set_stat(session: Session, review: WeeklyReview, one: WeeklyAdjustment) -> b
     if one.stat == PHASE:
         return _set_phase(session, review, one)
     current = newest_stat(session, one.stat or "")
-    if current is None or current.value != one.old_value:
+    if (None if current is None else current.value) != one.old_value:
         return False
     values = {"weight_unit": None, "text": None, "deleted": False, "revision_id": ""}
     row = UserStat(id=uuid7(), name=one.stat, local_date=review.monday, value=one.new_value, **values)
@@ -996,9 +996,10 @@ class _Maker:
     def easy_pace(self, sessions: list[Rated]) -> list[_Change]:
         """TEST-6 (P40). It is offered in an easier week too, because it changes no workout."""
         values = self.values(fitness.EASY_PACE)
-        if self.rules.easy_run_pace is None or not values or values[-1].value is None:
+        if self.rules.easy_run_pace is None or (values and values[-1].value is None):
             return []
-        rule, old = self.rules.easy_run_pace.values, values[-1].value
+        # Without one, the first is offered from the same runs (P55).
+        rule, old = self.rules.easy_run_pace.values, values[-1].value if values else None
         first = self.monday - timedelta(days=rule.days)
         paces = [
             found
@@ -1007,7 +1008,7 @@ class _Maker:
             if (found := pace(one.row)) is not None
         ]
         new = round(average(paces) or 0)
-        if len(paces) < rule.least_runs or abs(new - old) < rule.least_difference_s_per_mi:
+        if len(paces) < rule.least_runs or (old is not None and abs(new - old) < rule.least_difference_s_per_mi):
             return []
         reason = f"The average of your {len(paces)} easy runs in the last {rule.days} days."
         return [
@@ -1017,7 +1018,7 @@ class _Maker:
                 "",
                 "value",
                 "Easy run pace",
-                _pace_text(old),
+                "not entered" if old is None else _pace_text(old),
                 _pace_text(new),
                 reason,
                 old_value=old,

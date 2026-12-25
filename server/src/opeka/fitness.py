@@ -39,7 +39,9 @@ def history(session: Session, name: str, until: date, without: Iterable[str] = (
 
 
 def lowered(session: Session, ride: CompletedWorkout) -> bool:
-    """The ride ended below its planned intensity."""
+    """The ride ended below its planned intensity. By feel there is none."""
+    if without_ftp(ride):
+        return False
     query = select(WorkoutEvent).where(WorkoutEvent.workout_id == ride.id, WorkoutEvent.type == "intensity")
     last = max(session.scalars(query), key=lambda event: event.t_ms, default=None)
     try:
@@ -76,11 +78,16 @@ def _finished(session: Session, before: date, ftp: float) -> tuple[tuple[float, 
     found: dict[float, float] = {}
     for ride in rides:
         percents = _blocks(ride.workout_json or "")
-        if not percents or not ride.ftp_used or lowered(session, ride):
+        if not percents or not ride.ftp_used or without_ftp(ride) or lowered(session, ride):
             continue
         for percent in sorted(percents, reverse=True):
             found.setdefault(percent, percent * ride.ftp_used / ftp)
     return tuple(found.items())
+
+
+def without_ftp(ride: CompletedWorkout) -> bool:
+    """P55: ridden by feel or as a first test, so `ftp_used` is only what its percentages are of."""
+    return '"reference_watts"' in (ride.workout_json or "")
 
 
 def _blocks(workout_json: str) -> set[float]:

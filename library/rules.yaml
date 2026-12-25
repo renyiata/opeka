@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.18.0
+version: 1.19.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -540,3 +540,15 @@ rules:
       repeat_weeks: [24, 35]
       race_without_date: {hard_work: after_longest_sessions}
       no_race: {distance: half, increase: beginner}
+  - id: P55-WITHOUT-VALUES
+    status: decided
+    requirements: [CAL-12, CAL-24, TEST-8, RIDE-12]
+    evidence: E-STARTING
+    # For someone who doesn't know them yet. The pool pace only turns yards into time, until the first logged pool swim with a distance.
+    # The first FTP tests and the rides by feel are run by the app, in watts. FTP is then calculated as in P4.
+    values:
+      pool_pace_s_per_100yd: 180
+      gentle_test: {start_watts: 50, add_watts: 10, most_watts: 200}
+      standard_test: {start_watts: 100, add_watts: 20, most_watts: 400}
+      by_feel: {start_watts: 50, step_watts: 5, most_watts: 150}
+      beginner_first_test_after_weeks: 4
