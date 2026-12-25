@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.geometry.Offset
+import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.Equipment
 import app.opeka.mobile.data.Wear
@@ -79,6 +80,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.ui.test.assertTextContains
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +110,7 @@ class OpekaAppTest {
     private var answering by mutableStateOf(ServerSaving())
     private val newHere = TestRides.home.copy(ftpWatts = null)
     private var savedFtp: Int? = null
+    private var firstTest: FirstTest? = null
     private var tookOther = false
 
     private val run = CustomWorkout(LoggedSport.RUN, "Easy", "2027-01-05", 1800, targetRpe = 4.0)
@@ -123,7 +126,7 @@ class OpekaAppTest {
         val actions = RideActions(
             saveFtp = { savedFtp = it },
             useOtherFtp = { tookOther = true },
-            startWorkout = started::add,
+            startWorkout = { id, test -> started += id; firstTest = test },
             leaveFinish = { ui = ui.copy(finished = null) },
             leaveFirstStart = { ui = ui.copy(introduced = true) },
         )
@@ -170,8 +173,10 @@ class OpekaAppTest {
         show(newHere, logOf())
         compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         press("Start")
+        press("None of this applies")
         compose.onNodeWithText("Next").assertIsNotEnabled()
         press("Beginner")
+        compose.onNodeWithText("Did you train about this much last week?").assertDoesNotExist()
         press("Next")
         press("Yes, no date yet")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
@@ -195,7 +200,12 @@ class OpekaAppTest {
     fun `the first start can end without a race, a server or any value`() {
         show(newHere, logOf())
         press("Start")
+        press("Something applies, or I'm not sure")
+        compose.onNodeWithText("See a doctor", substring = true).performScrollTo().assertIsDisplayed()
+        press("Continue")
         press("Advanced")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        press("No, or less")
         press("Next")
         press("No race")
         press("Next")
@@ -203,7 +213,7 @@ class OpekaAppTest {
         press("Connect my server")
         press("Do this later")
         press("Later")
-        assertEquals(listOf("advanced", "none"), added.map { (it as UserStat).text })
+        assertEquals(listOf("advanced", "beginner", "none"), added.map { (it as UserStat).text })
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
     }
 
@@ -212,7 +222,9 @@ class OpekaAppTest {
     fun `the first start asks for the whole race`() {
         show(newHere, logOf())
         press("Start")
+        press("None of this applies")
         press("Intermediate")
+        press("Yes, about as much")
         press("Next")
         press("Yes, with a date")
         type("Name", "Invented")
@@ -233,21 +245,60 @@ class OpekaAppTest {
     @Test
     fun `home lists what a plan still needs until there is one`() {
         show(TestRides.home, logOf(UserStat("training_for", "2027-01-05", text = "none"), UserStat("ftp", "2027-01-05", 140.0)))
-        compose.onNodeWithText("Your easy run pace", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Whether you trained last week", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Your FTP", substring = true).assertDoesNotExist()
         compose.onNodeWithText("your own server", substring = true).performScrollTo().assertIsDisplayed()
         press("Hide")
         compose.onNodeWithText("Your plan").assertDoesNotExist()
     }
 
-    // SYS-17: there is no default FTP
+    // SYS-17, RIDE-12: there is no default FTP
     @Test
-    fun `a ride can't start without an FTP`() {
+    fun `without an FTP I ride by feel`() {
         val ride = CustomWorkout(LoggedSport.INDOOR_BIKE, "Invented ride", "2027-01-05", 1800, workoutJson = WorkoutJson.write(TestRides.threshold))
         show(newHere.copy(introduced = true), logOf(ride))
         openToday("Invented ride")
-        compose.onNodeWithText("Ride").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Enter your FTP before the first ride", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("The trainer starts at 50 W", substring = true).performScrollTo().assertIsDisplayed()
+        press("Ride by feel")
+        assertEquals(listOf("log-0"), started.toList())
+        assertNull(firstTest)
+    }
+
+    private val rampTest = CustomWorkout(LoggedSport.INDOOR_BIKE, "Invented test", "2027-01-05", 1800, workoutJson = WorkoutJson.write(FirstTest.GENTLE.workout("t").copy(referenceWatts = null)))
+
+    // TEST-8
+    @Test
+    fun `without an FTP a ramp test offers the two first tests`() {
+        show(newHere.copy(introduced = true), logOf(rampTest))
+        openToday("Invented test")
+        compose.onNodeWithText("adds 20 W each minute, up to 400 W", substring = true).performScrollTo().assertIsDisplayed()
+        press("Ride the gentle test")
+        assertEquals(FirstTest.GENTLE, firstTest)
+    }
+
+    // TEST-8
+    @Test
+    fun `a beginner's first test comes after four weeks`() {
+        val beginner = UserStat("level", "2027-01-05", text = "beginner")
+        fun run(day: String) = LoggedWorkout(LoggedSport.RUN, day, 1200)
+        show(newHere.copy(introduced = true), logOf(rampTest, beginner, run("2026-12-09")))
+        openToday("Invented test")
+        compose.onNodeWithText("after 4 weeks", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ride the gentle test").assertDoesNotExist()
+        log = logOf(rampTest, beginner, run("2026-12-08"))
+        compose.onNodeWithText("Ride the gentle test").performScrollTo().assertIsEnabled()
+    }
+
+    // SYS-23
+    @Test
+    fun `the backup file needs a long password twice, and no server`() {
+        show(TestRides.home, logOf())
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Save a backup").performScrollTo().assertIsNotEnabled()
+        type("Password for the file", "invented words")
+        compose.onNodeWithText("Save a backup").performScrollTo().assertIsNotEnabled()
+        type("The same password again", "invented words")
+        compose.onNodeWithText("Save a backup").performScrollTo().assertIsEnabled()
     }
 
     // CUST-3, UI-2
@@ -263,7 +314,7 @@ class OpekaAppTest {
     // CUST-1, CUST-2, CUST-5
     @Test
     fun `a template from the library is added to today with one tap`() {
-        show(TestRides.home, logOf(plan = TestPlans.withTemplates(TestPlans.ride("bike-tempo", ""), TestPlans.run("run-easy", ""))))
+        show(TestRides.home, logOf(UserStat("ftp", "2027-01-05", 140.0), plan = TestPlans.withTemplates(TestPlans.ride("bike-tempo", ""), TestPlans.run("run-easy", ""))))
         compose.onNodeWithText("Nothing planned today.").performScrollTo().assertIsDisplayed()
         tap("+ New Workout")
         compose.onNodeWithText("Easy run with drills").assertDoesNotExist()
@@ -282,6 +333,16 @@ class OpekaAppTest {
         openToday("CUSTOM - Easy run with drills")
         compose.onNodeWithText("1. 22 min easy at RPE 3.").assertExists()
         compose.onNodeWithText("March").assertExists()
+    }
+
+    // TEST-8
+    @Test
+    fun `without an FTP a new indoor ride can be a first test`() {
+        show(newHere.copy(introduced = true), logOf())
+        press("+ New Workout")
+        press("First FTP test, gentle")
+        val test = added.single() as CustomWorkout
+        assertEquals(FirstTest.GENTLE.referenceWatts, WorkoutJson.parse(checkNotNull(test.workoutJson)).referenceWatts)
     }
 
     // P2, GOAL-8

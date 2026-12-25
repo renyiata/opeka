@@ -12,6 +12,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.workout.ByFeel
+import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.SampleWorkouts
 import app.opeka.mobile.ble.FakeGattLink
 import app.opeka.mobile.ble.Ftms
@@ -134,6 +136,36 @@ class RideServiceTest {
         val custom = runBlocking { LogStore(RideDatabase.get(context).sync()).custom(ride.planId!!) }
         assertEquals("Endurance 45 min", custom!!.name)
         assertEquals(RecordType.write(custom).toString(), ride.planJson)
+    }
+
+    // RIDE-12: the plan's targets are percentages of an FTP that I don't have
+    @Test
+    fun `without an FTP a planned ride goes by feel and still counts as done`() {
+        RideDatabase.closeShared()
+        context.deleteDatabase(RideDatabase.FILE_NAME)
+        val plan = TestPlans.json(TestPlans.ride("0190a1b2-0000-7000-8000-000000000001", LocalDate.now().toString()))
+        runBlocking { RideDatabase.get(context).sync().savePlan(PlanRow(tag = "1", json = plan)) }
+        launch(RideService.startIntent(context, "0190a1b2-0000-7000-8000-000000000001"))
+        waitFor("the trainer is ready") { state?.status == RideStatus.READY }
+        pedal(5)
+        waitFor("the ride is saved") { activeRide() != null }
+        val ride = activeRide()!!
+        assertEquals("0190a1b2-0000-7000-8000-000000000001", ride.planId)
+        assertEquals(ByFeel.REFERENCE_WATTS, ride.ftpUsed)
+        assertTrue(state!!.byFeel)
+        assertEquals(50.0, state!!.plannedWatts!!, 0.0)
+    }
+
+    // TEST-8, RIDE-12
+    @Test
+    fun `what is ridden without an FTP`() {
+        val normal = SampleWorkouts.load().first { !it.isTest }
+        val ramp = FirstTest.GENTLE.workout("t").copy(referenceWatts = null)
+        assertEquals("with an FTP nothing changes", normal, RideService.withoutFtp(normal, 140, null))
+        assertEquals(ramp, RideService.withoutFtp(ramp, 140, null))
+        assertTrue(RideService.withoutFtp(normal, null, null)!!.isByFeel)
+        assertNull("the test has to be chosen", RideService.withoutFtp(ramp, null, null))
+        assertEquals(200, RideService.withoutFtp(ramp, null, FirstTest.STANDARD)!!.referenceWatts)
     }
 
     // RIDE-1, SYS-5: also after the plan changed

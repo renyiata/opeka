@@ -27,6 +27,7 @@ import app.opeka.mobile.data.RideDetail
 import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.TestValue
 import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.reachedLimit
 import app.opeka.mobile.data.runResult
 import app.opeka.mobile.data.swimResult
 import app.opeka.mobile.data.testedFtp
@@ -114,11 +115,13 @@ fun FtpResult(ride: RideDetail, log: LogUi, ask: Boolean = false, use: (Int) -> 
     val day = ride.summary.localDate
     if (current != null && day != null && LocalDate.parse(current.day) > day) return
     val isNew = current?.value != found.value
+    // TEST-8
+    val limit = "You reached the highest target, so your FTP may be higher. Ride the normal ramp test next.".takeIf { ride.reachedLimit }
     if (ask && isNew && !answered) {
         AlertDialog(
             onDismissRequest = { answered = true },
             title = { Text("Use the new FTP?") },
-            text = { Text(found.changeText(log)) },
+            text = { Text(listOfNotNull(found.changeText(log), limit).joinToString(" ")) },
             confirmButton = { Button({ answered = true; use(found.value.roundToInt()) }) { Text("Use it") } },
             dismissButton = { TextButton({ answered = true }) { Text(if (current != null) "Keep the old one" else "Don't use it") } },
         )
@@ -127,6 +130,7 @@ fun FtpResult(ride: RideDetail, log: LogUi, ask: Boolean = false, use: (Int) -> 
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
             SectionTitle("Test result")
             Text(found.changeText(log).takeIf { isNew } ?: "Your FTP is now ${found.toStat(log.today).shownText()}.")
+            limit?.let { Dim(it) }
             if (isNew) {
                 val watts = found.value.roundToInt()
                 Button({ use(watts) }) { Text("Use $watts W") }

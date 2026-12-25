@@ -62,7 +62,7 @@ class RideOnlyAppTest {
     private fun show() = compose.setContent {
         RideOnlyApp(
             ui,
-            RideActions(startWorkout = { done += "ride $it" }, leaveFinish = { done += "leave" }),
+            RideActions(startWorkout = { id, _ -> done += "ride $id" }, leaveFinish = { done += "leave" }),
             LogUi.of(emptyList(), emptyList(), emptyMap(), today, ZoneId.of("UTC"), plan),
             HistoryActions(detail = { flowOf(TestRides.detail) }, answer = { _, new, _ -> answers = new }),
             sync,

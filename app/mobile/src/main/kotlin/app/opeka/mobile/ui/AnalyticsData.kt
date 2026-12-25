@@ -210,7 +210,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
     private val ftp: List<Pair<LocalDate, Double>> = run {
         val saved = log.history(Stat.FTP).mapNotNull { (_, it) -> it.value?.let { watts -> LocalDate.parse(it.day) to watts } }
         val start = saved.firstOrNull()?.first ?: LocalDate.MAX
-        rides.map { it.day to checkNotNull(it.ride).ftpUsed.toDouble() }.filter { it.first < start } + saved
+        rides.mapNotNull { ride -> ride.ride?.ftp?.let { ride.day to it.toDouble() } }.filter { it.first < start } + saved
     }
 
     private fun ftpOn(day: LocalDate) = ftp.lastOrNull { it.first <= day }?.second

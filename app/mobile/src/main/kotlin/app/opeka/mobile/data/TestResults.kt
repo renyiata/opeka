@@ -1,6 +1,7 @@
 package app.opeka.mobile.data
 
 import app.opeka.core.load.bestAverage
+import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.Role
 import kotlin.math.roundToInt
 
@@ -11,12 +12,16 @@ private fun PlannedWorkout.testValue(name: String) = testValues[name]
 
 /** TEST-1. Null if this wasn't a ramp test, or I rode less than a minute of the ramp. */
 fun RideDetail.testedFtp(): TestValue? {
-    val percent = summary.planJson?.let(::contentOf)?.testValue("ftp_percent") ?: return null
+    val percent = summary.planJson?.let(::contentOf)?.testValue("ftp_percent")
+        ?: FirstTest.FTP_PERCENT_OF_BEST_MINUTE.takeIf { summary.firstTest != null } ?: return null
     val from = events.find { it.type == "test_start" }?.tMs ?: return null
     val until = events.find { it.type == "test_end" }?.tMs ?: Long.MAX_VALUE
     val best = bestAverage(unbrokenPower(from..until), MINUTE_S) ?: return null
     return TestValue(Stat.FTP, (best * percent / 100).roundToInt().toDouble()).takeIf { it.value > 0 }
 }
+
+/** TEST-8: a first test ended at its highest target, so the FTP may be higher. */
+val RideDetail.reachedLimit get() = summary.firstTest != null && events.any { it.type == "test_end" && it.data["by"] == "limit" }
 
 /** TEST-2: the average pace of the test, and the average HR of its last part. */
 fun PlannedWorkout.runResult(miles: Double?, hr: Int?): List<TestValue> {

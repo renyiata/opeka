@@ -13,6 +13,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import app.opeka.core.ride.RideEngine
+import app.opeka.core.uuidV7
+import app.opeka.core.workout.ByFeel
+import app.opeka.core.workout.FirstTest
+import app.opeka.core.workout.Workout
 import app.opeka.mobile.MainActivity
 import app.opeka.mobile.R
 import app.opeka.mobile.ble.AndroidGattLink
@@ -98,10 +102,12 @@ class RideService : Service() {
             val planned = if (custom == null) SeasonPlan.read(dao.plan()?.json)?.workouts?.find { it.id == workoutId } else null
             val workout = custom?.rideOrNull() ?: planned?.rideOrNull() ?: return null
             val copy = custom?.let { RecordType.write(it).toString() } ?: checkNotNull(planned).toJson()
-            val ftp = FtpStore(settings, dao).state.first().watts ?: return null
+            val ftp = FtpStore(settings, dao).state.first().watts
+            val test = FirstTest.entries.find { it.name == intent.getStringExtra(EXTRA_FIRST_TEST) }
+            val ridden = withoutFtp(workout, ftp, test) ?: return null
             // An interrupted ride has to be resumed or finished first.
             if (store.unfinished.first() != null) return null
-            RideEngine(trainer, workout, ftp, store.logFor(workoutId, copy), scope, SystemClock::elapsedRealtime, System::currentTimeMillis)
+            RideEngine(trainer, ridden, ridden.referenceWatts ?: checkNotNull(ftp), store.logFor(workoutId, copy), scope, SystemClock::elapsedRealtime, System::currentTimeMillis)
         }
         return ActiveRide(engine, trainer)
     }
@@ -142,6 +148,7 @@ class RideService : Service() {
 
     companion object {
         private const val EXTRA_WORKOUT_ID = "workout_id"
+        private const val EXTRA_FIRST_TEST = "first_test"
         private const val EXTRA_RIDE_ID = "ride_id"
         private const val CHANNEL_ID = "ride"
         private const val NOTIFICATION_ID = 1
@@ -156,8 +163,15 @@ class RideService : Service() {
         internal var newTrainer: (Context, SavedTrainer, CoroutineScope) -> FtmsTrainer? = ::bluetoothTrainer
 
         /** For an indoor ride of today, planned or added by me. */
-        fun startIntent(context: Context, workoutId: String): Intent =
-            Intent(context, RideService::class.java).putExtra(EXTRA_WORKOUT_ID, workoutId)
+        fun startIntent(context: Context, workoutId: String, firstTest: FirstTest? = null): Intent =
+            Intent(context, RideService::class.java).putExtra(EXTRA_WORKOUT_ID, workoutId).putExtra(EXTRA_FIRST_TEST, firstTest?.name)
+
+        /** RIDE-12, TEST-8: what I ride instead if there is no FTP. Null for a ramp test without a choice of the first test. */
+        internal fun withoutFtp(workout: Workout, ftp: Int?, test: FirstTest?): Workout? = when {
+            ftp != null || workout.referenceWatts != null -> workout
+            workout.isTest -> test?.workout(uuidV7().toString())
+            else -> ByFeel.of(workout, uuidV7().toString())
+        }
 
         fun resumeIntent(context: Context, rideId: String): Intent =
             Intent(context, RideService::class.java).putExtra(EXTRA_RIDE_ID, rideId)

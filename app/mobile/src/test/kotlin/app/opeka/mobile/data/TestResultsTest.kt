@@ -1,8 +1,11 @@
 package app.opeka.mobile.data
 
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.ui.TestRides
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TestResultsTest {
@@ -36,6 +39,19 @@ class TestResultsTest {
         assertNull(ride(watts, from = null).testedFtp())
         assertNull(ride(watts, from = 100, until = 140).testedFtp())
         assertNull("not a test", ride(watts, from = 100, plan = null).testedFtp())
+    }
+
+    // TEST-8: without a plan, 75% too. At the highest target the FTP may be higher.
+    @Test
+    fun `a first test gives an FTP, and says when it reached its limit`() {
+        val test = ride(List(120) { 200 }, from = 0, until = 119, plan = null)
+        val first = test.copy(summary = test.summary.copy(workout = FirstTest.GENTLE.workout("t"), ftpUsed = 100))
+        assertEquals(TestValue(Stat.FTP, 150.0), first.testedFtp())
+        assertFalse(first.reachedLimit)
+        val limit = first.copy(events = first.events.map { if (it.type == "test_end") it.copy(data = mapOf("by" to "limit")) else it })
+        assertTrue(limit.reachedLimit)
+        assertNull("100 W is only the reference", first.summary.ftp)
+        assertNull("no stress from it", first.metric()?.stress)
     }
 
     // TEST-2

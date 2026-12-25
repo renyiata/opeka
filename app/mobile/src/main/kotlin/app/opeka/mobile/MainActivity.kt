@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import app.opeka.mobile.ble.TrainerScanner
 import app.opeka.mobile.data.RideDatabase
 import app.opeka.mobile.sync.SyncWorker
+import app.opeka.mobile.ui.BackupActions
+import app.opeka.mobile.ui.BackupViewModel
 import app.opeka.mobile.ui.OpekaApp
 import app.opeka.mobile.ui.OpekaTheme
 import app.opeka.mobile.ui.DeviceActions
@@ -55,6 +57,8 @@ class MainActivity : ComponentActivity() {
 
     private val world: WorldViewModel by viewModels()
 
+    private val backup: BackupViewModel by viewModels()
+
     private val networkChanged = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = SyncWorker.soon(applicationContext)
     }
@@ -81,7 +85,7 @@ class MainActivity : ComponentActivity() {
             scan = { withPermissions(model::startScan) },
             stopScan = model::stopScan,
             choose = model::choose,
-            startWorkout = { id -> withPermissions { model.startWorkout(id) } },
+            startWorkout = { id, test -> withPermissions { model.startWorkout(id, test) } },
             resumeUnfinished = { withPermissions(model::resumeUnfinished) },
             finishUnfinished = model::finishUnfinished,
             onRide = model::onRide,
@@ -96,6 +100,7 @@ class MainActivity : ComponentActivity() {
         val logActions = LogActions(log::add, log::correct, log::delete, log::changePlan, log::replace, log::saveExercises, log::answerReview, log::dismiss, log::explainStall, log::answerCheck)
         val syncActions = SyncActions(sync::connect, sync::trust, sync::keepServer, sync::login, sync::syncNow, sync::uploadEarlier, sync::settle)
         val deviceActions = DeviceActions(device::newCode, device::forgetCode, device::check, device::uploadDeclined, device::enroll)
+        val backupActions = BackupActions(backup::save, backup::restore)
         setContent {
             val syncUi by sync.ui.collectAsState()
             val ui by model.ui.collectAsState()
@@ -105,7 +110,9 @@ class MainActivity : ComponentActivity() {
             val deviceUi by device.ui.collectAsState()
             val worldUi by world.ui.collectAsState()
             val restart by device.restart.collectAsState()
-            LaunchedEffect(restart) { if (restart) closeForGood() }
+            val backupUi by backup.ui.collectAsState()
+            val restored by backup.restart.collectAsState()
+            LaunchedEffect(restart, restored) { if (restart || restored) closeForGood() }
             val rideWorld = worldUi.world?.let { row ->
                 RideWorld(worldUi.isOn, worldUi.time, world::turn, world::choose, worldUi.notice) { ride, modifier ->
                     WorldView(ride, row.seed, worldUi.time, world::mark, world::stopped, modifier)
@@ -117,7 +124,7 @@ class MainActivity : ComponentActivity() {
                         if (isRideOnly) {
                             RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld)
                         } else {
-                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld)
+                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld, backupUi, backupActions)
                         }
                     }
                 }
@@ -145,7 +152,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
 
-    /** This device just became ride-only (SYS-20). Nothing may go on with the old database, so the process ends. */
+    /** This device just became ride-only (SYS-20), or restored a backup (SYS-23). Nothing may go on with the old database, so the process ends. */
     private fun closeForGood() {
         finishAndRemoveTask()
         exitProcess(0)

@@ -172,7 +172,7 @@ fun customDay(id: String, custom: CustomWorkout): DayWorkout {
     val workout = custom.rideOrNull()
     val steps = workout?.expand().orEmpty()
     val template = custom.templateJson?.let(PlannedWorkout::read)
-    val isTest = template?.test == true
+    val isTest = template?.test == true || workout?.isTest == true
     // From the sets as they count now, because the saved effort can be from before STR-17 changed.
     val rpe = if (isTest) null else custom.strengthOrNull()?.rpe ?: custom.targetRpe ?: ExpectedRpe.of(steps)?.rpe
     return DayWorkout(
@@ -238,7 +238,11 @@ private fun loggedDay(id: String, log: LoggedWorkout): DayWorkout {
 
 private fun riddenDay(ride: RideSummary, fromPower: Double?, zone: ZoneId): DayWorkout {
     val plan = ride.planJson?.let(::customOrNull)
-    val rpe = ride.rpe?.toDouble() ?: ride.expected?.rpe
+    val planned = ride.planJson?.let(PlannedWorkout::read)
+    // Without an FTP, only the plan says how hard it should feel (P55).
+    val byFeel = ride.workout?.isByFeel == true
+    val designed = ride.expected?.rpe ?: if (byFeel) planned?.rpe ?: plan?.let { customDay(ride.id, it).expectedRpe } else null
+    val rpe = ride.rpe?.toDouble() ?: designed
     val seconds = ride.workoutMs / 1000
     return DayWorkout(
         id = ride.id,
@@ -247,13 +251,13 @@ private fun riddenDay(ride: RideSummary, fromPower: Double?, zone: ZoneId): DayW
         sport = LoggedSport.INDOOR_BIKE,
         name = plan?.let { CUSTOM_PREFIX + it.name } ?: ride.workoutName,
         seconds = seconds,
-        expectedRpe = ride.expected?.rpe,
+        expectedRpe = designed,
         stress = fromPower ?: rpe?.let { Stress.fromRpe(seconds, it) },
         blocks = ride.workout?.let { EffortBlock.ofSteps(it.expand()) }.orEmpty(),
         planId = ride.planId,
         custom = plan,
         template = plan?.templateJson?.let(PlannedWorkout::read),
-        planned = ride.planJson?.let(PlannedWorkout::read),
+        planned = planned,
         workout = ride.workout,
         ride = ride,
     )

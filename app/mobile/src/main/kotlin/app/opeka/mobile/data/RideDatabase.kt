@@ -1,6 +1,8 @@
 package app.opeka.mobile.data
 
 import android.content.Context
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
 import androidx.annotation.VisibleForTesting
 import androidx.room3.AutoMigration
 import androidx.room3.Database
@@ -10,6 +12,8 @@ import androidx.room3.migration.AutoMigrationSpec
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
+import java.io.File
+import java.io.IOException
 
 /**
  * Rides in the app's private storage (SYS-15).
@@ -23,7 +27,7 @@ import androidx.sqlite.execSQL
         OutboxRow::class, SyncStateRow::class, ConflictRow::class,
         LogRow::class, EarlierVersionRow::class, RideMetricRow::class, PlanRow::class, RideWorldRow::class,
     ],
-    version = 17,
+    version = RideDatabase.VERSION,
     // They only add columns and tables.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -54,7 +58,12 @@ abstract class RideDatabase : RoomDatabase() {
     abstract fun rideOnly(): RideOnlyDao
 
     companion object {
+        const val VERSION = 17
+
         const val FILE_NAME = "opeka.db"
+
+        /** A checked backup, used from the next start of the app (SYS-23). */
+        private const val RESTORED_NAME = "restored.db"
 
         /** A ride-only device has this file instead. That it exists is what makes the device ride-only (SYS-18). */
         const val RIDE_ONLY_FILE_NAME = "ride-only.db"
@@ -69,12 +78,49 @@ abstract class RideDatabase : RoomDatabase() {
         fun isRideOnly(context: Context): Boolean = context.getDatabasePath(RIDE_ONLY_FILE_NAME).exists()
 
         private fun openMine(context: Context): RideDatabase {
-            if (!isRideOnly(context)) return open(context)
+            if (!isRideOnly(context)) {
+                takeRestored(context)
+                return open(context)
+            }
             // SYS-20: everything in it was compared with the server and backed up, and I agreed, before the other
             // file was made. See RideOnlySwitch.
             context.deleteDatabase(FILE_NAME)
             return open(context, RIDE_ONLY_FILE_NAME)
         }
+
+        /** [checked] is a whole database of this version. */
+        internal fun useAtNextStart(context: Context, checked: File) {
+            context.deleteDatabase(RESTORED_NAME)
+            if (!checked.renameTo(context.getDatabasePath(RESTORED_NAME))) throw IOException("Can't keep the restored database")
+        }
+
+        /** Before anything has opened the database. If the app stops halfway, the next start goes on from there. */
+        private fun takeRestored(context: Context) {
+            val restored = context.getDatabasePath(RESTORED_NAME)
+            if (!restored.exists()) return
+            // I may have logged something in between. The backup file still exists, but that log would not.
+            if (!isEmpty(context)) {
+                context.deleteDatabase(RESTORED_NAME)
+                return
+            }
+            context.deleteDatabase(FILE_NAME)
+            restored.renameTo(context.getDatabasePath(FILE_NAME))
+        }
+
+        /** True if there is no ride, log or other record. */
+        fun isEmpty(context: Context): Boolean {
+            val file = context.getDatabasePath(FILE_NAME)
+            if (!file.exists()) return true
+            return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+                database.version == 0 || TABLES_OF_MINE.all { table ->
+                    // Tables came later than the first version.
+                    val exists = DatabaseUtils.longForQuery(database, "SELECT count(*) FROM sqlite_master WHERE name = ?", arrayOf(table)) > 0
+                    !exists || DatabaseUtils.queryNumEntries(database, table) == 0L
+                }
+            }
+        }
+
+        private val TABLES_OF_MINE = listOf("ride", "log_record", "outbox", "season_plan", "conflict")
 
         /** Makes this device ride-only from the next start of the app. Only [app.opeka.mobile.sync.RideOnlySwitch] may call it. */
         suspend fun becomeRideOnly(context: Context, serverId: String) {

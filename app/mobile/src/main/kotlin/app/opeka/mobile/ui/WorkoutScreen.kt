@@ -24,19 +24,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.opeka.core.load.durationText
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.LoggedWorkout
 import app.opeka.mobile.data.RideDetail
 import app.opeka.mobile.data.RideRow
 import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.isRampTest
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
 
 class WorkoutPageActions(
     val back: () -> Unit,
-    val ride: () -> Unit,
+    val ride: (FirstTest?) -> Unit,
     val chooseTrainer: () -> Unit,
     val change: () -> Unit,
     val newWorkout: () -> Unit,
@@ -111,7 +113,7 @@ private fun ColumnScope.ToDo(workout: DayWorkout, ui: RideUi, log: LogUi, action
     // A future workout can never be logged (LOG-3).
     if (workout.day > log.today) return
     when {
-        workout.isRidden(log.today) -> StartRide(ui, actions.chooseTrainer, actions.ride)
+        workout.isRidden(log.today) -> StartRide(workout, ui, log, actions.chooseTrainer, actions.ride)
         content?.testValues?.isNotEmpty() == true && workout.sport != LoggedSport.INDOOR_BIKE ->
             LogTest(workout, content, log, actions.openInjury, actions.saveTest)
         else -> LogTogether(listOf(workout), log, actions.openInjury) { it.forEach(actions.save) }
@@ -119,15 +121,34 @@ private fun ColumnScope.ToDo(workout: DayWorkout, ui: RideUi, log: LogUi, action
 }
 
 @Composable
-fun StartRide(ui: RideUi, chooseTrainer: () -> Unit, ride: () -> Unit) {
+fun StartRide(workout: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> Unit, ride: (FirstTest?) -> Unit) {
     if (ui.savedTrainer == null) {
         Text("Choose your trainer before the first ride.")
         OutlinedButton(chooseTrainer) { Text("Choose trainer") }
     }
-    if (ui.ftpWatts == null) Text("Enter your FTP before the first ride, in Settings > User stats. Every target is a percentage of it.")
     if (ui.unfinished != null) Text("Resume or save the unfinished ride on Home first.")
-    WideButton("Ride", enabled = ui.ftpWatts != null && ui.savedTrainer != null && ui.unfinished == null, onClick = ride)
+    val isReady = ui.savedTrainer != null && ui.unfinished == null
+    when {
+        // A first test that I added says itself which one it is.
+        ui.ftpWatts != null || workout.workout?.referenceWatts != null -> WideButton("Ride", enabled = isReady) { ride(null) }
+        !workout.isRampTest -> WideButton("Ride by feel", enabled = isReady) { ride(null) }
+        !log.firstTestIsDue -> Text(TOO_EARLY)
+        else -> FirstTest.entries.forEach { test ->
+            Dim(test.shownText())
+            WideButton(test.buttonText(), enabled = isReady) { ride(test) }
+        }
+    }
 }
+
+/** TEST-8 */
+const val TOO_EARLY = "Your first FTP test comes after 4 weeks of training. Until then, ride by feel. If you know your FTP, enter it in User stats."
+
+fun FirstTest.buttonText() = if (this == FirstTest.GENTLE) "Ride the gentle test" else "Ride the standard test"
+
+fun FirstTest.shownText() = when (this) {
+    FirstTest.GENTLE -> "Gentle, the right one for most: "
+    FirstTest.STANDARD -> "Standard, if you ride regularly: "
+} + "starts at $startWatts W and adds $stepWatts W each minute, up to $mostWatts W. Stop when you can't hold it. Your FTP is 75% of the best minute."
 
 /** LOG-2: only the duration is filled in, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
 fun DayWorkout.newLog() = LoggedWorkout(
@@ -208,7 +229,7 @@ fun RideFacts(ride: RideDetail) {
         Fact("Workout time", summary.workoutMs.asClock())
         Fact("Average power", "${ride.averagePower?.roundToInt() ?: "--"} W")
         Fact("Average cadence", "${ride.averageCadence?.roundToInt() ?: "--"} rpm")
-        Fact("FTP used", "${summary.ftpUsed} W")
+        summary.ftp?.let { Fact("FTP used", "$it W") }
         summary.rpe?.let { Fact("RPE", "$it") }
         summary.avgHr?.let { Fact("Average HR", "$it bpm") }
         summary.maxHr?.let { Fact("Highest HR", "$it bpm") }
@@ -232,7 +253,7 @@ private fun RideRecording(ride: RideDetail) {
         ride.events.forEach { event ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(event.tMs.asClock(), Modifier.widthIn(min = 56.dp), color = Brick.dim)
-                Text(event.text())
+                Text(event.text(ride.summary.workout?.isByFeel == true))
             }
         }
     }

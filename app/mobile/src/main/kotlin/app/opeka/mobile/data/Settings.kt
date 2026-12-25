@@ -88,6 +88,13 @@ class Settings(context: Context) {
         store.edit { it[INTRODUCED] = true }
     }
 
+    /** The day of my last backup file (SYS-23). */
+    val lastBackup: Flow<String?> = store.data.map { it[LAST_BACKUP] }
+
+    suspend fun setLastBackup(day: String) {
+        store.edit { it[LAST_BACKUP] = day }
+    }
+
     suspend fun forgetOldFtp() {
         store.edit { it.remove(FTP) }
     }
@@ -119,6 +126,7 @@ class Settings(context: Context) {
         val TRAINER_NAME = stringPreferencesKey("trainer_name")
         val DISMISSED = stringSetPreferencesKey("dismissed")
         val INTRODUCED = booleanPreferencesKey("introduced")
+        val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
         val WORLD_SHOWN = booleanPreferencesKey("world_shown")
         val SERVER_ADDRESS = stringPreferencesKey("server_address")

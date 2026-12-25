@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import app.opeka.core.load.EffortBlock
 import app.opeka.core.load.durationText
 import app.opeka.core.ride.TrainerProblem
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.RideAnswers
 import app.opeka.mobile.data.RideDetail
@@ -71,7 +72,7 @@ fun RideOnlyApp(
                     RideOnlyHome(ui, actions, log, open, sync) { opened = it }
                 } else {
                     BackHandler(onBack = home)
-                    RideOnlyWorkout(ride, ui, log, { opened = SETTINGS }, { actions.startWorkout(ride.id) }, home)
+                    RideOnlyWorkout(ride, ui, log, { opened = SETTINGS }, { actions.startWorkout(ride.id, it) }, home)
                 }
             }
         }
@@ -90,7 +91,7 @@ private fun RideOnlyHome(ui: RideUi, actions: RideActions, log: LogUi, rides: Li
     }
 
 @Composable
-private fun RideOnlyWorkout(ride: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> Unit, start: () -> Unit, back: () -> Unit) =
+private fun RideOnlyWorkout(ride: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> Unit, start: (FirstTest?) -> Unit, back: () -> Unit) =
     Page(ride.name, back) {
         ui.message?.let { Warning(it) }
         Dim("${ride.day.asLongText()} · ${durationText(ride.seconds)}")
@@ -99,8 +100,7 @@ private fun RideOnlyWorkout(ride: DayWorkout, ui: RideUi, log: LogUi, chooseTrai
         ExpectedEffort(ride.blocks)
         when {
             !ride.isRidden(log.today) -> Dim("You can ride it on its day. To move it, use your phone.")
-            ui.ftpWatts == null -> Warning("There is no FTP yet. Enter it on your phone, then sync.")
-            else -> StartRide(ui, chooseTrainer, start)
+            else -> StartRide(ride, ui, log, chooseTrainer, start)
         }
     }
 

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import app.opeka.core.ride.RideEngine
 import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
+import app.opeka.core.workout.ByFeel
 import kotlin.math.roundToInt
 
 /**
@@ -193,6 +194,9 @@ internal fun TopLine(ride: RideState, look: Look, world: RideWorld?) {
     }
 }
 
+/** RIDE-12: by feel, a tap changes watts. */
+private fun RideState.stepText() = if (byFeel) "${ByFeel.STEP_WATTS} W" else "5%"
+
 internal class Choice(val text: String, val onClick: () -> Unit)
 
 /** The most urgent message, with the choices that go with it. */
@@ -203,7 +207,7 @@ private fun messageFor(
     onRide: (RideEngine.() -> Unit) -> Unit,
 ): Pair<Notice?, List<Choice>> {
     val over = ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED
-    val lower = Choice("Lower 5%") { onRide { lowerIntensity() } }
+    val lower = Choice("Lower ${ride.stepText()}") { onRide { lowerIntensity() } }
     val keep = Choice("Keep") { onRide { keepIntensity() } }
     return when {
         ending && !over -> Notice("End the ride?", "Everything so far is saved.") to listOf(
@@ -218,11 +222,12 @@ private fun messageFor(
         ride.status == RideStatus.CONTROL_REFUSED ->
             ride.notice() to listOf(Choice("Try again") { onRide { connect() } })
         ride.offerLowerIntensity && !over -> {
+            val ask = if (ride.byFeel) "Lower the target by ${ride.stepText()}?" else "Lower the intensity by 5%?"
             val title = ride.notice()?.title
             if (title == null) {
-                Notice("Lower the intensity by 5%?") to listOf(lower, keep)
+                Notice(ask) to listOf(lower, keep)
             } else {
-                Notice(title, "Lower the intensity by 5%?") to listOf(lower, keep)
+                Notice(title, ask) to listOf(lower, keep)
             }
         }
         else -> ride.notice() to emptyList()
@@ -375,7 +380,7 @@ internal fun Progress(ride: RideState, trace: List<TracePoint>, graph: Dp?, look
     if (graph != null) LiveGraph(ride, trace, Modifier.height(graph))
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
         Label("${ride.workoutMs.asClock()} elapsed", look)
-        Label("Intensity ${ride.intensityPercent}%", look)
+        Label(if (ride.hasFtp) "Intensity ${ride.intensityPercent}%" else if (ride.byFeel) "By feel" else "First test", look)
         Label("${ride.workoutLeftMs.asClock()} left", look)
     }
 }
@@ -413,8 +418,8 @@ internal fun Controls(ride: RideState, askToEnd: () -> Unit, onRide: (RideEngine
         )
     }
     val others: List<@Composable RowScope.() -> Unit> = listOf(
-        { ControlButton("−5%", { onRide { lowerIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
-        { ControlButton("+5%", { onRide { raiseIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
+        { ControlButton("−${ride.stepText()}", { onRide { lowerIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
+        { ControlButton("+${ride.stepText()}", { onRide { raiseIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
         { ControlButton("+1 min", { onRide { extend() } }, look, Modifier.weight(1f), riding && !ride.inRamp) },
         { ControlButton("Skip step", { onRide { skip() } }, look, Modifier.weight(1f), riding && !ride.inRamp) },
         {
