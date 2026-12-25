@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.geometry.Offset
+import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.Equipment
 import app.opeka.mobile.data.Wear
 import java.util.Locale
@@ -76,6 +77,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
+import androidx.compose.ui.test.assertTextContains
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -104,6 +106,7 @@ class OpekaAppTest {
     private val stalls = mutableListOf<Pair<String, List<String>?>>()
     private val checked = mutableListOf<Triple<String, String, String>>()
     private var answering by mutableStateOf(ServerSaving())
+    private val newHere = TestRides.home.copy(ftpWatts = null)
     private var savedFtp: Int? = null
     private var tookOther = false
 
@@ -122,6 +125,7 @@ class OpekaAppTest {
             useOtherFtp = { tookOther = true },
             startWorkout = started::add,
             leaveFinish = { ui = ui.copy(finished = null) },
+            leaveFirstStart = { ui = ui.copy(introduced = true) },
         )
         val history = HistoryActions(
             detail = { flowOf(TestRides.detail) },
@@ -158,17 +162,92 @@ class OpekaAppTest {
     private fun type(label: String, text: String) =
         compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(text)
 
+    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    // UI-14, CAL-20: a new user without a date
+    @Test
+    fun `the first start asks for the level and the race, then opens User stats`() {
+        show(newHere, logOf())
+        compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
+        press("Start")
+        compose.onNodeWithText("Next").assertIsNotEnabled()
+        press("Beginner")
+        press("Next")
+        press("Yes, no date yet")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        press("Sprint")
+        press("Next")
+        listOf("Home", "Calendar", "Analytics", "Reports", "Settings").forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        press("Next")
+        press("Use only this device")
+        assertTrue("nothing is saved before the end", added.isEmpty())
+        press("Open User stats")
+        assertEquals(
+            listOf(UserStat("level", "2027-01-05", text = "beginner"), UserStat("training_for", "2027-01-05", text = "sprint")),
+            added.toList(),
+        )
+        compose.onNodeWithText("User stats").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Calendar").assertIsDisplayed()
+    }
+
+    // UI-14
+    @Test
+    fun `the first start can end without a race, a server or any value`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Advanced")
+        press("Next")
+        press("No race")
+        press("Next")
+        press("Next")
+        press("Connect my server")
+        press("Do this later")
+        press("Later")
+        assertEquals(listOf("advanced", "none"), added.map { (it as UserStat).text })
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+    }
+
+    // UI-14, CAL-19: a race needs its name, date and course
+    @Test
+    fun `the first start asks for the whole race`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Intermediate")
+        press("Next")
+        press("Yes, with a date")
+        type("Name", "Invented")
+        press("Olympic")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Date").performScrollTo().assertIsDisplayed()
+    }
+
+    // UI-14: never for someone who already uses the app
+    @Test
+    fun `a device with an FTP never shows the first start`() {
+        show(TestRides.home.copy(introduced = false), logOf())
+        compose.onNodeWithText("Welcome to Opeka").assertDoesNotExist()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+    }
+
+    // UI-14
+    @Test
+    fun `home lists what a plan still needs until there is one`() {
+        show(TestRides.home, logOf(UserStat("training_for", "2027-01-05", text = "none"), UserStat("ftp", "2027-01-05", 140.0)))
+        compose.onNodeWithText("Your easy run pace", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Your FTP", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("your own server", substring = true).performScrollTo().assertIsDisplayed()
+        press("Hide")
+        compose.onNodeWithText("Your plan").assertDoesNotExist()
+    }
+
     // SYS-17: there is no default FTP
     @Test
-    fun `the first start asks for the FTP before anything else`() {
-        show(TestRides.home.copy(ftpWatts = null))
-        compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
-        compose.onNodeWithText("Save FTP").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextInput("0")
-        compose.onNodeWithText("Save FTP").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextInput("151")
-        compose.onNodeWithText("Save FTP").performClick()
-        assertEquals(151, savedFtp)
+    fun `a ride can't start without an FTP`() {
+        val ride = CustomWorkout(LoggedSport.INDOOR_BIKE, "Invented ride", "2027-01-05", 1800, workoutJson = WorkoutJson.write(TestRides.threshold))
+        show(newHere.copy(introduced = true), logOf(ride))
+        openToday("Invented ride")
+        compose.onNodeWithText("Ride").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Enter your FTP before the first ride", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     // CUST-3, UI-2
@@ -744,6 +823,52 @@ class OpekaAppTest {
         compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
         tap("Old one")
         compose.onNodeWithText("Save").performScrollTo().assertIsEnabled()
+    }
+
+    // CAL-16, CAL-20: a race is optional
+    @Test
+    fun `without a race I choose what I train for`() {
+        show(TestRides.home, logOf())
+        compose.onNodeWithText("!", useUnmergedTree = true).assertExists()
+        tab("Settings")
+        tap("User stats")
+        tap("Training for")
+        tap("Olympic")
+        tap("Save")
+        assertEquals(UserStat("training_for", today.toString(), text = "olympic"), added.single())
+        log = logOf(UserStat("training_for", "2027-01-02", text = "none"))
+        compose.onNodeWithText("!", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        compose.onNodeWithText("No race").assertExists()
+    }
+
+    // CAL-19: the distances are filled in and can be changed
+    @Test
+    fun `a race distance fills in its course`() {
+        show(TestRides.home, logOf(Race("Next one", "2027-11-07", Race.A)))
+        tab("Settings")
+        tap("User stats")
+        tap("Next one")
+        tap("70.3")
+        for ((label, value) in listOf("Swim (yd)" to "2112", "Bike (mi)" to "56", "Run (mi)" to "13.11")) {
+            compose.onNode(hasSetTextAction() and hasText(label)).assertTextContains(value)
+        }
+        tap("Sprint")
+        compose.onNode(hasSetTextAction() and hasText("Bike (mi)")).performTextReplacement("13")
+        tap("Save")
+        val race = corrected as Race
+        assertEquals(listOf(750, 20_921, 5_005), listOf(race.swimM, race.bikeM, race.runM).map { it!!.roundToInt() })
+    }
+
+    // CAL-23
+    @Test
+    fun `a race that is close is said without speeding up`() {
+        val reach = SeasonPlan.Reach("full", 12, 28, 150, 70, 330, 150)
+        show(TestRides.home, logOf(Race("Next one", "2027-11-07", Race.A), plan = TestPlans.season().copy(reach = reach)))
+        tab("Settings")
+        tap("User stats")
+        compose.onNodeWithText("you have 12 weeks, and 140.6 needs at least 28", substring = true).assertExists()
+        compose.onNodeWithText("Longest ride before the race: 2 hr, 30 min (goal 5 hr, 30 min)", substring = true).assertExists()
     }
 
     // RACE-1

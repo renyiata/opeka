@@ -3,6 +3,7 @@ package app.opeka.mobile.sync
 import app.opeka.mobile.data.ConflictRow
 import app.opeka.mobile.data.EventRow
 import app.opeka.mobile.data.LogRow
+import app.opeka.mobile.data.LogStore
 import app.opeka.mobile.data.PulledPage
 import app.opeka.mobile.data.PulledRide
 import app.opeka.mobile.data.RecordType
@@ -12,10 +13,14 @@ import app.opeka.mobile.data.ReviewAnswer
 import app.opeka.mobile.data.RideRow
 import app.opeka.mobile.data.SamplesCsv
 import app.opeka.mobile.data.SeasonPlan
+import app.opeka.mobile.data.Stat
+import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.Wear
 import app.opeka.mobile.data.SyncDao
 import app.opeka.mobile.data.SyncStateRow
 import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -41,6 +46,8 @@ class SyncEngine(
     private val now: () -> Instant = Instant::now,
     /** GrapheneOS can take network access away. It then looks as if there were no network. */
     private val mayUseNetwork: () -> Boolean = { true },
+    /** The name of the device's time zone (CAL-22). Null to send none. */
+    private val timeZone: () -> String? = { null },
 ) {
     enum class Outcome { DONE, NOT_CONNECTED, POSTPONED, TRY_LATER, NEEDS_ME }
 
@@ -66,6 +73,7 @@ class SyncEngine(
                     Round.POSTPONED -> return Outcome.POSTPONED
                     Round.START_OVER -> return@repeat
                     Round.DONE, Round.REFUSED -> {
+                        if (result == Round.DONE && addTimeZone(current)) round(current)
                         fetchPlan(current)
                         fetchEstimate(current)
                         fetchReviews(current)
@@ -149,6 +157,23 @@ class SyncEngine(
         if (e.problem == SyncProblem.OFFLINE && !mayUseNetwork()) SyncException(SyncProblem.NO_PERMISSION, e) else e
 
     /** The server makes a new plan while it takes in the changes, so this comes after them. A failure keeps the last plan. */
+    /** CAL-22: only when it changed, and only to a server that knows it. True if there is something to send. */
+    private suspend fun addTimeZone(current: Server): Boolean {
+        val zone = timeZone() ?: return false
+        val log = LogStore(dao)
+        val last = log.entries.first().mapNotNull { it.record as? UserStat }.lastOrNull { it.name == Stat.TIME_ZONE }
+        if (last?.text == zone) return false
+        val version = try {
+            api.health(current).version
+        } catch (_: SyncException) {
+            return false
+        }
+        val (major, minor) = (version.split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
+        if (major == 0 && minor < TIME_ZONE_SINCE) return false
+        log.add(UserStat(Stat.TIME_ZONE, LocalDate.now().toString(), text = zone))
+        return true
+    }
+
     private suspend fun fetchPlan(current: Server) = try {
         api.plan(current, dao.plan()?.tag)?.takeIf { SeasonPlan.read(it.json) != null }?.let { dao.savePlan(it) }
     } catch (_: SyncException) {
@@ -340,6 +365,9 @@ class SyncEngine(
         /** Small enough to stay far below the server's limit of 8 MB. */
         private const val PUSH_LIMIT = 20
         private const val ROUNDS = 3
+
+        /** Server version 0.28 was the first to know it. */
+        private const val TIME_ZONE_SINCE = 28
         private val JSON = Json { ignoreUnknownKeys = true }
 
         /** Shared, because the screen and the background worker each have their own engine. */

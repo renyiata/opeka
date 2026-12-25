@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
             finishUnfinished = model::finishUnfinished,
             onRide = model::onRide,
             leaveFinish = model::leaveFinish,
+            leaveFirstStart = model::leaveFirstStart,
         )
         val historyActions = HistoryActions(
             detail = history::detail,

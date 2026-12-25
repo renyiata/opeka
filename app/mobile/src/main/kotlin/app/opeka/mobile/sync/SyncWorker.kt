@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters
 import app.opeka.mobile.data.RideDatabase
 import app.opeka.mobile.data.Settings
 import app.opeka.mobile.ride.RideService
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /** Syncs in the background (SYS-3). It carries no data itself, so nothing personal reaches WorkManager's files. */
@@ -68,6 +69,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             mayUseNetwork = {
                 context.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
             },
+            timeZone = { ZoneId.systemDefault().id },
         )
 
         /** As soon as there is a network. Replaces a try that is waiting, which would only delay this one. */

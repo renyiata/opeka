@@ -63,7 +63,8 @@ class RealServerTest {
     /** UI-9: every kind of value, also those with a text or a unit. */
     private fun invented(stat: Stat) = when (stat.type) {
         Stat.Type.DATE -> UserStat(stat.wire, "2027-01-05", text = "2000-01-31")
-        Stat.Type.CHOICE, Stat.Type.NOTE -> UserStat(stat.wire, "2027-01-05", text = "invented")
+        Stat.Type.CHOICE -> UserStat(stat.wire, "2027-01-05", text = stat.choices.first().first)
+        Stat.Type.NOTE -> UserStat(stat.wire, "2027-01-05", text = "invented")
         Stat.Type.WEIGHT -> UserStat(stat.wire, "2027-01-05", 100.5, WeightUnit.LB)
         else -> UserStat(stat.wire, "2027-01-05", 100.0)
     }

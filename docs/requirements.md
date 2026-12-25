@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.35 · 2026-12-25 · Owner: [name]
+Version 0.36 · 2026-12-25 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -27,7 +27,7 @@ The main aim is to get much better at swimming, cycling and running and to impro
 
 My health, body, injury, fitness and past-race details are **not in this repository**. They are entered in the app at setup (SYS-17). FTP 140 W and other figures in examples are sample values.
 
-My race names and dates, the hours I can train and my goal time are not here either. They are entered in the app, stored only on my devices and the NAS. A season has one A race over the 70.3 distance, and any number of B and C races (CAL-16).
+My race names and dates, the hours I can train and my goal time are not here either. They are entered in the app, stored only on my devices and the NAS. A season has at most one A race, over a Sprint, Olympic, 70.3 or 140.6 distance, and any number of B and C races (CAL-16, CAL-19).
 
 Entered at setup: date of birth, gender, height, FTP and test date, pool pace, easy run pace, longest recent swim and run, open-water experience, max HR, threshold HR for the bike and the run, body weight and target, injury history, past races with their splits, races, time to train, goal time, starting race targets, current training, and strength exercises with sets, reps and weights.
 
@@ -121,11 +121,11 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | ID | Requirement | Priority |
 |---|---|---|
 | CAL-1 | Generate every workout from the app's start date to race day, including tests, recovery weeks, races and taper | M |
-| CAL-2 | Support general fitness when there is no race. Not before Phase 4 is finished | S |
+| CAL-2 | Support general fitness when there is no race (CAL-20) | S |
 | CAL-3 | Fit sessions within daily limits; never fill time just because it is available | M |
 | CAL-4 | Let me add, move, edit or remove any workout from today on. To move one, I hold its card in the calendar for 1 second and drag it to another day, today or later, also in another week. A window then shows the old and new day, morning or evening, and every rule of the plan or limit of my time to train that this breaks. To remove one, its edit page has a trash can at the top right, which asks first; it can be put back. Both parts of a brick move and go together. A broken rule that I confirm is an approved exception: no other workout changes to make up for it, and neither a new plan nor the weekly adjustment undoes it | M |
 | CAL-5 | Never stack missed workouts onto later days. A missed workout can be logged, but not moved | M |
-| CAL-6 | Schedule recovery every 4th week† and rest on Mondays; allow upper-body strength on Mondays from week 13†, but not in recovery or taper weeks | M |
+| CAL-6 | Schedule recovery every 4th week† and rest on Mondays, or on the day of CAL-21; allow upper-body strength on that day from week 13†, but not in recovery or taper weeks | M |
 | CAL-7 | Avoid hard runs or rides the day after heavy leg work. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
 | CAL-8 | Give the B race 3-5 easier days† beforehand; treat the C race as training; add recovery after both | M |
 | CAL-9 | Include bricks from Build, normally Sunday, with 10-20 minute runs†; long run on Saturday. Each part of a brick is logged and rated by itself | M |
@@ -135,9 +135,14 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-13 | No training the full day before the A race or the evening before B and C races | M |
 | CAL-14 | Plan 2-3 open-water swims before the C race, only on weekends, combined with other training | S |
 | CAL-15 | Start a newly added weekly session at 50%† of that sport's average session duration (at least 15 minutes†). Intensity and pace carry over unchanged. Strength is exempt: it has all its exercises, sets and reps from the first session, at weights I enter carefully (60-70% of my predicted max) | M |
-| CAL-16 | A season ends on the day of its A race, and the next one starts the day after. Each season has exactly one A race and any number of B and C races, all entered by me. While no A race is coming, show a (!) badge on the Settings icon (on the tablet, also on the menu icon) and ask for the races of the season there. Races of earlier seasons stay | M |
+| CAL-16 | A season ends on the day of its A race, and the next one starts the day after. Each season has at most one A race and any number of B and C races, all entered by me. While no A race is coming and I haven't chosen what I train for (CAL-20), show a (!) badge on the Settings icon (on the tablet, also on the menu icon) and ask for the races of the season there. Races of earlier seasons stay | M |
 | CAL-17 | After the A race, start with active recovery that depends on the days since the race. Then build up again from the fitness and volume I had before the race. A few weeks with much less volume are fine; there is no long off-season. The exact values need my approval before the first A race | M |
 | CAL-18 | Each season builds on the fitness at the end of the one before and never starts from zero. Its milestones need my approval before that season is planned | M |
+| CAL-19 | Plan for my level and the distance of the A race. Levels: beginner, intermediate (used without a choice) and advanced. They set the first week, how fast workouts are added and how fast time increases (P50). Distances: Sprint, Olympic, 70.3 and 140.6. They set the highest week and the longest sessions (P49), the same for every level. The app fills in the usual course of a distance, and I can change it. A beginner has no hard work in the first 8 weeks†. The 70.3 plan at the intermediate level stays as it was, except for STR-21 | M |
+| CAL-20 | An A race is optional. Without one, I choose a distance or "No race". For a distance without a date, first build up to its longest sessions, then add speed. Without a race, increase as slowly as for a beginner, up to the time I have and at most the 70.3 week. Both go on without an end or a taper (P54). Another level, distance or kind of goal starts a new plan on the next Monday, from what I trained last | M |
+| CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, or none in weeks with 3 strength workouts; recovery and taper weeks keep at least 1. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
+| CAL-22 | Take the time zone from the phone, and the hemisphere from the time zone. Never ask for the location | M |
+| CAL-23 | If the A race is too close for its distance, never speed up. Say so, and show how long the longest ride and run get by race day. Too close is under 8 weeks for a Sprint, 12 for an Olympic, 20 for a 70.3 and 28 for a 140.6† | M |
 
 ### Time split between sports
 
@@ -161,7 +166,7 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 
 The estimate uses today's fitness and is shown in Analytics: expected and poor conditions for each sport, the total, my goal time and which sport saves the most time (TIME-2). It never changes a workout.
 
-Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h.
+Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,500 yd, 1.5 h, 1 h. Olympic: 2,500 yd, 2 h, 1.25 h. 140.6: 4,200 yd, 5.5 h, 2.5 h.
 
 ### Indoor and outdoor rides
 
@@ -170,6 +175,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h.
 | BIKE-1 | Default to indoors; plan an outdoor ride every 2-3 weeks† from late March to late October. In the week of any race, every ride is outdoors | M |
 | BIKE-2 | Allow at most one outdoor changeover per week, there and back; remind me to clean the bike before it returns to the trainer | M |
 | BIKE-3 | Set outdoor targets by RPE, with HR as a secondary check (P29); outdoor rides never trigger FTP changes | M |
+| BIKE-4 | Winter: if I choose indoor rides, every ride from October to March is indoors, or from April to September south of the equator (CAL-22). If I turn it off, outdoor rides are planned all year. Without a choice, the dates of BIKE-1 apply, and in the south those of its winter. Rides in the week of a race stay outdoors | M |
 
 ## 5. Logging
 
@@ -215,6 +221,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h.
 |---|---|---|
 | STR-1 | Ask for exercises, sets, reps and starting weights at setup; never rotate exercises automatically. I have three workouts: Upper body A, Upper body B and Lower body. An exercise is done with weight, with bodyweight for reps, or for time (a hold), and may be per side, where one set is both sides together | M |
 | STR-19 | On the page of my exercises, each workout is closed at first and shows how many exercises and sets it has. I change the order by dragging an exercise by its handle | S |
+| STR-21 | With one strength workout a week, it is the whole body: lower and upper body together, with half the sets of each exercise, rounded up, and upper body A and B in turn. Those sets count in full for the next weights. With two a week, one is lower and one upper body; with three, one lower and both upper. In a recovery week, one workout becomes one of its parts, so that it is easier too | M |
 | STR-20 | In load and stress, count only the working time of strength (STR-17), and count lower body double, because heavy leg work can cause injuries on hard runs. In a workout with both, only the exercises for the lower body count double. Upper body is never doubled | M |
 | STR-2 | Replace, add or delete an exercise for this workout only (offline), or permanently (needs the NAS) | M |
 | STR-3 | All sets and reps of an exercise completed at the prescribed weight: add its step to that exercise next week (STR-10), normally 5 lb. An exercise for time gets 5 more seconds instead, and a bodyweight exercise 5% more reps, rounded down but at least 1, up to 50 reps | M |
@@ -225,7 +232,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h.
 | STR-8 | Recovery week: same weight, half the sets†, no progression | M |
 | STR-9 | Break of 14-28 days: 10% lighter and one fewer set†. Over 28 days: 20% lighter and half the sets†. This lasts one week. Then all sets return, and the weights grow from the lighter ones | M |
 | STR-10 | Each exercise has its own step, set on its page: pounds, seconds or reps. The default is the one in STR-3. A failed exercise goes down by the same step (STR-4). With 0 it never changes, up or down | M |
-| STR-11 | Follow the milestones: 1 workout a week from week 2, 2 from week 6 (one upper body and one lower body) and all 3 from week 13 to 34†. Regular weeks from week 13 average more than 2.5. Recovery, race and taper weeks may have fewer or none | M |
+| STR-11 | Follow the milestones: 1 workout a week from week 2, 2 from week 6 (one upper body and one lower body) and all 3 from week 13 to 34†. Regular weeks from week 13 average more than 2.5. Recovery, race and taper weeks may have fewer or none. A beginner has 1 from week 2 and 2 from week 14, an advanced athlete 1 from week 1, 2 from week 3 and 3 from week 13. The plan for a 140.6 has at most 2 (P49, P50) | M |
 | STR-12 | Before the A race, taper from 3 to 2 to 1, with none in race week†. From 4 weeks before the race, the one weekly session covers the whole body: lower and upper body together, with fewer sets per exercise | M |
 | STR-13 | Include strength in total load; show sets × reps × weight over time | M |
 | STR-14 | Apply increases of STR-3 by themselves as Monday begins, separate from other adjustments and the 5% limit. They don't ask for approval, and the review page doesn't show them, but they are recorded (REV-4). Decreases of STR-4 wait for my answer in the review; without one, ADJ-7 applies them | M |
@@ -579,6 +586,7 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5) | M |
 | UI-12 | Show durations as "1 hr, 5 min", or "45 min" below an hour | M |
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
+| UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Every value can wait, and none is guessed, but a ride needs an FTP. A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
 
 A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
@@ -709,6 +717,16 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.36
+
+**Decided by me**
+- Plans for other triathletes: three levels, four distances, an A race and its date are optional (CAL-16, CAL-19, CAL-20, CAL-23).
+- Rest days follow the level and my time instead of always being Monday (CAL-6, CAL-21).
+- Winter rides indoors can be turned on or off, and the time zone comes from the phone (BIKE-4, CAL-22).
+- With one strength workout a week, it is the whole body (STR-21).
+- Without a B race in week 28, week 29 is a normal week (P9, CAL-8).
+- New: a guide at the first start (UI-14).
 
 ### 0.35
 

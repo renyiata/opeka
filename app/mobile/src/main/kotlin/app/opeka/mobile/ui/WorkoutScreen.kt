@@ -124,8 +124,9 @@ fun StartRide(ui: RideUi, chooseTrainer: () -> Unit, ride: () -> Unit) {
         Text("Choose your trainer before the first ride.")
         OutlinedButton(chooseTrainer) { Text("Choose trainer") }
     }
+    if (ui.ftpWatts == null) Text("Enter your FTP before the first ride, in Settings > User stats. Every target is a percentage of it.")
     if (ui.unfinished != null) Text("Resume or save the unfinished ride on Home first.")
-    WideButton("Ride", enabled = ui.savedTrainer != null && ui.unfinished == null, onClick = ride)
+    WideButton("Ride", enabled = ui.ftpWatts != null && ui.savedTrainer != null && ui.unfinished == null, onClick = ride)
 }
 
 /** LOG-2: only the duration is filled in, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */

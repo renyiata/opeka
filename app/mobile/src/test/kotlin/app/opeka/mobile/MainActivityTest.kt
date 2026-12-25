@@ -1,12 +1,11 @@
 package app.opeka.mobile
 
 import android.content.pm.ApplicationInfo
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.mobile.data.RideDatabase
 import app.opeka.mobile.data.Settings
@@ -33,13 +32,24 @@ class MainActivityTest {
     private fun waitFor(text: String) =
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    // SYS-17
+    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    // UI-14
     @Test
-    fun `the first start asks for an FTP, then shows Home`() {
-        waitFor("Save FTP")
-        compose.onNode(hasSetTextAction()).performTextInput("140")
-        compose.onNodeWithText("Save FTP").performClick()
-        waitFor("Nothing planned today.")
+    fun `the first start ends on Home, which lists what a plan needs`() {
+        waitFor("Start")
+        press("Start")
+        press("Beginner")
+        press("Next")
+        press("No race")
+        press("Next")
+        press("Next")
+        press("Use only this device")
+        press("Later")
+        waitFor("Your plan")
+        waitFor("• Your FTP")
+        // Both answers were saved, or this would be on the list too.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("• Your A race, or what you train for").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("+ New Workout").assertExists()
     }
 

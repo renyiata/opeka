@@ -33,6 +33,8 @@ fun HomeScreen(
     openConflicts: () -> Unit,
     /** To answer for a ride from the ride-only tablet (SYS-21). */
     answer: (String) -> Unit,
+    openStats: () -> Unit,
+    openSettings: () -> Unit,
 ) = Page(log.today.asLongText()) {
     ui.message?.let { Warning(it) }
     ui.unfinished?.let { Unfinished(it, actions) }
@@ -44,6 +46,7 @@ fun HomeScreen(
     if (!log.loaded) return@Page
     log.reasonsNeeded.forEach { ride -> ReasonCard(ride) { answer(ride.id) } }
     log.newTests.forEach { ride -> TestCard(ride) { open(ride.id) } }
+    PlanNeedsCard(log, sync, openStats, openSettings) { logActions.dismiss(PLAN_NEEDS) }
     HealthCards(log, logActions, openInjury)
     BodyCard(log, logActions.add)
     log.races.filter { it.record.asksForSplits(log.today) }.forEach { (id, race) -> RaceResultCard(race) { openRace(id) } }

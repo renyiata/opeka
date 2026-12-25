@@ -27,6 +27,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,6 +38,8 @@ data class RideUi(
     val ftpWatts: Int? = null,
     /** The FTP of the other device, while I have to say which one is right. */
     val otherFtp: Int? = null,
+    /** The first start is over (UI-14). */
+    val introduced: Boolean = false,
     val savedTrainer: SavedTrainer? = null,
     val scanning: Boolean = false,
     val found: List<SavedTrainer> = emptyList(),
@@ -58,6 +61,7 @@ data class RideUi(
     val message: String? = null,
 ) {
     val loaded get() = settingsRead && ridesRead
+    val isFirstStart get() = ftpWatts == null && !introduced && unfinished == null
 }
 
 /** [problem] can mean that resistance is still high. */
@@ -77,8 +81,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         scope.launch {
-            ftp.state.collect { state ->
-                mutableUi.update { it.copy(ftpWatts = state.watts, otherFtp = state.other, settingsRead = true) }
+            combine(ftp.state, settings.introduced, ::Pair).collect { (state, introduced) ->
+                mutableUi.update { it.copy(ftpWatts = state.watts, otherFtp = state.other, introduced = introduced, settingsRead = true) }
                 if (ftp.settle(state)) SyncWorker.soon(getApplication())
             }
         }
@@ -132,6 +136,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             ftp.save(watts)
             SyncWorker.soon(getApplication())
         }
+    }
+
+    fun leaveFirstStart() {
+        scope.launch { settings.setIntroduced() }
     }
 
     fun useOtherFtp() {

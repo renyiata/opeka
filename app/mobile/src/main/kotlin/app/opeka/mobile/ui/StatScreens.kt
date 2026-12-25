@@ -121,6 +121,7 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     if (stat == Stat.FTP) Dim("Applies to new rides. Past and unfinished rides keep the one they started with.")
     if (stat.type == Stat.Type.LIMIT) Dim("The most time you can train in this part of the day. Enter 0 for none.")
+    HELP[stat]?.let { Dim(it) }
     if (stat == Stat.GOAL_TIME) Dim("Your target finish time for the A race. It does not make workouts harder.")
     if (stat.group == Stat.Group.TARGETS && stat != Stat.GOAL_TIME) {
         Dim("Your realistic estimate for the day of the A race, not for today: the time for ${stat.raceText()}, not a pace.")
@@ -158,10 +159,18 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
     }
 }
 
+private const val NEW_PLAN = "A change starts a new plan on the next Monday, from what you trained last."
+
+private val HELP = mapOf(
+    Stat.LEVEL to "Sets the first weeks and how fast the plan builds up. Without a choice, it is Intermediate. $NEW_PLAN",
+    Stat.TRAINING_FOR to "Only counts while no A race is coming. For a distance, the plan first builds up the longest workouts, then speed. $NEW_PLAN",
+    Stat.WINTER to "Indoor rides: from October to March, or from April to September south of the equator. Rides in the week of a race are always outdoors. Without a choice, outdoor rides are from late March to October.",
+)
+
 private fun Stat.raceText() = when (this) {
-    Stat.TARGET_SWIM -> "the whole 1.2 mi swim"
-    Stat.TARGET_BIKE -> "the whole 56 mi ride"
-    Stat.TARGET_RUN -> "the whole 13.1 mi run"
+    Stat.TARGET_SWIM -> "the whole swim"
+    Stat.TARGET_BIKE -> "the whole ride"
+    Stat.TARGET_RUN -> "the whole run"
     else -> "both transitions together"
 }
 
@@ -183,7 +192,7 @@ private fun StatForm(key: String, stat: Stat, shown: UserStat?, today: LocalDate
 
     when (type) {
         Type.DATE -> DateField(stat.title, text) { text = it }
-        Type.CHOICE -> Choice(GENDERS, text) { text = it }
+        Type.CHOICE -> Choice(stat.choices, text) { text = it }
         Type.NOTE -> NotesField(stat.title, text) { text = it }
         else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             parts.forEachIndexed { index, part ->

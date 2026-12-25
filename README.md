@@ -4,7 +4,9 @@ Opeka helps triathletes build training plans that fit their races, their time an
 
 The season plan and the weekly and monthly reviews come from an optional server that you run yourself. They follow fixed rules. Some come from sports science, others are coaching conventions or our own choices; `docs/evidence.md` says which is which.
 
-**Limits today:** the main race must be a 70.3, with a season of up to 39 weeks. One athlete per server. Only the Wahoo KICKR CORE 2 has been tested.
+**Plans for:** beginner, intermediate and advanced athletes; Sprint, Olympic, 70.3 and 140.6, with or without a race date.
+
+**Limits today:** a season with a race has up to 39 weeks. Units are miles, yards and pounds. One athlete per server. Only the Wahoo KICKR CORE 2 has been tested.
 
 This is a personal project in development. It is not medical advice.
 

@@ -15,7 +15,7 @@ import java.time.Instant
 
 /** Invented rides. The ride in progress is the one in docs/screens/ride.html. */
 object TestRides {
-    private val threshold = SampleWorkouts.load().first { it.id == "sample-threshold-3x10" }
+    val threshold = SampleWorkouts.load().first { it.id == "sample-threshold-3x10" }
 
     val rides = SampleWorkouts.load()
 

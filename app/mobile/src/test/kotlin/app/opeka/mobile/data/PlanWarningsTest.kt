@@ -52,6 +52,14 @@ class PlanWarningsTest {
         assertEquals(listOf("Saturday is the day of Small race."), warnings(emptyList(), days(TestPlans.swim("x", "2027-01-09")), listOf(c)))
     }
 
+    // CAL-21: January 9, 2027 is a Saturday
+    @Test
+    fun `the rest day can be on the weekend`() {
+        val week = listOf(WeekLimits("2027-01-04", rest = listOf("2027-01-09")))
+        assertEquals(listOf("Saturday is your rest day."), warnings(emptyList(), days(TestPlans.swim("x", "2027-01-09")), limits = week))
+        assertEquals(emptyList<String>(), warnings(emptyList(), days(TestPlans.swim("x", "2027-01-04")), limits = week))
+    }
+
     // CAL-3
     @Test
     fun `more than the time I have`() {

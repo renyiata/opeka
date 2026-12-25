@@ -38,7 +38,8 @@ class TestDevice(name: String, api: ServerApi) {
     var rideIsOpen = false
     var now: Instant = Instant.parse("2027-01-05T00:00:00Z")
     var mayUseNetwork = true
-    val engine = SyncEngine(dao, server, api, { rideIsOpen }, { Instant.parse("2027-01-05T00:00:00Z") }, { mayUseNetwork })
+    var timeZone: String? = null
+    val engine = SyncEngine(dao, server, api, { rideIsOpen }, { Instant.parse("2027-01-05T00:00:00Z") }, { mayUseNetwork }, { timeZone })
 
     val rideOnly = RideOnlySync(
         database.rideOnly(), server, api, { rideIsOpen }, { now }, { LocalDate.parse("2027-01-05") },
