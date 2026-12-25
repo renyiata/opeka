@@ -46,3 +46,10 @@ Thumbs.db
 node_modules/
 world/dist/
 CLAUDE.local.md
+
+# Of your own server, see docs/setup.md
+/root.crt
+/compose.override.yaml
+
+# Written while Kotlin compiles
+.kotlin/

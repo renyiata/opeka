@@ -86,11 +86,19 @@ class SyncWorkerTest {
     @Test
     fun `the screen follows the login and the first sync`() {
         val model = SyncViewModel(app)
+        model.login("nowhere")
+        assertEquals("no server yet", null, model.waitFor("nothing") { true }.address)
+        model.connect("http://opeka.test")
+        assertTrue("SYS-14", "HTTPS" in model.waitFor("the refusal") { it.message != null }.message!!)
+        model.findRoot = { address -> null.also { assertEquals("https://opeka.test", address) } }
+        model.connect("Opeka.test/")
+        assertEquals("https://opeka.test", model.waitFor("the server") { it.chosen != null }.chosen!!.address)
         model.login("wrong")
         assertEquals(null, model.waitFor("wrong password") { it.message == "Wrong password." }.address)
         model.login("the right password")
         val ui = model.waitFor("the first sync") { it.lastSyncAt != null }
-        assertEquals("SYS-22", "https://brickyard.home.arpa", ui.address)
+        assertEquals("SYS-22", "https://opeka.test", ui.address)
+        assertEquals(null, ui.chosen)
         assertEquals(0, ui.unsynced)
     }
 }

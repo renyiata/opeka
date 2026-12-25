@@ -27,7 +27,12 @@ __all__ = ["planning"]
 LEFT_OUT = {"source", "sport", "end_reason", "notes", "rpe", "avg_hr"}
 BODY = {key: value for key, value in RIDE.items() if key not in LEFT_OUT} | {"local_date": "2027-01-10", "events": []}
 STEPS = {"schema": 1, "id": "x", "version": 1, "name": "My private name", "sport": "bike", "steps": []}
-PUBLIC = {("get", "/api/v1/health"), ("post", "/api/v1/login"), ("post", "/api/v1/enroll")}
+PUBLIC = {
+    ("get", "/api/v1/health"),
+    ("get", "/api/v1/certificate"),
+    ("post", "/api/v1/login"),
+    ("post", "/api/v1/enroll"),
+}
 
 
 @pytest.fixture

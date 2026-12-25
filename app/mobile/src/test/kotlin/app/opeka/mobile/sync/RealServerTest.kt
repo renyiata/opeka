@@ -194,7 +194,7 @@ class RealServerTest {
         val code = api.newCode(asPhone).code
         // The tablet has settings of its own. With the phone's, enrolling would end the phone's login.
         Settings(ApplicationProvider.getApplicationContext()).clear()
-        tablet.rideOnly.enroll(code, "Test tablet", address)
+        tablet.rideOnly.enroll(ChosenServer(address), code, "Test tablet")
         val id = tablet.ride()
         tablet.store.answer(id, RideAnswers(rpe = 10, avgHr = 111))
         assertEquals(Outcome.DONE, tablet.rideOnly.sync())

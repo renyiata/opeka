@@ -15,6 +15,37 @@ It works without a server: you can add workouts, ride and log. The season plan a
 
 ## The server
 
-The server runs with Docker Compose behind a Caddy proxy (`compose.yaml`, `.env.example` and `docs/architecture.md`, section 7). The app trusts only one server name and one root certificate, which are built into it: `ServerSettings.kt`, `network_security_config.xml` and `caddy_root.pem`. To use your own server, replace them and build the app yourself.
+The server runs with Docker Compose behind a Caddy proxy (`compose.yaml`, `.env.example` and `docs/architecture.md`, section 7). Choose a name for it that your devices can reach at home or through your VPN, for example `opeka.example.com`, and never open it to the internet.
+
+In the app, open Settings, enter the address and log in. What happens next depends on the certificate:
+
+- **A public certificate** (for example Let's Encrypt with a DNS challenge): nothing to do.
+- **Your proxy's own certificate** (for example `tls internal` in Caddy): the app shows a fingerprint, and you compare it with your server's. For this, the Opeka server has to know the public root certificate. Copy it out of Caddy; your container may have another name:
+
+  ```bash
+  docker cp caddy-caddy-1:/data/caddy/pki/authorities/local/root.crt ./root.crt
+  chmod 644 root.crt
+  ```
+
+  Never copy `root.key`, which is beside it. Then add a `compose.override.yaml` next to `compose.yaml` and restart:
+
+  ```yaml
+  services:
+    server:
+      environment:
+        OPEKA_ROOT_CERTIFICATE: /root.crt
+      volumes:
+        - type: bind
+          source: ./root.crt
+          target: /root.crt
+          read_only: true
+          bind: {create_host_path: false}
+  ```
+
+  Show its fingerprint on the server, and confirm it in the app only if it is the same:
+
+  ```bash
+  openssl x509 -in root.crt -noout -fingerprint -sha256
+  ```
 
 Daily use, backups and recovery are in `docs/operations.md`.

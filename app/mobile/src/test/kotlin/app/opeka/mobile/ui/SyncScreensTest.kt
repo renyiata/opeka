@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.mobile.data.UnfinishedRide
+import app.opeka.mobile.sync.ChosenServer
 import app.opeka.mobile.sync.SyncProblem
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -39,6 +40,9 @@ class SyncScreensTest {
     private fun show(state: SyncUi) {
         sync = state
         val actions = SyncActions(
+            connect = { address -> done += "connect $address" },
+            trust = { same -> done += "trust $same" },
+            keepServer = { done += "keep" },
             login = { password -> done += password },
             syncNow = { done += "sync" },
             uploadEarlier = { done += "upload $it" },
@@ -51,7 +55,7 @@ class SyncScreensTest {
 
     @Test
     fun `logging in passes on only the password`() {
-        show(SyncUi())
+        show(SyncUi(chosen = ChosenServer("https://opeka.test")))
         openSettings()
         compose.onNodeWithText("Not connected", substring = true).assertExists()
         compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
@@ -59,6 +63,40 @@ class SyncScreensTest {
         compose.onNodeWithText("Log in").performScrollTo().performClick()
         assertEquals(listOf("invented"), done)
         compose.onNodeWithText("Log in").assertIsNotEnabled()
+    }
+
+    // SYS-22
+    @Test
+    fun `I enter the address, confirm its certificate, then log in`() {
+        show(SyncUi())
+        openSettings()
+        compose.onNodeWithText("Log in").assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText("Server address")).performScrollTo().performTextInput("opeka.test")
+        compose.onNodeWithText("Next").performScrollTo().performClick()
+        val server = ChosenServer("https://opeka.test", "invented")
+        sync = SyncUi(question = CertificateQuestion(server, List(32) { "AB" }.joinToString(":")))
+        compose.onNodeWithText("Log in").assertDoesNotExist()
+        compose.onNodeWithText(List(4) { List(8) { "AB" }.joinToString(":") }.joinToString("\n")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        compose.onNodeWithText("It is the same").performScrollTo().performClick()
+        assertEquals(listOf("connect opeka.test", "keep", "trust true"), done)
+        sync = SyncUi(chosen = server)
+        compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
+    }
+
+    // SYS-22
+    @Test
+    fun `another server is only used after a new login`() {
+        show(connected)
+        openSettings()
+        compose.onNodeWithText("Log in").assertDoesNotExist()
+        compose.onNodeWithText("Change server").performScrollTo().performClick()
+        compose.onNodeWithText("also sent to a new server", substring = true).assertExists()
+        compose.onNodeWithText("Sync now").assertDoesNotExist()
+        sync = connected.copy(chosen = ChosenServer("https://other.test"))
+        compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
+        sync = connected.copy(address = "https://other.test")
+        compose.onNodeWithText("Sync now").performScrollTo().assertIsDisplayed()
     }
 
     // SYS-10

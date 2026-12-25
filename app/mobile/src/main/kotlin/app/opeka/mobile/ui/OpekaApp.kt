@@ -197,7 +197,7 @@ fun OpekaApp(
             ui.ftpWatts == null && ui.unfinished == null && settingUpRideOnly -> {
                 val back = { settingUpRideOnly = false }
                 BackHandler(onBack = back)
-                BecomeRideOnlyScreen(device, deviceActions, back)
+                BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back)
             }
             ui.ftpWatts == null && ui.unfinished == null -> FirstStartScreen(actions.saveFtp) { settingUpRideOnly = true }
             // Asked until answered. An interrupted ride comes first.
@@ -351,7 +351,7 @@ private fun Places(
             Place.DAY -> MarksScreen(
                 LocalDate.parse(route.argument), log.marks, { open(Place.EDIT_MARK, it.id) }, { logActions.delete(it.id) }, back,
             )
-            Place.RIDE_ONLY -> if (LocalIsTablet.current) BecomeRideOnlyScreen(device, deviceActions, back) else AddTabletScreen(device, deviceActions, back)
+            Place.RIDE_ONLY -> if (LocalIsTablet.current) BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back) else AddTabletScreen(device, deviceActions, back)
             Place.CONFLICTS -> ConflictScreen(sync, syncActions.settle, back)
             Place.EXERCISES -> ExercisesScreen(log, saving, logActions.saveExercises, { open(Place.EXERCISE, it) }, back)
             Place.EXERCISE -> {

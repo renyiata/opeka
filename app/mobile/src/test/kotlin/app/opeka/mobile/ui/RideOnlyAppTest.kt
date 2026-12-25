@@ -68,7 +68,7 @@ class RideOnlyAppTest {
             sync,
             SyncActions(),
             device,
-            DeviceActions(enroll = { done += "code $it" }),
+            DeviceActions(enroll = { server, code -> done += "code $code at ${server.address}" }),
         )
     }
 
@@ -130,14 +130,14 @@ class RideOnlyAppTest {
         compose.onNodeWithText("Connect").performScrollTo().assertIsNotEnabled()
         "12345678".forEach { tap(it.toString()) }
         tap("Connect")
-        assertEquals(listOf("code 12345678"), done)
+        assertEquals(listOf("code 12345678 at https://brickyard.home.arpa"), done)
     }
 
     // SYS-20
     @Test
     fun `the switch explains what is in the way and asks before removing anything`() {
-        val actions = DeviceActions(check = { done += "check" }, uploadDeclined = { done += "upload" }, enroll = { done += "code $it" })
-        compose.setContent { BecomeRideOnlyScreen(device, actions) {} }
+        val actions = DeviceActions(check = { done += "check" }, uploadDeclined = { done += "upload" })
+        compose.setContent { BecomeRideOnlyScreen(device, actions, sync, SyncActions()) {} }
         compose.onNodeWithText("Nothing is removed yet.", substring = true).assertExists()
         compose.onNodeWithText("Check this tablet").performClick()
         device = DeviceUi(check = Check.Blocked(Obstacle.DECLINED, 2))
@@ -149,6 +149,11 @@ class RideOnlyAppTest {
         compose.onNodeWithText("Connect").assertDoesNotExist()
         compose.onNodeWithText("Remove it from this tablet").performClick()
         compose.onNodeWithText("Connect").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Change server").assertDoesNotExist()
+        // SYS-22: a new tablet has no server yet
+        sync = SyncUi()
+        compose.onNodeWithText("Connect").assertDoesNotExist()
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
     }
 
     // SYS-19

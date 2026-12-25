@@ -45,13 +45,13 @@ class SyncEngine(
     enum class Outcome { DONE, NOT_CONNECTED, POSTPONED, TRY_LATER, NEEDS_ME }
 
     /** Throws a [SyncException] if it doesn't work. Then nothing has changed. */
-    suspend fun login(address: String, password: String, deviceName: String) {
+    suspend fun login(address: String, password: String, deviceName: String, certificate: String? = null) {
         val answer = try {
-            api.login(address, password, deviceName)
+            api.login(address, password, deviceName, certificate)
         } catch (e: SyncException) {
             throw explained(e)
         }
-        server.save(Server(address, answer.token))
+        server.save(Server(address, answer.token, certificate))
         // If this is a different server than before, the next sync notices.
         dao.connect(SyncStateRow(serverId = answer.serverId))
     }

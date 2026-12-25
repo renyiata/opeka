@@ -29,9 +29,9 @@ class RideOnlySync(
     private val store = RideStore(dao)
 
     /** SYS-19: again, after the token stopped working. The rides that are still here stay. */
-    suspend fun enroll(code: String, deviceName: String, address: String = ServerSettings.ADDRESS) {
-        val answer = api.enroll(address, code, deviceName, server.current())
-        server.save(Server(address, answer.token))
+    suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String) {
+        val answer = api.enroll(chosen, code, deviceName, server.current())
+        server.save(Server(chosen.address, answer.token, chosen.certificate))
         dao.connect(SyncStateRow(serverId = answer.serverId))
     }
 

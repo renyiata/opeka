@@ -7,15 +7,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.opeka.core.load.StrengthSets
 import app.opeka.core.load.durationText
@@ -24,6 +33,7 @@ import app.opeka.core.strength.WorkoutExercise
 import app.opeka.core.workout.InvalidWorkoutException
 import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.LoggedSport
+import app.opeka.mobile.sync.ChosenServer
 import app.opeka.mobile.sync.SyncProblem
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -160,7 +170,7 @@ fun SyncProblem.text(): String = when (this) {
     SyncProblem.OFFLINE -> "The server can't be reached. The app works without it and tries again by itself."
     SyncProblem.NO_PERMISSION ->
         "Opeka may not use the network. Allow Network in Android's Settings > Apps > Opeka > Permissions."
-    SyncProblem.CERTIFICATE -> "This is not your server, or its certificate changed. Nothing was sent. Update the app if you renewed the certificate."
+    SyncProblem.CERTIFICATE -> "This is not your server, or its certificate changed. Nothing was sent. If you changed it yourself, tap \"Change server\" in Settings and enter the address again."
     SyncProblem.LOGIN -> "Log in to the server again. Nothing is lost."
     SyncProblem.WRONG_PASSWORD -> "Wrong password."
     SyncProblem.TOO_MANY_TRIES -> "Too many wrong passwords. Wait up to 15 minutes, then try again."
@@ -168,6 +178,8 @@ fun SyncProblem.text(): String = when (this) {
     SyncProblem.REJECTED -> "The server did not accept some changes. They are safe on this device. Update the server."
     SyncProblem.NOT_ACCEPTED -> "The server did not accept the change. Update the server."
     SyncProblem.REVIEW_CHANGED -> "The review changed. Look at it again."
+    SyncProblem.NO_ROOT ->
+        "The server uses its own certificate, but doesn't show which root it comes from. docs/setup.md explains how to set it."
     SyncProblem.RIDING -> "This needs the server, which waits until the ride is over."
     SyncProblem.SERVER -> "The server gave an unexpected answer. Everything is safe on this device."
 }
@@ -185,11 +197,63 @@ fun ServerSection(sync: SyncUi, actions: SyncActions) {
     }
     val problem = sync.message ?: sync.problem?.text().takeIf { sync.address != null }
     if (problem != null && !sync.busy) Warning(problem)
-    if (sync.address == null || sync.needsLogin) {
-        LoginForm(sync, actions.login)
-    } else {
+    ServerChoice(sync, actions, connected = {
         Button(onClick = actions.syncNow, enabled = !sync.busy) { Text(if (sync.busy) "Syncing" else "Sync now") }
+    }) { LoginForm(sync, actions.login) }
+}
+
+/**
+ * The server's address, then its certificate if Android doesn't know it, then [login] (SYS-22). [connected] is shown
+ * while a login works, with a way to another server.
+ */
+@Composable
+fun ServerChoice(sync: SyncUi, actions: SyncActions, connected: @Composable () -> Unit, login: @Composable (ChosenServer) -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        var changing by rememberSaveable { mutableStateOf(false) }
+        val question = sync.question
+        val server = sync.loginAt
+        when {
+            question != null -> CertificateCheck(question, actions.trust)
+            sync.chosen == null && (server == null || changing) -> {
+                if (server != null) Warning("Everything on this device is also sent to a new server.")
+                AddressForm(sync, actions.connect)
+            }
+            server != null && (sync.chosen != null || sync.needsLogin) -> {
+                if (sync.chosen != null) Text("Server found: ${server.address}")
+                login(server)
+            }
+            else -> connected()
+        }
+        if (server == null && question == null) return@Column
+        if (changing || sync.chosen != null || question != null) {
+            OutlinedButton({ changing = false; actions.keepServer() }, enabled = !sync.busy) { Text("Cancel") }
+        } else {
+            OutlinedButton({ changing = true }, enabled = !sync.busy) { Text("Change server") }
+        }
+        // The login worked, so the next change starts from the beginning.
+        LaunchedEffect(sync.address, sync.certificate) { changing = false }
     }
+
+@Composable
+private fun AddressForm(sync: SyncUi, connect: (String) -> Unit) {
+    var address by rememberSaveable { mutableStateOf(sync.address.orEmpty()) }
+    OutlinedTextField(
+        value = address,
+        onValueChange = { address = it },
+        label = { Text("Server address") },
+        placeholder = { Text("opeka.example.com") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+    )
+    Button({ connect(address) }, enabled = address.isNotBlank() && !sync.busy) { Text(if (sync.busy) "Connecting" else "Next") }
+}
+
+@Composable
+private fun CertificateCheck(question: CertificateQuestion, trust: (Boolean) -> Unit) {
+    Text("${question.server.address} uses its own certificate. Is this its SHA-256 fingerprint?")
+    Text(question.fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }, fontFamily = FontFamily.Monospace)
+    Warning("Compare it with the one on your server. If it differs, someone may be between you and the server.")
+    Button({ trust(true) }) { Text("It is the same") }
 }
 
 @Composable

@@ -35,17 +35,18 @@ class Settings(context: Context) {
         SavedTrainer(address, type, saved[TRAINER_NAME])
     }
 
-    class SavedServer(val address: String, val encryptedToken: String)
+    class SavedServer(val address: String, val encryptedToken: String, val certificate: String? = null)
 
     val server: Flow<SavedServer?> = store.data.map { saved ->
         val address = saved[SERVER_ADDRESS] ?: return@map null
-        SavedServer(address, saved[SERVER_TOKEN] ?: return@map null)
+        SavedServer(address, saved[SERVER_TOKEN] ?: return@map null, saved[SERVER_CERTIFICATE])
     }
 
-    suspend fun setServer(address: String, encryptedToken: String) {
+    suspend fun setServer(address: String, encryptedToken: String, certificate: String? = null) {
         store.edit {
             it[SERVER_ADDRESS] = address
             it[SERVER_TOKEN] = encryptedToken
+            if (certificate == null) it.remove(SERVER_CERTIFICATE) else it[SERVER_CERTIFICATE] = certificate
         }
     }
 
@@ -113,6 +114,7 @@ class Settings(context: Context) {
         val WORLD = booleanPreferencesKey("world")
         val WORLD_SHOWN = booleanPreferencesKey("world_shown")
         val SERVER_ADDRESS = stringPreferencesKey("server_address")
+        val SERVER_CERTIFICATE = stringPreferencesKey("server_certificate")
         val SERVER_TOKEN = stringPreferencesKey("server_token")
     }
 }
