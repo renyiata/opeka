@@ -71,9 +71,13 @@ data class RideState(
     val savingFails: Boolean = false,
     /** Set when the ride is over: true if the workout reached its end, false if it was cut short. */
     val completed: Boolean? = null,
+    /** The rider sets the power, from [ftpWatts] that is no FTP (P55). */
+    val byFeel: Boolean = false,
+    /** False if [ftpWatts] is only a reference, so no percentage of it may be shown as one of FTP. */
+    val hasFtp: Boolean = true,
 ) {
     /** The planned target as % of FTP, after the intensity adjustment. */
-    val plannedPercent: Double? get() = ftpWatts?.let { ftp -> plannedWatts?.let { it * 100.0 / ftp } }
+    val plannedPercent: Double? get() = ftpWatts?.takeIf { hasFtp }?.let { ftp -> plannedWatts?.let { it * 100.0 / ftp } }
 
     val isTest: Boolean get() = steps.any { it.role == Role.TEST }
 
@@ -81,10 +85,13 @@ data class RideState(
     val inRamp: Boolean get() = step?.role == Role.TEST
 
     /** What a step's percentage means in watts at the current intensity. */
-    fun wattsFor(percent: Double): Double? = ftpWatts?.let { plannedWatts(percent, it, intensityPercent, isTest) }
+    fun wattsFor(percent: Double): Double? = ftpWatts?.let { plannedWatts(percent, it, intensityPercent, isTest, byFeel) }
 }
 
 /** The planned target in watts, with the intensity adjustment and the cap that [TargetGuard] applies. */
-internal fun plannedWatts(percent: Double, ftpWatts: Int, intensityPercent: Int, isTest: Boolean): Double =
-    (percentOfFtpToWatts(percent, ftpWatts) * intensityPercent / 100.0)
+internal fun plannedWatts(percent: Double, ftpWatts: Int, intensityPercent: Int, isTest: Boolean, byFeel: Boolean): Double =
+    (if (byFeel) percentOfFtpToWatts(percentByFeel(percent, intensityPercent), ftpWatts) else percentOfFtpToWatts(percent, ftpWatts) * intensityPercent / 100.0)
         .coerceAtMost(percentOfFtpToWatts(if (isTest) TargetGuard.TEST_CAP_PERCENT else TargetGuard.CAP_PERCENT, ftpWatts))
+
+/** By feel, each step adds the same watts instead of a share of the target (P55). */
+internal fun percentByFeel(percent: Double, intensityPercent: Int): Double = (percent + intensityPercent - 100).coerceAtLeast(0.0)

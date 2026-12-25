@@ -16,6 +16,8 @@ data class Workout(
     val name: String,
     val sport: Sport,
     val steps: List<WorkoutPart>,
+    /** What the percentages are of, if the ride was made without an FTP (P55). Null for every other workout. */
+    @SerialName("reference_watts") val referenceWatts: Int? = null,
 ) {
     init {
         require(schema == SUPPORTED_SCHEMA) { "Schema $schema is not supported" }
@@ -24,6 +26,9 @@ data class Workout(
         require(name.isNotBlank()) { "The workout has no name" }
         require(steps.isNotEmpty()) { "The workout has no steps" }
         require(steps.sumOf { it.totalSeconds } <= Int.MAX_VALUE) { "The workout is too long" }
+        // The caps of TargetGuard follow from it, so nothing else is allowed.
+        val allowed = if (isTest) FirstTest.entries.map { it.referenceWatts } else listOf(ByFeel.REFERENCE_WATTS)
+        require(referenceWatts == null || referenceWatts in allowed) { "$referenceWatts W is not allowed as a reference" }
     }
 
     /** The steps in riding order, with every repeat written out. */
@@ -37,6 +42,9 @@ data class Workout(
     }
 
     val isTest: Boolean get() = expand().any { it.role == Role.TEST }
+
+    /** The rider sets the power on the way (P55). */
+    val isByFeel: Boolean get() = referenceWatts != null && !isTest
 
     companion object {
         const val SUPPORTED_SCHEMA = 1

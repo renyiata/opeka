@@ -90,7 +90,7 @@ class ViewFeed(private val seed: Int, time: TimeOfDay, private val generator: Ro
         val position = ride.position
         if (position == null || ride.steps.isEmpty()) return@buildList
         // A ramp test is always ridden as planned.
-        val route = generator.route(ride.steps, position, if (ride.isTest) 100 else ride.intensityPercent, seed)
+        val route = generator.route(ride.steps, position, if (ride.isTest || ride.byFeel) 100 else ride.intensityPercent, seed)
         if (route != sentRoute) add(ToView.Road(route))
         sentRoute = route
         add(ToView.State((generator.metersAt(position) * 1000).roundToLong() / 1000.0, ride.clockRuns, onTarget.isOn(ride, nowMs)))
