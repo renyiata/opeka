@@ -1,0 +1,4577 @@
+{
+ "rules": {
+  "schema": 1,
+  "version": "1.19.0",
+  "rules": {
+   "ZONES-BIKE": {
+    "status": "decided",
+    "requirements": [
+     "RPE-1",
+     "RPE-2",
+     "RPE-3"
+    ],
+    "evidence": "E-BIKE-ZONES",
+    "unit": "percent of FTP, upper end of each zone",
+    "values": {
+     "recovery": 55.0,
+     "endurance": 75.0,
+     "tempo": 90.0,
+     "threshold": 105.0,
+     "vo2max": 120.0,
+     "anaerobic": null
+    }
+   },
+   "RPE-BASE": {
+    "status": "decided",
+    "requirements": [
+     "RPE-1",
+     "RPE-2",
+     "RPE-3"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "midpoint": {
+      "recovery": 1.5,
+      "endurance": 3.5,
+      "tempo": 5.5,
+      "threshold": 7.5,
+      "vo2max": 8.5,
+      "anaerobic": 9.5
+     },
+     "duration_zones": [
+      "recovery",
+      "endurance",
+      "tempo"
+     ],
+     "under_45_min": -1.0,
+     "from_45_to_119_min": 0.0,
+     "from_120_min": 1.0,
+     "lowest": 1.5,
+     "position_weight": {
+      "start": 1.0,
+      "end": 3.0
+     }
+    }
+   },
+   "STRESS-PER-HOUR": {
+    "status": "decided",
+    "requirements": [
+     "LOAD-1"
+    ],
+    "evidence": "E-STRESS",
+    "unit": null,
+    "values": {
+     "1": 20.0,
+     "2": 30.0,
+     "3": 40.0,
+     "4": 50.0,
+     "5": 60.0,
+     "6": 70.0,
+     "7": 80.0,
+     "8": 100.0,
+     "9": 120.0,
+     "10": 140.0
+    }
+   },
+   "LIMITS": {
+    "status": "decided",
+    "requirements": [
+     "ADJ-1",
+     "ADJ-2",
+     "ADJ-8",
+     "CAL-12",
+     "CAL-15"
+    ],
+    "evidence": "E-LOAD-LIMITS",
+    "unit": null,
+    "values": {
+     "sport_increase": {
+      "percent": 5.0,
+      "or_minutes_if_larger": 10.0
+     },
+     "run_session_increase": {
+      "percent": 10.0,
+      "or_minutes_if_smaller": 5.0
+     },
+     "new_sessions_per_week": 1,
+     "new_session": {
+      "percent_of_average": 50.0,
+      "min_minutes": 15.0
+     },
+     "new_session_strength_exempt": true
+    }
+   },
+   "LONGEST-SESSIONS": {
+    "status": "decided",
+    "requirements": [
+     "TIME-7"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "swim_yards": 3000,
+     "bike_minutes": 210.0,
+     "run_minutes": 120.0
+    }
+   },
+   "CALENDAR": {
+    "status": "decided",
+    "requirements": [
+     "CAL-1",
+     "CAL-6",
+     "TEST-4",
+     "TEST-5"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "phases": {
+      "base": [
+       1,
+       16
+      ],
+      "build": [
+       17,
+       22
+      ],
+      "c_race": [
+       23,
+       23
+      ],
+      "recovery_after_c": [
+       24,
+       24
+      ],
+      "build_2": [
+       25,
+       27
+      ],
+      "b_race": [
+       28,
+       28
+      ],
+      "build_3": [
+       29,
+       32
+      ],
+      "peak": [
+       33,
+       37
+      ],
+      "taper": [
+       38,
+       39
+      ]
+     },
+     "recovery_weeks": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36
+     ],
+     "test_weeks": {
+      "bike": [
+       1,
+       13,
+       25
+      ],
+      "swim": [
+       5,
+       17,
+       29
+      ],
+      "run": [
+       9,
+       21,
+       33
+      ]
+     },
+     "bike_test_min_weeks_since_last": 7,
+     "no_test_weeks_before": {
+      "a": 2,
+      "b": 2,
+      "c": 1
+     }
+    }
+   },
+   "MILESTONES": {
+    "status": "decided",
+    "requirements": [
+     "CAL-1",
+     "ADJ-5"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "1": {
+      "sessions": [
+       1,
+       2,
+       2,
+       0
+      ],
+      "minutes": [
+       35.0,
+       105.0,
+       55.0,
+       0.0
+      ],
+      "long_ride": 60.0,
+      "long_run": 30.0
+     },
+     "3": {
+      "sessions": [
+       1,
+       2,
+       2,
+       1
+      ],
+      "minutes": [
+       45.0,
+       115.0,
+       60.0,
+       30.0
+      ],
+      "long_ride": 70.0,
+      "long_run": 35.0
+     },
+     "7": {
+      "sessions": [
+       2,
+       2,
+       2,
+       2
+      ],
+      "minutes": [
+       70.0,
+       140.0,
+       74.0,
+       60.0
+      ],
+      "long_ride": 80.0,
+      "long_run": 40.0
+     },
+     "11": {
+      "sessions": [
+       2,
+       3,
+       3,
+       2
+      ],
+      "minutes": [
+       85.0,
+       185.0,
+       105.0,
+       60.0
+      ],
+      "long_ride": 95.0,
+      "long_run": 50.0
+     },
+     "15": {
+      "sessions": [
+       2,
+       3,
+       3,
+       3
+      ],
+      "minutes": [
+       95.0,
+       215.0,
+       120.0,
+       90.0
+      ],
+      "long_ride": 110.0,
+      "long_run": 60.0
+     },
+     "19": {
+      "sessions": [
+       2,
+       3,
+       3,
+       3
+      ],
+      "minutes": [
+       100.0,
+       240.0,
+       135.0,
+       90.0
+      ],
+      "long_ride": 130.0,
+      "long_run": 70.0
+     },
+     "22": {
+      "sessions": [
+       2,
+       3,
+       3,
+       3
+      ],
+      "minutes": [
+       105.0,
+       255.0,
+       145.0,
+       95.0
+      ],
+      "long_ride": 140.0,
+      "long_run": 80.0
+     },
+     "27": {
+      "sessions": [
+       2,
+       3,
+       3,
+       3
+      ],
+      "minutes": [
+       110.0,
+       265.0,
+       150.0,
+       90.0
+      ],
+      "long_ride": 155.0,
+      "long_run": 90.0
+     },
+     "31": {
+      "sessions": [
+       2,
+       3,
+       3,
+       3
+      ],
+      "minutes": [
+       110.0,
+       285.0,
+       160.0,
+       90.0
+      ],
+      "long_ride": 175.0,
+      "long_run": 100.0
+     },
+     "35": {
+      "sessions": [
+       2,
+       3,
+       3,
+       2
+      ],
+      "minutes": [
+       110.0,
+       305.0,
+       170.0,
+       70.0
+      ],
+      "long_ride": 195.0,
+      "long_run": 110.0
+     }
+    }
+   },
+   "MAINTENANCE": {
+    "status": "decided",
+    "requirements": [
+     "TIME-4"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "swim": 1,
+     "bike": 2,
+     "run": 2
+    }
+   },
+   "P1-ZONES-RUN": {
+    "status": "decided",
+    "requirements": [
+     "RPE-1",
+     "TEST-2"
+    ],
+    "evidence": "E-RUN-ZONES",
+    "unit": "percent of threshold pace in time per mile, so above 100 is slower; slowest end of each zone",
+    "values": {
+     "recovery": null,
+     "endurance": 129.0,
+     "tempo": 113.0,
+     "threshold": 105.0,
+     "vo2max": 96.0,
+     "anaerobic": 90.0
+    }
+   },
+   "P2-SWIM-EFFORT": {
+    "status": "decided",
+    "requirements": [
+     "RPE-1",
+     "TIME-3",
+     "TIME-7",
+     "CAL-10"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "target": "rpe",
+     "focus": [
+      "distance",
+      "drills",
+      "sustained_effort"
+     ],
+     "sustained_effort": {
+      "start": {
+       "yards": 500,
+       "rpe": 3.0
+      },
+      "end": {
+       "yards": 1000,
+       "rpe": 6.0
+      }
+     },
+     "extra_time_from_ranking": true
+    }
+   },
+   "P3-BEFORE-FIRST-TEST": {
+    "status": "decided",
+    "requirements": [
+     "GOAL-8",
+     "CAL-12"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "run_easy": "entered_easy_run_pace",
+     "run_highest_zone": "endurance"
+    }
+   },
+   "P4-TEST-BIKE": {
+    "status": "decided",
+    "requirements": [
+     "TEST-1"
+    ],
+    "evidence": "E-RAMP-TEST",
+    "unit": null,
+    "values": {
+     "warmup_minutes": 10.0,
+     "warmup_percent": 50.0,
+     "start_percent": 50.0,
+     "step_percent": 6.0,
+     "step_seconds": 60,
+     "ftp_percent_of_best_minute": 75.0,
+     "cooldown_minutes": 10.0,
+     "cooldown_percent": 50.0
+    }
+   },
+   "P5-TEST-RUN": {
+    "status": "decided",
+    "requirements": [
+     "TEST-2"
+    ],
+    "evidence": "E-RUN-TEST",
+    "unit": null,
+    "values": {
+     "warmup_minutes": 10.0,
+     "test_minutes": 30.0,
+     "cooldown_minutes": 5.0,
+     "threshold_pace": "average_of_30_minutes",
+     "threshold_hr": "average_of_last_20_minutes"
+    }
+   },
+   "P6-TEST-SWIM": {
+    "status": "decided",
+    "requirements": [
+     "TEST-3"
+    ],
+    "evidence": "E-SWIM-TEST",
+    "unit": null,
+    "values": {
+     "warmup_yards": 200,
+     "order_yards": [
+      400,
+      200
+     ],
+     "easy_minutes_between": 8.0,
+     "threshold_pace": "(time_400 - time_200) / 2",
+     "used_for": [
+      "progress",
+      "race_time"
+     ]
+    }
+   },
+   "P7-RECOVERY-WEEK": {
+    "status": "decided",
+    "requirements": [
+     "CAL-6",
+     "ADJ-4"
+    ],
+    "evidence": "E-RECOVERY-WEEK",
+    "unit": "percent less swim, bike and run time than the last normal week, for each session",
+    "values": {
+     "base": 35.0,
+     "build": 40.0,
+     "peak": 45.0,
+     "sessions": "unchanged",
+     "hard_sessions": 1
+    }
+   },
+   "P8-TAPER": {
+    "status": "decided",
+    "requirements": [
+     "ADJ-4",
+     "STR-12"
+    ],
+    "evidence": "E-TAPER",
+    "unit": "percent of week 35 swim, bike and run time; race not counted",
+    "values": {
+     "percent": {
+      "36": 55.0,
+      "37": 75.0,
+      "38": 50.0,
+      "39": 25.0
+     },
+     "strength_sessions": {
+      "36": 1,
+      "37": 1,
+      "38": 1,
+      "39": 0
+     },
+     "strength_whole_body": {
+      "36": [
+       "lower",
+       "upper_a"
+      ],
+      "37": [
+       "lower",
+       "upper_b"
+      ],
+      "38": [
+       "lower",
+       "upper_a"
+      ]
+     },
+     "strength_sets": "half_rounded_up",
+     "keep": [
+      "sessions",
+      "intensity"
+     ],
+     "sessions_unchanged_until_week": 38,
+     "long_sessions_in_race_week": false
+    }
+   },
+   "P9-RACE-WEEKS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-8",
+     "ADJ-4"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": "percent of the last normal week's swim, bike and run time, race included",
+    "values": {
+     "29": 75.0
+    }
+   },
+   "P10-EASIER-DAYS-B-RACE": {
+    "status": "decided",
+    "requirements": [
+     "CAL-8"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "days": 4
+    }
+   },
+   "P11-HARD-SESSIONS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-7",
+     "PAIN-3"
+    ],
+    "evidence": "E-INTENSITY",
+    "unit": null,
+    "values": {
+     "max_per_week": {
+      "weeks_1_to_8": 0,
+      "weeks_9_to_12": 1,
+      "weeks_13_to_16": 2,
+      "build_and_peak": 3,
+      "recovery": 1,
+      "taper": 2
+     },
+     "max_per_sport": {
+      "swim": 1,
+      "bike": 2,
+      "run": 1
+     },
+     "min_easy_share_percent": 75.0,
+     "same_sport_on_consecutive_days": false
+    }
+   },
+   "P12-WEEK-LAYOUT": {
+    "status": "decided",
+    "requirements": [
+     "CAL-6",
+     "CAL-7",
+     "CAL-9",
+     "CAL-11"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "monday": {
+      "morning": null,
+      "evening": "upper_body_2"
+     },
+     "tuesday": {
+      "morning": "run_hard",
+      "evening": "swim_2"
+     },
+     "wednesday": {
+      "morning": "bike_hard",
+      "evening": "upper_body"
+     },
+     "thursday": {
+      "morning": "run_3_easy",
+      "evening": "lower_body"
+     },
+     "friday": {
+      "morning": "bike_3_easy",
+      "evening": "swim_1"
+     },
+     "saturday": {
+      "morning": "long_run",
+      "evening": null
+     },
+     "sunday": {
+      "morning": "long_ride_or_brick",
+      "evening": null
+     },
+     "single_strength_session": "thursday",
+     "brick_run": "replaces_run_3"
+    }
+   },
+   "P13-SESSION-LENGTHS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-1",
+     "ADJ-1",
+     "ADJ-2"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "between_milestones": "even_steps",
+     "hard_sessions_first": true,
+     "easy_sessions": "split_the_rest_evenly",
+     "easy_min_minutes": {
+      "run": 15.0,
+      "bike": 30.0
+     },
+     "rounding": "down_to_whole_minutes"
+    }
+   },
+   "P14-ADDING-SESSIONS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-12",
+     "STR-11"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "week": {
+      "2": "strength_1",
+      "5": "swim_2",
+      "6": "strength_2",
+      "9": "bike_3",
+      "10": "run_3",
+      "13": "strength_3"
+     },
+     "single_strength_rotation": [
+      "lower",
+      "upper_a",
+      "lower",
+      "upper_b"
+     ],
+     "strength_volume": "all_exercises_sets_and_reps"
+    }
+   },
+   "P15-OUTDOORS": {
+    "status": "decided",
+    "requirements": [
+     "BIKE-1",
+     "BIKE-2",
+     "CAL-14"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "outdoor_long_ride_weeks": [
+      13,
+      15,
+      17,
+      19,
+      22,
+      25,
+      27,
+      30,
+      33,
+      35
+     ],
+     "race_week_rides": "outdoor",
+     "open_water_weeks": [
+      19,
+      21,
+      22
+     ],
+     "open_water": {
+      "day": "saturday",
+      "after": "long_run",
+      "replaces": "swim_1"
+     }
+    }
+   },
+   "P17-RACE-TIME": {
+    "status": "decided",
+    "requirements": [
+     "TIME-1",
+     "GOAL-4"
+    ],
+    "evidence": "E-RACE-TIME",
+    "unit": null,
+    "values": {
+     "endurance_exponent": 1.06,
+     "swim_threshold_distance_yards": 1500.0,
+     "run_threshold_minutes": 30.0,
+     "run_after_bike_percent_slower": 5.0,
+     "bike_percent_of_ftp": 72.0,
+     "cda_m2": 0.35,
+     "rolling_resistance": 0.005,
+     "drivetrain_loss_percent": 3.0,
+     "air_density_kg_m3": 1.2,
+     "bike_and_gear_kg": 11.0,
+     "distances": {
+      "swim_yards": 2112.0,
+      "bike_miles": 56.0,
+      "run_miles": 13.1
+     }
+    }
+   },
+   "P18-POOR-CONDITIONS": {
+    "status": "decided",
+    "requirements": [
+     "GOAL-4"
+    ],
+    "evidence": "E-HEAT",
+    "unit": null,
+    "values": {
+     "fitness_percent_lower": 5.0,
+     "bike_power_percent_lower": 5.0,
+     "run_percent_slower": 10.0
+    }
+   },
+   "P19-TIME-RANKING": {
+    "status": "decided",
+    "requirements": [
+     "TIME-2"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "score": "minutes_saved_by_1_percent_better_threshold / weekly_hours_now"
+    }
+   },
+   "P20-WORKOUTS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-1",
+     "CAL-10",
+     "LIB-3"
+    ],
+    "evidence": "E-PLANNER",
+    "unit": null,
+    "values": {
+     "bike_hard": {
+      "10": "bike-tempo-3",
+      "11": "bike-tempo-3",
+      "14": "bike-vo2-4x4",
+      "15": "bike-vo2-4x4",
+      "17": "bike-vo2-4x4",
+      "18": "bike-threshold-3",
+      "19": "bike-threshold-3",
+      "21": "bike-threshold-3",
+      "22": "bike-vo2-4x4",
+      "23": "bike-sharpen",
+      "26": "bike-vo2-4x4",
+      "27": "bike-sprint-race",
+      "28": "bike-sharpen",
+      "30": "bike-vo2-4x4",
+      "31": "bike-threshold-2",
+      "33": "bike-threshold-2",
+      "34": "bike-vo2-4x4",
+      "35": "bike-threshold-2",
+      "36": "bike-sharpen",
+      "37": "bike-sharpen",
+      "38": "bike-sharpen",
+      "39": "bike-sharpen"
+     },
+     "run_hard": {
+      "14": "run-tempo-3",
+      "15": "run-tempo-3",
+      "17": "run-tempo-3",
+      "18": "run-hills",
+      "19": "run-hills",
+      "22": "run-threshold-4",
+      "23": "run-sharpen",
+      "26": "run-threshold-4",
+      "27": "run-hills",
+      "28": "run-sharpen",
+      "30": "run-tempo-steady",
+      "31": "run-hills",
+      "34": "run-tempo-steady",
+      "35": "run-hills",
+      "36": "run-sharpen",
+      "37": "run-sharpen",
+      "38": "run-sharpen",
+      "39": "run-sharpen"
+     },
+     "long_ride": {
+      "18": "bike-long-tempo",
+      "21": "bike-long-tempo",
+      "27": "bike-long-tempo",
+      "31": "bike-long-tempo",
+      "34": "bike-long-tempo"
+     },
+     "swim_1": {
+      "1": "swim-sustained",
+      "18": "swim-long"
+     },
+     "swim_2": {
+      "5": "swim-technique",
+      "17": "swim-repeats-300"
+     },
+     "sustained_effort_max_rpe": 4.0,
+     "race_effort_from_week": 30
+    }
+   },
+   "P21-PROGRESSION": {
+    "status": "decided",
+    "requirements": [
+     "ADJ-1",
+     "ADJ-3"
+    ],
+    "evidence": "E-PROGRESSION",
+    "unit": null,
+    "values": {
+     "start": "shortest_and_lowest",
+     "block_minutes": 1.0,
+     "then_percent_of_ftp": 1.0
+    }
+   },
+   "P22-EASY-RIDES": {
+    "status": "decided",
+    "requirements": [
+     "RPE-1"
+    ],
+    "evidence": "E-EASY-RIDES",
+    "unit": "percent of FTP",
+    "values": {
+     "easy": 62.0,
+     "race_effort": 72.0
+    }
+   },
+   "P23-BRICKS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-9",
+     "GOAL-5"
+    ],
+    "evidence": "E-BRICKS",
+    "unit": null,
+    "values": {
+     "19": "brick-easy",
+     "22": "brick-easy",
+     "26": "brick-easy",
+     "30": "brick-race",
+     "33": "brick-race",
+     "35": "brick-race"
+    }
+   },
+   "P24-B-AND-C-RACE-WEEKS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-8",
+     "ADJ-4"
+    ],
+    "evidence": "E-TAPER",
+    "unit": null,
+    "values": {
+     "race_replaces": "long_run",
+     "day_after": "rest",
+     "other_sessions": "recovery_length_and_easy",
+     "hard_sessions": 2
+    }
+   },
+   "P25-RACE-WEEK": {
+    "status": "decided",
+    "requirements": [
+     "ADJ-4"
+    ],
+    "evidence": "E-TAPER",
+    "unit": "minutes",
+    "values": {
+     "tuesday": {
+      "workout": "run-sharpen",
+      "minutes": 30.0
+     },
+     "wednesday": {
+      "workout": "bike-sharpen",
+      "minutes": 40.0
+     },
+     "thursday": {
+      "workout": "swim-repeats-100",
+      "minutes": 30.0
+     },
+     "friday": {
+      "workout": "bike-endurance",
+      "minutes": 45.0
+     }
+    }
+   },
+   "P26-TESTS": {
+    "status": "decided",
+    "requirements": [
+     "TEST-4",
+     "ADJ-2"
+    ],
+    "evidence": "E-RUN-SPIKES",
+    "unit": null,
+    "values": {
+     "replace": "slot_workout",
+     "count_as_hard": true,
+     "run_limit_exempt_weeks": [
+      9,
+      33
+     ],
+     "long_run_shortened_to_keep_total": true,
+     "third_strength_session_until_week": 34
+    }
+   },
+   "P27-RACE-CORRECTION": {
+    "status": "decided",
+    "requirements": [
+     "RACE-3"
+    ],
+    "evidence": "E-RACE-CORRECTION",
+    "unit": null,
+    "values": {
+     "newest_races": 3,
+     "months": 24,
+     "largest_percent": 15.0,
+     "bike_distance_percent_apart": 10.0,
+     "shorter_bike": {
+      "share_percent": 50.0,
+      "efforts": [
+       {
+        "miles": [
+         0.0,
+         15.0
+        ],
+        "percent_of_ftp": 100.0
+       },
+       {
+        "miles": [
+         20.0,
+         30.0
+        ],
+        "percent_of_ftp": 95.0
+       }
+      ]
+     }
+    }
+   },
+   "P28-PACE-BEFORE-TEST": {
+    "status": "decided",
+    "requirements": [
+     "TIME-1"
+    ],
+    "evidence": "E-RACE-CORRECTION",
+    "unit": null,
+    "values": {
+     "easy_run_percent_of_threshold": 114.0,
+     "swim": "pool_pace_is_threshold_pace"
+    }
+   },
+   "P29-ZONES-BIKE-HR": {
+    "status": "decided",
+    "requirements": [
+     "BIKE-3"
+    ],
+    "evidence": "E-BIKE-HR",
+    "unit": "percent of threshold heart rate on the bike, lowest and highest",
+    "values": {
+     "endurance": [
+      81.0,
+      89.0
+     ],
+     "tempo": [
+      90.0,
+      93.0
+     ],
+     "threshold": [
+      94.0,
+      99.0
+     ]
+    }
+   },
+   "P30-POOL-PACE": {
+    "status": "decided",
+    "requirements": [
+     "TEST-3"
+    ],
+    "evidence": "E-POOL-PACE",
+    "unit": null,
+    "values": {
+     "seconds_per_100yd_over_threshold": 8.0
+    }
+   },
+   "P31-MAX-HR-ESTIMATE": {
+    "status": "decided",
+    "requirements": [
+     "TEST-6"
+    ],
+    "evidence": "E-MAX-HR",
+    "unit": null,
+    "values": {
+     "base": 208.0,
+     "per_year_of_age": 0.7
+    }
+   },
+   "P32-BIKE-LTHR-ESTIMATE": {
+    "status": "decided",
+    "requirements": [
+     "TEST-6"
+    ],
+    "evidence": "E-BIKE-LTHR",
+    "unit": null,
+    "values": {
+     "bpm_below_run": 5
+    }
+   },
+   "P33-EXTRA-STEP": {
+    "status": "decided",
+    "requirements": [
+     "ADJ-1",
+     "ADJ-3"
+    ],
+    "evidence": "E-TIME-SHIFT",
+    "unit": null,
+    "values": {
+     "times_planned_step": 1.5
+    }
+   },
+   "P34-SIGNALS": {
+    "status": "decided",
+    "requirements": [
+     "SLEEP-4"
+    ],
+    "evidence": "E-SIGNALS",
+    "unit": null,
+    "values": {
+     "rpe_above_expected": 1.0,
+     "readiness_points_below_28_days": 10.0,
+     "easy_hr_percent_above_28_days": 5.0,
+     "failed_exercises_percent": 50.0,
+     "done_percent_below": 80.0,
+     "weight_percent_lost_in_week": 1.0,
+     "least_readings": 4,
+     "warnings": {
+      "no_extra": 2,
+      "hold_all": 3,
+      "recovery_week_after_weeks_of_hold": 2
+     }
+    }
+   },
+   "P35-TIME-SHIFT": {
+    "status": "decided",
+    "requirements": [
+     "TIME-3",
+     "TIME-5",
+     "TIME-6"
+    ],
+    "evidence": "E-TIME-SHIFT",
+    "unit": null,
+    "values": {
+     "every_weeks": 4,
+     "lead_percent": 20.0,
+     "moved_percent": 5.0,
+     "max_minutes": 10.0,
+     "max_percent_from_milestones": 15.0,
+     "run_max_injury": 2
+    }
+   },
+   "P36-STRENGTH": {
+    "status": "decided",
+    "requirements": [
+     "STR-3",
+     "STR-4",
+     "STR-6",
+     "STR-10",
+     "STR-16"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "step": {
+      "weight_lb": 5.0,
+      "hold_s": 5,
+      "reps_percent": 5.0
+     },
+     "max_reps": 50,
+     "near_miss_reps": 3,
+     "near_miss_hold_s": 5,
+     "failed_weeks": 2,
+     "skipped_often": {
+      "weeks": 2,
+      "of_last": 3
+     }
+    }
+   },
+   "P37-WEEKLY-TABLE": {
+    "status": "decided",
+    "requirements": [
+     "RPE-4",
+     "ADJ-1",
+     "ADJ-3"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "difference": 1.0,
+     "cut_after_workouts": 2,
+     "cut_percent": 10.0
+    }
+   },
+   "P38-SIMILAR-HR": {
+    "status": "decided",
+    "requirements": [
+     "SLEEP-4"
+    ],
+    "evidence": "E-SIMILAR-HR",
+    "unit": null,
+    "values": {
+     "run_pace_s_per_mi": 30.0,
+     "ride_power_percent": 5.0,
+     "earlier_days": 28,
+     "least_in_week": 2,
+     "least_earlier": 3,
+     "longest_times": 1.5
+    }
+   },
+   "P39-FTP": {
+    "status": "decided",
+    "requirements": [
+     "FTP-1",
+     "FTP-2",
+     "FTP-3",
+     "FTP-5"
+    ],
+    "evidence": "E-FTP-STEPS",
+    "unit": null,
+    "values": {
+     "easier_rides": 3,
+     "failed_rides": 2,
+     "percent": 3.0,
+     "above_last_watts_percent": 3.0,
+     "shorter_percent": 20.0
+    }
+   },
+   "P40-EASY-RUN-PACE": {
+    "status": "decided",
+    "requirements": [
+     "TEST-6"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "days": 14,
+     "least_runs": 2,
+     "least_difference_s_per_mi": 5.0
+    }
+   },
+   "P41-INJURY": {
+    "status": "decided",
+    "requirements": [
+     "PAIN-1",
+     "PAIN-2",
+     "PAIN-4",
+     "PAIN-5",
+     "TEST-2"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "other_sport_from": 4,
+     "other_sport_locations": [
+      "foot",
+      "knee",
+      "hip"
+     ],
+     "rising_over_runs": 2,
+     "healed_at_most": 2,
+     "healed_days": 7,
+     "advice_after_days": 14,
+     "run_test_weeks": 4
+    }
+   },
+   "P42-BREAK": {
+    "status": "decided",
+    "requirements": [
+     "STR-9",
+     "ADJ-4"
+    ],
+    "evidence": "E-BREAK",
+    "unit": null,
+    "values": {
+     "full_volume_days": 5,
+     "long_after_days": 28,
+     "medium": {
+      "volume_percent": [
+       50.0,
+       75.0
+      ],
+      "stage_share": 0.5
+     },
+     "long": {
+      "volume_percent": [
+       33.0,
+       50.0,
+       75.0
+      ],
+      "stage_share": 0.3333,
+      "stage_max_weeks": 4
+     },
+     "hard_from_volume_percent": 75.0,
+     "slower_percent_from_days": {
+      "7": 1.0,
+      "14": 3.0,
+      "21": 5.0,
+      "28": 7.0
+     },
+     "strength": {
+      "from_days": 14,
+      "medium": {
+       "lighter_percent": 10.0,
+       "fewer_sets": 1
+      },
+      "long": {
+       "lighter_percent": 20.0,
+       "sets_percent": 50.0
+      },
+      "weeks": 1
+     },
+     "restart": {
+      "below_percent": 60.0,
+      "weeks": 2
+     }
+    }
+   },
+   "P43-NOTABLE": {
+    "status": "decided",
+    "requirements": [
+     "REV-8",
+     "RPE-6"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "easy_hr_percent_above_similar": 5.0,
+     "missed": [
+      "long",
+      "test"
+     ]
+    }
+   },
+   "P44-STALL": {
+    "status": "decided",
+    "requirements": [
+     "PROG-4",
+     "PROG-5",
+     "PROG-6"
+    ],
+    "evidence": "E-STALL",
+    "unit": null,
+    "values": {
+     "weeks": 3,
+     "flat_metrics": 2,
+     "flat_below_percent": 1.0,
+     "least_done_percent": 80.0,
+     "again_after_weeks": 3,
+     "least_workouts": 3,
+     "swim_rpe_apart": 1
+    }
+   },
+   "P45-WEIGHT-PHASES": {
+    "status": "decided",
+    "requirements": [
+     "WT-5",
+     "WT-8"
+    ],
+    "evidence": "E-WEIGHT-PHASES",
+    "unit": "percent of body weight a week, unless the name says otherwise",
+    "values": {
+     "trend_days": 14,
+     "off_target": 0.25,
+     "gain_at_most": 0.5,
+     "cut_at_most": 0.5,
+     "cut_weeks": [
+      4,
+      8
+     ],
+     "switch_after_weeks": 4,
+     "hold_from_week": 30,
+     "cut_if": {
+      "waist_percent_up": 2.0,
+      "in_weeks": 8,
+      "more_than_strength_score": true,
+      "readings_at_each_end": 2
+     },
+     "stop_cut_if": {
+      "strength_score_percent_down": 3.0,
+      "recovery_warning_weeks": 2
+     }
+    }
+   },
+   "P46-RACE-TARGETS": {
+    "status": "decided",
+    "requirements": [
+     "GOAL-1",
+     "GOAL-2",
+     "GOAL-6",
+     "GOAL-7"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "share_of_progress_percent": 50.0,
+     "most_percent_faster": 5.0
+    }
+   },
+   "P47-MONTHLY-REVIEW": {
+    "status": "decided",
+    "requirements": [
+     "REV-6",
+     "REV-9",
+     "REV-10",
+     "REV-11"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "follows_late_logs_days": 7,
+     "short_weeks": 4,
+     "long_weeks": 12,
+     "day_of_month": null
+    }
+   },
+   "P48-EQUIPMENT": {
+    "status": "decided",
+    "requirements": [
+     "GEAR-4",
+     "GEAR-5"
+    ],
+    "evidence": "E-EQUIPMENT",
+    "unit": null,
+    "values": {
+     "shoe_from_percent": 80.0,
+     "shoe_every_miles": 25.0,
+     "bike_from_miles": 2000.0,
+     "bike_every_miles": 100.0,
+     "chain_replace_percent": 0.5
+    }
+   },
+   "P49-DISTANCES": {
+    "status": "decided",
+    "requirements": [
+     "CAL-19",
+     "CAL-20",
+     "TIME-7"
+    ],
+    "evidence": "E-DISTANCES",
+    "unit": null,
+    "values": {
+     "sprint": {
+      "race_bike_km": 20.0,
+      "hours": 5.0,
+      "sessions": [
+       2,
+       2,
+       2
+      ],
+      "strength_at_most": 3,
+      "longest": {
+       "swim_yards": 1500,
+       "bike_minutes": 90.0,
+       "run_minutes": 60.0
+      },
+      "least_weeks": 8
+     },
+     "olympic": {
+      "race_bike_km": 40.0,
+      "hours": 7.0,
+      "sessions": [
+       2,
+       2,
+       2
+      ],
+      "strength_at_most": 3,
+      "longest": {
+       "swim_yards": 2500,
+       "bike_minutes": 120.0,
+       "run_minutes": 75.0
+      },
+      "least_weeks": 12
+     },
+     "half": {
+      "race_bike_km": 90.0,
+      "hours": 9.75,
+      "sessions": [
+       2,
+       3,
+       3
+      ],
+      "strength_at_most": 3,
+      "longest": {
+       "swim_yards": 3000,
+       "bike_minutes": 210.0,
+       "run_minutes": 120.0
+      },
+      "least_weeks": 20
+     },
+     "full": {
+      "race_bike_km": 180.0,
+      "hours": 14.75,
+      "sessions": [
+       2,
+       3,
+       3
+      ],
+      "strength_at_most": 2,
+      "longest": {
+       "swim_yards": 4200,
+       "bike_minutes": 330.0,
+       "run_minutes": 150.0
+      },
+      "least_weeks": 28
+     }
+    }
+   },
+   "P50-LEVELS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-18",
+     "CAL-19",
+     "STR-11"
+    ],
+    "evidence": "E-LEVELS",
+    "unit": null,
+    "values": {
+     "beginner": {
+      "sessions": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "minutes": [
+       25.0,
+       40.0,
+       20.0,
+       0.0
+      ],
+      "adding": {
+       "2": "strength_1",
+       "6": "bike_2",
+       "10": "run_2",
+       "14": "strength_2",
+       "18": "swim_2",
+       "22": "bike_3",
+       "26": "run_3"
+      },
+      "increase_percent": 50.0,
+      "new_session_every_weeks": 4,
+      "easy_weeks_at_start": 8
+     },
+     "advanced": {
+      "sessions": [
+       2,
+       2,
+       2,
+       1
+      ],
+      "minutes": [
+       70.0,
+       150.0,
+       80.0,
+       30.0
+      ],
+      "adding": {
+       "3": "strength_2",
+       "9": "bike_3",
+       "10": "run_3",
+       "13": "strength_3"
+      },
+      "increase_percent": 100.0,
+      "new_session_every_weeks": 1,
+      "easy_weeks_at_start": 0
+     }
+    }
+   },
+   "P51-STRENGTH-DAYS": {
+    "status": "decided",
+    "requirements": [
+     "STR-11",
+     "STR-12",
+     "STR-21"
+    ],
+    "evidence": "E-STRENGTH-DAYS",
+    "unit": null,
+    "values": {
+     "single": "whole_body",
+     "single_sets": "half_rounded_up",
+     "single_rotation": [
+      [
+       "lower",
+       "upper_a"
+      ],
+      [
+       "lower",
+       "upper_b"
+      ]
+     ]
+    }
+   },
+   "P52-REST-DAYS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-6",
+     "CAL-21"
+    ],
+    "evidence": "E-LEVELS",
+    "unit": null,
+    "values": {
+     "weekend_is_shorter": {
+      "monday_moves_to": "saturday"
+     },
+     "beginner": {
+      "monday": {
+       "morning": null,
+       "evening": null
+      },
+      "tuesday": {
+       "morning": "run_hard",
+       "evening": "swim_2"
+      },
+      "wednesday": {
+       "morning": "bike_hard",
+       "evening": "lower_body"
+      },
+      "thursday": {
+       "morning": "run_3_easy",
+       "evening": "bike_3_easy"
+      },
+      "friday": {
+       "morning": null,
+       "evening": null
+      },
+      "saturday": {
+       "morning": "long_run",
+       "evening": "upper_body"
+      },
+      "sunday": {
+       "morning": "long_ride_or_brick",
+       "evening": "swim_1"
+      },
+      "single_strength_session": "wednesday",
+      "brick_run": "replaces_run_3"
+     }
+    }
+   },
+   "P53-WINTER": {
+    "status": "decided",
+    "requirements": [
+     "BIKE-1",
+     "BIKE-4"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "north": [
+      10,
+      3
+     ],
+     "south": [
+      4,
+      9
+     ]
+    }
+   },
+   "P54-WITHOUT-DATE": {
+    "status": "decided",
+    "requirements": [
+     "CAL-2",
+     "CAL-20"
+    ],
+    "evidence": "E-LEVELS",
+    "unit": null,
+    "values": {
+     "repeat_weeks": [
+      24,
+      35
+     ],
+     "race_without_date": {
+      "hard_work": "after_longest_sessions"
+     },
+     "no_race": {
+      "distance": "half",
+      "increase": "beginner"
+     }
+    }
+   },
+   "P55-WITHOUT-VALUES": {
+    "status": "decided",
+    "requirements": [
+     "CAL-12",
+     "CAL-24",
+     "TEST-8",
+     "RIDE-12"
+    ],
+    "evidence": "E-STARTING",
+    "unit": null,
+    "values": {
+     "pool_pace_s_per_100yd": 180.0,
+     "gentle_test": {
+      "start_watts": 50,
+      "add_watts": 10,
+      "most_watts": 200
+     },
+     "standard_test": {
+      "start_watts": 100,
+      "add_watts": 20,
+      "most_watts": 400
+     },
+     "by_feel": {
+      "start_watts": 50,
+      "step_watts": 5,
+      "most_watts": 150
+     },
+     "beginner_first_test_after_weeks": 4
+    }
+   }
+  }
+ },
+ "workouts": {
+  "bike": {
+   "schema": 1,
+   "version": 5,
+   "status": "approved",
+   "sport": "bike",
+   "workouts": [
+    {
+     "id": "bike-recovery",
+     "name": "Recovery ride",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "taper",
+      "recovery"
+     ],
+     "purpose": "Promote recovery without adding fatigue.",
+     "how": "Use a light gear and a relaxed cadence. Effort stays very low throughout.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        20.0,
+        45.0
+       ],
+       "pct": [
+        50.0,
+        55.0
+       ],
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "recovery",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-endurance",
+     "name": "Endurance ride",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "taper",
+      "recovery"
+     ],
+     "purpose": "Develop aerobic endurance, the foundation for all harder training.",
+     "how": "Ride at a steady effort and a comfortable cadence of about 80-95 rpm. You should be able to talk in full sentences.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 60.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        20.0,
+        110.0
+       ],
+       "pct": [
+        57.0,
+        68.0
+       ],
+       "grows": true
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "endurance",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-pickups",
+     "name": "Endurance ride with pickups",
+     "phases": [
+      "base",
+      "taper"
+     ],
+     "purpose": "Practice a higher cadence without adding significant fatigue.",
+     "how": "During each pickup, raise your cadence to 95-105 rpm and keep your upper body relaxed. Ride easily between pickups.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 65.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 6,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "steady",
+         "minutes": [
+          0.5,
+          0.5
+         ],
+         "pct": [
+          95.0,
+          105.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "steady",
+         "minutes": [
+          2.5,
+          2.5
+         ],
+         "pct": [
+          57.0,
+          62.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        10.0,
+        60.0
+       ],
+       "pct": [
+        57.0,
+        68.0
+       ],
+       "grows": true
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "endurance",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-long",
+     "name": "Long ride",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "recovery",
+      "taper"
+     ],
+     "purpose": "Build endurance for long rides and practice eating and drinking on the bike.",
+     "how": "Keep the effort easy, especially in the first hour. Outdoors, ride at RPE 3-4 and let your speed drop on climbs.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 60.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        40.0,
+        310.0
+       ],
+       "pct": [
+        57.0,
+        68.0
+       ],
+       "grows": true
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "endurance",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-tempo-3",
+     "name": "Tempo 3 x 8-12 min",
+     "phases": [
+      "base",
+      "build",
+      "recovery"
+     ],
+     "purpose": "Introduce sustained work at a firm effort and improve endurance at higher power.",
+     "how": "Hold a firm, controlled effort at which you can speak in short sentences. Keep the power even across all three blocks.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 70.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          8.0,
+          12.0
+         ],
+         "pct": [
+          76.0,
+          84.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          4.0,
+          4.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        8.0,
+        8.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "tempo",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-tempo-2",
+     "name": "Tempo 2 x 15-25 min",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Extend the time you can hold a firm, steady effort in preparation for race day.",
+     "how": "Settle into your riding position and hold it. The last 5 minutes of each block should require concentration but remain under control.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 70.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 2,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          15.0,
+          25.0
+         ],
+         "pct": [
+          80.0,
+          88.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          5.0,
+          5.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        8.0,
+        8.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "tempo",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-threshold-3",
+     "name": "Threshold 3 x 8-12 min",
+     "phases": [
+      "build",
+      "peak",
+      "recovery"
+     ],
+     "purpose": "Raise your FTP, the highest power you can sustain for a long effort.",
+     "how": "Hold a hard, steady effort at which you can say only a few words. If the first block already feels close to your limit, reduce the intensity.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 75.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          8.0,
+          12.0
+         ],
+         "pct": [
+          91.0,
+          98.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          5.0,
+          5.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "threshold",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-threshold-2",
+     "name": "Threshold 2 x 14-20 min",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Extend the time you can hold threshold power.",
+     "how": "Start each block at the target and avoid going above it. Breathing should be deep and rhythmic.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 75.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 2,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          14.0,
+          20.0
+         ],
+         "pct": [
+          91.0,
+          96.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          6.0,
+          6.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "threshold",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-sprint-race",
+     "name": "Sprint race practice, 4 x 5 min",
+     "phases": [
+      "build"
+     ],
+     "purpose": "Practice the higher effort of a sprint-distance race.",
+     "how": "Ride each block at a strong, even effort. Stay seated and keep your cadence high.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        12.0,
+        12.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 75.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          5.0,
+          5.0
+         ],
+         "pct": [
+          98.0,
+          104.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          4.0,
+          4.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "threshold",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-vo2-4x4",
+     "name": "VO2 max 4 x 4 min",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Increase your maximal oxygen uptake (VO2 max), which supports performance at every lower intensity.",
+     "how": "Hold the same power in all four blocks. Expect a very hard effort from the second block on. If you cannot hold the target, reduce the intensity by 5% and complete the block.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 75.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          4.0,
+          4.0
+         ],
+         "pct": [
+          106.0,
+          115.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          3.0,
+          3.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        8.0,
+        8.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "vo2max",
+     "places": [
+      "indoor"
+     ]
+    },
+    {
+     "id": "bike-long-tempo",
+     "name": "Long ride with tempo",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Practice holding a firm effort when already fatigued from a long ride.",
+     "how": "Keep the endurance sections easy. Eat and drink before each tempo block. The blocks should feel firm, not hard.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 60.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        40.0,
+        290.0
+       ],
+       "pct": [
+        57.0,
+        68.0
+       ],
+       "grows": true
+      },
+      {
+       "type": "repeat",
+       "count": 2,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          20.0,
+          20.0
+         ],
+         "pct": [
+          76.0,
+          82.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          5.0,
+          5.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "tempo",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-race-effort",
+     "name": "Long ride with race effort, 3 x 15-30 min",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Practice your race effort and race nutrition during a long ride.",
+     "how": "Ride the blocks at your planned race effort, which should feel easy at first. Follow the eating and drinking plan you will use on race day.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 65.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        10.0,
+        75.0
+       ],
+       "pct": [
+        60.0,
+        66.0
+       ],
+       "grows": true
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "steady",
+         "minutes": [
+          15.0,
+          30.0
+         ],
+         "pct": [
+          70.0,
+          75.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "steady",
+         "minutes": [
+          5.0,
+          5.0
+         ],
+         "pct": [
+          57.0,
+          60.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "endurance",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-sharpen",
+     "name": "Short sharpening ride",
+     "phases": [
+      "build",
+      "peak",
+      "taper"
+     ],
+     "purpose": "Maintain intensity while training volume drops before a race.",
+     "how": "Complete the short blocks as planned and do not add any. You should finish feeling fresh.",
+     "steps": [
+      {
+       "type": "ramp",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "from_pct": 50.0,
+       "to_pct": 65.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          3.0,
+          5.0
+         ],
+         "pct": [
+          80.0,
+          88.0
+         ],
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          3.0,
+          3.0
+         ],
+         "pct": [
+          55.0,
+          55.0
+         ],
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "ramp",
+       "role": "cooldown",
+       "minutes": [
+        8.0,
+        8.0
+       ],
+       "from_pct": 60.0,
+       "to_pct": 45.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "zone": "tempo",
+     "places": [
+      "indoor",
+      "outdoor"
+     ]
+    },
+    {
+     "id": "bike-test-ramp",
+     "name": "Ramp test",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Determine your FTP.",
+     "how": "The test starts easy, and the target rises every minute. Stay seated and continue until you can no longer hold the target. Only the last few minutes are very hard.",
+     "steps": "from_rule",
+     "test": "P4-TEST-BIKE",
+     "zone": "test",
+     "places": [
+      "indoor"
+     ]
+    }
+   ]
+  },
+  "run": {
+   "schema": 1,
+   "version": 6,
+   "status": "approved",
+   "sport": "run",
+   "injury_limits": {
+    "hard_runs_need_rating_at_most": 2
+   },
+   "workouts": [
+    {
+     "id": "run-easy",
+     "name": "Easy run",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "taper",
+      "recovery"
+     ],
+     "purpose": "Build aerobic endurance and condition your legs and joints for running.",
+     "how": "Run slowly enough to talk in full sentences. Take short walking breaks whenever you need them.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        15.0,
+        60.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "endurance"
+    },
+    {
+     "id": "run-easy-drills",
+     "name": "Easy run with drills and strides",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Improve running posture and foot placement at a low training load.",
+     "how": "Do the drills after the warm-up. For each 20-second stride, accelerate gradually to a quick, relaxed pace, without sprinting. Then walk until your breathing settles.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "drills",
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "drills": "current_stage"
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "stride",
+         "role": "steady",
+         "seconds": 20
+        },
+        {
+         "type": "rest",
+         "seconds": 75
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        5.0,
+        35.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "endurance"
+    },
+    {
+     "id": "run-long",
+     "name": "Long run",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "recovery",
+      "taper"
+     ],
+     "purpose": "Build the endurance to run well after the bike leg.",
+     "how": "Start very easy and keep the effort easy throughout. Short walking breaks are fine. Carry water in warm conditions.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "steady",
+       "minutes": [
+        25.0,
+        150.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "endurance"
+    },
+    {
+     "id": "run-tempo-3",
+     "name": "Gentle tempo 3 x 5-8 min",
+     "phases": [
+      "base",
+      "build",
+      "recovery"
+     ],
+     "purpose": "Introduce faster running in short, controlled blocks.",
+     "how": "Run at a firm, controlled effort at which you can speak in short sentences. You should finish able to complete one more block.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          5.0,
+          8.0
+         ],
+         "zone": "tempo",
+         "rpe": 5.0,
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          2.0,
+          2.0
+         ],
+         "zone": "recovery",
+         "rpe": 2.0,
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "tempo"
+    },
+    {
+     "id": "run-tempo-steady",
+     "name": "Steady tempo 15-25 min",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Develop the ability to hold a firm pace without a break.",
+     "how": "Settle into the pace during the first 3 minutes, then hold it to the end of the block.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "work",
+       "minutes": [
+        15.0,
+        25.0
+       ],
+       "zone": "tempo",
+       "rpe": 6.0,
+       "grows": false
+      },
+      {
+       "type": "steady",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "tempo"
+    },
+    {
+     "id": "run-threshold-4",
+     "name": "Threshold 4 x 4-6 min",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Raise the pace you can sustain for a long effort.",
+     "how": "Run each block at a hard, even effort at which you can say only a few words. Jog or walk between blocks.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          4.0,
+          6.0
+         ],
+         "zone": "threshold",
+         "rpe": 7.0,
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          2.0,
+          2.0
+         ],
+         "zone": "recovery",
+         "rpe": 2.0,
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "threshold"
+    },
+    {
+     "id": "run-hills",
+     "name": "Hill repeats",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Develop aerobic power and leg strength at lower speeds than flat intervals.",
+     "how": "Choose a hill that takes at least 90 seconds to climb. Run up at a very hard effort, but not a sprint, with short, quick steps. Walk or jog down slowly. Pace by effort, not speed. Stop if you feel pain in your calf or Achilles tendon.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 6,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          1.0,
+          1.5
+         ],
+         "zone": "vo2max",
+         "rpe": 8.5,
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          2.0,
+          2.0
+         ],
+         "zone": "recovery",
+         "rpe": 2.0,
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "cooldown",
+       "minutes": [
+        5.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "vo2max"
+    },
+    {
+     "id": "run-sharpen",
+     "name": "Short sharpening run",
+     "phases": [
+      "build",
+      "peak",
+      "taper"
+     ],
+     "purpose": "Maintain running speed while training volume drops before a race.",
+     "how": "Run the short blocks with quick, relaxed steps. You should finish feeling fresh.",
+     "steps": [
+      {
+       "type": "steady",
+       "role": "warmup",
+       "minutes": [
+        10.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": false
+      },
+      {
+       "type": "repeat",
+       "count": 3,
+       "steps": [
+        {
+         "type": "steady",
+         "role": "work",
+         "minutes": [
+          2.0,
+          3.0
+         ],
+         "zone": "tempo",
+         "rpe": 6.0,
+         "grows": false
+        },
+        {
+         "type": "steady",
+         "role": "recover",
+         "minutes": [
+          2.0,
+          2.0
+         ],
+         "zone": "recovery",
+         "rpe": 2.0,
+         "grows": false
+        }
+       ]
+      },
+      {
+       "type": "steady",
+       "role": "cooldown",
+       "minutes": [
+        3.0,
+        10.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "zone": "tempo"
+    },
+    {
+     "id": "run-test-30",
+     "name": "30-minute test",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Determine your threshold pace and threshold heart rate.",
+     "how": "Run alone on a flat route. Start slightly slower than you think you can hold, and speed up after 10 minutes if you can. Use the Laps feature of your watch: press Lap when the 30 minutes start, after 10 minutes and at the end. Add the distances of the two laps to get your total. The average heart rate of the second lap is the value for the last 20 minutes.",
+     "steps": "from_rule",
+     "test": "P5-TEST-RUN",
+     "zone": "test"
+    }
+   ]
+  },
+  "swim": {
+   "schema": 1,
+   "version": 4,
+   "status": "approved",
+   "sport": "swim",
+   "drills": {
+    "from": "current_stage",
+    "rest_seconds": 20,
+    "minutes_per_25_yards_of_drill": 1.0
+   },
+   "sustained_effort_steps": [
+    [
+     500,
+     3.0
+    ],
+    [
+     600,
+     3.0
+    ],
+    [
+     700,
+     3.0
+    ],
+    [
+     800,
+     3.0
+    ],
+    [
+     600,
+     4.0
+    ],
+    [
+     700,
+     4.0
+    ],
+    [
+     800,
+     4.0
+    ],
+    [
+     900,
+     4.0
+    ],
+    [
+     600,
+     5.0
+    ],
+    [
+     700,
+     5.0
+    ],
+    [
+     800,
+     5.0
+    ],
+    [
+     900,
+     5.0
+    ],
+    [
+     1000,
+     5.0
+    ],
+    [
+     700,
+     6.0
+    ],
+    [
+     800,
+     6.0
+    ],
+    [
+     900,
+     6.0
+    ],
+    [
+     1000,
+     6.0
+    ]
+   ],
+   "workouts": [
+    {
+     "id": "swim-technique",
+     "name": "Technique",
+     "phases": [
+      "base",
+      "build",
+      "peak",
+      "recovery"
+     ],
+     "purpose": "Improve swimming efficiency, which saves energy at every distance.",
+     "how": "Focus on one technique point per length. Rest as long as you need. End a drill when you can no longer do it with good form.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "drill",
+       "count": 2
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "swim",
+         "role": "steady",
+         "yards": [
+          50,
+          300
+         ],
+         "minutes": null,
+         "rpe": 3.0,
+         "grows": true
+        },
+        {
+         "type": "rest",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 3.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-sustained",
+     "name": "Sustained swim",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Increase the distance, then the effort, you can swim without stopping.",
+     "how": "Start at a controlled pace and keep the same stroke rhythm to the end. If you need to stop, rest for 20 seconds and continue.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "drill",
+       "count": 1
+      },
+      {
+       "type": "swim",
+       "role": "work",
+       "yards": "from_sustained_effort_steps",
+       "minutes": null,
+       "rpe": "from_sustained_effort_steps",
+       "grows": false
+      },
+      {
+       "type": "rest",
+       "seconds": 60
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        300
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "rpe": "from_steps",
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-repeats-100",
+     "name": "Easy repeats, 6 x 50-150 yd",
+     "phases": [
+      "base",
+      "recovery",
+      "taper"
+     ],
+     "purpose": "Add distance while maintaining good technique.",
+     "how": "Swim every repeat with the same form as the first. Exhale continuously while your face is in the water.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "drill",
+       "count": 1
+      },
+      {
+       "type": "repeat",
+       "count": 6,
+       "steps": [
+        {
+         "type": "swim",
+         "role": "steady",
+         "yards": [
+          50,
+          150
+         ],
+         "minutes": null,
+         "rpe": 3.0,
+         "grows": true
+        },
+        {
+         "type": "rest",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 3.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-repeats-300",
+     "name": "Long repeats, 4 x 200-400 yd",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Build toward the race distance in shorter sections.",
+     "how": "Swim with long, relaxed strokes. Count your strokes in the first and last length of each repeat to check that your technique holds.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "drill",
+       "count": 1
+      },
+      {
+       "type": "repeat",
+       "count": 4,
+       "steps": [
+        {
+         "type": "swim",
+         "role": "steady",
+         "yards": [
+          200,
+          400
+         ],
+         "minutes": null,
+         "rpe": 4.0,
+         "grows": true
+        },
+        {
+         "type": "rest",
+         "seconds": 30
+        }
+       ]
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 4.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-long",
+     "name": "Long steady swim",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Build the endurance to cover the swim of your race comfortably.",
+     "how": "Swim the first half very easily. You should finish with enough energy to start a bike ride.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "swim",
+       "role": "steady",
+       "yards": [
+        1000,
+        2400
+       ],
+       "minutes": null,
+       "rpe": 4.0,
+       "grows": true
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 4.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-long-full",
+     "name": "Long steady swim",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Build the endurance to cover the 140.6 swim distance of 4,224 yd.",
+     "how": "Swim the first half very easily. You should finish with enough energy to start a bike ride.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "swim",
+       "role": "steady",
+       "yards": [
+        1000,
+        4000
+       ],
+       "minutes": null,
+       "rpe": 4.0,
+       "grows": true
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        100
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 4.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-changes",
+     "name": "Changes of effort, 6 x 100 yd",
+     "phases": [
+      "build",
+      "peak",
+      "taper"
+     ],
+     "purpose": "Practice a fast start followed by settling into a steady pace, as in a race.",
+     "how": "Swim 25 yd strong, then 75 yd relaxed without stopping. Exhale fully after the strong section to settle your breathing.",
+     "steps": [
+      {
+       "type": "swim",
+       "role": "warmup",
+       "yards": [
+        200,
+        200
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": false
+      },
+      {
+       "type": "drill",
+       "count": 1
+      },
+      {
+       "type": "repeat",
+       "count": 6,
+       "steps": [
+        {
+         "type": "swim",
+         "role": "work",
+         "yards": [
+          25,
+          25
+         ],
+         "minutes": null,
+         "rpe": 7.0,
+         "grows": false
+        },
+        {
+         "type": "swim",
+         "role": "work",
+         "yards": [
+          75,
+          75
+         ],
+         "minutes": null,
+         "rpe": 4.0,
+         "grows": false
+        },
+        {
+         "type": "rest",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": [
+        100,
+        400
+       ],
+       "minutes": null,
+       "rpe": 2.0,
+       "grows": true
+      }
+     ],
+     "test": null,
+     "rpe": 5.0,
+     "places": [
+      "pool"
+     ]
+    },
+    {
+     "id": "swim-open-water",
+     "name": "Open-water practice",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Get used to cold water and to swimming without walls or lane lines.",
+     "how": "Never swim alone, and use a brightly colored swim buoy. Enter slowly and exhale until your breathing is calm. Swim parallel to the shore, look ahead every 6-10 strokes, and turn onto your back whenever you need a break.",
+     "steps": [
+      {
+       "type": "float",
+       "role": "warmup",
+       "minutes": [
+        5.0,
+        5.0
+       ]
+      },
+      {
+       "type": "swim",
+       "role": "steady",
+       "yards": null,
+       "minutes": [
+        10.0,
+        30.0
+       ],
+       "rpe": 3.0,
+       "grows": true
+      },
+      {
+       "type": "swim",
+       "role": "cooldown",
+       "yards": null,
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "rpe": 2.0,
+       "grows": false
+      }
+     ],
+     "test": null,
+     "rpe": 3.0,
+     "places": [
+      "open_water"
+     ]
+    },
+    {
+     "id": "swim-test",
+     "name": "400 and 200 yd test",
+     "phases": [
+      "base",
+      "build",
+      "peak"
+     ],
+     "purpose": "Determine your threshold swim pace and track your progress.",
+     "how": "Swim each distance as fast as you can at an even pace. The 200 should be slightly faster per length than the 400. Use the Laps feature of your watch: press Lap at the start and finish of each swim to record its time. Skip the test if you cannot yet swim 400 yd without stopping.",
+     "steps": "from_rule",
+     "test": "P6-TEST-SWIM",
+     "rpe": "test",
+     "places": [
+      "pool"
+     ]
+    }
+   ]
+  },
+  "brick": {
+   "schema": 1,
+   "version": 2,
+   "status": "approved",
+   "sport": "brick",
+   "workouts": [
+    {
+     "id": "brick-easy",
+     "name": "Brick, easy run",
+     "phases": [
+      "build",
+      "recovery"
+     ],
+     "purpose": "Adapt to running directly after cycling, and practice the bike-to-run transition.",
+     "how": "Set out your running shoes before the ride. Start the run with short, quick steps. Heavy legs are normal for the first 10 minutes.",
+     "parts": [
+      {
+       "sport": "bike",
+       "workout": "bike-long"
+      },
+      {
+       "sport": "run",
+       "minutes": [
+        10.0,
+        20.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0
+      }
+     ]
+    },
+    {
+     "id": "brick-race",
+     "name": "Brick, race effort",
+     "phases": [
+      "build",
+      "peak"
+     ],
+     "purpose": "Practice pacing the bike leg so that you can run well afterward.",
+     "how": "Ride the blocks at the planned effort, not above it. Run the first 5 minutes easily, then settle into your planned race effort. Follow your race nutrition plan.",
+     "parts": [
+      {
+       "sport": "bike",
+       "workout": "bike-race-effort"
+      },
+      {
+       "sport": "run",
+       "minutes": [
+        5.0,
+        5.0
+       ],
+       "zone": "endurance",
+       "rpe": 3.0
+      },
+      {
+       "sport": "run",
+       "minutes": [
+        5.0,
+        15.0
+       ],
+       "zone": "endurance",
+       "rpe": 4.0
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "drills": {
+  "swim": {
+   "schema": 1,
+   "version": 2,
+   "status": "approved",
+   "sport": "swim",
+   "rules": [
+    "Swim every drill slowly. Drills develop control, not fitness.",
+    "Focus on one technique point per length.",
+    "After each 25 yd of drill, swim 25 yd of normal freestyle and apply the same technique.",
+    "Rest at the wall until your breathing is calm.",
+    "Never hold your breath for long or test how far you can swim without air. You can lose consciousness without warning. Swim only where a lifeguard can see you.",
+    "Stop if you feel shoulder pain."
+   ],
+   "stages": [
+    {
+     "stage": 1,
+     "name": "Breathe out and float",
+     "from_week": 0,
+     "drills": [
+      "bobs",
+      "front-float",
+      "push-and-glide"
+     ]
+    },
+    {
+     "stage": 2,
+     "name": "Long, quiet kick",
+     "from_week": 5,
+     "drills": [
+      "board-kick",
+      "side-kick"
+     ]
+    },
+    {
+     "stage": 3,
+     "name": "Roll to breathe",
+     "from_week": 9,
+     "drills": [
+      "side-kick-roll",
+      "one-goggle",
+      "buoy-breathing"
+     ]
+    },
+    {
+     "stage": 4,
+     "name": "Reach forward",
+     "from_week": 13,
+     "drills": [
+      "one-arm",
+      "extend-and-catch"
+     ]
+    },
+    {
+     "stage": 5,
+     "name": "Hold the water",
+     "from_week": 17,
+     "drills": [
+      "front-scull",
+      "fists",
+      "dog-paddle"
+     ]
+    },
+    {
+     "stage": 6,
+     "name": "Rhythm and open water",
+     "from_week": 25,
+     "drills": [
+      "stroke-count",
+      "both-sides",
+      "kick-rhythm"
+     ]
+    }
+   ],
+   "extra": [
+    {
+     "drills": [
+      "sighting"
+     ],
+     "from_week": 17,
+     "reason": "The first open-water swim is in week 19"
+    }
+   ],
+   "drills": [
+    {
+     "id": "bobs",
+     "name": "Bobs",
+     "equipment": [],
+     "amount": "10 bobs, rest, 10 more",
+     "why": "Teaches continuous exhalation. Holding your breath lets carbon dioxide build up, which causes breathlessness even in fit swimmers.",
+     "how": [
+      "Stand in chest-deep water with one hand on the wall.",
+      "Inhale through your mouth, then bend your knees until your head is under water.",
+      "Exhale steadily through your nose and mouth for as long as you are under.",
+      "Push up, and finish exhaling just before your mouth leaves the water.",
+      "Take one quick breath and go straight down again, without a pause."
+     ],
+     "feel": [
+      "You release a steady stream of bubbles, not one burst at the end. Humming under water helps.",
+      "Inhaling takes little effort, because your lungs are empty.",
+      "Shoulders, jaw and face stay relaxed."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Holding your breath under water and exhaling above it",
+       "fix": "Start exhaling as soon as your face is in the water"
+      },
+      {
+       "wrong": "Inhaling too deeply",
+       "fix": "Take only as much air as you need for talking"
+      },
+      {
+       "wrong": "Water entering your nose",
+       "fix": "Keep a little air flowing out through your nose"
+      }
+     ],
+     "ready_when": "You can do 10 in a row and stay calm, without shortness of breath.",
+     "sources": [
+      "usms-breathing",
+      "usms-guide"
+     ]
+    },
+    {
+     "id": "front-float",
+     "name": "Front float with chest press",
+     "equipment": [],
+     "amount": "6 floats of 5-10 seconds",
+     "why": "Teaches a level body position. Your lungs float while your legs sink, so pressing the chest down raises the hips. A level body creates much less drag.",
+     "how": [
+      "In shallow water, inhale, place your face in the water and extend both arms forward.",
+      "Let your legs rise behind you. Look straight down at the bottom of the pool.",
+      "Exhale slowly and notice your hips and feet begin to sink.",
+      "Press your upper chest gently down and draw your navel toward your spine.",
+      "Feel your hips rise. Stand up whenever you need air."
+     ],
+     "feel": [
+      "Water touches the back of your head, and your neck is relaxed.",
+      "Your weight rests on your chest, not your legs.",
+      "Your hips and heels are close to the surface."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Looking forward",
+       "fix": "Look at the line on the bottom directly below you. Raising your head pushes your legs down"
+      },
+      {
+       "wrong": "Arching your back to lift the legs",
+       "fix": "Tuck your pelvis slightly and engage your lower abdominals"
+      },
+      {
+       "wrong": "Legs still sinking slightly",
+       "fix": "This is normal for many swimmers. Aim to improve the position, not to perfect it"
+      }
+     ],
+     "ready_when": "You can raise your hips by pressing your chest down, without kicking.",
+     "sources": [
+      "usms-sinking",
+      "usms-basics"
+     ]
+    },
+    {
+     "id": "push-and-glide",
+     "name": "Push and glide",
+     "equipment": [],
+     "amount": "6 glides, then 4 x 25 yd that start with one",
+     "why": "Teaches the straight, streamlined position to keep while swimming.",
+     "how": [
+      "Stand with your back to the wall and one foot against it. Place one hand on top of the other, with straight arms and your upper arms against your ears.",
+      "Place your face in the water, push off just below the surface and hold the position.",
+      "Exhale gently as you glide.",
+      "Stand up when you slow down. In the 25 yd swims, start kicking and swimming before you stop."
+     ],
+     "feel": [
+      "Your body is long and narrow.",
+      "Water flows evenly along both sides of your body.",
+      "Your eyes look down, your core is engaged and your legs are together."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Rising to the surface quickly",
+       "fix": "Lower your head, look down and press your arms against your ears"
+      },
+      {
+       "wrong": "Legs dropping immediately",
+       "fix": "Press your chest down, as in the front float"
+      }
+     ],
+     "ready_when": "You can glide about one and a half times your height without moving.",
+     "sources": [
+      "own"
+     ]
+    },
+    {
+     "id": "board-kick",
+     "name": "Kickboard kick, face down",
+     "equipment": [
+      "kickboard"
+     ],
+     "amount": "4 x 25 yd, 20-30 seconds rest",
+     "why": "Develops a small, relaxed kick that supports body position and rotation, and saves your legs for the bike and run.",
+     "how": [
+      "Hold the bottom edge of the board with straight, relaxed arms.",
+      "Place your face in the water and look down.",
+      "Kick from the hips with long, relaxed legs. Keep the kick small, about the depth of your body.",
+      "Exhale into the water. To inhale, raise your mouth forward briefly, then return your face to the water."
+     ],
+     "feel": [
+      "The work comes from your thighs, glutes and lower abdominals, not your knees.",
+      "Your ankles are relaxed, and your big toes almost touch.",
+      "Your heels just break the surface, with little splash."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Bending the knees too much",
+       "fix": "Start the movement at the hip and keep the knee only slightly bent"
+      },
+      {
+       "wrong": "Pointing the toes hard, which can cause cramps",
+       "fix": "Relax the foot and curl the toes lightly"
+      },
+      {
+       "wrong": "Keeping your head up throughout",
+       "fix": "Keep your face in the water between breaths. A raised head pushes your hips down"
+      },
+      {
+       "wrong": "Moving forward very slowly",
+       "fix": "This is common with stiff ankles, especially in runners and cyclists. Stay relaxed and do not force the kick"
+      }
+     ],
+     "ready_when": "You can kick 25 yd without your thighs burning.",
+     "sources": [
+      "usms-guide",
+      "own"
+     ]
+    },
+    {
+     "id": "side-kick",
+     "name": "Side kick",
+     "equipment": [],
+     "amount": "4 x 25 yd, change side each length",
+     "why": "Teaches balance on your side. Freestyle rotates from side to side and is not swum flat.",
+     "how": [
+      "Push off and turn onto your side. Extend the lower arm forward, palm down, about a hand's width below the surface. Rest the upper arm along your thigh.",
+      "Look straight down, with your ear against your lower shoulder.",
+      "Kick gently and exhale.",
+      "To inhale, turn your face to the side until your mouth is clear of the water, then turn it back down."
+     ],
+     "feel": [
+      "Your weight rests on your armpit and the side of your chest.",
+      "The upper hip and shoulder are near the surface, one above the other.",
+      "The front arm is extended and relaxed, and does not push down."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Sinking when you breathe",
+       "fix": "Turn your head without lifting it, and kick slightly faster during the breath"
+      },
+      {
+       "wrong": "Pressing down with the front hand",
+       "fix": "Reach forward with the fingertips"
+      },
+      {
+       "wrong": "Rolling onto your back or front",
+       "fix": "Engage your core and look for the line on the bottom"
+      },
+      {
+       "wrong": "Being unable to complete 25 yd",
+       "fix": "Kick half a length on your side, then swim the rest"
+      }
+     ],
+     "ready_when": "You can take two breaths in 25 yd on each side without stopping.",
+     "sources": [
+      "own"
+     ]
+    },
+    {
+     "id": "side-kick-roll",
+     "name": "Side kick with rotation",
+     "equipment": [],
+     "amount": "4 x 25 yd, change side each length",
+     "why": "Combines rotation with breathing, so that your body brings your mouth to the air instead of your neck.",
+     "how": [
+      "Kick face down with both arms extended for 10 kicks, exhaling.",
+      "Pull one arm back to your thigh and rotate your whole body to that side.",
+      "Take one to three calm breaths while you kick on your side.",
+      "Rotate back face down as that arm swings forward again.",
+      "When this feels easy, use 8 kicks, then 6."
+     ],
+     "feel": [
+      "Hips and shoulders rotate together.",
+      "Your navel turns toward the side wall, and your mouth follows.",
+      "The front arm stays extended and does not sink."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Turning only the head",
+       "fix": "Start the rotation at the hip"
+      },
+      {
+       "wrong": "Drifting sideways",
+       "fix": "Keep the front arm in line with its shoulder"
+      },
+      {
+       "wrong": "Rolling onto your back",
+       "fix": "Stop on your side. Normal freestyle rotates less, about 40 degrees"
+      }
+     ],
+     "ready_when": "You can breathe without feeling rushed.",
+     "sources": [
+      "usms-basics"
+     ]
+    },
+    {
+     "id": "one-goggle",
+     "name": "One goggle in the water",
+     "equipment": [],
+     "amount": "6 x 25 yd of slow freestyle",
+     "why": "Teaches a low breath. Lifting the head to breathe drops the hips, while a low breath keeps your body level.",
+     "how": [
+      "Swim slow freestyle and exhale for as long as your face is in the water.",
+      "As one arm pulls back, rotate your body and turn your face to that side.",
+      "Keep one goggle under water and one above. Inhale from the small trough that forms beside your head.",
+      "Return your face to the water before the recovering arm passes your head."
+     ],
+     "feel": [
+      "The top of your head points toward the far wall, including while you breathe.",
+      "Your ear rests on the extended arm.",
+      "You see the side wall, not the ceiling or the far end.",
+      "The breath is short and quick."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Both goggles leaving the water",
+       "fix": "Rotate your body more and turn your head less"
+      },
+      {
+       "wrong": "Front arm dropping as you breathe",
+       "fix": "Keep reaching forward during every breath"
+      },
+      {
+       "wrong": "Breathing late and swallowing water",
+       "fix": "Start turning as soon as the arm on that side begins to pull"
+      },
+      {
+       "wrong": "Running out of time to inhale",
+       "fix": "Finish exhaling under water"
+      }
+     ],
+     "ready_when": "You can swim 50 yd without taking in water or pausing your stroke.",
+     "sources": [
+      "usms-breathing",
+      "usms-basics"
+     ]
+    },
+    {
+     "id": "buoy-breathing",
+     "name": "Pull buoy breathing",
+     "equipment": [
+      "pull buoy"
+     ],
+     "amount": "4 x 50 yd, 20 seconds rest",
+     "why": "Supports your legs so that you can focus on breathing and rotation. It also shows how a high body position feels.",
+     "how": [
+      "Hold the buoy high between your thighs with light pressure. Let your legs trail.",
+      "Swim slowly and keep one goggle in the water at each breath.",
+      "Then swim 25 yd without the buoy and try to keep your hips equally high."
+     ],
+     "feel": [
+      "Your hips stay at the surface.",
+      "Your hips and the buoy rotate with your shoulders."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Legs swaying from side to side",
+       "fix": "A hand is crossing in front of your head. Enter in line with your shoulder"
+      },
+      {
+       "wrong": "Using the buoy for the whole swim",
+       "fix": "Use it only in this drill. It hides sinking legs without correcting them"
+      }
+     ],
+     "ready_when": "You notice little difference with and without the buoy. To check, count your strokes for one length each way. Far fewer strokes with the buoy means that your hips still sink.",
+     "sources": [
+      "usms-sinking",
+      "own"
+     ]
+    },
+    {
+     "id": "one-arm",
+     "name": "One-arm freestyle",
+     "equipment": [],
+     "amount": "4 x 25 yd, change arm each length",
+     "why": "Isolates one arm so that you can focus on hand entry and reach.",
+     "how": [
+      "Keep one arm extended forward and swim with the other.",
+      "Breathe toward the working arm.",
+      "Enter the water about 12-18 inches in front of your head, middle finger first, in line with your shoulder. Then extend forward under water.",
+      "Extend the arm fully before you start the pull."
+     ],
+     "feel": [
+      "Your shoulder and hip move forward with the hand.",
+      "The hand enters quietly, with few bubbles.",
+      "The recovering arm is relaxed, and the elbow is its highest point."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Hand crossing the center line",
+       "fix": "Enter in line with the shoulder on the same side"
+      },
+      {
+       "wrong": "Slapping the water or entering thumb first",
+       "fix": "Enter with the fingertips first, palm down. A thumb-first entry strains the shoulder"
+      },
+      {
+       "wrong": "Reaching upward with the fingers raised",
+       "fix": "Reach forward and slightly down, with the wrist a little lower than the elbow"
+      }
+     ],
+     "ready_when": "Your hand enters the water quietly on both sides.",
+     "sources": [
+      "usms-pull",
+      "own"
+     ]
+    },
+    {
+     "id": "extend-and-catch",
+     "name": "Extend and catch",
+     "equipment": [],
+     "amount": "6 x 25 yd",
+     "why": "Teaches you to extend the arm before pulling. If you pull too early, the hand slips through bubbles without gripping the water.",
+     "how": [
+      "Swim slow freestyle.",
+      "As the hand enters and reaches forward, think \"extend\".",
+      "As the fingertips tilt down and you feel pressure from the water, think \"catch\". Then pull.",
+      "Check for bubbles around your hand by moving only your eyes."
+     ],
+     "feel": [
+      "There is a brief moment of full extension without a stop, while the other arm is already moving.",
+      "You feel pressure on your palm as soon as the pull begins."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Gliding and slowing down",
+       "fix": "Keep moving. Start the catch as soon as the arm is fully extended"
+      },
+      {
+       "wrong": "Many bubbles trailing from your hand",
+       "fix": "You are pulling too early. Finish the extension first"
+      },
+      {
+       "wrong": "Lifting your head to look",
+       "fix": "Move only your eyes"
+      }
+     ],
+     "ready_when": "You take fewer strokes per length than before, without gliding.",
+     "sources": [
+      "usms-pull"
+     ]
+    },
+    {
+     "id": "front-scull",
+     "name": "Front scull",
+     "equipment": [
+      "pull buoy"
+     ],
+     "amount": "4 x half a length, then swim to the wall",
+     "why": "Develops a feel for water pressure on the hands, which makes the pull more effective.",
+     "how": [
+      "Hold the buoy between your thighs, with your face in the water, your arms extended slightly wider than your shoulders and your elbows near the surface.",
+      "Tilt your fingers slightly down.",
+      "Sweep both hands slightly outward, then inward. Tilt the palms a little into each sweep.",
+      "Move only your forearms and hands. You will move forward very slowly.",
+      "Lift your head to breathe when you need to."
+     ],
+     "feel": [
+      "There is steady pressure on your palms in both directions.",
+      "Your elbows stay high and still. Your fingers are relaxed, with small gaps.",
+      "Your wrist is straight, in line with your hand and forearm."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Not moving forward",
+       "fix": "This is normal at first. Focus on pressure, not speed"
+      },
+      {
+       "wrong": "Paddling or pulling back",
+       "fix": "Move your hands only from side to side"
+      },
+      {
+       "wrong": "Tensing or cupping your hands",
+       "fix": "Keep them flat and relaxed"
+      }
+     ],
+     "ready_when": "You feel constant pressure on your palms and move forward slightly.",
+     "sources": [
+      "usms-scull",
+      "usms-progression"
+     ]
+    },
+    {
+     "id": "fists",
+     "name": "Fist swimming",
+     "equipment": [],
+     "amount": "4 x (25 yd with fists, 25 yd with open hands)",
+     "why": "Teaches you to pull with the whole forearm, not only the hand.",
+     "how": [
+      "Close your hands loosely and swim slow freestyle.",
+      "After the hand enters, keep your elbow high and tilt your forearm down until it points at the bottom of the pool.",
+      "Press the inside of the forearm backward.",
+      "After 25 yd, open your hands and notice the difference."
+     ],
+     "feel": [
+      "You feel pressure along the whole forearm, from wrist to elbow.",
+      "The elbow stays high as the forearm presses back past your hip.",
+      "With open hands, you feel a much larger pulling surface."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Elbow dropping and leading the pull",
+       "fix": "Move the fingertips down first and keep the elbow near the surface"
+      },
+      {
+       "wrong": "Speeding up your arms to compensate",
+       "fix": "Keep the same slow rhythm. Moving slowly is fine"
+      },
+      {
+       "wrong": "Wrist bending",
+       "fix": "Keep the hand and forearm in one straight line"
+      }
+     ],
+     "ready_when": "Swimming with fists feels only slightly slower than with open hands.",
+     "sources": [
+      "usms-fists",
+      "usms-basics"
+     ]
+    },
+    {
+     "id": "dog-paddle",
+     "name": "Long dog paddle",
+     "equipment": [],
+     "amount": "4 x 25 yd",
+     "why": "Keeps your arms under water so that you can watch and correct the whole pull.",
+     "how": [
+      "Place your face in the water, kick gently and extend your arms forward.",
+      "Tilt the fingertips of one hand down, then press the hand and forearm straight back to your hip.",
+      "Return that hand forward under water, close to your body, while the other arm pulls.",
+      "Rotate slightly from side to side. Lift your head forward or turn it to breathe."
+     ],
+     "feel": [
+      "The pull starts gently and accelerates toward the hip.",
+      "The hand moves straight back under its own shoulder.",
+      "Your body moves past your hand, and the hand does not slip."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Pushing down on the water",
+       "fix": "Bring the forearm vertical first, then press back. Pushing down only lifts your head"
+      },
+      {
+       "wrong": "Ending the pull at your stomach",
+       "fix": "Finish beside your hip"
+      },
+      {
+       "wrong": "Pulling at one constant speed",
+       "fix": "Start slowly and finish faster"
+      }
+     ],
+     "ready_when": "You can see your fingertips point down before each pull.",
+     "sources": [
+      "usms-progression",
+      "usms-basics"
+     ]
+    },
+    {
+     "id": "stroke-count",
+     "name": "Stroke count",
+     "equipment": [],
+     "amount": "6 x 25 yd, 15 seconds rest",
+     "why": "Measures whether your technique holds as you tire.",
+     "how": [
+      "Count every hand entry for one length at an easy effort and remember the number.",
+      "Repeat, and try to stay within one stroke of it.",
+      "Count again at the end of a longer swim and compare."
+     ],
+     "feel": [
+      "Your strokes are long and smooth, with the same rhythm on both sides."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Gliding to lower the count",
+       "fix": "Aim for a consistent count, not the lowest one"
+      },
+      {
+       "wrong": "Count rising quickly",
+       "fix": "You are tiring. Return to one technique point, such as full arm extension"
+      }
+     ],
+     "ready_when": "The count at the end of a long swim is at most 2 higher than at the start.",
+     "sources": [
+      "own"
+     ]
+    },
+    {
+     "id": "both-sides",
+     "name": "Bilateral breathing",
+     "equipment": [],
+     "amount": "4 x 50 yd, one length to each side",
+     "why": "Balances your rotation, and lets you turn away from waves, sun and other swimmers in open water.",
+     "how": [
+      "Swim one length breathing only to your usual side, then one length breathing only to the other.",
+      "Later, breathe every third stroke for one length.",
+      "In long swims, return to breathing every second stroke whenever you need more air."
+     ],
+     "feel": [
+      "Your rhythm is exhale, exhale, inhale.",
+      "You rotate equally to both sides."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Running short of air",
+       "fix": "Slow down or breathe every second stroke. Do not force it"
+      },
+      {
+       "wrong": "Head lifting on the weaker side",
+       "fix": "Practice the one-goggle drill on that side for a few lengths"
+      }
+     ],
+     "ready_when": "You can swim 100 yd breathing to your weaker side.",
+     "sources": [
+      "usms-breathing",
+      "usms-guide"
+     ]
+    },
+    {
+     "id": "kick-rhythm",
+     "name": "Kick timing",
+     "equipment": [],
+     "amount": "4 x 50 yd, rest until calm",
+     "why": "Helps you find the most economical kick for long swims. For many swimmers, this is one light kick per arm stroke.",
+     "how": [
+      "First 50: use only your arms, with relaxed legs and no buoy.",
+      "Second 50: kick once per arm stroke. As the right hand reaches forward, the left leg kicks down.",
+      "Third 50: kick a little more, at a natural rhythm.",
+      "Fourth 50: use three small kicks per arm stroke.",
+      "Notice which rhythm feels steady and takes the least effort."
+     ],
+     "feel": [
+      "Each kick helps the opposite arm reach forward.",
+      "Your body stays aligned, without twisting."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Forgetting to exhale while focusing on the kick",
+       "fix": "Establish steady breathing first, then add the kick"
+      },
+      {
+       "wrong": "Legs spreading wide for balance",
+       "fix": "Keep them close together and engage your core"
+      }
+     ],
+     "ready_when": "You know which kick rhythm suits you for long swims.",
+     "sources": [
+      "usms-guide"
+     ]
+    },
+    {
+     "id": "sighting",
+     "name": "Sighting for open water",
+     "equipment": [],
+     "amount": "4 x 50 yd, look twice each length",
+     "why": "Teaches you to stay on course in open water, where there is no line to follow.",
+     "how": [
+      "Swim normally. Just before a breath, press lightly on the front arm and lift only your eyes above the water.",
+      "Look briefly at an object at the end of the pool.",
+      "Lower your face, turn to the side and breathe as usual.",
+      "In open water, look about every 6-10 strokes. Aim for a large landmark behind the buoy."
+     ],
+     "feel": [
+      "Looking and breathing form one smooth movement.",
+      "Your hips drop briefly. A few firmer kicks raise them again."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Lifting your whole head and breathing forward",
+       "fix": "Look first, then breathe to the side"
+      },
+      {
+       "wrong": "Not seeing the target",
+       "fix": "Look again on the next stroke instead of holding your head up"
+      }
+     ],
+     "ready_when": "You can look twice per length without losing your rhythm.",
+     "sources": [
+      "own"
+     ]
+    }
+   ],
+   "sources": {
+    "usms-guide": "https://www.usms.org/-/media/usms/pdfs/ebooks/master_your_freestyle_guide_usmastersswimming.pdf",
+    "usms-breathing": "https://www.usms.org/fitness-and-training/guides/freestyle/breathing",
+    "usms-basics": "https://www.usms.org/fitness-and-training/guides/swimming-101/the-stroke-basics",
+    "usms-sinking": "https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-tell-if-your-feet-and-hips-are-sinking-while-youre-swimming-and-how-to-fix-it",
+    "usms-pull": "https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-to-get-more-from-your-freestyle-pull",
+    "usms-scull": "https://www.usms.org/fitness-and-training/articles-and-videos/articles/teaching-hand-pitch-with-scull-drills",
+    "usms-fists": "https://www.usms.org/fitness-and-training/articles-and-videos/articles/swimming-with-fists-a-drill-to-be-more-efficient-on-all-four-strokes",
+    "usms-progression": "https://www.usms.org/fitness-and-training/articles-and-videos/videos/learn-to-swim-freestyle-with-this-drill-progression"
+   }
+  },
+  "run": {
+   "schema": 1,
+   "version": 2,
+   "status": "approved",
+   "sport": "run",
+   "rules": [
+    "Do 3 drills, 2 x 20 m each, and walk back after each one. This takes about 5 minutes.",
+    "Skip the drills if you have any pain, and for the whole week if you have a running injury."
+   ],
+   "stages": [
+    {
+     "stage": 1,
+     "name": "Posture",
+     "from_week": 5,
+     "drills": [
+      "march",
+      "ankling",
+      "butt-kicks"
+     ]
+    },
+    {
+     "stage": 2,
+     "name": "Rhythm",
+     "from_week": 13,
+     "drills": [
+      "a-skip",
+      "high-knees",
+      "butt-kicks"
+     ]
+    }
+   ],
+   "extra": [],
+   "drills": [
+    {
+     "id": "march",
+     "name": "March",
+     "equipment": [],
+     "amount": "2 x 20 m",
+     "why": "Teaches upright posture and foot placement under the body. It is the foundation for the A-skip.",
+     "how": [
+      "Walk tall and raise one thigh until it is about level.",
+      "Pull the toes of the raised foot up.",
+      "Place the foot under your hips, landing on the ball of the foot.",
+      "Swing the opposite arm as you do when running."
+     ],
+     "feel": [
+      "Your posture is tall from hips to head.",
+      "The standing leg is straight and firm."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Leaning back to raise the knee",
+       "fix": "Raise the knee less"
+      },
+      {
+       "wrong": "Hips tilting from side to side",
+       "fix": "Slow down and engage the glute on the standing side"
+      }
+     ],
+     "ready_when": null,
+     "sources": [
+      "marathon-handbook"
+     ]
+    },
+    {
+     "id": "ankling",
+     "name": "Ankling",
+     "equipment": [],
+     "amount": "2 x 20 m",
+     "why": "Develops a quick step rate and light ground contact.",
+     "how": [
+      "Take very short steps.",
+      "Push off from the toes and let the heel touch the ground only lightly.",
+      "Start slowly, then increase the rhythm without lengthening the steps."
+     ],
+     "feel": [
+      "Your ankles are springy.",
+      "Your feet land quietly."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Steps becoming longer",
+       "fix": "Move forward only one foot length at a time"
+      }
+     ],
+     "ready_when": null,
+     "sources": [
+      "trainingpeaks"
+     ]
+    },
+    {
+     "id": "butt-kicks",
+     "name": "Heel lifts (butt kicks)",
+     "equipment": [],
+     "amount": "2 x 20 m",
+     "why": "Teaches you to bring the heel up under the body, which shortens and speeds up the leg swing.",
+     "how": [
+      "Jog slowly on the spot, then move forward.",
+      "Pull each heel straight up under your glutes.",
+      "Let the knee move slightly forward."
+     ],
+     "feel": [
+      "The movement resembles high knees with a folded leg.",
+      "Ground contact is quick and light."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Kicking the heel out behind you",
+       "fix": "Pull it up alongside the other leg"
+      }
+     ],
+     "ready_when": null,
+     "sources": [
+      "trainingpeaks"
+     ]
+    },
+    {
+     "id": "a-skip",
+     "name": "A-skip",
+     "equipment": [],
+     "amount": "2 x 20 m",
+     "why": "Adds rhythm and an active push into the ground to the march.",
+     "how": [
+      "Start with the march.",
+      "Add a small hop on the standing foot.",
+      "Bring the raised foot down quickly under your hips.",
+      "Swing your arms in rhythm."
+     ],
+     "feel": [
+      "Each step and hop follows an even beat.",
+      "The foot moves down and back as it meets the ground."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Foot landing far in front",
+       "fix": "Bring it down under your body"
+      },
+      {
+       "wrong": "Losing the rhythm",
+       "fix": "Return to the march and add one hop at a time"
+      }
+     ],
+     "ready_when": null,
+     "sources": [
+      "marathon-handbook",
+      "trainingpeaks"
+     ]
+    },
+    {
+     "id": "high-knees",
+     "name": "High knees",
+     "equipment": [],
+     "amount": "2 x 20 m",
+     "why": "Develops a quick step rate with an upright posture.",
+     "how": [
+      "Run almost on the spot with short steps.",
+      "Push the foot down and let it rebound from the ground."
+     ],
+     "feel": [
+      "You push down, and the knee rises in response.",
+      "Your upper body stays upright."
+     ],
+     "mistakes": [
+      {
+       "wrong": "Leaning back",
+       "fix": "Raise the knees less and look ahead"
+      }
+     ],
+     "ready_when": null,
+     "sources": [
+      "trainingpeaks"
+     ]
+    }
+   ],
+   "sources": {
+    "trainingpeaks": "https://www.trainingpeaks.com/blog/drills-for-proper-running-form/",
+    "marathon-handbook": "https://marathonhandbook.com/a-skips/"
+   }
+  }
+ }
+}
