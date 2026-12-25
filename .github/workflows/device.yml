@@ -115,9 +115,10 @@ jobs:
           # Android's own services are still busy for a while after the start, and would slow down the ride in the test.
           # When one of them hangs, Android must not cover the app with a window about it. If the app itself crashes, the
           # test still fails.
+          # That setting comes first: Android reads it only when the screen changes.
           # Fewer pixels at the same size in dp: this machine has no graphics card, and would draw less than one picture a
           # second.
-          script: adb shell wm size 640x400 && adb shell wm density 80 && adb shell settings put global hide_error_dialogs 1 && sleep 60 && { ./gradlew :mobile:connectedDebugAndroidTest; result=$?; adb pull /data/local/tmp/3d.png 3d.png; exit $result; }
+          script: adb shell settings put global hide_error_dialogs 1 && adb shell wm size 640x400 && adb shell wm density 80 && sleep 60 && { ./gradlew :mobile:connectedDebugAndroidTest; result=$?; adb pull /data/local/tmp/3d.png 3d.png; exit $result; }
 
       - name: Save the picture of the 3D view
         if: always()
