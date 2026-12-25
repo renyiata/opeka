@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -121,6 +123,16 @@ class RideScreenTest {
 
     @Test
     fun `everything fits on the phone`() = checkEveryState()
+
+    // RIDE-12: watts instead of percentages of an FTP that I don't have
+    @Test
+    fun `a ride by feel changes by 5 W and shows no percentage`() {
+        show(TestRides.riding.copy(byFeel = true, hasFtp = false, offerLowerIntensity = true))
+        listOf("−5 W", "+5 W").forEach { compose.onNodeWithText(it).assertIsDisplayed().assertIsEnabled() }
+        compose.onNodeWithText("Lower the target by 5 W?").assertIsDisplayed()
+        compose.onNodeWithText("By feel").assertIsDisplayed()
+        compose.onAllNodesWithText("%", substring = true).assertCountEquals(0)
+    }
 
     @Test
     @Config(qualifiers = "w850dp-h380dp-xxhdpi")

@@ -51,7 +51,7 @@ class RideEngine private constructor(
         scope: CoroutineScope,
         nowMs: () -> Long,
         unixMs: () -> Long,
-    ) : this(trainer, workout, ftpWatts, null, log, scope, nowMs, unixMs)
+    ) : this(trainer, workout, workout.referenceWatts ?: ftpWatts, null, log, scope, nowMs, unixMs)
 
     /** Goes on with a ride after the app stopped (RIDE-7). It uses the FTP the ride started with. */
     constructor(
@@ -63,13 +63,15 @@ class RideEngine private constructor(
         unixMs: () -> Long,
     ) : this(trainer, resumeFrom.workout, resumeFrom.ftpWatts, resumeFrom, log, scope, nowMs, unixMs)
 
-    private val mutableState = MutableStateFlow(RideState(workout.name, ftpWatts = ftpWatts))
+    private val mutableState = MutableStateFlow(RideState(workout.name, ftpWatts = ftpWatts, byFeel = workout.isByFeel, hasFtp = workout.referenceWatts == null))
     val state: StateFlow<RideState> = mutableState
 
     val rideId: String = resumeFrom?.rideId ?: uuidV7(unixMs()).toString()
 
     private val clock = WorkoutClock(workout.expand(), resumeFrom?.snapshot?.position)
     private val isTest = workout.isTest
+    private val byFeel = workout.isByFeel
+    private val intensities = if (byFeel) Intensity.BY_FEEL else Intensity.MIN..Intensity.MAX
     private val inRamp get() = clock.step?.role == Role.TEST
     private val writer = RideWriter(log, scope) { failing ->
         if (failing != savingFails) {
@@ -81,7 +83,7 @@ class RideEngine private constructor(
     private var guard = TargetGuard(ftpWatts, isTest = isTest)
     private var cadence = CadenceRelease(nowMs())
     private var timing = ReconnectTiming(nowMs())
-    private var intensity = resumeFrom?.let { Intensity.of(it.snapshot.intensityPercent) } ?: Intensity.AS_PLANNED
+    private var intensity = resumeFrom?.let { Intensity.of(it.snapshot.intensityPercent, intensities) } ?: Intensity.AS_PLANNED
 
     private var started = false
     private var ended = false
@@ -183,11 +185,11 @@ class RideEngine private constructor(
         record(Type.EXTEND, "step" to clock.position.stepIndex, "added_ms" to WorkoutClock.EXTENSION_MS)
     }
 
-    fun raiseIntensity() = whileRiding { changeIntensity(intensity.raised()) }
+    fun raiseIntensity() = whileRiding { changeIntensity(intensity.raised(intensities.last)) }
 
     fun lowerIntensity() = whileRiding {
         lowerOfferAnswered = true
-        changeIntensity(intensity.lowered())
+        changeIntensity(intensity.lowered(intensities.first))
     }
 
     /** The rider turned down the offer to lower the intensity. It can come back in a later step. */
@@ -419,7 +421,12 @@ class RideEngine private constructor(
         } else {
             val easeIn = EaseIn(releaseWatts, cadence.rampBackFraction(now))
                 .takeIf { cadence.state == CadenceRelease.State.RECOVERING }
-            TargetRequest.Planned(clock.percent ?: return, intensity, easeIn)
+            val percent = clock.percent ?: return
+            if (byFeel) {
+                TargetRequest.Planned(percentByFeel(percent, intensity.percent), Intensity.AS_PLANNED, easeIn)
+            } else {
+                TargetRequest.Planned(percent, intensity, easeIn)
+            }
         }
         val checked = guard.check(request, now)
         if (checked is GuardResult.Send) send(checked.target)
@@ -549,7 +556,7 @@ class RideEngine private constructor(
     }
 
     /** What the guard will allow of the planned target, before any release or ramp back. */
-    private fun plannedWatts(): Double? = clock.percent?.let { plannedWatts(it, ftpWatts, intensity.percent, isTest) }
+    private fun plannedWatts(): Double? = clock.percent?.let { plannedWatts(it, ftpWatts, intensity.percent, isTest, byFeel) }
 
     /** True from losing the trainer until the ramp back starts. */
     private fun isAway() = !withoutTrainer && when (timing.phase) {
@@ -590,7 +597,7 @@ class RideEngine private constructor(
             sentWatts = sentWatts,
             intensityPercent = intensity.percent,
             offerLowerIntensity = !isTest && cadence.shouldOfferLowerIntensity && !lowerOfferAnswered &&
-                intensity.percent > Intensity.MIN,
+                intensity.percent > intensities.first,
             offerTrainerChoices = !withoutTrainer && now >= hideChoicesUntilMs &&
                 (phase as? ReconnectTiming.Phase.Reconnecting)?.offerChoices == true,
             withoutTrainer = withoutTrainer,
@@ -600,6 +607,8 @@ class RideEngine private constructor(
             problem = problem,
             savingFails = savingFails,
             completed = completed,
+            byFeel = byFeel,
+            hasFtp = workout.referenceWatts == null,
         )
     }
 

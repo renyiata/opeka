@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.opeka.core.ride.RideEngine
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.ble.SavedTrainer
 import app.opeka.mobile.data.CustomWorkout
 import app.opeka.mobile.data.Equipment
@@ -61,7 +62,7 @@ class RideActions(
     val stopScan: () -> Unit = {},
     val choose: (SavedTrainer) -> Unit = {},
     /** Rides the custom workout with this ID. */
-    val startWorkout: (String) -> Unit = {},
+    val startWorkout: (String, FirstTest?) -> Unit = { _, _ -> },
     val resumeUnfinished: () -> Unit = {},
     val finishUnfinished: () -> Unit = {},
     val leaveFinish: () -> Unit = {},
@@ -159,6 +160,8 @@ fun OpekaApp(
     deviceActions: DeviceActions = DeviceActions(),
     /** The 3D view of the ride in progress. Used only on a tablet (VIEW-1). */
     world: RideWorld? = null,
+    backup: BackupUi = BackupUi(),
+    backupActions: BackupActions = BackupActions(),
 ) {
     // Also when it stands upright: the same limit as Android's own apps.
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -201,7 +204,7 @@ fun OpekaApp(
                 BackHandler(onBack = back)
                 BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back)
             }
-            ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }) { records, openStats ->
+            ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats ->
                 records.forEach(logActions.add)
                 statsFirst = openStats
                 actions.leaveFirstStart()
@@ -210,7 +213,7 @@ fun OpekaApp(
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions)
         }
     }
 }
@@ -230,6 +233,8 @@ private fun Places(
     deviceActions: DeviceActions,
     /** Right after the first start (UI-14). */
     statsFirst: Boolean,
+    backup: BackupUi,
+    backupActions: BackupActions,
 ) {
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
@@ -259,7 +264,7 @@ private fun Places(
         workout, ui, log, workout.ride?.let { rideDetail(history, it.id) },
         WorkoutPageActions(
             back = back,
-            ride = { actions.startWorkout(workout.id) },
+            ride = { actions.startWorkout(workout.id, it) },
             chooseTrainer = { leaveFor(listOf(Route(Place.SETTINGS))) },
             change = { open(Place.CHANGE, workout.id) },
             newWorkout = newWorkout,
@@ -293,7 +298,7 @@ private fun Places(
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises) { open(Place.RIDE_ONLY, "") }
+                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions)
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }
@@ -303,7 +308,7 @@ private fun Places(
                 when {
                     workout != null -> Workout(workout)
                     brick.size == 2 -> BrickScreen(
-                        brick, ui, log, { ride -> StartRide(ui, { leaveFor(listOf(Route(Place.SETTINGS))) }) { actions.startWorkout(ride.id) } },
+                        brick, ui, log, { ride -> StartRide(ride, ui, log, { leaveFor(listOf(Route(Place.SETTINGS))) }) { actions.startWorkout(ride.id, it) } },
                         opened, { open(Place.CHANGE, it) }, openInjury, { it.forEach(logActions.add); done() }, back,
                     ) { RemoveButton(brick, log, logActions, done) }
                     // One part was changed to something else, so only the other is left.

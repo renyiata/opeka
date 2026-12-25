@@ -4,6 +4,7 @@ import app.opeka.core.ride.EndReason
 import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.ride.TrainerProblem
+import app.opeka.core.workout.ByFeel
 import app.opeka.core.workout.Role
 import app.opeka.core.workout.WorkoutStep
 import app.opeka.mobile.ble.SavedTrainer
@@ -106,7 +107,10 @@ fun EndReason.text() = when (this) {
 }
 
 /** The names are those of RideEvent.Type, as saved. */
-fun RideDetail.Event.text(): String = when (type) {
+/** RIDE-12: by feel, the percentages are 5 W steps around the start. */
+private fun byFeelWatts(percent: String?) = percent?.toDoubleOrNull()?.let { "${ByFeel.START_WATTS + it.roundToInt() - 100} W" } ?: "--"
+
+fun RideDetail.Event.text(byFeel: Boolean = false): String = when (type) {
     "pause" -> when (data["by"]) {
         "stopped_pedaling" -> "Paused: pedaling stopped"
         "control_refused" -> "Paused: another app controlled the trainer"
@@ -115,7 +119,11 @@ fun RideDetail.Event.text(): String = when (type) {
     "resume" -> "Resumed"
     "skip" -> "Skipped the rest of a step"
     "extend" -> "Added 1 minute"
-    "intensity" -> "Intensity ${data["from_pct"]}% to ${data["to_pct"]}%"
+    "intensity" -> if (byFeel) {
+        "Target ${byFeelWatts(data["from_pct"])} to ${byFeelWatts(data["to_pct"])}"
+    } else {
+        "Intensity ${data["from_pct"]}% to ${data["to_pct"]}%"
+    }
     "cadence_release" -> "Resistance released: cadence too low"
     "test_start" -> "The ramp began"
     "test_end" -> when (data["by"]) {

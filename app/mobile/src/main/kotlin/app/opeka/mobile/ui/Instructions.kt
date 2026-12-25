@@ -18,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.opeka.core.load.EffortBlock
+import app.opeka.core.load.durationText
+import app.opeka.core.workout.ByFeel
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.DrillGuide
 import app.opeka.mobile.data.LoggedSport
@@ -34,7 +37,10 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
     val lines = when {
         workout.exercises.isNotEmpty() -> workout.exercises.map { "${it.name}, ${it.targetText()}" }
         // The ramp of a test has too many steps to list.
-        workout.sport == LoggedSport.INDOOR_BIKE && workout.workout != null && !workout.isRampTest -> ftpWatts?.let(workout.workout::instructions).orEmpty()
+        workout.sport == LoggedSport.INDOOR_BIKE && workout.workout != null && !workout.isRampTest ->
+            ftpWatts?.let(workout.workout::instructions) ?: byFeelText(workout.seconds)
+        workout.workout?.referenceWatts != null -> FirstTest.entries.filter { it.referenceWatts == workout.workout.referenceWatts }.map { it.shownText() }
+        workout.isRampTest && ftpWatts == null -> emptyList()
         else -> workout.content?.lines.orEmpty()
     }
     // P42
@@ -65,6 +71,12 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
         }
     }
 }
+
+/** RIDE-12 */
+private fun byFeelText(seconds: Long) = listOf(
+    "Ride ${durationText(seconds)} by feel, because there is no FTP yet.",
+    "The trainer starts at ${ByFeel.START_WATTS} W. Tap + or − to change it by ${ByFeel.STEP_WATTS} W, up to ${ByFeel.MOST_WATTS} W, until it feels like the expected effort below.",
+)
 
 private fun UserStat.slower(factor: Double) = if (factor == 1.0) this else copy(value = value?.times(factor))
 

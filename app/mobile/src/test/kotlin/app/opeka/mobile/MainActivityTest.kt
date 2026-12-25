@@ -39,6 +39,7 @@ class MainActivityTest {
     fun `the first start ends on Home, which lists what a plan needs`() {
         waitFor("Start")
         press("Start")
+        press("None of this applies")
         press("Beginner")
         press("Next")
         press("No race")
@@ -47,7 +48,7 @@ class MainActivityTest {
         press("Use only this device")
         press("Later")
         waitFor("Your plan")
-        waitFor("• Your FTP")
+        waitFor("• Your time to train, all four values")
         // Both answers were saved, or this would be on the list too.
         compose.waitUntil(5_000) { compose.onAllNodesWithText("• Your A race, or what you train for").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("+ New Workout").assertExists()

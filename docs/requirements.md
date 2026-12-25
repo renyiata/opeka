@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.36 · 2026-12-25 · Owner: [name]
+Version 0.37 · 2026-12-25 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -143,6 +143,7 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, or none in weeks with 3 strength workouts; recovery and taper weeks keep at least 1. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
 | CAL-22 | Take the time zone from the phone, and the hemisphere from the time zone. Never ask for the location | M |
 | CAL-23 | If the A race is too close for its distance, never speed up. Say so, and show how long the longest ride and run get by race day. Too close is under 8 weeks for a Sprint, 12 for an Olympic, 20 for a 70.3 and 28 for a 140.6† | M |
+| CAL-24 | A plan needs only a goal, the four times to train and how I start. Without a workout logged in the week before, the app asks whether I trained about as much last week as my level's first week: yes starts with that week, no with a beginner's. A beginner is not asked. A logged week can only add to the answer, and the answer counts only for a plan that starts within a week of it. FTP, easy run pace and pool pace are optional: rides go by feel (RIDE-12), runs by time and effort, and swims use the pace of my first logged pool swim with a distance, before that 3:00 per 100 yd (P55). A value I enter always wins | M |
 
 ### Time split between sports
 
@@ -285,6 +286,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | RIDE-9 | Import .zwo workouts; export rides as FIT | S |
 | RIDE-10 | Build or edit workouts by hand | S |
 | RIDE-11 | Run a complete ride on either the tablet or the Pixel. Everything else works fully on the Pixel; a ride-only tablet has only the ride (SYS-18) | M |
+| RIDE-12 | Without an FTP, an indoor ride goes by feel, as long as the planned one: the trainer starts at 50 W, and I change it in steps of 5 W, up to 150 W. All other rules of a ride apply. It counts as the planned ride, but never as an FTP, and its load comes from RPE | M |
 
 ### Virtual ride view (Phase 6)
 
@@ -426,8 +428,9 @@ Any abnormal pain that makes me skip or cut short a workout counts as an injury.
 | TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test, to follow progress and estimate race time, never to set a target. I take the times from the laps of my watch. The result also gives my easy pool pace (P30) | M |
 | TEST-4 | Test about every 8-12 weeks, after a recovery week, never two in one week. A test counts as a hard workout. The run test never follows a day that is hard on the legs | M |
 | TEST-5 | No tests in recovery weeks, within 2 weeks before an A or B race†, or within 1 week of a C race† | M |
-| TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the highest I logged, offered as soon as it is higher; until I have one, an estimate from my age, marked as such (P31), which only a ramp test may lower. **Bike LTHR:** 5 bpm below Run LTHR, marked as an estimate, until I enter one (P32). It follows each new Run LTHR I accept. **Easy run pace:** the average of my easy runs of the last 14 days, from at least 2 with a distance. The weekly review offers it when it differs by at least 5 s per mile (P40) | S |
+| TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the highest I logged, offered as soon as it is higher; until I have one, an estimate from my age, marked as such (P31), which only a ramp test may lower. **Bike LTHR:** 5 bpm below Run LTHR, marked as an estimate, until I enter one (P32). It follows each new Run LTHR I accept. **Easy run pace:** the average of my easy runs of the last 14 days, from at least 2 with a distance. The weekly review offers it when I have none yet, or when it differs by at least 5 s per mile (P40) | S |
 | TEST-7 | Max HR never sets a zone or a target. It only checks threshold HR and effort. Zones follow FTP, threshold values, RPE and the paces from tests. Heart rate is usually about 5 bpm lower on the bike than on the run, so never treat that difference as a problem | M |
+| TEST-8 | Without an FTP, a ramp test is one of two first tests, in watts and with the same steps, end and cool-down as TEST-1. **Gentle:** starts at 50 W, 10 W more each minute, at most 200 W. **Standard,** for someone who rides regularly: starts at 100 W, 20 W more each minute, at most 400 W. FTP is 75% of the best minute, as in P4, and applies only after I accept it. If the ramp reached its limit, the app says that the FTP may be higher and to ride the normal ramp test next. A beginner gets the first test only 4 weeks after the first logged workout | M |
 | FTP-1 | Suggest an increase after 3† threshold or VO2 rides in a row, finished at full intensity, feel easier than expected. Only indoor rides count, and the count starts again after every FTP change. It replaces a larger step for hard rides that week | M |
 | FTP-2 | Suggest a decrease after 2† consecutive threshold or VO2 rides cut short or lowered as too hard. The review shows it beside the time cut of that zone, as a separate item | M |
 | FTP-3 | Limit each FTP change without a test to 3%†, and require approval, also for a decrease: without my answer the FTP stays. It doesn't count as a test, so the next test stays on schedule | M |
@@ -566,6 +569,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 | SYS-20 | A ride-only device removes its copy of a ride only after the server confirmed the whole record and the checksum of its samples, and a verified backup has both. Unsent and unfinished rides are never removed. This is not a deletion (LOG-9): the ride stays on the server and the Pixel. A ride that I deleted on the Pixel is hidden on the tablet from its next sync, so its workout is open again. Before the tablet becomes ride-only, sync, compare everything it holds with the server, make a verified backup, then ask me | M |
 | SYS-21 | A ride-only device never asks why. A ride that stopped early or has an unusual RPE is marked "reason needed", and Home on the Pixel asks (LOG-6 to LOG-8). It offers only RPE and heart rates, on a built-in number pad. All its windows are blocked from screenshots, screen sharing and recording; autofill and content capture are off; numbers are marked as sensitive for accessibility services. There is no free text, export or sharing, and notifications say only "Ride in progress" or the sync status | M |
 | SYS-22 | The app connects only to the server address I enter at login, or when I enroll a ride-only device. Another address needs a new login there. If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once; after I confirm it, the app trusts only that one for that address. The first server's root certificate stays bundled in the app, only for its own name. No cleartext, and certificates installed on the device are never trusted. No analytics, ads, crash reporting or Firebase. Only components that Android requires are exported. CI checks the permissions, exported components, dependencies, certificate and build settings of the release against a reviewed list | M |
+| SYS-23 | On a device that never connected to a server, Settings can save everything in one encrypted backup file, at a place I choose. The password has at least 12 characters and is never stored; without it nobody can open the file. After writing, the app reads the file back and compares it. A backup can be restored only at the first start, on a device without any data, and only by the same or a newer version of the app. It holds no login. With a server there is no such file, because the server makes the backups | M |
 
 ### App screens
 
@@ -586,7 +590,7 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5) | M |
 | UI-12 | Show durations as "1 hr, 5 min", or "45 min" below an hour | M |
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
-| UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Every value can wait, and none is guessed, but a ride needs an FTP. A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
+| UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Every value can wait, and without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
 
 A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
@@ -717,6 +721,14 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.37
+
+**Decided by me**
+- Someone without an FTP, paces or logged workouts can start: rides by feel, two first FTP tests, a pool pace of 3:00 per 100 yd until the first swim, and a question about last week (RIDE-12, TEST-8, CAL-24, P55).
+- The first start asks about health problems and stores nothing of it (UI-14).
+- The weekly review also offers a first easy run pace (TEST-6).
+- An encrypted backup file for a device without a server (SYS-23). SYS-8 still holds: no readable export.
 
 ### 0.36
 

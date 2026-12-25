@@ -30,6 +30,7 @@ import app.opeka.core.load.durationText
 import app.opeka.core.strength.WorkoutExercise
 import app.opeka.core.uuidV7
 import app.opeka.core.workout.CustomStep
+import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.Role
 import app.opeka.core.workout.Workout
 import app.opeka.core.workout.WorkoutJson
@@ -39,6 +40,7 @@ import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.PlannedWorkout
 import app.opeka.mobile.data.RideAnswers
+import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.StrengthWorkout
 import app.opeka.mobile.data.customDay
 import app.opeka.mobile.data.isRampTest
@@ -271,6 +273,17 @@ private fun Templates(sport: LoggedSport, log: LogUi, day: LocalDate, openExerci
     }
     val templates = remember(log.plan, sport, day) {
         log.plan?.templates.orEmpty().filter { it.sport == sport }.mapNotNull { one -> customOf(one, day)?.let { one to it } }
+    }
+    // TEST-8
+    if (sport == LoggedSport.INDOOR_BIKE && log.history(Stat.FTP).isEmpty()) {
+        if (log.firstTestIsDue) {
+            FirstTest.entries.forEach { test ->
+                val made = remember(test, day) { customOf(test.workout(uuidV7().toString()), day) }
+                TemplateCard(test.title, test.shownText(), remember(made) { customDay("", made).blocks }) { use(made) }
+            }
+        } else {
+            Dim(TOO_EARLY)
+        }
     }
     if (templates.isEmpty()) Text("The templates come with your plan. Sync with the server to get them.")
     templates.forEach { (template, made) ->

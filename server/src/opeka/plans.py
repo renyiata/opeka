@@ -20,7 +20,7 @@ from opeka.library import ActiveLibrary, read_stored
 from opeka.planner import ENDURANCE, SPORTS, Adjustment, CannotPlan, Inputs, Plan, Planned, Race, Week, plan
 from opeka.records import COMPLETED_WORKOUT, EXERCISE, RACE, USER_STAT
 from opeka.rules import Rules
-from opeka.shape import Goal, distance_of, goal_of, last_day, last_week_from
+from opeka.shape import FirstWeek, Goal, distance_of, first_week, goal_of, last_day, last_week_from
 from opeka.storage import check_markers, server_lock
 from opeka.tables import (
     CompletedWorkout,
@@ -44,9 +44,9 @@ AVAILABLE = {
     "available_weekend_morning_s": (True, "morning"),
     "available_weekend_evening_s": (True, "evening"),
 }
+YARD_M = 0.9144
 PLANNER = 3
 """Raise it when the planner would make another plan from the same input. Then the server makes a new one."""
-NEEDED = {"ftp": "your FTP", "easy_run_pace_s_per_mi": "your easy run pace", "pool_pace_s_per_100yd": "your pool pace"}
 
 
 class Missing(Exception):
@@ -134,12 +134,21 @@ def read_inputs(
         missing.append("your A race, or what you train for")
     if not AVAILABLE.keys() <= stats.keys():
         missing.append("your time to train, all four values")
-    missing += [text for name, text in NEEDED.items() if name not in stats]
 
     started = started or next_monday(today)
     before = _logged(session, started - timedelta(weeks=1))
+    # Said in the week before the start, or it says nothing about that week. A later answer changes no plan.
+    answers = fitness.history(session, "first_week", started)
+    said = answers[-1] if answers and answers[-1].local_date >= (started - timedelta(weeks=1)).isoformat() else None
+    if goal is not None and rules is not None and not goal.carried:
+        if said is not None:
+            before = _at_least(before, first_week(rules, "beginner" if said.text == "beginner" else goal.level))
+        elif goal.level == "beginner" and not any(before.sessions[sport] for sport in ENDURANCE):
+            before = _at_least(before, first_week(rules, goal.level))
     if not any(before.sessions[sport] for sport in ENDURANCE):
-        missing.append("a logged swim, ride or run in the week before the plan starts")
+        missing.append(
+            "whether you trained last week, or a swim, ride or run logged in the week before the plan starts"
+        )
     if missing or goal is None:
         raise Missing(missing)
     return Inputs(
@@ -149,7 +158,7 @@ def read_inputs(
         available={key: (stats[name].value or 0) / 60 for name, key in AVAILABLE.items()},  # type: ignore[misc]
         before=before,
         started=started,
-        pool_pace_s=stats["pool_pace_s_per_100yd"].value or 0,
+        pool_pace_s=_pool_pace(session, stats, rules),
         ftp_tested=_ftp_tested(session, today),
         strength_minutes=_strength_minutes(session),
         adjustments=_adjustments(session, started),
@@ -158,6 +167,36 @@ def read_inputs(
         aways=absence.aways(session, started, today),
         goal=goal,
     )
+
+
+def _at_least(logged: Week, first: FirstWeek | None) -> Week:
+    """A single workout that I logged must not make the start easier than what I said (CAL-24)."""
+    if first is None:
+        return logged
+    return Week(
+        {sport: max(done, first.sessions.get(sport, 0)) for sport, done in logged.sessions.items()},
+        {sport: max(done, first.minutes.get(sport, 0.0)) for sport, done in logged.minutes.items()},
+        {sport: max(done, first.longest.get(sport, 0.0)) for sport, done in logged.longest.items()},
+    )
+
+
+def _pool_pace(session: Session, stats: dict[str, UserStat], rules: Rules | None) -> float:
+    """My own, or that of the first pool swim with a distance, or the careful one of P55. It only turns yards into time.
+    The first one and not the last, so the plan doesn't change after every swim."""
+    entered = stats.get("pool_pace_s_per_100yd")
+    if entered is not None and entered.value:
+        return entered.value
+    query = select(CompletedWorkout).where(
+        CompletedWorkout.deleted.is_(False),
+        CompletedWorkout.sport == "swim",
+        CompletedWorkout.water.is_distinct_from("open_water"),
+        CompletedWorkout.distance_m > 0,
+        CompletedWorkout.duration_s > 0,
+    )
+    swims = sorted(session.scalars(query), key=lambda row: (row.local_date or "", row.id))
+    if swims:
+        return round((swims[0].duration_s or 0) / ((swims[0].distance_m or 0) / YARD_M / 100), 1)
+    return 0 if rules is None or rules.without_values is None else rules.without_values.values.pool_pace_s_per_100yd
 
 
 def _ftp_tested(session: Session, today: date) -> date | None:

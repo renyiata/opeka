@@ -98,6 +98,32 @@ def last_day(goal: Goal, started: date) -> date:
     return started - timedelta(days=started.weekday()) + goal.last_week * WEEK - timedelta(days=1)
 
 
+@dataclass(frozen=True)
+class FirstWeek:
+    """CAL-24: stands in for a week that nobody logged."""
+
+    sessions: dict[str, int]
+    minutes: dict[str, float]
+    longest: dict[str, float]
+
+
+def first_week(rules: Rules, level: str) -> FirstWeek | None:
+    """What the plan of this [level] begins with. The planner never starts above the first week of the plan itself."""
+    if rules.levels is None:
+        return None
+    names = ("swim", "bike", "run", "strength")
+    goals = rules.milestones.values
+    usual = goals[min(goals)]
+    start: LevelStart | None = getattr(rules.levels.values, level, None)
+    sessions = usual.sessions if start is None else start.sessions
+    minutes = usual.minutes if start is None else start.minutes
+    longest = {
+        name: minutes[at] if sessions[at] == 1 else minutes[at] * long / usual.minutes[at]
+        for name, at, long in (("bike", 1, usual.long_ride), ("run", 2, usual.long_run))
+    }
+    return FirstWeek(dict(zip(names, sessions, strict=True)), dict(zip(names, minutes, strict=True)), longest)
+
+
 def shape(rules: Rules, goal: Goal, end: date, before: Before | None = None) -> Shape:
     """[end] is the day of the A race, or the last day of a plan without one."""
     week_1 = end - timedelta(days=end.weekday()) - (goal.last_week - 1) * WEEK

@@ -432,6 +432,8 @@ CHOICES = {
     "level": LEVELS,
     "training_for": (*DISTANCES, "none"),
     "winter": ("on", "off"),
+    # CAL-24: the first week of my level, or that of a beginner
+    "first_week": ("level", "beginner"),
 }
 TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history", "time_zone", *CHOICES})
 StatName = Annotated[str, AfterValidator(lambda name: _known_stat(name))]

@@ -5,6 +5,8 @@ import app.opeka.core.ride.RideEvent.Type
 import app.opeka.core.trainer.CommandResult
 import app.opeka.core.trainer.FakeTrainer
 import app.opeka.core.trainer.FakeTrainer.Command
+import app.opeka.core.workout.FirstTest
+import app.opeka.core.workout.ByFeel
 import app.opeka.core.workout.SampleWorkouts
 import app.opeka.core.workout.RampPart
 import app.opeka.core.workout.Role
@@ -721,5 +723,67 @@ class RideEngineTest {
         runCurrent()
         assertEquals("rider", event(Type.TEST_END).data["by"])
         assertEquals(false, log.end!!.completed)
+    }
+
+    private val byFeel = ByFeel.of(twoSteps, "feel")
+
+    // RIDE-12
+    @Test
+    fun `by feel starts at 50 W and changes by 5 W, never above 150 W`() = ride(byFeel, ftp = 300) { engine ->
+        assertEquals(50, targets.last().watts)
+        assertEquals(100, log.ride!!.ftpWatts)
+        engine.raiseIntensity()
+        pedal(2)
+        assertEquals(55, targets.last().watts)
+        repeat(3) { engine.lowerIntensity() }
+        pedal(2)
+        assertEquals(40, targets.last().watts)
+        repeat(60) { engine.raiseIntensity() }
+        pedal(2)
+        assertEquals(150, targets.last().watts)
+        assertEquals(150.0, engine.now.plannedWatts!!, 0.0)
+        assertNull("150 W is no share of an FTP", engine.now.plannedPercent)
+        repeat(60) { engine.lowerIntensity() }
+        pedal(2)
+        assertEquals(5, targets.last().watts)
+    }
+
+    // RIDE-12, RIDE-6
+    @Test
+    fun `by feel, resistance is released as in any other ride`() = ride(byFeel) { engine ->
+        repeat(10) { engine.raiseIntensity() }
+        pedal(5)
+        assertEquals(100, targets.last().watts)
+        pedal(4, rpm = 40.0)
+        assertEquals(RideStatus.RELEASED, engine.now.status)
+        assertTrue(targets.last().isRelease)
+        assertTrue(targets.last().watts <= 50)
+    }
+
+    // RIDE-12, RIDE-7
+    @Test
+    fun `a ride by feel goes on at the power I had set`() = runTest {
+        val snapshot = RideSnapshot(WorkoutClock(byFeel.expand(), null).position, 170, RideSnapshot.Pause.NONE)
+        val point = ResumePoint("ride", byFeel, 100, epoch, snapshot, 5, 5_000)
+        val engine = RideEngine(trainer, point, log, backgroundScope, { currentTime }, { epoch + 6_000 + currentTime })
+        engine.begin()
+        runCurrent()
+        pedal(20)
+        assertEquals(120, targets.last().watts)
+    }
+
+    // TEST-8
+    @Test
+    fun `the gentle first test ends at 200 W, and the standard one at 400 W`() {
+        FirstTest.entries.forEach { test ->
+            trainer.received.clear()
+            ride(test.workout("first")) { engine ->
+                pedal(600 + 16 * 60 + 15, watts = test.mostWatts)
+                assertEquals(test.mostWatts, targets.maxOf { it.watts })
+                assertEquals("limit", log.events.last { it.type == Type.TEST_END }.data["by"])
+                assertEquals(test.startWatts, targets.last().watts)
+                assertEquals(RideStatus.RIDING, engine.now.status)
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package app.opeka.mobile.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,8 +30,9 @@ import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.PlanNeeds
 import java.time.LocalDate
 
-private enum class Step { WELCOME, JOIN, LEVEL, GOAL, TOUR, PLACE, SERVER, VALUES }
+private enum class Step { WELCOME, JOIN, RESTORE, HEALTH, LEVEL, GOAL, TOUR, PLACE, SERVER, VALUES }
 
+private const val BEGINNER = "beginner"
 private const val DATED = "dated"
 private const val UNDATED = "undated"
 private const val NO_RACE = "none"
@@ -45,11 +47,15 @@ fun FirstStartScreen(
     sync: SyncUi,
     syncActions: SyncActions,
     becomeRideOnly: () -> Unit,
+    backup: BackupUi,
+    restore: (Uri, String) -> Unit,
     /** With what to save, and whether to open User stats. */
     finish: (List<LogRecord>, Boolean) -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var level by rememberSaveable { mutableStateOf<String?>(null) }
+    var trained by rememberSaveable { mutableStateOf<String?>(null) }
+    var mustAsk by rememberSaveable { mutableStateOf(false) }
     var goal by rememberSaveable { mutableStateOf<String?>(null) }
     var distance by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -59,7 +65,8 @@ fun FirstStartScreen(
     var run by rememberSaveable { mutableStateOf("") }
     val back: () -> Unit = {
         step = when (step) {
-            Step.WELCOME, Step.JOIN, Step.LEVEL -> Step.WELCOME
+            Step.WELCOME, Step.JOIN, Step.RESTORE, Step.HEALTH -> Step.WELCOME
+            Step.LEVEL -> Step.HEALTH
             Step.GOAL -> Step.LEVEL
             Step.TOUR -> Step.GOAL
             Step.PLACE -> Step.TOUR
@@ -72,9 +79,9 @@ fun FirstStartScreen(
         Step.WELCOME -> Page("Welcome to Opeka") {
             Text("Opeka plans and logs your swim, bike, run and strength training, and runs indoor rides on a smart trainer.")
             Text("There is no account, no ads and no tracking. What you enter stays on this device, or goes only to a server that you run yourself.")
-            Dim("Opeka is not medical advice. If you have a health problem or are new to exercise, ask a doctor before you start.")
-            WideButton("Start") { step = Step.LEVEL }
+            WideButton("Start") { step = Step.HEALTH }
             OutlinedButton({ step = Step.JOIN }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I already use Opeka with a server") }
+            OutlinedButton({ step = Step.RESTORE }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Restore a backup file") }
             if (LocalIsTablet.current) {
                 HorizontalDivider()
                 Text("Or use this tablet only for rides. It then gets no other data, and you don't enter your password here.")
@@ -89,11 +96,31 @@ fun FirstStartScreen(
                 OutlinedButton({ finish(emptyList(), true) }) { Text("Open the app") }
             }
         }
+        Step.RESTORE -> Page("Restore a backup", back) { RestoreSection(backup, restore) }
+        Step.HEALTH -> Page("Before you start", back) {
+            Text("Does any of this apply to you?")
+            Text("• Chest pain, dizziness, fainting or unusual shortness of breath, at rest or during exercise")
+            Text("• A heart, kidney or metabolic disease, such as diabetes")
+            Dim("Your answer is not saved. Opeka is not medical advice.")
+            WideButton("None of this applies") { step = Step.LEVEL }
+            OutlinedButton({ mustAsk = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Something applies, or I'm not sure") }
+            if (mustAsk) {
+                Warning("See a doctor before you start or go on training. You can still set up the app.")
+                OutlinedButton({ step = Step.LEVEL }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue") }
+            }
+        }
         Step.LEVEL -> Page("Your experience", back) {
             Text("This sets your first weeks and how fast your plan builds up. You can change it later.")
             Choice(Stat.LEVEL.choices, level) { level = it }
             LEVELS[level]?.let { Text(it) }
-            WideButton("Next", enabled = level != null) { step = Step.GOAL }
+            // CAL-24: a beginner starts with the smallest week in any case.
+            val asks = level != null && level != BEGINNER
+            if (asks) {
+                Text("Did you train about this much last week?")
+                Choice(Stat.FIRST_WEEK.choices, trained) { trained = it }
+                if (trained == BEGINNER) Dim("Your plan then starts with a beginner's first week and builds up from there.")
+            }
+            WideButton("Next", enabled = level != null && (!asks || trained != null)) { step = Step.GOAL }
         }
         Step.GOAL -> Page("Your race", back) {
             Text("Are you training for a main race?")
@@ -157,11 +184,10 @@ fun FirstStartScreen(
             Text("The next page is User stats. Enter what you know and are comfortable with. All of it stays with you.")
             SectionTitle("What a plan needs")
             PlanNeeds.VALUES.forEach { (_, text) -> Text("• $text") }
-            Text("• One swim, ride or run, logged in the week before the plan starts on a Monday")
-            Dim("Indoor rides also need your FTP. Without a value, that part waits; nothing is guessed. Home shows what is still missing.")
+            Dim("If you don't know your FTP or paces, leave them out. Indoor rides then go by feel, runs go by time and effort, and the app helps you find the values later.")
             Dim("Injuries and strength exercises are optional, but make the plan safer and more complete.")
-            WideButton("Open User stats") { finish(answers(today, level, goal, distance, name, day, course(swim, bike, run)), true) }
-            OutlinedButton({ finish(answers(today, level, goal, distance, name, day, course(swim, bike, run)), false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            WideButton("Open User stats") { finish(answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)), true) }
+            OutlinedButton({ finish(answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)), false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Later")
             }
         }
@@ -169,9 +195,10 @@ fun FirstStartScreen(
 }
 
 private fun answers(
-    today: LocalDate, level: String?, goal: String?, distance: String?, name: String, day: String?, course: Triple<Double, Double, Double>?,
+    today: LocalDate, level: String?, trained: String?, goal: String?, distance: String?, name: String, day: String?, course: Triple<Double, Double, Double>?,
 ): List<LogRecord> = listOfNotNull(
     level?.let { UserStat(Stat.LEVEL.wire, today.toString(), text = it) },
+    trained?.takeIf { level != BEGINNER }?.let { UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = it) },
     when (goal) {
         DATED -> if (day == null || course == null) null else Race(name.trim(), day, Race.A, course.first, course.second, course.third)
         UNDATED -> distance?.let { UserStat(Stat.TRAINING_FOR.wire, today.toString(), text = it) }
@@ -182,7 +209,7 @@ private fun answers(
 
 /** P50 */
 private val LEVELS = mapOf(
-    "beginner" to "3 workouts in the first week: a swim, a ride and a run, about 1.5 hours together. It builds up very slowly, with at least 2 rest days a week.",
+    BEGINNER to "3 workouts in the first week: a swim, a ride and a run, about 1.5 hours together. It builds up very slowly, with at least 2 rest days a week.",
     "intermediate" to "5 workouts in the first week, about 3.25 hours together. It builds up at a moderate pace.",
     "advanced" to "7 workouts in the first week, one of them strength, about 5.5 hours together. It builds up at a moderate pace.",
 )

@@ -428,6 +428,30 @@ class WithoutDate(Strict):
     no_race: NoRace
 
 
+class FirstTest(Strict):
+    """Run by the app, so only here to be the one place for its numbers."""
+
+    start_watts: Annotated[int, Field(gt=0)]
+    add_watts: Annotated[int, Field(gt=0)]
+    most_watts: Annotated[int, Field(gt=0)]
+
+
+class ByFeel(Strict):
+    start_watts: Annotated[int, Field(gt=0)]
+    step_watts: Annotated[int, Field(gt=0)]
+    most_watts: Annotated[int, Field(gt=0)]
+
+
+class WithoutValues(Strict):
+    """P55"""
+
+    pool_pace_s_per_100yd: Annotated[float, Field(gt=0)]
+    gentle_test: FirstTest
+    standard_test: FirstTest
+    by_feel: ByFeel
+    beginner_first_test_after_weeks: Annotated[int, Field(ge=1)]
+
+
 class OpenWater(Strict):
     day: Literal["saturday", "sunday"]
     """Only on weekends (CAL-14)."""
@@ -873,3 +897,5 @@ class Rules(Strict):
     rest_days: Annotated[Rule[RestDays] | None, Field(alias="P52-REST-DAYS")] = None
     winter: Annotated[Rule[Winter] | None, Field(alias="P53-WINTER")] = None
     without_date: Annotated[Rule[WithoutDate] | None, Field(alias="P54-WITHOUT-DATE")] = None
+    without_values: Annotated[Rule[WithoutValues] | None, Field(alias="P55-WITHOUT-VALUES")] = None
+    """Null before version 1.19.0."""

@@ -17,6 +17,7 @@ from opeka.app import create_app
 from opeka.config import Config
 from opeka.database import open_engine
 from opeka.library import read_library
+from opeka.planner import Inputs
 from opeka.server import open_server
 from opeka.tables import PlannedWorkout, PlanVersion
 
@@ -130,7 +131,7 @@ def test_the_plan_starts_on_monday_from_the_workouts_logged_before_it(planning: 
     client, phone = open_phone(planning)
     try:
         phone.push(*everything()[:-2])
-        assert "a logged swim, ride or run" in said(planning)
+        assert "whether you trained last week" in said(planning)
         assert versions(planning) == []
         # Too old, too late or deleted.
         for day, deleted in (("2027-01-31", False), ("2027-02-08", False), ("2027-02-04", True)):
@@ -145,6 +146,86 @@ def test_the_plan_starts_on_monday_from_the_workouts_logged_before_it(planning: 
             inputs = plans.read_inputs(session, TODAY, read_library(REAL).rules.rules)
         assert (inputs.before.sessions["run"], inputs.before.sessions["bike"]) == (1, 1)
         assert (inputs.before.minutes["run"], inputs.before.longest["bike"]) == (25, 40)
+    finally:
+        client.__exit__(None, None, None)
+
+
+def choice(name: str, text: str, day: str = "2027-02-01") -> dict[str, Any]:
+    fields = {"name": name, "local_date": day, "value": None, "weight_unit": None, "text": text, "deleted": False}
+    return put(fields, type="user_stat")
+
+
+def read(config: Config, today: date = TODAY) -> Inputs:
+    with Session(open_engine(config.database, read_only=True)) as session:
+        return plans.read_inputs(session, today, read_library(REAL).rules.rules)
+
+
+# CAL-24: no FTP, no paces and no logged week
+def test_a_plan_needs_only_a_goal_the_time_and_how_i_trained(planning: Config) -> None:
+    client, phone = open_phone(planning)
+    try:
+        phone.push(*everything()[:5])
+        assert versions(planning) == []
+        phone.apply(choice("first_week", "level"))
+        inputs = read(planning)
+        assert inputs.pool_pace_s == 180
+        assert [inputs.before.sessions[one] for one in ("swim", "bike", "run")] == [1, 2, 2]
+        assert [inputs.before.minutes[one] for one in ("swim", "bike", "run")] == [35, 105, 55]
+        assert len(versions(planning)) == 1
+
+        phone.apply(choice("first_week", "beginner", "2027-02-02"))
+        inputs = read(planning)
+        assert [inputs.before.sessions[one] for one in ("swim", "bike", "run")] == [1, 1, 1]
+        assert [inputs.before.minutes[one] for one in ("swim", "bike", "run")] == [25, 40, 20]
+
+        # What I log can only add to it, and the first pool swim gives a pace.
+        phone.apply(workout("run", 600, "2027-02-05"))
+        assert read(planning).before.minutes["run"] == 20
+        swim = {"duration_s": 1500, "distance_m": 914.4, "local_date": "2027-02-05"}
+        phone.apply(put(SWIM | swim | {"water": "open_water"}))
+        assert read(planning).pool_pace_s == 180
+        phone.apply(put(SWIM | swim | {"water": "pool"}))
+        assert read(planning).pool_pace_s == 150
+        phone.apply(stat("pool_pace_s_per_100yd", 125))
+        assert read(planning).pool_pace_s == 125
+    finally:
+        client.__exit__(None, None, None)
+
+
+# CAL-24: what I said weeks ago says nothing about the week before a new start
+def test_an_old_answer_about_last_week_does_not_count(planning: Config) -> None:
+    client, phone = open_phone(planning)
+    try:
+        phone.push(*everything()[:5], choice("first_week", "level", "2027-01-31"))
+        assert versions(planning) == []
+        phone.apply(choice("first_week", "beginner", "2027-02-01"))
+        assert len(versions(planning)) == 1
+        # A later one neither replaces it nor takes the plan away.
+        phone.apply(choice("first_week", "level", "2027-02-20"))
+        assert len(versions(planning)) == 1
+    finally:
+        client.__exit__(None, None, None)
+
+
+# CAL-24: later than the first plan it means nothing
+def test_what_i_said_about_last_week_counts_only_for_the_first_plan(planning: Config) -> None:
+    client, phone = open_phone(planning)
+    try:
+        phone.push(*everything())
+        before = versions(planning)
+        phone.apply(choice("first_week", "level", "2027-03-01"))
+        assert versions(planning) == before
+    finally:
+        client.__exit__(None, None, None)
+
+
+# CAL-24: a beginner starts with the smallest week, so there is nothing to ask
+def test_a_beginner_needs_no_logged_week(planning: Config) -> None:
+    client, phone = open_phone(planning)
+    try:
+        phone.push(*everything()[:5], choice("level", "beginner"))
+        assert len(versions(planning)) == 1
+        assert read(planning).before.minutes["bike"] == 40
     finally:
         client.__exit__(None, None, None)
 
@@ -182,7 +263,7 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.18.0", "version: 1.19.0")
+    edit("rules.yaml", "version: 1.19.0", "version: 1.20.0")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):

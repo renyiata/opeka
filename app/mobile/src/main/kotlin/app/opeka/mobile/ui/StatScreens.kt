@@ -40,7 +40,7 @@ internal val TypedSaver = listSaver<List<String>, String>({ it }, { it })
 @Composable
 fun StatsScreen(log: LogUi, open: (Stat) -> Unit, openWeight: () -> Unit, openPhase: (String) -> Unit, setup: SetupActions, back: () -> Unit) =
     Page("User stats", back) {
-        Dim("Everything is optional except FTP. Tap a value to change it or see older ones.")
+        Dim("Everything is optional. Tap a value to change it or see older ones.")
         // The last race moved to the past races below.
         Stat.Group.entries.filter { it != Stat.Group.LAST_RACE }.forEach { group ->
             Card(Modifier.fillMaxWidth()) {
@@ -144,7 +144,7 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ editing = id }) { Text("Edit") }
-                        // Without any FTP the app could not start a ride.
+                        // Without any, my planned rides would go by feel, and by mistake.
                         if (stat != Stat.FTP || history.size > 1) OutlinedButton({ deleting = id }) { Text("Delete") }
                     }
                 }
@@ -162,6 +162,10 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
 private const val NEW_PLAN = "A change starts a new plan on the next Monday, from what you trained last."
 
 private val HELP = mapOf(
+    Stat.FIRST_WEEK to "Whether you trained about as much last week as the first week of your level. If not, the plan starts with a beginner's first week. It counts only for a plan that starts within a week.",
+    Stat.FTP to "If you don't know it, leave it out. Indoor rides then go by feel, and a first test finds it.",
+    Stat.RUN_PACE to "Optional. Runs go by time and effort. After two easy runs with a distance, the weekly review offers a pace.",
+    Stat.POOL_PACE to "Only used to turn yards into time. Until you enter one, the plan uses your first pool swim with a distance, and before that 3:00 per 100 yd.",
     Stat.LEVEL to "Sets the first weeks and how fast the plan builds up. Without a choice, it is Intermediate. $NEW_PLAN",
     Stat.TRAINING_FOR to "Only counts while no A race is coming. For a distance, the plan first builds up the longest workouts, then speed. $NEW_PLAN",
     Stat.WINTER to "Indoor rides: from October to March, or from April to September south of the equator. Rides in the week of a race are always outdoors. Without a choice, outdoor rides are from late March to October.",

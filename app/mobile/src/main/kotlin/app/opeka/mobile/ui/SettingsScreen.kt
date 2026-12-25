@@ -36,6 +36,8 @@ fun SettingsScreen(
     openExercises: () -> Unit,
     /** To make this tablet ride-only, or on the phone to add one (SYS-19). */
     openRideOnly: () -> Unit,
+    backup: BackupUi = BackupUi(),
+    backupActions: BackupActions = BackupActions(),
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -53,6 +55,12 @@ fun SettingsScreen(
         ServerSection(sync, syncActions)
         if (sync.address != null && !sync.needsLogin) {
             OutlinedButton(openRideOnly) { Text(if (LocalIsTablet.current) "Use this tablet only for rides" else "Add a ride-only tablet") }
+        }
+
+        // A server makes its own backups, and a copy from here could be older than what it has.
+        if (sync.address == null) {
+            HorizontalDivider()
+            BackupSection(log.today, backup, backupActions.save)
         }
 
         if (BuildConfig.DEBUG) {

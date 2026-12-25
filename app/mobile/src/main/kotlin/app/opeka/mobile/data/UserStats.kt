@@ -36,6 +36,9 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     /** BIKE-4 */
     WINTER("winter", "Winter", Type.CHOICE, Group.TRAINING),
 
+    /** CAL-24 */
+    FIRST_WEEK("first_week", "Trained last week", Type.CHOICE, Group.TRAINING),
+
     // CAL-3
     WEEKDAY_MORNING("available_weekday_morning_s", "Weekday morning", Type.LIMIT, Group.AVAILABILITY),
     WEEKDAY_EVENING("available_weekday_evening_s", "Weekday evening", Type.LIMIT, Group.AVAILABILITY),
@@ -65,6 +68,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
         LEVEL -> listOf("beginner" to "Beginner", "intermediate" to "Intermediate", "advanced" to "Advanced")
         TRAINING_FOR -> RaceDistance.entries.map { it.wire to it.title } + ("none" to "No race")
         WINTER -> listOf("on" to "Indoor rides", "off" to "Outdoors all year")
+        FIRST_WEEK -> listOf("level" to "Yes, about as much", "beginner" to "No, or less")
         else -> emptyList()
     }
 

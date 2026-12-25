@@ -157,11 +157,20 @@ data class LogUi(
         return loaded && (coming > 1 || coming == 0 && history(Stat.TRAINING_FOR).isEmpty())
     }
 
+    private val isBeginner get() = history(Stat.LEVEL).lastOrNull()?.record?.text == "beginner"
+
+    /** TEST-8: a beginner trains for 4 weeks first. Anyone can still enter an FTP or use a test they know. */
+    val firstTestIsDue: Boolean get() {
+        if (!isBeginner) return true
+        val first = workouts.firstOrNull { it.isDone && it.sport != LoggedSport.STRENGTH }?.day ?: return false
+        return first <= today.minusWeeks(BEGINNER_FIRST_TEST_WEEKS)
+    }
+
     /** UI-14: what is missing before the first plan. Null if there is one, or I hid it. */
     val planNeeds: List<String>? get() {
         if (!loaded || plan?.workouts?.isNotEmpty() == true || PLAN_NEEDS in dismissed) return null
         val trained = workouts.filter { it.isDone && it.sport != LoggedSport.STRENGTH }.map { it.day }
-        return PlanNeeds.missing(today, stats.mapNotNull { it.record.stat }.toSet(), races.map { it.record }, trained)
+        return PlanNeeds.missing(today, stats.mapNotNull { it.record.stat }.toSet(), races.map { it.record }, trained, history(Stat.FIRST_WEEK).map { LocalDate.parse(it.record.day) }, isBeginner)
     }
 
     /** REV-9: until I answered everything, or Monday is over. */
@@ -217,6 +226,9 @@ data class LogUi(
     companion object {
         /** Like the times of a race (RACE-1). */
         private const val TEST_SHOWN_DAYS = 3L
+
+        /** P55 */
+        private const val BEGINNER_FIRST_TEST_WEEKS = 4L
 
         fun of(entries: List<LogEntry>, rides: List<RideSummary>, metrics: Map<String, RideMetricRow>, today: LocalDate, zone: ZoneId, plan: SeasonPlan? = null) = LogUi(
             today = today,

@@ -5,6 +5,7 @@ import app.opeka.core.load.Stress
 import app.opeka.core.load.bestAverage
 import app.opeka.core.ride.EndReason
 import app.opeka.core.ride.RideStatus
+import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.Workout
 import app.opeka.core.workout.WorkoutStep
 import java.time.Instant
@@ -46,6 +47,11 @@ data class RideSummary(
     /** From the ride-only tablet, and still to be answered here (SYS-21). */
     val reasonNeeded: Boolean = false,
 ) {
+    /** Null if it was ridden by feel or as a first test: [ftpUsed] is then only what the steps are a percentage of. */
+    val ftp get() = ftpUsed.takeIf { workout?.referenceWatts == null }
+
+    val firstTest get() = FirstTest.entries.find { workout?.isTest == true && it.referenceWatts == workout.referenceWatts }
+
     val answers get() = RideAnswers(rpe, avgHr, notes, endReason, rpeReason, rpeConfirmed, carbsG, fluidsMl, sodiumMg, fuelNotes, maxHr)
 
     /**
@@ -53,7 +59,8 @@ data class RideSummary(
      * the ridden time is counted from the start.
      */
     val expected: ExpectedRpe? by lazy {
-        val whole = workout?.expand() ?: return@lazy null
+        // Without an FTP the steps don't say how hard it should feel (P55).
+        val whole = workout?.takeIf { it.referenceWatts == null }?.expand() ?: return@lazy null
         if (completed) ExpectedRpe.of(whole) else ExpectedRpe.ofRidden(whole.upTo(workoutMs), whole)
     }
 
@@ -84,7 +91,7 @@ data class RideDetail(val summary: RideSummary, val samples: List<SampleRow>, va
         return RideMetricRow(
             rideId = summary.id,
             formula = RideMetricRow.FORMULA,
-            stress = Stress.fromPower(watts, summary.ftpUsed),
+            stress = summary.ftp?.let { Stress.fromPower(watts, it) },
             normalizedW = Stress.normalizedPower(watts),
             best1W = bestAverage(unbroken, 60),
             best5W = bestAverage(unbroken, 300),

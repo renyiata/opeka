@@ -9,21 +9,16 @@ object PlanNeeds {
     private val TIMES = listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING)
 
     /** All stats of a line are needed. */
-    val VALUES = listOf(
-        TIMES to "Your time to train, all four values",
-        listOf(Stat.FTP) to "Your FTP",
-        listOf(Stat.RUN_PACE) to "Your easy run pace",
-        listOf(Stat.POOL_PACE) to "Your pool pace",
-    )
+    val VALUES = listOf(TIMES to "Your time to train, all four values")
 
-    /** [trained]: the days of my swims, rides and runs. */
-    fun missing(today: LocalDate, stats: Set<Stat>, races: List<Race>, trained: List<LocalDate>): List<String> {
+    /** [trained]: the days of my swims, rides and runs. [answered]: when I said how I trained last week. A beginner starts with the smallest week without being asked (CAL-24). */
+    fun missing(today: LocalDate, stats: Set<Stat>, races: List<Race>, trained: List<LocalDate>, answered: List<LocalDate>, isBeginner: Boolean): List<String> {
         val hasGoal = Race.comingARaces(races, today).isNotEmpty() || Stat.TRAINING_FOR in stats
         // The plan starts on the next Monday, which is today on a Monday.
         val start = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
-        val hasTrained = trained.any { it >= start.minusWeeks(1) && it < start }
+        val hasStart = isBeginner || answered.any { it >= start.minusWeeks(1) && it <= start } || trained.any { it >= start.minusWeeks(1) && it < start }
         return listOfNotNull("Your A race, or what you train for".takeIf { !hasGoal }) +
             VALUES.filter { (needed, _) -> !stats.containsAll(needed) }.map { it.second } +
-            listOfNotNull("A swim, ride or run, logged in the week before the plan starts on a Monday".takeIf { !hasTrained })
+            listOfNotNull("Whether you trained last week, under Training".takeIf { !hasStart })
     }
 }

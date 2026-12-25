@@ -8,6 +8,7 @@ import app.opeka.core.ride.RideEngine
 import app.opeka.core.ride.RideState
 import app.opeka.core.ride.TrainerProblem
 import app.opeka.core.workout.Workout
+import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.ble.SavedTrainer
 import app.opeka.mobile.ble.TrainerDiagnostics
 import app.opeka.mobile.ble.TrainerScanner
@@ -174,10 +175,10 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Rides the custom workout with this ID. */
-    fun startWorkout(customId: String) {
+    fun startWorkout(customId: String, firstTest: FirstTest? = null) {
         val ui = ui.value
-        if (!ui.loaded || ui.unfinished != null || ui.ftpWatts == null || ui.savedTrainer == null) return
-        launchService(RideService.startIntent(getApplication(), customId))
+        if (!ui.loaded || ui.unfinished != null || ui.savedTrainer == null) return
+        launchService(RideService.startIntent(getApplication(), customId, firstTest))
     }
 
     fun resumeUnfinished() {
