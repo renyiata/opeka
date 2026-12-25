@@ -82,6 +82,8 @@ JSON, also used by the server later:
 
 A file with an unknown field, type or role, a step of 0 seconds, a negative percentage or a repeat inside a repeat is rejected.
 
+Without an FTP, `reference_watts` (100 or 200) says what the percentages are of (`docs/trainer.md` section 5). Such a ride stores the reference as its `ftp_used`, so anything that reads an FTP from a ride must leave it out.
+
 Phase 1 bundles three workouts taken from the requirements: the threshold example above, and the starting week's rides as steady steps: 45 min at 61% (85 W at FTP 140) and 60 min at 63% (88 W at FTP 140). The requirements give these rides as 57-64% and 57-68% of FTP; the values are the midpoints of those ranges in watts at the sample FTP, rounded.
 
 ### Recording and crash recovery
@@ -359,6 +361,7 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 - Do not log tokens, passwords, notes, weight or injury details. ntfy messages say only that something succeeded or failed.
 - **At rest, NAS:** personal data exists only under `/srv/opeka`. Nothing personal goes in the image, `.env`, container logs or the VM's own disk. Use memory (`tmpfs`) for `/tmp`, and SQLite `temp_store=MEMORY`.
 - **At rest, devices:** app-private storage, protected by Android's file encryption. Set `allowBackup="false"` and exclude everything in the data extraction rules, including device transfer.
+- **Backup file (SYS-23):** `BackupCrypt.kt` compresses the database and encrypts it with AES-256-GCM in parts of 1 MiB. The key comes from the password with PBKDF2-HMAC-SHA256 (600,000 rounds, a new salt for each file). Parts can't be changed, moved or cut off unnoticed. A restored database is checked in a file of its own and takes the place of the empty one at the next start; if something was logged in between, it is dropped instead.
 - **In transit:** HTTPS only.
 - The container runs as non-root user 10080 with a read-only filesystem except `/data`, `/backups` and a `tmpfs` at `/tmp`.
 
@@ -461,7 +464,7 @@ The server plans at every start, soon after midnight, and after each sync that c
 
 - A new plan replaces only today and later. The build-up is counted from the day the season's plan began, so changing a value never starts it over.
 - The first plan begins on the next Monday, from the workouts logged in the week before it (CAL-12). Until then every log updates it.
-- Until the A race or what I train for, the four limits for the time to train, FTP, the easy run and pool pace are entered and one swim, ride or run is logged that week, there is no plan. The `plan` command lists what is missing; the log only says that something is, because logs must not hold personal values.
+- Until the A race or what I train for, the four limits for the time to train are entered, and one swim, ride or run is logged that week or I answered how I trained (CAL-24), there is no plan. A beginner needs neither. The `plan` command lists what is missing; the log only says that something is, because logs must not hold personal values.
 - If new library files would change a workout, the new plan is `proposed` and the old one stays in use, with its old library, until `plan --approve` (LIB-7). If they change no workout, they apply at once.
 - If planning fails, sync and logging go on, and the last plan stays.
 - The planner has a number, `PLANNER` in `plans.py`. Raise it when a change to the code would plan otherwise: the next start then makes a new plan for today and later.

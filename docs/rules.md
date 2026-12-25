@@ -100,6 +100,7 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 - **P53, winter:** October to March, or April to September in the south.
 - **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches at least 26 weeks ahead and gets longer by itself.
 - **P9** now applies after any B race, and only then.
+- **P55, no values yet:** 3:00 per 100 yd in the pool until the first logged pool swim with a distance. First FTP tests in watts: gentle 50 W + 10 W a minute to 200 W, standard 100 W + 20 W to 400 W. Rides by feel start at 50 W, in steps of 5 W, up to 150 W. A beginner tests after 4 weeks.
 
 ## Worked examples
 

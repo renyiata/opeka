@@ -11,7 +11,7 @@ cd world && npm ci --ignore-scripts && npm run build
 cd ../app && ./gradlew assembleDebug
 ```
 
-It works without a server: you can add workouts, ride and log. The season plan and the reviews come from the server.
+It works without a server: you can add workouts, ride and log. Your data is then only on that device, so save an encrypted backup file now and then (Settings, Backup) and keep it somewhere else. The season plan and the reviews come from the server.
 
 ## The server
 

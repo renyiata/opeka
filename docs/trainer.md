@@ -113,6 +113,16 @@ Ramps: calculate a new target every second and send it when the whole-watt value
 
 Intensity adjustment: 5%† per tap, from 50% to 120%† of the planned target. It affects the rest of the ride and is recorded each time. Choosing a value over 100% never bypasses the 150% cap. In a workout confirmed above the cap, it can't take a target above the confirmed percentage.
 
+**Without an FTP** (RIDE-12, TEST-8) the percentages are of a fixed reference instead, so every check and cap above stays the same:
+
+| Ride | Reference | Steps | Highest target |
+|---|---|---|---|
+| By feel | 100 W | one, at 50% | 150% = 150 W |
+| Gentle first test | 100 W | 50% to 200% by 10% | 200% = 200 W |
+| Standard first test | 200 W | 50% to 200% by 10% | 200% = 400 W |
+
+By feel, a tap adds or takes away 5 points of the reference, so 5 W, from 5 W to 150 W. The workout carries the reference (`reference_watts`), and no other value is accepted.
+
 ## 6. Cadence release (RIDE-6)
 
 In ERG mode, slower pedaling raises resistance until the pedals can lock up. The app must break that cycle.
@@ -200,3 +210,10 @@ Ramp test. Try it once with little effort before the first real one, and don't a
 - [ ] "Stop test" makes pedaling easy at once, and the cool-down returns gradually to 50% of FTP
 - [ ] In a second try, slowing to 45 rpm ends the ramp before the pedals lock, and the ramp doesn't come back
 - [ ] The page after the ride shows the old and new FTP, and nothing changes until "Use" is tapped
+
+Without an FTP (RIDE-12, TEST-8). Use a device or debug app without an FTP, and don't accept the result:
+
+- [ ] A ride by feel starts at 50 W; each tap on + or − changes it by 5 W, and it stops at 150 W
+- [ ] Slowing to 45 rpm in it makes pedaling easy, and the target comes back gradually
+- [ ] The gentle test starts at 50 W and rises 10 W a minute; the standard one starts at 100 W and rises 20 W
+- [ ] "Stop test" makes pedaling easy at once, and the cool-down follows at the first watts of the test
