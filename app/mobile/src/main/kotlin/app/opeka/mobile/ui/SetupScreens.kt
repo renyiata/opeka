@@ -19,8 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.opeka.core.DisplayUnit
+import app.opeka.core.load.durationText
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.Race
+import app.opeka.mobile.data.RaceDistance
+import app.opeka.mobile.data.SeasonPlan
 import app.opeka.mobile.data.Stat
 import java.time.LocalDate
 import kotlin.math.roundToLong
@@ -41,11 +44,12 @@ fun RaceList(log: LogUi, actions: SetupActions) {
     val coming = Race.comingARaces(log.races.map { it.record }, log.today)
     val (over, next) = log.races.sortedBy { it.record.day }.partition { LocalDate.parse(it.record.day) < log.today }
     SectionTitle("Coming races")
-    if (log.loaded && coming.isEmpty()) {
-        Warning("Enter the A race of your ${if (over.any { it.record.priority == Race.A }) "next " else ""}season.")
+    if (coming.isEmpty() && log.racesNeedMe) {
+        Warning("Enter the A race of your ${if (over.any { it.record.priority == Race.A }) "next " else ""}season, or what you train for under Training above.")
     }
     if (coming.size > 1) Warning("A season has only one A race. Change or delete the others.")
-    Dim("One A race, and as many B and C races as you like. The season ends on the day of the A race.")
+    Dim("One A race, or none, and as many B and C races as you like. A season with an A race ends on its day.")
+    if (coming.size == 1) log.plan?.reach?.let { Dim(it.shownText()) }
     RaceCards(next, actions)
     OutlinedButton({ actions.openRace("") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add a race") }
     SectionTitle("Past races")
@@ -61,6 +65,18 @@ private fun LogUi.lastSplits(): List<Long?>? = LAST_RACE.map { history(it).lastO
 
 private val LAST_RACE = listOf(Stat.LAST_SWIM, Stat.LAST_T1, Stat.LAST_BIKE, Stat.LAST_T2, Stat.LAST_RUN)
 private val SPLITS = listOf("Swim", "T1", "Bike", "T2", "Run")
+
+/** CAL-23 */
+internal fun SeasonPlan.Reach.shownText(): String {
+    val name = RaceDistance.of(distance)?.title ?: distance
+    val ride = "${durationText(rideMin * MINUTE)} (goal ${durationText(fullRideMin * MINUTE)})"
+    val run = "${durationText(runMin * MINUTE)} (goal ${durationText(fullRunMin * MINUTE)})"
+    val far = "Longest ride before the race: $ride. Longest run: $run."
+    if (!isTooClose) return "Your plan for $name has $weeks weeks. $far"
+    return "Race day is close: you have $weeks weeks, and $name needs at least $leastWeeks. The plan doesn't speed up, because that risks an injury. $far"
+}
+
+private const val MINUTE = 60L
 
 @Composable
 private fun RaceCards(races: List<Saved<Race>>, actions: SetupActions) =
@@ -101,8 +117,12 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
     OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
     DateField("Date", day) { day = it }
     Choice(PRIORITIES, priority) { priority = it ?: priority }
-    SideBySide({ NumberField("Swim (yd)", swim, 5) { swim = it } }) { NumberField("Bike (mi)", bike, 3, true) { bike = it } }
-    SideBySide({ NumberField("Run (mi)", run, 3, true) { run = it } }) { NumberField("Bike climb (ft)", climb, 5) { climb = it } }
+    CourseFields(swim, bike, run) { newSwim, newBike, newRun ->
+        swim = newSwim
+        bike = newBike
+        run = newRun
+    }
+    NumberField("Bike climb (ft)", climb, 5) { climb = it }
     Dim("Leave blank what you don't know yet. For a flat bike course, enter a climb of 0.")
     val isOver = day?.let { LocalDate.parse(it) <= log.today } == true
     if (isOver) {
@@ -147,6 +167,31 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
         }
     }
 }
+
+/** CAL-19: a distance fills in the boxes, and each can be changed. */
+@Composable
+internal fun CourseFields(swim: String, bike: String, run: String, change: (swim: String, bike: String, run: String) -> Unit) {
+    Dim("Distance. It fills in the usual course, which you can change.")
+    val filled = RaceDistance.entries.find { it.texts() == listOf(swim, bike, run) }
+    Choice(RaceDistance.entries.map { it.wire to it.title }, filled?.wire) { chosen ->
+        chosen?.let(RaceDistance::of)?.texts()?.let { (newSwim, newBike, newRun) -> change(newSwim, newBike, newRun) }
+    }
+    SideBySide({ NumberField("Swim (yd)", swim, 5) { change(it, bike, run) } }) { NumberField("Bike (mi)", bike, 3, true) { change(swim, it, run) } }
+    NumberField("Run (mi)", run, 3, true) { change(swim, bike, it) }
+}
+
+/** In meters. Null unless all three are more than 0. */
+internal fun course(swim: String, bike: String, run: String): Triple<Double, Double, Double>? {
+    val (inWater, onBike, onFoot) = listOf(
+        meters(swim, "", null, DisplayUnit.YARDS), meters(bike, "", null, DisplayUnit.MILES), meters(run, "", null, DisplayUnit.MILES),
+    )
+    if (inWater == null || onBike == null || onFoot == null || minOf(inWater, onBike, onFoot) <= 0) return null
+    return Triple(inWater, onBike, onFoot)
+}
+
+/** As in the boxes for the swim, ride and run. */
+private fun RaceDistance.texts() =
+    listOf(distanceText(swimM, LoggedSport.SWIM), distanceText(bikeM, LoggedSport.OUTDOOR_BIKE), distanceText(runM, LoggedSport.RUN))
 
 /** Hours, minutes and seconds. */
 private const val BOXES = 3

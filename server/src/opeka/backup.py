@@ -10,8 +10,8 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
+from opeka.clock import home
 from opeka.config import Config
 from opeka.database import connect
 from opeka.errors import Refused
@@ -19,7 +19,6 @@ from opeka.storage import check_markers, integrity_problem, remove_temporary, sy
 
 log = logging.getLogger("opeka")
 
-HOME = ZoneInfo(os.environ.get("OPEKA_TIMEZONE") or "UTC")
 NAME = re.compile(r"opeka-(\d{8}T\d{6}Z)\.db")
 TIME_FORMAT = "%Y%m%dT%H%M%SZ"
 PARTIAL_NAME = "opeka.db.partial"
@@ -129,7 +128,7 @@ def backups_to_keep(backups: list[Backup]) -> set[Backup]:
     def newest_of_each(period: Callable[[datetime], Hashable], count: int) -> list[Backup]:
         newest: dict[Hashable, Backup] = {}
         for backup in sorted(backups, key=lambda backup: backup.made_at, reverse=True):
-            newest.setdefault(period(backup.made_at.astimezone(HOME)), backup)
+            newest.setdefault(period(backup.made_at.astimezone(home())), backup)
         return list(newest.values())[:count]
 
     return {

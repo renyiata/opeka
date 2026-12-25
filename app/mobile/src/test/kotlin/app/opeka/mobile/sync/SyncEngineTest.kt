@@ -25,6 +25,8 @@ import app.opeka.mobile.data.Review
 import app.opeka.mobile.data.ReviewAnswer
 import app.opeka.mobile.data.TestPlans
 import app.opeka.mobile.data.Settings
+import app.opeka.mobile.data.Stat
+import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.sync.SyncEngine.Outcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -81,6 +83,24 @@ class SyncEngineTest {
         val kept = RaceEstimate.read(phone.dao.syncState()!!.estimateJson)!!
         assertEquals(RaceEstimate.Part(7200, 8000, 1), kept.parts["run"])
         assertNull(kept.total)
+    }
+
+    // CAL-22: only a change is sent, and never to a server that would refuse it
+    @Test
+    fun `the time zone is sent when it changes`() = runBlocking {
+        suspend fun sent() = phone.log.entries.first().mapNotNull { (it.record as? UserStat)?.takeIf { stat -> stat.name == Stat.TIME_ZONE }?.text }
+        phone.logIn()
+        phone.timeZone = "Europe/Paris"
+        fake.version = "0.27.0"
+        phone.syncs()
+        assertEquals(emptyList<String>(), sent())
+        fake.version = "0.28.0"
+        repeat(2) { phone.syncs() }
+        assertEquals(listOf("Europe/Paris"), sent())
+        assertEquals(0, phone.unsynced())
+        phone.timeZone = "Australia/Sydney"
+        phone.syncs()
+        assertEquals(listOf("Europe/Paris", "Australia/Sydney"), sent())
     }
 
     // SYS-2: the plan stays readable offline, and one this version can't read never replaces it

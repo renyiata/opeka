@@ -70,7 +70,7 @@ fun newWarnings(
     val touched = (old.keys + new.keys).filter { old[it] != new[it] }
     val days = touched.flatMap { listOf(it.minusDays(1), it, it.plusDays(1)) }.distinct().sorted()
     val weeks = touched.map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }.distinct().sorted()
-    return days.flatMap { warnings(it, new, races, time) - warnings(it, old, races, time).toSet() } +
+    return days.flatMap { warnings(it, new, races, time, limits) - warnings(it, old, races, time, limits).toSet() } +
         weeks.flatMap { weekWarnings(it, after, limits) - weekWarnings(it, before, limits).toSet() }
 }
 
@@ -98,7 +98,20 @@ private fun weekWarnings(monday: LocalDate, all: List<DayWorkout>, limits: List<
 
 private val MONTH_DAY = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
 
-private fun warnings(day: LocalDate, all: Map<LocalDate, List<DayWorkout>>, races: List<Race>, time: TimeToTrain): List<String> {
+/** CAL-21 */
+private fun isRestDay(day: LocalDate, limits: List<WeekLimits>): Boolean {
+    val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
+    val rest = limits.find { it.monday == monday }?.rest ?: return day.dayOfWeek == DayOfWeek.MONDAY
+    return day.toString() in rest
+}
+
+private fun warnings(
+    day: LocalDate,
+    all: Map<LocalDate, List<DayWorkout>>,
+    races: List<Race>,
+    time: TimeToTrain,
+    limits: List<WeekLimits>,
+): List<String> {
     val here = all[day].orEmpty()
     if (here.isEmpty()) return emptyList()
     val name = day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -116,7 +129,7 @@ private fun warnings(day: LocalDate, all: Map<LocalDate, List<DayWorkout>>, race
         }
     }
     // CAL-6
-    if (day.dayOfWeek == DayOfWeek.MONDAY && here.any { it.sport != LoggedSport.STRENGTH || it.isLegs }) found += "$name is your rest day."
+    if (isRestDay(day, limits) && here.any { it.sport != LoggedSport.STRENGTH || it.isLegs }) found += "$name is your rest day."
     // CAL-7
     val hardRun = next.any { it.sport == LoggedSport.RUN && (it.isHard || it.content?.longRun == true) }
     if (hardRun && here.any { it.sport == LoggedSport.RUN || (it.isRide && it.isHard) || it.isLegs }) {

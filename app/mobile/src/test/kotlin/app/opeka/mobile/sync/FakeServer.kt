@@ -26,6 +26,7 @@ class FakeServer {
     var id = "server-1"
     var token = "token-1"
     var offline = false
+    var version = "0.28.0"
     var loseAnswers = false
     var rejectWith: String? = null
     var refuseSamplesOf: String? = null
@@ -80,6 +81,7 @@ class FakeServer {
             }
             request.headers[HttpHeaders.Authorization] != "Bearer $token" -> HttpStatusCode.Unauthorized to ByteArray(0)
             path == "/sync/push" -> HttpStatusCode.OK to push(Json.parseToJsonElement(body.decodeToString()).jsonObject)
+            path == "/health" -> HttpStatusCode.OK to json("version" to version, "library" to "1.0.0")
             path == "/sync/pull" -> HttpStatusCode.OK to pull(request.url.parameters["cursor"]!!.toInt())
             path == "/backup" -> HttpStatusCode.OK to json("made_at" to "invented").also { backups++ }
             path == "/estimate" && estimate != null -> HttpStatusCode.OK to checkNotNull(estimate).encodeToByteArray()

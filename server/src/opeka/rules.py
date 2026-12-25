@@ -324,13 +324,13 @@ type Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "
 
 
 class WeekLayout(Strict):
-    monday: Day
-    tuesday: Day
-    wednesday: Day
-    thursday: Day
-    friday: Day
-    saturday: Day
-    sunday: Day
+    monday: Day = Day()
+    tuesday: Day = Day()
+    wednesday: Day = Day()
+    thursday: Day = Day()
+    friday: Day = Day()
+    saturday: Day = Day()
+    sunday: Day = Day()
     single_strength_session: Weekday
     brick_run: Literal["replaces_run_3"]
 
@@ -352,6 +352,80 @@ class AddingSessions(Strict):
     week: ByWeek[Literal["strength_1", "strength_2", "strength_3", "swim_2", "bike_3", "run_3"]]
     single_strength_rotation: tuple[Strength, ...]
     strength_volume: Literal["all_exercises_sets_and_reps"]
+
+
+class LevelStart(Strict):
+    """P50. Sessions and minutes of week 1 are for swim, bike, run and strength."""
+
+    sessions: tuple[Count, Count, Count, Count]
+    minutes: tuple[float, float, float, float]
+    adding: ByWeek[Literal["strength_1", "strength_2", "strength_3", "swim_2", "bike_2", "bike_3", "run_2", "run_3"]]
+    increase_percent: Annotated[float, Field(gt=0, le=100)]
+    new_session_every_weeks: Annotated[int, Field(ge=1)]
+    easy_weeks_at_start: Count
+
+
+class Levels(Strict):
+    beginner: LevelStart
+    advanced: LevelStart
+
+
+class RaceDistance(Strict):
+    """P49. Sessions are for swim, bike and run."""
+
+    race_bike_km: Annotated[float, Field(gt=0)]
+    hours: Annotated[float, Field(gt=0, le=20)]
+    sessions: tuple[Count, Count, Count]
+    strength_at_most: Count
+    longest: LongestSessions
+    least_weeks: Week
+
+
+class RaceDistances(Strict):
+    sprint: RaceDistance
+    olympic: RaceDistance
+    half: RaceDistance
+    full: RaceDistance
+
+
+class StrengthDays(Strict):
+    single: Literal["whole_body"]
+    single_sets: Literal["half_rounded_up"]
+    single_rotation: Annotated[tuple[tuple[Strength, Strength], ...], Field(min_length=1)]
+
+
+class ShorterWeekend(Strict):
+    monday_moves_to: Weekday
+
+
+class RestDays(Strict):
+    weekend_is_shorter: ShorterWeekend
+    beginner: WeekLayout
+
+
+Month = Annotated[int, Field(ge=1, le=12)]
+
+
+class Winter(Strict):
+    """The first and last month of each."""
+
+    north: tuple[Month, Month]
+    south: tuple[Month, Month]
+
+
+class RaceWithoutDate(Strict):
+    hard_work: Literal["after_longest_sessions"]
+
+
+class NoRace(Strict):
+    distance: Literal["sprint", "olympic", "half", "full"]
+    increase: Literal["beginner"]
+
+
+class WithoutDate(Strict):
+    repeat_weeks: tuple[Week, Week]
+    race_without_date: RaceWithoutDate
+    no_race: NoRace
 
 
 class OpenWater(Strict):
@@ -792,3 +866,10 @@ class Rules(Strict):
     monthly_review: Annotated[Rule[MonthlyReview] | None, Field(alias="P47-MONTHLY-REVIEW")] = None
     equipment: Annotated[Rule[EquipmentChecks] | None, Field(alias="P48-EQUIPMENT")] = None
     """Null before version 1.17.0."""
+    distances: Annotated[Rule[RaceDistances] | None, Field(alias="P49-DISTANCES")] = None
+    """Null before version 1.18.0, like the next five."""
+    levels: Annotated[Rule[Levels] | None, Field(alias="P50-LEVELS")] = None
+    strength_days: Annotated[Rule[StrengthDays] | None, Field(alias="P51-STRENGTH-DAYS")] = None
+    rest_days: Annotated[Rule[RestDays] | None, Field(alias="P52-REST-DAYS")] = None
+    winter: Annotated[Rule[Winter] | None, Field(alias="P53-WINTER")] = None
+    without_date: Annotated[Rule[WithoutDate] | None, Field(alias="P54-WITHOUT-DATE")] = None

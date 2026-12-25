@@ -27,7 +27,23 @@ data class SeasonPlan(
     val breaks: List<Break> = emptyList(),
     /** Null from an older server, which asks nothing. */
     val injury: InjuryRules? = null,
+    /** Null without an A race, or from an older server. */
+    val reach: Reach? = null,
 ) {
+    /** How far the plan safely gets by race day, which it never speeds up for (CAL-23). */
+    @Serializable
+    data class Reach(
+        val distance: String,
+        val weeks: Int,
+        @SerialName("least_weeks") val leastWeeks: Int,
+        @SerialName("ride_min") val rideMin: Int,
+        @SerialName("run_min") val runMin: Int,
+        @SerialName("full_ride_min") val fullRideMin: Int,
+        @SerialName("full_run_min") val fullRunMin: Int,
+    ) {
+        val isTooClose get() = weeks < leastWeeks
+    }
+
     @Serializable
     data class Break(
         /** The sport and the first missed day. */
@@ -83,6 +99,8 @@ data class WeekLimits(
     val hard: Int? = null,
     /** Why a test doesn't belong here: `recovery` or `race`. */
     @SerialName("no_test") val noTest: String? = null,
+    /** The rest days (CAL-21). Null from an older server, whose plans rest on Mondays. */
+    val rest: List<String>? = null,
 )
 
 @Serializable

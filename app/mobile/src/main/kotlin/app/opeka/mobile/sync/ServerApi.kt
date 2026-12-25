@@ -155,6 +155,8 @@ class ServerApi(engine: HttpClientEngine? = null) {
         }
     }
 
+    suspend fun health(server: Server): Health = send(HttpMethod.Get, server, "/health").ok().read()
+
     /** For the ride-only tablet, from a full device. */
     suspend fun newCode(server: Server): EnrollmentCode =
         send(HttpMethod.Post, server, "/devices/code") { json(JsonObject(emptyMap())) }.ok().read()

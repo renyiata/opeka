@@ -16,7 +16,6 @@ import kotlin.math.roundToLong
 /** One box to type a number in. */
 class NumberPart(val label: String, val digits: Int, val decimals: Boolean = false)
 
-val GENDERS = listOf("female" to "Female", "male" to "Male", "other" to "Other")
 
 private const val INCHES = 12
 private const val MINUTE = 60
@@ -83,7 +82,7 @@ fun UserStat.shownText(): String {
     val typed = value?.let(type::typed).orEmpty()
     return when (type) {
         Type.DATE -> text?.let { LocalDate.parse(it).asShortText() }
-        Type.CHOICE -> text?.let { GENDERS.toMap()[it] ?: it }
+        Type.CHOICE -> text?.let { stat?.choices?.toMap()?.get(it) ?: it }
         Type.NOTE -> text
         else -> if (typed.isEmpty()) {
             null

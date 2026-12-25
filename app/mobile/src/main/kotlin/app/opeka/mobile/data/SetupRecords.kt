@@ -5,6 +5,19 @@ import java.time.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** CAL-19. The usual course, in meters. */
+enum class RaceDistance(val wire: String, val title: String, val swimM: Double, val bikeM: Double, val runM: Double) {
+    SPRINT("sprint", "Sprint", 750.0, 20_000.0, 5_000.0),
+    OLYMPIC("olympic", "Olympic", 1_500.0, 40_000.0, 10_000.0),
+    HALF("half", "70.3", 1_931.2128, 90_123.264, 21_097.5),
+    FULL("full", "140.6", 3_862.4256, 180_246.528, 42_195.0),
+    ;
+
+    companion object {
+        fun of(wire: String): RaceDistance? = entries.find { it.wire == wire }
+    }
+}
+
 /** A race of the season. A blank distance is not known yet; a flat course has a climb of zero. */
 @Serializable
 data class Race(

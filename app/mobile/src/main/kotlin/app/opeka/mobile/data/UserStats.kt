@@ -27,6 +27,15 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     LONGEST_SWIM("longest_swim_m", "Longest recent swim", Type.YARDS, Group.FITNESS),
     LONGEST_RUN("longest_run_m", "Longest recent run", Type.MILES, Group.FITNESS),
 
+    /** CAL-19 */
+    LEVEL("level", "Experience", Type.CHOICE, Group.TRAINING),
+
+    /** CAL-20. Counts while no A race is coming. */
+    TRAINING_FOR("training_for", "Training for", Type.CHOICE, Group.TRAINING),
+
+    /** BIKE-4 */
+    WINTER("winter", "Winter", Type.CHOICE, Group.TRAINING),
+
     // CAL-3
     WEEKDAY_MORNING("available_weekday_morning_s", "Weekday morning", Type.LIMIT, Group.AVAILABILITY),
     WEEKDAY_EVENING("available_weekday_evening_s", "Weekday evening", Type.LIMIT, Group.AVAILABILITY),
@@ -50,6 +59,15 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     TARGET_TRANSITIONS("target_transitions_s", "Transitions", Type.DURATION, Group.TARGETS),
     ;
 
+    /** The wire values and what they are called. Empty if it isn't one of a few. */
+    val choices: List<Pair<String, String>> get() = when (this) {
+        GENDER -> listOf("female" to "Female", "male" to "Male", "other" to "Other")
+        LEVEL -> listOf("beginner" to "Beginner", "intermediate" to "Intermediate", "advanced" to "Advanced")
+        TRAINING_FOR -> RaceDistance.entries.map { it.wire to it.title } + ("none" to "No race")
+        WINTER -> listOf("on" to "Indoor rides", "off" to "Outdoors all year")
+        else -> emptyList()
+    }
+
     /** How it is entered and shown. */
     enum class Type {
         DATE, CHOICE, NOTE, HEIGHT, INCHES, WEIGHT, WATTS, BPM, SWIM_PACE, RUN_PACE, YARDS, MILES, DURATION,
@@ -61,6 +79,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     enum class Group(val title: String) {
         ABOUT("About you"),
         FITNESS("Fitness"),
+        TRAINING("Training"),
         AVAILABILITY("Time to train"),
         BACKGROUND("Background"),
         LAST_RACE("Last race"),
@@ -68,6 +87,9 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     }
 
     companion object {
+        /** CAL-22. Sent by itself and never shown. It is not a location. */
+        const val TIME_ZONE = "time_zone"
+
         fun of(wire: String): Stat? = entries.find { it.wire == wire }
     }
 }

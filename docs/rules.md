@@ -75,6 +75,32 @@ A session appears only once the plan has reached it (P14).
 - **Weeks 36-38 (P8):** one session a week that covers the whole body: lower body plus upper A, then upper B, then upper A. Each exercise has half its sets, rounded up, at the same weight. 3 sets become 2, and 4 become 2.
 - **Recovery weeks** still have half the sets (STR-8).
 
+## Levels, distances and goals (P49 to P54)
+
+Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for a 70.3 at the intermediate level. `server/src/opeka/shape.py` changes its rules for the others, so all plans take the same path.
+
+| Distance (P49) | Highest week | Swims, rides, runs | Longest swim, ride, run | At least |
+|---|---|---|---|---|
+| Sprint | 5 h | 2, 2, 2 | 1,500 yd, 1:30, 1:00 | 8 weeks |
+| Olympic | 7 h | 2, 2, 2 | 2,500 yd, 2:00, 1:15 | 12 weeks |
+| 70.3 | 9.75 h | 2, 3, 3 | 3,000 yd, 3:30, 2:00 | 20 weeks |
+| 140.6 | 14.75 h | 2, 3, 3 | 4,200 yd, 5:30, 2:30 | 28 weeks |
+
+| Level (P50) | First week: swim, bike, run, strength | Increase |
+|---|---|---|
+| Beginner | 25, 40, 20 min, none (3 workouts) | Half of `LIMITS`, at least a minute; a new workout at most every 4 weeks; nothing hard for 8 weeks |
+| Intermediate | 35, 105, 55 min, none (5 workouts) | `LIMITS` and P14 |
+| Advanced | 70, 150, 80, 30 min (7 workouts) | `LIMITS`; strength is added earlier |
+
+- **Between the first and the highest week,** time grows in the same pattern as in the 70.3 plan. Less training before the start still means a lower start (CAL-12). A race that is close changes nothing: the plan only gets as far as the limits allow (CAL-23).
+- **Sprint and Olympic have no bricks,** because a brick takes the place of the third run (P12).
+- **Race week** never has more or longer workouts than the weeks before it.
+- **P51, strength:** one a week is the whole body with half the sets; two are lower and upper; three are lower and both upper.
+- **P52, rest days:** Monday, and for beginners also Friday. If the weekend has less time than a weekday, the whole week moves by two days, so the rest day is Saturday, the long run Thursday and the long ride Friday. Around a race the usual days stay.
+- **P53, winter:** October to March, or April to September in the south.
+- **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches at least 26 weeks ahead and gets longer by itself.
+- **P9** now applies after any B race, and only then.
+
 ## Worked examples
 
 **Run zones (P1),** threshold pace 10:00 per mile:

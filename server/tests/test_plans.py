@@ -16,6 +16,7 @@ from opeka import plans
 from opeka.app import create_app
 from opeka.config import Config
 from opeka.database import open_engine
+from opeka.library import read_library
 from opeka.server import open_server
 from opeka.tables import PlannedWorkout, PlanVersion
 
@@ -141,7 +142,7 @@ def test_the_plan_starts_on_monday_from_the_workouts_logged_before_it(planning: 
         assert {one[2] for one in versions(planning)} <= {"2027-02-08", "2027-02-09"}
         assert len(versions(planning)) == 2, "each log before the start counts"
         with Session(open_engine(planning.database, read_only=True)) as session:
-            inputs = plans.read_inputs(session, TODAY)
+            inputs = plans.read_inputs(session, TODAY, read_library(REAL).rules.rules)
         assert (inputs.before.sessions["run"], inputs.before.sessions["bike"]) == (1, 1)
         assert (inputs.before.minutes["run"], inputs.before.longest["bike"]) == (25, 40)
     finally:
@@ -175,13 +176,13 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         path.write_text(text.replace(old, new, 1))
 
     # A text alone changes no workout, so there is nothing to approve.
-    edit("workouts/run.yaml", "version: 5", "version: 6")
+    edit("workouts/run.yaml", "version: 6", "version: 7")
     edit("workouts/run.yaml", "Maintain running speed", "Keep your running speed")
     with open_server(planning):
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.17.0", "version: 1.18.0")
+    edit("rules.yaml", "version: 1.18.0", "version: 1.19.0")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):

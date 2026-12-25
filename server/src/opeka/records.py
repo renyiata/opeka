@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
+from opeka.shape import DISTANCES, LEVELS
+
 COMPLETED_WORKOUT = "completed_workout"
 CUSTOM_WORKOUT = "custom_workout"
 INJURY_ILLNESS = "injury_illness"
@@ -425,7 +427,13 @@ NUMBERS = AVAILABILITY | frozenset(
         "review_weeks_long",
     }
 )
-TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history"})
+CHOICES = {
+    # CAL-19, CAL-20, BIKE-4
+    "level": LEVELS,
+    "training_for": (*DISTANCES, "none"),
+    "winter": ("on", "off"),
+}
+TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history", "time_zone", *CHOICES})
 StatName = Annotated[str, AfterValidator(lambda name: _known_stat(name))]
 
 
@@ -458,6 +466,8 @@ class WholeStat(StatFields):
             raise ValueError("a number needs a value, and anything else a text")
         if (self.weight_unit is None) != (self.name != "target_weight"):
             raise ValueError("only a weight has a unit, and it needs one")
+        if self.name in CHOICES and self.text not in CHOICES[self.name]:
+            raise ValueError("not one of the choices")
         if not may_have(str(self.name), self.value):
             raise ValueError("this value can't be zero")
         if self.name == "ftp" and self.value != int(self.value or 0):

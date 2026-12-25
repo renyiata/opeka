@@ -18,6 +18,7 @@ import app.opeka.mobile.data.LogStore
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.MaxHr
 import app.opeka.mobile.data.PlanChange
+import app.opeka.mobile.data.PlanNeeds
 import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceEstimate
 import app.opeka.mobile.data.RideDatabase
@@ -150,8 +151,18 @@ data class LogUi(
             newWarnings(now, now.filter { it.id !in gone } + added, races.map { it.record }, time, plan?.weeks.orEmpty())
     }
 
-    /** CAL-16: the season needs its A race, or has one too many. */
-    val racesNeedMe get() = loaded && Race.comingARaces(races.map { it.record }, today).size != 1
+    /** CAL-16: the plan needs an A race or something else to train for, or has one race too many. */
+    val racesNeedMe: Boolean get() {
+        val coming = Race.comingARaces(races.map { it.record }, today).size
+        return loaded && (coming > 1 || coming == 0 && history(Stat.TRAINING_FOR).isEmpty())
+    }
+
+    /** UI-14: what is missing before the first plan. Null if there is one, or I hid it. */
+    val planNeeds: List<String>? get() {
+        if (!loaded || plan?.workouts?.isNotEmpty() == true || PLAN_NEEDS in dismissed) return null
+        val trained = workouts.filter { it.isDone && it.sport != LoggedSport.STRENGTH }.map { it.day }
+        return PlanNeeds.missing(today, stats.mapNotNull { it.record.stat }.toSet(), races.map { it.record }, trained)
+    }
 
     /** REV-9: until I answered everything, or Monday is over. */
     val reviewNeedsMe get() = reviews.any { it.needsMe(today) }
@@ -258,6 +269,9 @@ class LogActions(
 )
 
 /** Everything logged and everything to do today. */
+/** What Home remembers once I hid what the plan needs. */
+const val PLAN_NEEDS = "plan-needs"
+
 class LogViewModel(app: Application) : AndroidViewModel(app) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val dao = RideDatabase.get(app).sync()

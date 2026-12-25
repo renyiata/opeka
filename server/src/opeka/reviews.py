@@ -426,7 +426,7 @@ def _lighten(session: Session, today: date) -> None:
     steps = library.rules.rules.strength
     aways = {
         one.missed.isoformat(): one
-        for one in plans.read_inputs(session, today, date.fromisoformat(current.started)).aways
+        for one in plans.read_inputs(session, today, library.rules.rules, date.fromisoformat(current.started)).aways
         if one.sport == "strength" and one.days >= rule.from_days
     }
     done = {row.missed_on: row for row in session.scalars(select(StrengthBreak))}
@@ -474,7 +474,7 @@ def _update(session: Session, today: date) -> bool:
     library = read_stored(session, current.library_version_id)
     if library is None or library.rules.rules.weekly_table is None:
         return changed
-    inputs = plans.read_inputs(session, today, date.fromisoformat(current.started))
+    inputs = plans.read_inputs(session, today, library.rules.rules, date.fromisoformat(current.started))
     is_open = today == monday
     if review is None:
         at = now()
@@ -500,7 +500,7 @@ def _update(session: Session, today: date) -> bool:
         return True
     changed = _close(session, review) or changed
     session.flush()
-    made = _Maker(session, library, plans.read_inputs(session, today, inputs.started), monday)
+    made = _Maker(session, library, plans.read_inputs(session, today, library.rules.rules, inputs.started), monday)
     lifts, _ = made.strength()
     if made.recovers:
         _store_strength(session, review, lifts, made, is_open)

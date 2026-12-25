@@ -11,8 +11,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from opeka import absence, fitness
-from opeka.backup import HOME
-from opeka.clock import now
+from opeka.clock import home, is_southern, now, set_home
 from opeka.config import Config
 from opeka.database import current_revision, newest_revision, open_engine
 from opeka.errors import Refused
@@ -20,10 +19,13 @@ from opeka.ids import uuid7
 from opeka.library import ActiveLibrary, read_stored
 from opeka.planner import ENDURANCE, SPORTS, Adjustment, CannotPlan, Inputs, Plan, Planned, Race, Week, plan
 from opeka.records import COMPLETED_WORKOUT, EXERCISE, RACE, USER_STAT
+from opeka.rules import Rules
+from opeka.shape import Goal, distance_of, goal_of, last_day, last_week_from
 from opeka.storage import check_markers, server_lock
 from opeka.tables import (
     CompletedWorkout,
     Exercise,
+    LibraryVersion,
     PlannedWorkout,
     PlanVersion,
     UserStat,
@@ -56,7 +58,7 @@ class Missing(Exception):
 
 
 def home_today() -> date:
-    return datetime.now(HOME).date()
+    return datetime.now(home()).date()
 
 
 def next_monday(today: date) -> date:
@@ -83,21 +85,53 @@ def _logged(session: Session, monday: date) -> Week:
     )
 
 
-def read_inputs(session: Session, today: date, started: date | None = None) -> Inputs:
-    """[started] is the Monday the season's plan began, once there is one."""
+def _goal(
+    rules: Rules | None, stats: dict[str, UserStat], races: list[RaceRow], today: date, started: date, carried: bool
+) -> Goal | None:
+    """An A race to come counts before what I said I train for. Null if there is neither."""
+
+    def chosen(name: str) -> str | None:
+        return stats[name].text if name in stats else None
+
+    winter = chosen("winter")
+    common: dict[str, Any] = {
+        "level": chosen("level") or "intermediate",
+        "winter": None if winter is None else winter == "on",
+        "south": is_southern(chosen("time_zone") or ""),
+        "carried": carried,
+    }
+    race = next((one for one in races if one.priority == "a" and one.local_date >= today.isoformat()), None)
+    if race is not None:
+        return Goal(distance="half" if rules is None else distance_of(rules, race.bike_m), **common)
+    wanted = chosen("training_for")
+    if wanted is None or rules is None or rules.without_date is None:
+        return None
+    last = last_week_from(rules, started, max(today, started))
+    if wanted == "none":
+        return Goal("none", rules.without_date.values.no_race.distance, last_week=last, **common)
+    return Goal("distance", wanted, last_week=last, **common)  # type: ignore[arg-type]
+
+
+def read_inputs(
+    session: Session, today: date, rules: Rules | None, started: date | None = None, carried: bool | None = None
+) -> Inputs:
+    """[started] is the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null is
+    what the plan already says. Without [rules], only to see what is missing."""
     missing = []
     stats: dict[str, UserStat] = {}
     entered = select(UserStat).where(UserStat.deleted.is_(False), UserStat.local_date <= today.isoformat())
     for row in sorted(session.scalars(entered), key=lambda row: (row.local_date, row.id)):
         stats[row.name] = row
-    races = tuple(
-        Race(row.name, date.fromisoformat(row.local_date), row.priority)
-        for row in session.scalars(
-            select(RaceRow).where(RaceRow.deleted.is_(False)).order_by(RaceRow.local_date, RaceRow.id)
-        )
+    entered_races = list(
+        session.scalars(select(RaceRow).where(RaceRow.deleted.is_(False)).order_by(RaceRow.local_date, RaceRow.id))
     )
-    if not [race for race in races if race.priority == "a" and race.day >= today]:
-        missing.append("your A race")
+    races = tuple(Race(row.name, date.fromisoformat(row.local_date), row.priority) for row in entered_races)
+    if carried is None:
+        current = newest(session, "approved")
+        carried = current is not None and goal_of(current.inputs_json).carried
+    goal = _goal(rules, stats, entered_races, today, started or next_monday(today), carried)
+    if goal is None:
+        missing.append("your A race, or what you train for")
     if not AVAILABLE.keys() <= stats.keys():
         missing.append("your time to train, all four values")
     missing += [text for name, text in NEEDED.items() if name not in stats]
@@ -106,7 +140,7 @@ def read_inputs(session: Session, today: date, started: date | None = None) -> I
     before = _logged(session, started - timedelta(weeks=1))
     if not any(before.sessions[sport] for sport in ENDURANCE):
         missing.append("a logged swim, ride or run in the week before the plan starts")
-    if missing:
+    if missing or goal is None:
         raise Missing(missing)
     return Inputs(
         # Until the first Monday, every new log can still change where the plan starts.
@@ -122,6 +156,7 @@ def read_inputs(session: Session, today: date, started: date | None = None) -> I
         rises=fitness.rises(session, started, today),
         health=absence.health(session, started, today),
         aways=absence.aways(session, started, today),
+        goal=goal,
     )
 
 
@@ -174,6 +209,9 @@ def _fingerprint(inputs: Inputs) -> str:
     for name in ("adjustments", "rises", "health", "aways"):
         if not values[name]:
             del values[name]
+    # A plan from before there were goals doesn't change because of them.
+    if inputs.goal == Goal():
+        del values["goal"]
     values["available"] = sorted([*key, minutes] for key, minutes in values["available"].items())
     return json.dumps(values, default=str, sort_keys=True)
 
@@ -200,6 +238,7 @@ def refresh(engine: Engine, active: ActiveLibrary | None, today: date | None = N
         return
     try:
         with Session(engine) as session, session.begin():
+            _follow_time_zone(session)
             _refresh(session, active, today or home_today())
     except (Missing, CannotPlan):
         # Not an error, and what is missing is personal enough to stay out of the log. The command shows it.
@@ -208,13 +247,32 @@ def refresh(engine: Engine, active: ActiveLibrary | None, today: date | None = N
         log.error("The plan could not be updated: %s", type(error).__name__)
 
 
+def _follow_time_zone(session: Session) -> None:
+    """CAL-22: the zone the phone sent last."""
+    query = select(UserStat).where(UserStat.deleted.is_(False), UserStat.name == "time_zone")
+    last = max(session.scalars(query), key=lambda row: (row.local_date, row.id), default=None)
+    set_home(None if last is None else last.text)
+
+
 def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
     current = newest(session, "approved")
     started = None if current is None else date.fromisoformat(current.started)
-    if current is not None and date.fromisoformat(current.a_race_date) < today:
+    before = None if current is None else goal_of(current.inputs_json)
+    is_race = current is not None and before is not None and before.kind == "race"
+    if current is not None and is_race and date.fromisoformat(current.a_race_date) < today:
         raise CannotPlan("The rules for the season after an A race are not approved yet (CAL-17, CAL-18).")
-    inputs = read_inputs(session, today, started)
-    if current is None:
+    rules = active.content.rules.rules
+    inputs = read_inputs(session, today, rules, started)
+    if current is None or started is None or before is None:
+        _save(session, active, inputs, "approved")
+        return
+    if inputs.goal.key != before.key:
+        # CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. One that hasn't
+        # begun yet just changes.
+        if started < today:
+            started = next_monday(today)
+            inputs = read_inputs(session, today, rules, started, carried=True)
+        _drop_proposals(session)
         _save(session, active, inputs, "approved")
         return
 
@@ -247,14 +305,18 @@ def _save(
     session: Session, library: ActiveLibrary, inputs: Inputs, status: str, made: Plan | None = None
 ) -> PlanVersion:
     made = made or plan(library.content, inputs)
-    a_race = next(race.day for race in inputs.races if race.priority == "a" and race.day >= inputs.today)
+    started = inputs.started or inputs.today
+    if inputs.goal.kind == "race":
+        end = next(race.day for race in inputs.races if race.priority == "a" and race.day >= inputs.today)
+    else:
+        end = last_day(inputs.goal, started)
     version = PlanVersion(
         id=uuid7(),
         created_at=now(),
         status=status,
         first_day=inputs.today.isoformat(),
-        started=(inputs.started or inputs.today).isoformat(),
-        a_race_date=a_race.isoformat(),
+        started=started.isoformat(),
+        a_race_date=end.isoformat(),
         library_version_id=library.id,
         inputs_json=_fingerprint(inputs),
         notes_json=json.dumps(made.notes),
@@ -318,15 +380,21 @@ def show(config: Config, say: Callable[[str], None]) -> None:
 
 def _show(session: Session, today: date, say: Callable[[str], None]) -> None:
     current = newest(session, "approved")
+    library = None if current is None else read_stored(session, current.library_version_id)
+    if library is None:
+        stored = session.scalar(select(LibraryVersion.id).order_by(LibraryVersion.id.desc()).limit(1))
+        library = None if stored is None else read_stored(session, stored)
     try:
-        read_inputs(session, today, None if current is None else date.fromisoformat(current.started))
+        started = None if current is None else date.fromisoformat(current.started)
+        read_inputs(session, today, None if library is None else library.rules.rules, started)
     except Missing as missing:
         say("Still to enter in the app: " + "; ".join(missing.items) + ".")
     if current is None:
         say("There is no plan yet.")
         return
     plan_now = saved(session, current)
-    say(f"Plan of {current.first_day}, up to the A race on {current.a_race_date}.")
+    end = "the A race on " if goal_of(current.inputs_json).kind == "race" else ""
+    say(f"Plan of {current.first_day}, up to {end}{current.a_race_date}.")
     _show_weeks(_from(plan_now.workouts, today), say)
     for note in json.loads(current.notes_json):
         say(f"Note: {note}")

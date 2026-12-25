@@ -147,8 +147,8 @@ def _update(session: Session, today: date) -> None:
     while until <= today:
         monday, until = until - WEEK, until + WEEK
         if weeks is None:
-            weeks = SeasonWeeks(library, plans.read_inputs(session, min(today, race), started))
-        if weeks.week(monday) not in rules.calendar.values.recovery_weeks and not monday <= race < monday + WEEK:
+            weeks = SeasonWeeks(library, plans.read_inputs(session, min(today, race), rules, started))
+        if not weeks.recovers(monday) and not monday <= race < monday + WEEK:
             continue
         end = monday + WEEK
         saved = session.get(MonthlyReview, end.isoformat())
@@ -156,7 +156,7 @@ def _update(session: Session, today: date) -> None:
             continue  # The A race moved, and with it the recovery weeks. The review of this block is already there.
         if saved is not None and today >= end + timedelta(days=rule.follows_late_logs_days):
             continue
-        inputs = plans.read_inputs(session, min(end, race), started)
+        inputs = plans.read_inputs(session, min(end, race), rules, started)
         planned = sorted(
             (row for _, found in rows(session) for row in found), key=lambda row: (row.local_date, row.position)
         )

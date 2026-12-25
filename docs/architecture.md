@@ -36,7 +36,7 @@ The app never calculates a plan. It converts cached % FTP targets to watts and a
 
 ## 3. Phase 1: the ride app
 
-Phase 1 needs no server. Personal values are never bundled. FTP is entered in settings (default none; the app asks on first start).
+Phase 1 needs no server. Personal values are never bundled. FTP is entered in User stats (default none).
 
 ### Modules
 
@@ -120,7 +120,7 @@ As built then. Later screens are in `docs/screens/app.html`.
 4. Ride history and detail
 5. Settings: FTP, trainer, export
 
-- The app opens on the workout list. The first start asks for the FTP first. A ride in progress always takes over the screen, and the finish screen follows it.
+- The app opens on the workout list. The first start is a short guide (UI-14); it is over once `introduced` is set in the settings file or there is an FTP. A ride in progress always takes over the screen, and the finish screen follows it.
 - The shape of the window, not the device, decides the ride layout, so every orientation works. The controls stay in one place in every state. If a message needs room, the power figure shrinks first. The screen stays on only during a ride.
 - The ride is saved before the finish screen opens. All its questions can be skipped and answered later from the history.
 - Average power and cadence cover the seconds the workout clock ran. Seconds without a reading are left out, not counted as 0.
@@ -461,11 +461,14 @@ The server plans at every start, soon after midnight, and after each sync that c
 
 - A new plan replaces only today and later. The build-up is counted from the day the season's plan began, so changing a value never starts it over.
 - The first plan begins on the next Monday, from the workouts logged in the week before it (CAL-12). Until then every log updates it.
-- Until the A race, the four limits for the time to train, FTP, the easy run and pool pace are entered and one swim, ride or run is logged that week, there is no plan. The `plan` command lists what is missing; the log only says that something is, because logs must not hold personal values.
+- Until the A race or what I train for, the four limits for the time to train, FTP, the easy run and pool pace are entered and one swim, ride or run is logged that week, there is no plan. The `plan` command lists what is missing; the log only says that something is, because logs must not hold personal values.
 - If new library files would change a workout, the new plan is `proposed` and the old one stays in use, with its old library, until `plan --approve` (LIB-7). If they change no workout, they apply at once.
 - If planning fails, sync and logging go on, and the last plan stays.
 - The planner has a number, `PLANNER` in `plans.py`. Raise it when a change to the code would plan otherwise: the next start then makes a new plan for today and later.
 - After the A race no plan is made until the rules for the next season are approved (CAL-17, CAL-18).
+- My level, what I train for without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the approved rules to match, and the planner stays the same. The goal is saved with the plan's input, but left out if it is the first one there was (a 70.3 at the intermediate level), so those plans don't change.
+- Another level, distance or kind of goal starts a new plan on the next Monday, once a workout is logged that week. It uses the newest library without asking, because I asked for the change. A plan without a race day has its last day in `a_race_date`.
+- The phone sends its time zone as the user stat `time_zone` when it changes (CAL-22), only to a server of version 0.28 or newer. It decides when a day begins, also for backups. `OPEKA_TIMEZONE` counts until then.
 
 ### Making the weekly review
 
@@ -531,7 +534,7 @@ In this order, stopping at the first failure:
 
 ### Backups
 
-- Daily at 2:00 AM, in the time zone of `OPEKA_TIMEZONE`: SQLite online backup, then an integrity check on the copy. Never copy the live file directly. On the night clocks go forward, 2:00 AM doesn't exist and the backup runs at 3:00 AM.
+- Daily at 2:00 AM, in the time zone of my phone (CAL-22), or of `OPEKA_TIMEZONE` until it sent one: SQLite online backup, then an integrity check on the copy. Never copy the live file directly. On the night clocks go forward, 2:00 AM doesn't exist and the backup runs at 3:00 AM.
 - Write to a temporary name and rename only after the check passes. Only a renamed file counts as a backup.
 - If a backup fails, try again after 10 and 20 minutes†, so all tries come before the off-site copy. If the third fails, send an alert and wait for the next night.
 - If no backup was verified in the last 24 hours, make one at startup. A backup is late after 26 hours: two nights can be 25 hours apart when clocks go back.

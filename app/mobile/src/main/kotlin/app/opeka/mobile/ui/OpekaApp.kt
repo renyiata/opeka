@@ -65,6 +65,7 @@ class RideActions(
     val resumeUnfinished: () -> Unit = {},
     val finishUnfinished: () -> Unit = {},
     val leaveFinish: () -> Unit = {},
+    val leaveFirstStart: () -> Unit = {},
     val onRide: (RideEngine.() -> Unit) -> Unit = {},
 )
 
@@ -162,6 +163,7 @@ fun OpekaApp(
     // Also when it stands upright: the same limit as Android's own apps.
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     var settingUpRideOnly by rememberSaveable { mutableStateOf(false) }
+    var statsFirst by rememberSaveable { mutableStateOf(false) }
     var injuryAfterRide by rememberSaveable { mutableStateOf(false) }
     val finished = ui.finished
     val maxHr = MaxHrOffer(log.maxHr) { logActions.add(UserStat(Stat.MAX_HR.wire, log.today.toString(), it.toDouble())) }
@@ -194,17 +196,21 @@ fun OpekaApp(
                 }
             }
             !ui.loaded -> Unit
-            ui.ftpWatts == null && ui.unfinished == null && settingUpRideOnly -> {
+            ui.isFirstStart && settingUpRideOnly -> {
                 val back = { settingUpRideOnly = false }
                 BackHandler(onBack = back)
                 BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back)
             }
-            ui.ftpWatts == null && ui.unfinished == null -> FirstStartScreen(actions.saveFtp) { settingUpRideOnly = true }
+            ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }) { records, openStats ->
+                records.forEach(logActions.add)
+                statsFirst = openStats
+                actions.leaveFirstStart()
+            }
             // Asked until answered. An interrupted ride comes first.
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst)
         }
     }
 }
@@ -222,8 +228,12 @@ private fun Places(
     answering: ServerSaving,
     device: DeviceUi,
     deviceActions: DeviceActions,
+    /** Right after the first start (UI-14). */
+    statsFirst: Boolean,
 ) {
-    var stack by rememberSaveable(stateSaver = StackSaver) { mutableStateOf(listOf(Route(Place.HOME))) }
+    var stack by rememberSaveable(stateSaver = StackSaver) {
+        mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
+    }
     // The menu always opens the weekly reviews (REV-9).
     var monthlyReviews by rememberSaveable { mutableStateOf(false) }
     // Keeps what is typed in a form while another page is open on top of it.
@@ -276,7 +286,10 @@ private fun Places(
     fun Shown() {
         val workout = log.workouts.find { it.id == route.argument }
         when (route.place) {
-            Place.HOME -> HomeScreen(ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") }) { open(Place.EDIT, it) }
+            Place.HOME -> HomeScreen(
+                ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
+                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) },
+            )
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }

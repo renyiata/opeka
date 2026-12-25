@@ -81,6 +81,13 @@ class Settings(context: Context) {
         return crashed
     }
 
+    /** I finished or left the first start (UI-14). */
+    val introduced: Flow<Boolean> = store.data.map { it[INTRODUCED] == true }
+
+    suspend fun setIntroduced() {
+        store.edit { it[INTRODUCED] = true }
+    }
+
     suspend fun forgetOldFtp() {
         store.edit { it.remove(FTP) }
     }
@@ -111,6 +118,7 @@ class Settings(context: Context) {
         val TRAINER_ADDRESS_TYPE = intPreferencesKey("trainer_address_type")
         val TRAINER_NAME = stringPreferencesKey("trainer_name")
         val DISMISSED = stringSetPreferencesKey("dismissed")
+        val INTRODUCED = booleanPreferencesKey("introduced")
         val WORLD = booleanPreferencesKey("world")
         val WORLD_SHOWN = booleanPreferencesKey("world_shown")
         val SERVER_ADDRESS = stringPreferencesKey("server_address")
