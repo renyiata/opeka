@@ -1,6 +1,5 @@
 package app.opeka.mobile.data
 
-import android.util.Log
 import app.opeka.core.planning.ActiveLibrary
 import app.opeka.core.planning.Answer
 import app.opeka.core.planning.Coach
@@ -43,15 +42,18 @@ class OwnPlanner(
 
     suspend fun isInCharge() = dao.syncState() == null
 
-    /** After a change, and when a new day begins. What I logged is safe already, so a failure only leaves the earlier plan. */
-    suspend fun update() {
+    /**
+     * After a change, and when a new day begins. False if it failed: what I logged is safe already, so the earlier plan
+     * stays. It says no more, because the app never writes to Android's log.
+     */
+    suspend fun update(): Boolean {
         try {
             run { it.update(today()) }
+            return true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            // Only its type: the text could name something I logged.
-            Log.w("OwnPlanner", "The plan could not be updated: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
+            return false
         }
     }
 
@@ -75,8 +77,7 @@ class OwnPlanner(
             throw e
         } catch (e: Refusal) {
             throw e
-        } catch (e: Exception) {
-            Log.w("OwnPlanner", "An answer could not be saved: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
             throw Refusal("The plan could not be calculated. Nothing changed.")
         }
         if (!isDone) throw Refusal(if (rideIsOpen()) "Finish your ride first, then try again." else "Something else changed. Try again.")

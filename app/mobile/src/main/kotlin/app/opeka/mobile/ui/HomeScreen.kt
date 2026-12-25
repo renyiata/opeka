@@ -45,6 +45,7 @@ fun HomeScreen(
         OutlinedButton(openConflicts) { Text("Choose what to keep") }
     }
     if (!log.loaded) return@Page
+    if (log.planFailed) Warning("Your plan could not be updated. The earlier one stays, and everything you logged is safe.")
     log.newRules?.let { NewRulesCard(it, openNewRules) }
     log.reasonsNeeded.forEach { ride -> ReasonCard(ride) { answer(ride.id) } }
     log.newTests.forEach { ride -> TestCard(ride) { open(ride.id) } }

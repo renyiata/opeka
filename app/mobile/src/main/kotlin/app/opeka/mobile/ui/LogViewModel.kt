@@ -105,6 +105,8 @@ data class LogUi(
     val races: List<Saved<Race>> = emptyList(),
     /** SYS-24: this device never had a server, so it plans by itself. */
     val plansItself: Boolean = false,
+    /** SYS-24: the last try to update the plan failed. */
+    val planFailed: Boolean = false,
     /** LIB-7: what a new version of the app would change in my plan. Only without a server. */
     val newRules: NewRules? = null,
     /** Null until the server has sent one. */
@@ -314,6 +316,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     private val mutableAnswering = MutableStateFlow(ServerSaving())
     val answering: StateFlow<ServerSaving> = mutableAnswering
 
+    private val planFailed = MutableStateFlow(false)
+
     private val mutableUi = MutableStateFlow(LogUi(LocalDate.now()))
     val ui: StateFlow<LogUi> = mutableUi
 
@@ -331,6 +335,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 LogUi.of(entries, history, metrics, today, ZoneId.systemDefault(), plan).copy(estimate = newest, reviews = all)
             }.combine(months) { all, found -> all.copy(months = found) }.combine(wear) { all, found -> all.copy(wear = found) }.combine(settings.dismissed) { all, dismissed -> all.copy(dismissed = dismissed) }
                 .combine(dao.watchState().map { it == null }.distinctUntilChanged()) { all, alone -> all.copy(plansItself = alone) }
+                .combine(planFailed) { all, failed -> all.copy(planFailed = failed) }
                 .combine(made({ null }, { it.newRulesJson })) { all, found -> all.copy(newRules = readNewRules(found)) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
         }
         // Again after every change, because samples from the other device can arrive later.
@@ -339,7 +344,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch(Dispatchers.Default) {
             if (planner.isInCharge()) PlanWorker.regularly(app)
             combine(log.entries.distinctUntilChanged(), rides.history.distinctUntilChanged(), days(), RideService.active.map { it == null }.distinctUntilChanged()) { _, _, _, _ -> }
-                .conflate().collect { planner.update() }
+                .conflate().collect { planFailed.value = !planner.update() }
         }
     }
 

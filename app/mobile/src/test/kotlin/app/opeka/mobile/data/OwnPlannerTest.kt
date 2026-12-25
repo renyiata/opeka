@@ -209,6 +209,21 @@ class OwnPlannerTest {
         assertEquals("30 minutes", 1800, reviews().first().trainingS)
     }
 
+    // LOG-1
+    @Test
+    fun `a plan that fails changes nothing, and says so`() = runBlocking {
+        enter()
+        assertTrue(planner().update())
+        val (plan, shown) = plan() to shown()
+        dao.setOwnPart(OwnPartRow("review", "2027-02-08", "unreadable"))
+        assertFalse(planner().update())
+        assertEquals("Nothing changed.", runCatching { planner().useNewRules("one") }.exceptionOrNull()?.message?.takeLast(16))
+        assertEquals(plan, plan())
+        assertEquals(shown, shown())
+        log.add(BodyWeight("2027-02-05", 70.0, WeightUnit.KG))
+        assertEquals(8, dao.allLogRecords().size)
+    }
+
     // SYS-6: what I log meanwhile is never overwritten
     @Test
     fun `a change in between starts it again`() = runBlocking {

@@ -264,6 +264,13 @@ class OpekaAppTest {
         compose.onNodeWithText("server", substring = true).assertDoesNotExist()
     }
 
+    // SYS-24
+    @Test
+    fun `home says when the plan could not be updated`() {
+        show(TestRides.home, logOf().copy(plansItself = true, planFailed = true))
+        compose.onNodeWithText("Your plan could not be updated", substring = true).assertIsDisplayed()
+    }
+
     // LIB-7, SYS-24
     @Test
     fun `new training rules are used only after my yes`() {
