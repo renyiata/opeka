@@ -263,7 +263,7 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.19.0", "version: 1.20.0")
+    edit("rules.yaml", "version: 1.20.0", "version: 1.21.0")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):
@@ -287,18 +287,6 @@ def test_a_failing_planner_never_stops_a_sync(planning: Config, monkeypatch: pyt
     try:
         assert {one["status"] for one in phone.push(*everything())} == {"applied"}
         assert versions(planning) == []
-    finally:
-        client.__exit__(None, None, None)
-
-
-# CAL-17, CAL-18
-def test_the_next_season_waits_for_its_rules(planning: Config, monkeypatch: pytest.MonkeyPatch) -> None:
-    client, phone = open_phone(planning)
-    try:
-        assert {one["status"] for one in phone.push(*everything())} == {"applied"}
-        monkeypatch.setattr(plans, "home_today", lambda: date(2027, 11, 8))
-        phone.apply(put(RACE | {"local_date": "2028-10-01"}, type="race"))
-        assert len(versions(planning)) == 1
     finally:
         client.__exit__(None, None, None)
 

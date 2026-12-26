@@ -14,12 +14,18 @@ import app.opeka.mobile.data.rideOrNull
 import app.opeka.mobile.data.strengthOrNull
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Every value is invented. */
 class LogInputTest {
+    @After
+    fun usualUnits() {
+        Shown.units = UnitChoice()
+    }
+
     private val today = LocalDate.parse("2027-01-05")
     private val blank = LoggedWorkout(LoggedSport.SWIM, "2027-01-05", 1050, water = "pool")
 
@@ -47,6 +53,19 @@ class LogInputTest {
         assertEquals(30.48, ran.elevationM!!, 1e-9)
         assertEquals(591, ran.fluidsMl)
         assertEquals("20", ran.toInput()[Field.FLUIDS])
+    }
+
+    @Test
+    fun `entered in metric units, the same is stored (UI-15)`() {
+        Shown.units = UnitChoice(metric = true, pool = "25m")
+        val swum = (blank.toInput() + (Field.DISTANCE to "1500")).toLog(blank)!!
+        assertEquals(1500.0, swum.distanceM!!, 1e-9)
+        val run = blank.copy(sport = LoggedSport.RUN, water = null)
+        val ran = (run.toInput() + mapOf(Field.DISTANCE to "10.25", Field.ELEVATION to "100", Field.FLUIDS to "500")).toLog(run)!!
+        assertEquals(10250.0, ran.distanceM!!, 1e-9)
+        assertEquals(100.0, ran.elevationM!!, 1e-9)
+        assertEquals(500, ran.fluidsMl)
+        assertEquals("10.25 km", distanceWithUnit(ran.distanceM, LoggedSport.RUN))
     }
 
     // LOG-3: the form shows rounded values
@@ -165,5 +184,17 @@ class LogInputTest {
         assertEquals(null, ExerciseDraft.of(pullUp).toExercise(pullUp)!!.step)
         assertEquals("+5% reps after a successful week", pullUp.stepText())
         assertEquals("+5 s after a successful week", TestRides.hold.stepText())
+    }
+
+    @Test
+    fun `a new exercise is in kilograms, and its step goes by the weight (STR-3, UI-15)`() {
+        Shown.units = UnitChoice(metric = true)
+        val lift = ExerciseDraft("Invented", sets = "2", count = "8", weight = "60").toExercise()!!
+        assertEquals(WeightUnit.KG, lift.weightUnit)
+        assertNull("the rules decide", lift.step)
+        assertEquals("+2.5 kg after a successful week", lift.stepText())
+        assertEquals("+1 kg after a successful week", lift.copy(weight = 24.0).stepText())
+        assertEquals("an old one stays in pounds", WeightUnit.LB, ExerciseDraft.of(TestRides.lift).toExercise(TestRides.lift)!!.weightUnit)
+        assertEquals("5", ExerciseDraft.of(TestRides.lift).step)
     }
 }

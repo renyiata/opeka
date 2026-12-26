@@ -30,6 +30,7 @@ import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.reachedLimit
 import app.opeka.mobile.data.runResult
 import app.opeka.mobile.data.swimResult
+import app.opeka.mobile.data.testDistances
 import app.opeka.mobile.data.testedFtp
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -57,28 +58,28 @@ fun ColumnScope.LogTest(workout: DayWorkout, planned: PlannedWorkout, log: LogUi
     SectionTitle("Test result")
     val isRun = workout.sport == LoggedSport.RUN
     if (isRun) {
-        SideBySide({ NumberField("Miles in ${whole("minutes")} min", one, 2, true) { one = it } }) {
+        SideBySide({ NumberField("${Shown.units.roadName.replaceFirstChar { it.uppercase() }} in ${whole("minutes")} min", one, 2, true) { one = it } }) {
             NumberField("HR, last ${whole("hr_minutes")} min", two, 3) { two = it }
         }
     } else {
-        Dim("${whole("first_yards")} yd")
+        Dim(planned.testDistances.getOrElse(0) { "" })
         SideBySide({ NumberField("Minutes", one, 2) { one = it } }) { NumberField("Seconds", two, 2) { two = it } }
-        Dim("${whole("second_yards")} yd")
+        Dim(planned.testDistances.getOrElse(1) { "" })
         SideBySide({ NumberField("Minutes", three, 2) { three = it } }) { NumberField("Seconds", four, 2) { four = it } }
     }
-    val first = Stat.Type.SWIM_PACE.parse(listOf(one, two)).takeIf { !isRun }
-    val second = Stat.Type.SWIM_PACE.parse(listOf(three, four)).takeIf { !isRun }
-    val found = if (isRun) planned.runResult(one.toDoubleOrNull(), two.toIntOrNull()) else planned.swimResult(first, second)
+    val first = minutesParsed(one, two).takeIf { !isRun }
+    val second = minutesParsed(three, four).takeIf { !isRun }
+    val found = if (isRun) planned.runResult(one.toDoubleOrNull()?.let(Shown.units.road::toStored), two.toIntOrNull()) else planned.swimResult(first, second)
     // The exact entries go with the log, because User stats keeps only what follows from them.
     val note = if (isRun) {
         listOfNotNull(
-            one.toDoubleOrNull()?.let { "$one mi in ${whole("minutes")} min" },
+            one.toDoubleOrNull()?.let { "$one ${Shown.units.road.label} in ${whole("minutes")} min" },
             two.toIntOrNull()?.let { "average HR $two over the last ${whole("hr_minutes")} min" },
         )
     } else {
         listOfNotNull(
-            first?.let { "${whole("first_yards")} yd in ${clock(it)}" },
-            second?.let { "${whole("second_yards")} yd in ${clock(it)}" },
+            first?.let { "${planned.testDistances.getOrElse(0) { "" }} in ${clock(it)}" },
+            second?.let { "${planned.testDistances.getOrElse(1) { "" }} in ${clock(it)}" },
         )
     }
     LogTogether(listOf(workout), log, openInjury) { logs ->
@@ -103,7 +104,7 @@ fun ColumnScope.LogTest(workout: DayWorkout, planned: PlannedWorkout, log: LogUi
     }
 }
 
-private fun clock(seconds: Double) = Stat.Type.SWIM_PACE.typed(seconds).joinToString(":")
+private fun clock(seconds: Double) = minutesTyped(seconds).joinToString(":")
 
 /** The FTP from a ramp test. It applies only after I tap the button (TEST-1). With [ask], it also asks at once. */
 @Composable

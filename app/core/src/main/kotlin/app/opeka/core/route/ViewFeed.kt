@@ -4,6 +4,7 @@ import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlin.random.Random
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,6 +14,7 @@ enum class TimeOfDay {
     DAWN,
     MIDDAY,
     SUNSET,
+    DUSK,
     NIGHT,
     ;
 
@@ -24,12 +26,33 @@ enum class TimeOfDay {
     }
 }
 
+/** VIEW-11, with the times of day that each allows (VIEW-12). The page has the same list in themes.ts. */
+enum class WorldTheme(val label: String, val times: List<TimeOfDay>) {
+    MOUNTAIN("Mountain", listOf(TimeOfDay.DAWN, TimeOfDay.MIDDAY, TimeOfDay.SUNSET, TimeOfDay.NIGHT)),
+    COAST("Sunset coast", listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK)),
+    ;
+
+    /** As it is stored and sent. */
+    val wire = name.lowercase()
+
+    companion object {
+        /** Rides from before there were themes, and those of a newer version, get the first one. */
+        fun of(wire: String?): WorldTheme = entries.find { it.wire == wire } ?: MOUNTAIN
+
+        /** Never the same twice in a row. */
+        fun next(last: String?, random: Random): WorldTheme = entries.filter { it.wire != last }.random(random)
+    }
+}
+
+/** How the world looks. [leastReduction] is how much detail to leave out at least, 0 to 4, because the tablet is warm (VIEW-14). */
+data class WorldLook(val theme: WorldTheme, val time: TimeOfDay, val leastReduction: Int = 0)
+
 /** What the app sends to the 3D view. Nothing else, so no watts, FTP, heart rate or name can reach it (VIEW-3). */
 @Serializable
 internal sealed interface ToView {
     @Serializable
     @SerialName("world")
-    data class World(val time: String) : ToView
+    data class World(val theme: String, val time: String, val least: Int) : ToView
 
     @Serializable
     @SerialName("route")
@@ -73,20 +96,19 @@ sealed interface FromView {
 }
 
 /** Turns the state of a ride into messages for the 3D view. It only reads: nothing here can reach the engine (VIEW-2). */
-class ViewFeed(private val seed: Int, time: TimeOfDay, private val generator: RouteGenerator = RouteGenerator()) {
+class ViewFeed(private val seed: Int, private var look: WorldLook, private val generator: RouteGenerator = RouteGenerator()) {
     private val onTarget = OnTarget()
-    private var time: TimeOfDay = time
-    private var sentTime: TimeOfDay? = null
+    private var sentLook: WorldLook? = null
     private var sentRoute: Route? = null
 
-    fun changeTime(to: TimeOfDay) {
-        time = to
+    fun change(to: WorldLook) {
+        look = to
     }
 
     /** What to send for this state. [nowMs] must never go backwards. */
     fun messages(ride: RideState, nowMs: Long): List<String> = buildList {
-        if (sentTime != time) add(ToView.World(time.wire))
-        sentTime = time
+        if (sentLook != look) add(ToView.World(look.theme.wire, look.time.wire, look.leastReduction))
+        sentLook = look
         val position = ride.position
         if (position == null || ride.steps.isEmpty()) return@buildList
         // A ramp test is always ridden as planned.

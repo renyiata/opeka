@@ -42,9 +42,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import app.opeka.core.DisplayUnit
 import app.opeka.core.load.Difficulty
 import app.opeka.core.load.durationText
+import app.opeka.mobile.data.LoggedSport
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -192,9 +192,9 @@ enum class Volume(val text: String) { TIME("Time"), DISTANCE("Distance"), STRESS
 @Composable
 fun VolumeCard(bars: List<VolumeBar>, unit: String, show: Volume, choose: (Volume) -> Unit) = ChartCard("Training per $unit", null) {
     Choice(Volume.entries.map { it.name to it.text }, show.name) { it?.let { choose(Volume.valueOf(it)) } }
-    // Swimming alone is in yards. Beside other sports, its bar needs the same scale as theirs.
-    val inYards = bars.all { it.meters.keys.all { sport -> sport == SportKind.SWIM } }
-    val distance = if (inYards) DisplayUnit.YARDS else DisplayUnit.MILES
+    // Swimming alone is in the unit of the pool. Beside other sports, its bar needs the same scale as theirs.
+    val onlySwims = bars.all { it.meters.keys.all { sport -> sport == SportKind.SWIM } }
+    val distance = if (onlySwims) Shown.units.swim else Shown.units.road
     fun values(bar: VolumeBar) = when (show) {
         Volume.TIME -> bar.seconds.mapValues { it.value.toDouble() }
         Volume.DISTANCE -> bar.meters.mapValues { distance.fromStored(it.value) }
@@ -207,11 +207,11 @@ fun VolumeCard(bars: List<VolumeBar>, unit: String, show: Volume, choose: (Volum
     }
     fun text(value: Double) = when (show) {
         Volume.TIME -> durationText(value.toLong())
-        Volume.DISTANCE -> if (inYards) "${value.roundToInt()} yd" else "${plain((value * 10).roundToInt() / 10.0)} mi"
+        Volume.DISTANCE -> (if (onlySwims) "${value.roundToInt()}" else plain((value * 10).roundToInt() / 10.0)) + " ${distance.label}"
         Volume.STRESS -> "${value.roundToInt()}"
     }
     fun text(sport: SportKind, value: Double) =
-        if (show == Volume.DISTANCE && sport == SportKind.SWIM) "${DisplayUnit.YARDS.fromStored(distance.toStored(value)).roundToInt()} yd" else text(value)
+        if (show == Volume.DISTANCE && sport == SportKind.SWIM) distanceWithUnit(distance.toStored(value), LoggedSport.SWIM) else text(value)
     if (show == Volume.DISTANCE && SportKind.BIKE in bars.flatMap { it.seconds.keys }) Dim("Indoor rides have no distance.")
     var picked by remember(unit, bars.size) { mutableStateOf<Int?>(null) }
     val shown = picked?.let(bars::getOrNull)
@@ -224,7 +224,7 @@ fun VolumeCard(bars: List<VolumeBar>, unit: String, show: Volume, choose: (Volum
     // Even numbers, so the middle line has one too.
     val step = when (show) {
         Volume.TIME -> 2 * 3600.0
-        Volume.DISTANCE -> if (inYards) 1000.0 else 10.0
+        Volume.DISTANCE -> if (onlySwims) 1000.0 else 10.0
         Volume.STRESS -> 20.0
     }
     val top = ceil(bars.maxOf { values(it).values.sum() }.coerceAtLeast(1.0) / step) * step

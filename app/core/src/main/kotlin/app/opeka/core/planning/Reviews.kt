@@ -244,8 +244,9 @@ internal class ReviewKeeper(private val book: Book) {
             for (exercise in records.exercises) {
                 val weight = exercise.weight?.takeIf { exercise.kind == "weight" && it != 0.0 } ?: continue
                 val (before, now) = weights[exercise.id] ?: listOf(weight, weight)
-                val step = exercise.step?.takeIf { it != 0.0 } ?: rules.strength.values.step.weightLb
-                val lighter = floor((before * (100 - percent) / 100 / step).rounded(6)) * step
+                val wanted = before * (100 - percent) / 100
+                val step = exercise.step?.takeIf { it != 0.0 } ?: rules.strength.values.step.usual(exercise.weightUnit, wanted)
+                val lighter = if (step == null) wanted else floor((wanted / step).rounded(6)) * step
                 if (lighter > 0 && lighter < before && setAmount(exercise.id, now, lighter)) weights[exercise.id] = listOf(before, lighter)
             }
             book.state = book.state.copy(breaks = book.state.breaks + (missed to StoredBreak(percent, weights)))
@@ -622,7 +623,8 @@ internal class ReviewMaker(private val book: Book, private val library: Library,
         val paces = sessions.filter { it.day >= monday.minusDays(rule.days.toLong()) && it.sport == "run" && it.zone == "easy" && !it.brick }.mapNotNull { it.row.pace }
         val new = (paces.averageOrNull() ?: 0.0).rounded()
         if (paces.size < rule.leastRuns || old != null && abs(new - old) < rule.leastDifferenceS) return emptyList()
-        fun text(pace: Double) = pace.whole().let { "${it / 60}:${(it % 60).toString().padStart(2, '0')} per mile" }
+        val units = TextUnits.of(records)
+        fun text(pace: Double) = clockText(units.runPace(pace)) + units.perLong
         val reason = "The average of your ${paces.size} easy runs in the last ${rule.days} days."
         return listOf(
             item("stat:easy_pace", "run", "", "value", "Easy run pace", old?.let(::text) ?: "not entered", text(new), reason)

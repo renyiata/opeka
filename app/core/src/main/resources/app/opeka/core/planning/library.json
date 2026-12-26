@@ -1,7 +1,7 @@
 {
  "rules": {
   "schema": 1,
-  "version": "1.19.0",
+  "version": "1.20.0",
   "rules": {
    "ZONES-BIKE": {
     "status": "decided",
@@ -1124,6 +1124,9 @@
     "values": {
      "step": {
       "weight_lb": 5.0,
+      "weight_kg": 2.5,
+      "light_weight_kg": 1.0,
+      "light_below_kg": 25.0,
       "hold_s": 5,
       "reps_percent": 5.0
      },
@@ -1666,6 +1669,101 @@
       "most_watts": 150
      },
      "beginner_first_test_after_weeks": 4
+    }
+   },
+   "P56-AFTER-RACE": {
+    "status": "decided",
+    "requirements": [
+     "CAL-17",
+     "CAL-18",
+     "WT-6"
+    ],
+    "evidence": "E-AFTER-RACE",
+    "unit": null,
+    "values": {
+     "sprint": {
+      "no_training_days": 1,
+      "no_run_days": 2,
+      "percent": [
+       50.0
+      ]
+     },
+     "olympic": {
+      "no_training_days": 2,
+      "no_run_days": 3,
+      "percent": [
+       50.0,
+       75.0
+      ]
+     },
+     "half": {
+      "no_training_days": 2,
+      "no_run_days": 5,
+      "percent": [
+       25.0,
+       50.0,
+       75.0
+      ]
+     },
+     "full": {
+      "no_training_days": 3,
+      "no_run_days": 7,
+      "percent": [
+       20.0,
+       35.0,
+       50.0,
+       75.0
+      ]
+     },
+     "strength": [
+      "none",
+      "half_sets"
+     ],
+     "start_percent": 75.0,
+     "ftp_test": "first_normal_week",
+     "between": {
+      "bike_hard": "bike-vo2-4x4",
+      "run_hard": "run-tempo-steady",
+      "recovery_every_weeks": 4
+     },
+     "close_race": {
+      "weeks": 12,
+      "taper_weeks": 2
+     }
+    }
+   },
+   "P57-SHORT-BRICKS": {
+    "status": "decided",
+    "requirements": [
+     "CAL-9"
+    ],
+    "evidence": "E-BRICKS",
+    "unit": null,
+    "values": {
+     "workout": "brick-easy",
+     "sprint": [
+      10.0,
+      15.0
+     ],
+     "olympic": [
+      10.0,
+      20.0
+     ],
+     "run_keeps": 15.0
+    }
+   },
+   "P58-METRIC": {
+    "status": "decided",
+    "requirements": [
+     "UI-15",
+     "TEST-3",
+     "TIME-7"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "swim_round_m": 50,
+     "drill_m": 25
     }
    }
   }

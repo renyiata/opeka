@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import { Chunk, CHUNK_M, makeShapes } from "./chunk.ts";
 import { config } from "./config.ts";
-import type { FromView, Route, ToView } from "./messages.ts";
+import { Far } from "./far.ts";
+import type { FromView, Route, ThemeName, TimeOfDay, ToView } from "./messages.ts";
 import { Motion } from "./motion.ts";
+import { Particles } from "./particles.ts";
+import { Quality } from "./quality.ts";
 import { newPlace, Road } from "./road.ts";
 import { Sky } from "./sky.ts";
+import { noiseTexture } from "./textures.ts";
 import { Vehicle } from "./vehicle.ts";
 
 const BEHIND_M = 40;
@@ -12,18 +16,27 @@ const CHUNKS = Math.ceil((config.viewM + BEHIND_M) / CHUNK_M) + 1;
 /** Never catch up a long break in one step. */
 const LONGEST_FRAME_S = 0.1;
 const REPORT_S = 5;
+/** Of the pixels in each direction, for each level of quality.ts. */
+const RESOLUTION = [1, 1, 1, 0.8, 0.64];
+/** Shadows further away are hardly seen. */
+const SHADOWS_TO_M = 90;
 
 /** Draws the road it is given. It decides nothing about the workout and only sends ready, error and frame times (VIEW-2). */
 export class View {
   readonly road = new Road();
   motion = new Motion();
+  readonly quality = new Quality();
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1000);
   private readonly sky: Sky;
   private readonly vehicle = new Vehicle();
   private readonly chunks: Chunk[];
-  private readonly land: THREE.Mesh<THREE.CircleGeometry, THREE.MeshLambertMaterial>;
+  private readonly shapes = makeShapes();
+  private readonly far: Far;
+  private readonly particles = new Particles();
+  private readonly mirror: THREE.PMREMGenerator;
+  private reflected: THREE.WebGLRenderTarget | null = null;
   private readonly start = gate(0x3f8fe2, false);
   private readonly finish = gate(0xf4f1ea, true);
   private readonly send: (message: FromView) => void;
@@ -31,6 +44,12 @@ export class View {
   private readonly there = newPlace();
   private onTarget = false;
   private hasSize = false;
+  private theme: ThemeName | null = null;
+  private time: TimeOfDay | null = null;
+  private shown = -1;
+  private size = { width: 0, height: 0, pixelRatio: 1 };
+  private readonly last = new THREE.Vector3();
+  private foamS = 0;
   private lastMs: number | null = null;
   private frames = 0;
   private framesMs = 0;
@@ -40,28 +59,65 @@ export class View {
     this.send = send;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     canvas.addEventListener("webglcontextlost", () => send({ type: "error", reason: "context_lost" }));
-    this.sky = new Sky(this.scene, config.viewM);
-    const shapes = makeShapes();
-    this.chunks = Array.from({ length: CHUNKS }, () => new Chunk(shapes));
-    this.land = new THREE.Mesh(new THREE.CircleGeometry(880, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x4f7f96 }));
-    this.scene.add(this.vehicle.group, this.land, this.start, this.finish, ...this.chunks.map((chunk) => chunk.group));
-    this.sky.set("midday");
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    const waves = noiseTexture();
+    this.sky = new Sky(this.scene, config.viewM, waves);
+    this.far = new Far(waves);
+    this.mirror = new THREE.PMREMGenerator(this.renderer);
+    this.chunks = Array.from({ length: CHUNKS }, () => new Chunk(this.shapes));
+    this.scene.add(this.vehicle.group, this.far.group, this.particles.group, this.start, this.finish, ...this.chunks.map((chunk) => chunk.group));
+    this.setWorld("mountain", "midday");
+  }
+
+  private setWorld(theme: ThemeName, time: TimeOfDay) {
+    if (theme === this.theme && time === this.time) return;
+    const isOther = theme !== this.theme;
+    [this.theme, this.time] = [theme, time];
+    this.sky.set(theme, time);
+    this.far.set(theme, this.sky);
+    this.particles.set(theme, this.sky.isDark, this.sky.sunColor);
+    this.vehicle.setTheme(theme);
+    this.vehicle.setLamps(this.sky.isDark);
+    this.reflected?.dispose();
+    this.reflected = this.mirror.fromScene(this.sky.picture(), 0, 1, 1000);
+    this.vehicle.setSky(this.reflected.texture, this.sky.isDark ? 0.9 : 0.7);
+    this.shapes.foam.color.copy(this.sky.horizon).lerp(new THREE.Color(0xffffff), 0.5).multiplyScalar(0.35 + 0.65 * this.sky.brightness);
+    if (isOther) for (const chunk of this.chunks) chunk.index = Number.NaN;
   }
 
   resize(width: number, height: number, pixelRatio: number) {
     this.hasSize = width > 0 && height > 0;
     if (!this.hasSize) return;
-    this.renderer.setPixelRatio(pixelRatio);
-    this.renderer.setSize(width, height, false);
+    this.size = { width, height, pixelRatio };
+    this.applySize();
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  private applySize() {
+    const { width, height, pixelRatio } = this.size;
+    this.renderer.setPixelRatio(pixelRatio * RESOLUTION[this.quality.level]!);
+    this.renderer.setSize(width, height, false);
+  }
+
+  /** VIEW-14 */
+  private applyQuality() {
+    const { level } = this.quality;
+    if (level === this.shown) return;
+    const isSharper = this.shown >= 0 && RESOLUTION[level] !== RESOLUTION[this.shown];
+    this.shown = level;
+    this.particles.group.visible = level < 1;
+    this.sky.showShadows(level < 2);
+    for (const chunk of this.chunks) chunk.showGrass(level < 2);
+    if (isSharper) this.applySize();
   }
 
   receive(message: ToView) {
     switch (message.type) {
       case "world":
-        this.sky.set(message.time);
-        this.vehicle.setLamps(this.sky.isDark);
+        this.setWorld(message.theme, message.time);
+        this.quality.warm(message.least);
         break;
       case "route":
         this.setRoute(message.route);
@@ -75,14 +131,18 @@ export class View {
 
   private setRoute(route: Route) {
     // Another ride starts at its own place.
-    if (this.road.route?.seed !== route.seed) this.motion = new Motion();
+    if (this.road.route?.seed !== route.seed) {
+      this.motion = new Motion();
+      for (const chunk of this.chunks) chunk.index = Number.NaN;
+    }
+    // Else the land and its plants stay, and only follow the new heights while the road blends.
     this.road.setRoute(route, this.motion.m);
-    for (const chunk of this.chunks) chunk.index = Number.NaN;
   }
 
   /** After a break in the background, which is not a slow picture. */
   rest() {
     this.lastMs = null;
+    this.quality.rest();
   }
 
   /** Call it for every picture. `speedUp` is only for the preview. */
@@ -101,14 +161,24 @@ export class View {
     this.road.update(seconds);
     // In short steps, or a fast preview would overshoot.
     for (let left = seconds * speedUp; left > 0; left -= 0.1) this.motion.update(Math.min(left, 0.1));
-    this.vehicle.update(seconds, this.motion.speed, this.onTarget);
     const m = this.motion.m;
     this.road.place(m, this.here);
+    this.applyQuality();
     this.moveChunks(route, m, wasBlending);
+    this.vehicle.update(seconds, this.motion.speed, this.here.heading, this.onTarget, this.shown < 2);
+    this.sky.update(seconds, this.here.heading);
+    this.far.update(seconds, this.here.x, this.here.z);
+    this.foamS += seconds;
+    // The waves run up the sand and back.
+    this.shapes.foam.map!.offset.set(0.09 * Math.sin(this.foamS * 0.55), 0);
+    if (this.particles.group.visible) {
+      this.particles.update(seconds, this.motion.speed, this.here.x - this.last.x, this.here.y - this.last.y, this.here.z - this.last.z, this.here.heading);
+    }
+    this.last.set(this.here.x, this.here.y, this.here.z);
 
     // Everything is drawn around the vehicle, so numbers stay small on a long ride.
     this.vehicle.group.rotation.set(Math.atan(this.here.slope), -this.here.heading, 0, "YXZ");
-    this.land.position.y = this.here.level - this.here.y;
+    this.far.group.position.y = this.here.level - this.here.y;
     this.putGate(this.start, this.road.startM);
     this.putGate(this.finish, this.road.finishM);
     this.road.place(m - 11, this.there);
@@ -125,9 +195,14 @@ export class View {
     for (let index = first; index < first + CHUNKS; index++) {
       // Each index always uses the same chunk, so only the one that was passed is filled again.
       const chunk = this.chunks[((index % CHUNKS) + CHUNKS) % CHUNKS]!;
-      if (isBlending || chunk.index !== index) {
-        chunk.fill(index, this.road, route.seed, kindAt(route, index * CHUNK_M), kindAt(route, (index - 1) * CHUNK_M));
+      const [kind, before] = [kindAt(route, index * CHUNK_M), kindAt(route, (index - 1) * CHUNK_M)];
+      if (chunk.index !== index || chunk.scenery !== kind) {
+        chunk.fill(index, this.road, this.theme!, route.seed, kind, before);
+        chunk.showGrass(this.shown < 2);
+      } else if (isBlending) {
+        chunk.settle(this.road, kind, before, !this.road.isBlending);
       }
+      chunk.castShadows(index * CHUNK_M < m + SHADOWS_TO_M);
       chunk.group.position.set(chunk.origin.x - this.here.x, chunk.origin.y - this.here.y, chunk.origin.z - this.here.z);
     }
   }
@@ -142,6 +217,9 @@ export class View {
 
   private measure(tookMs: number) {
     if (tookMs <= 0) return;
+    // A new road costs time by itself. That says nothing about the detail.
+    if (this.road.isBlending) this.quality.rest();
+    else this.quality.tell(tookMs);
     this.frames++;
     this.framesMs += tookMs;
     this.slowestMs = Math.max(this.slowestMs, tookMs);

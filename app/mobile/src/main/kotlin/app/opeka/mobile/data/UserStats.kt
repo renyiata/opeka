@@ -14,7 +14,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     TARGET_WEIGHT("target_weight", "Target weight", Type.WEIGHT, Group.ABOUT),
 
     /** WT-9 */
-    WAIST("waist_m", "Waist", Type.INCHES, Group.ABOUT),
+    WAIST("waist_m", "Waist", Type.GIRTH, Group.ABOUT),
 
     FTP("ftp", "FTP", Type.WATTS, Group.FITNESS),
     POOL_PACE("pool_pace_s_per_100yd", "Pool pace", Type.SWIM_PACE, Group.FITNESS),
@@ -24,8 +24,8 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     RUN_HR("threshold_hr_run", "Run LTHR", Type.BPM, Group.FITNESS),
     RUN_THRESHOLD("threshold_run_pace_s_per_mi", "Run threshold pace", Type.RUN_PACE, Group.FITNESS),
     SWIM_THRESHOLD("threshold_swim_pace_s_per_100yd", "Swim threshold pace", Type.SWIM_PACE, Group.FITNESS),
-    LONGEST_SWIM("longest_swim_m", "Longest recent swim", Type.YARDS, Group.FITNESS),
-    LONGEST_RUN("longest_run_m", "Longest recent run", Type.MILES, Group.FITNESS),
+    LONGEST_SWIM("longest_swim_m", "Longest recent swim", Type.SWIM_DISTANCE, Group.FITNESS),
+    LONGEST_RUN("longest_run_m", "Longest recent run", Type.ROAD_DISTANCE, Group.FITNESS),
 
     /** CAL-19 */
     LEVEL("level", "Experience", Type.CHOICE, Group.TRAINING),
@@ -60,6 +60,10 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     TARGET_BIKE("target_bike_s", "Bike", Type.DURATION, Group.TARGETS),
     TARGET_RUN("target_run_s", "Run", Type.DURATION, Group.TARGETS),
     TARGET_TRANSITIONS("target_transitions_s", "Transitions", Type.DURATION, Group.TARGETS),
+
+    /** UI-15 */
+    UNITS("units", "Units", Type.CHOICE, Group.UNITS),
+    POOL("pool", "Pool", Type.CHOICE, Group.UNITS),
     ;
 
     /** The wire values and what they are called. Empty if it isn't one of a few. */
@@ -69,12 +73,14 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
         TRAINING_FOR -> RaceDistance.entries.map { it.wire to it.title } + ("none" to "No race")
         WINTER -> listOf("on" to "Indoor rides", "off" to "Outdoors all year")
         FIRST_WEEK -> listOf("level" to "Yes, about as much", "beginner" to "No, or less")
+        UNITS -> listOf(US to "US (mi, lb)", METRIC to "Metric (km, kg)")
+        POOL -> listOf(YARD_POOL to "25 yd", METER_POOL to "25 m", "50m" to "50 m")
         else -> emptyList()
     }
 
     /** How it is entered and shown. */
     enum class Type {
-        DATE, CHOICE, NOTE, HEIGHT, INCHES, WEIGHT, WATTS, BPM, SWIM_PACE, RUN_PACE, YARDS, MILES, DURATION,
+        DATE, CHOICE, NOTE, HEIGHT, GIRTH, WEIGHT, WATTS, BPM, SWIM_PACE, RUN_PACE, SWIM_DISTANCE, ROAD_DISTANCE, DURATION,
 
         /** Hours and minutes. Zero is a value: no time at all. */
         LIMIT,
@@ -88,11 +94,16 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
         BACKGROUND("Background"),
         LAST_RACE("Last race"),
         TARGETS("Goal and starting targets"),
+        UNITS("Units"),
     }
 
     companion object {
         /** CAL-22. Sent by itself and never shown. It is not a location. */
         const val TIME_ZONE = "time_zone"
+        const val US = "us"
+        const val METRIC = "metric"
+        const val YARD_POOL = "25yd"
+        const val METER_POOL = "25m"
 
         fun of(wire: String): Stat? = entries.find { it.wire == wire }
     }

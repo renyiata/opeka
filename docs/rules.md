@@ -75,7 +75,7 @@ A session appears only once the plan has reached it (P14).
 - **Weeks 36-38 (P8):** one session a week that covers the whole body: lower body plus upper A, then upper B, then upper A. Each exercise has half its sets, rounded up, at the same weight. 3 sets become 2, and 4 become 2.
 - **Recovery weeks** still have half the sets (STR-8).
 
-## Levels, distances and goals (P49 to P54)
+## Levels, distances, goals and seasons (P49 to P58)
 
 Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for a 70.3 at the intermediate level. `server/src/opeka/shape.py` changes its rules for the others, so all plans take the same path.
 
@@ -93,7 +93,7 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 | Advanced | 70, 150, 80, 30 min (7 workouts) | `LIMITS`; strength is added earlier |
 
 - **Between the first and the highest week,** time grows in the same pattern as in the 70.3 plan. Less training before the start still means a lower start (CAL-12). A race that is close changes nothing: the plan only gets as far as the limits allow (CAL-23).
-- **Sprint and Olympic have no bricks,** because a brick takes the place of the third run (P12).
+- **Bricks for Sprint and Olympic (P57)** are in the weeks of P23 and always easy. They have no third run to replace, so 10-15 or 10-20 minutes of the shorter run move behind the long ride. If that run is a hard one or a test, the time comes from the long run, because intervals keep their length. A run keeps at least 15 minutes, or there is no brick.
 - **Race week** never has more or longer workouts than the weeks before it.
 - **P51, strength:** one a week is the whole body with half the sets; two are lower and upper; three are lower and both upper.
 - **P52, rest days:** Monday, and for beginners also Friday. If the weekend has less time than a weekday, the whole week moves by two days, so the rest day is Saturday, the long run Thursday and the long ride Friday. Around a race the usual days stay.
@@ -101,6 +101,25 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 - **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches at least 26 weeks ahead and gets longer by itself.
 - **P9** now applies after any B race, and only then.
 - **P55, no values yet:** 3:00 per 100 yd in the pool until the first logged pool swim with a distance. First FTP tests in watts: gentle 50 W + 10 W a minute to 200 W, standard 100 W + 20 W to 400 W. Rides by feel start at 50 W, in steps of 5 W, up to 150 W. A beginner tests after 4 weeks.
+
+### After an A race (P56)
+
+| Race | No training | No run | Easy weeks, of the last full week before the taper |
+|---|---|---|---|
+| Sprint | 1 day | 2 days | 50% |
+| Olympic | 2 days | 3 days | 50%, 75% |
+| 70.3 | 2 days | 5 days | 25%, 50%, 75% |
+| 140.6 | 3 days | 7 days | 20%, 35%, 50%, 75% |
+
+- **The last full week** is what I logged in the last week before the taper, or in the newest one before it with a workout.
+- **A workout that would be too short** is left out, so the others are at least as long as P13 says.
+- **Then** the plan goes on at 75% of that week. With a race in 39 weeks or less, it grows from there as in any season. Without one, or with more time, it stays there: every 4th week is a recovery week, and the others have the ride `bike-vo2-4x4` and the run `run-tempo-steady`, whose time comes from the long run. Until I had a run test, that run stays easy.
+- **An A race within 12 weeks** has a taper of 2 weeks: weeks 38 and 39. Week 36 is a normal recovery week.
+- **A new A race or level** during the recovery, or the week after it, changes the rest of the plan and keeps the recovery. Later, it starts a new plan on the next Monday, from what I trained last (CAL-20).
+
+### Swims in meters (P58)
+
+A distance becomes the nearest 50 m, so I end where I started, also in a 25 m pool. Below 100 yd it is the nearest 25 m, and a drill is 25 m. For example, 300 yd becomes 250 m, and the longest swim for a 70.3 is 2,750 m. The app fills the rest of the time as usual.
 
 ## Worked examples
 

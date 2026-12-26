@@ -171,6 +171,63 @@ class OpekaAppTest {
 
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    @Test
+    @Config(qualifiers = "+de-rDE")
+    fun `a new device outside the US starts in metric units (UI-15)`() {
+        show(newHere, logOf())
+        press("Start")
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        press("Yes, with a date")
+        press("Olympic")
+        compose.onNodeWithText("Swim (m)").performScrollTo().assertTextContains("1500")
+        compose.onNodeWithText("Run (km)").performScrollTo().assertTextContains("10")
+        press("No race")
+        press("Next")
+        press("Next")
+        press("Use only this device")
+        press("Later")
+        assertEquals(listOf("level" to "beginner", "training_for" to "none", "units" to "metric", "pool" to "25m"), added.map { (it as UserStat).name to it.text })
+    }
+
+    @Test
+    fun `units are chosen in User stats (UI-15)`() {
+        show(TestRides.home, logOf(UserStat("easy_run_pace_s_per_mi", "2027-01-01", 482.8032)))
+        tab("Settings")
+        tap("User stats")
+        compose.onNodeWithText("8:03 per mi").assertExists()
+        compose.onNodeWithText("25 yd").assertExists()
+        compose.onNode(hasText("Units") and hasClickAction()).performScrollTo().performClick()
+        tap("Metric (km, kg)")
+        assertEquals(UserStat("units", "2027-01-05", text = "metric"), added.single())
+        log = logOf(UserStat("easy_run_pace_s_per_mi", "2027-01-01", 482.8032), UserStat("units", "2027-01-05", text = "metric"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("5:00 per km").assertExists()
+        compose.onNodeWithText("25 yd").assertExists()
+    }
+
+    @Test
+    fun `a race I did not start needs no times and no recovery (CAL-17)`() {
+        val race = Race("Invented", today.minusDays(1).toString(), Race.A)
+        show(TestRides.home, logOf(race))
+        compose.onNodeWithText("What comes next?").performScrollTo().assertIsDisplayed()
+        tap("I didn't start")
+        assertEquals(race.copy(notStarted = true), corrected)
+        log = logOf(race.copy(notStarted = true), Race("Next one", "2027-11-07", Race.A))
+        compose.onNodeWithText("Enter your times").assertDoesNotExist()
+        compose.onNodeWithText("What comes next?").assertDoesNotExist()
+        tab("Settings")
+        tap("User stats")
+        compose.onNodeWithText("Did not start").assertExists()
+        tap("Invented")
+        compose.onNodeWithText("Run min").assertDoesNotExist()
+        tap("I didn't start")
+        compose.onNodeWithText("Run min").assertExists()
+        tap("Save")
+        assertEquals("the answer can be taken back", race, corrected)
+    }
+
     // UI-14, CAL-20: a new user without a date
     @Test
     fun `the first start asks for the level and the race, then opens User stats`() {

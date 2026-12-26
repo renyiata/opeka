@@ -201,8 +201,8 @@ private fun LogFacts(log: LoggedWorkout) {
     Text(endText(log.status == RideRow.COMPLETED, answerText("end_reason", log.endReason)))
     Facts {
         Fact("Duration", durationText(log.durationS))
-        log.distanceM?.let { Fact("Distance", "${distanceText(it, log.sport)} ${distanceUnit(log.sport).label}") }
-        log.elevationM?.let { Fact("Elevation", "${elevationText(it)} ft") }
+        log.distanceM?.let { Fact("Distance", distanceWithUnit(it, log.sport)) }
+        log.elevationM?.let { Fact("Elevation", "${elevationText(it)} ${Shown.units.climb.label}") }
         log.rpe?.let { Fact("RPE", "$it") }
         log.avgHr?.let { Fact("Average HR", "$it bpm") }
         log.maxHr?.let { Fact("Highest HR", "$it bpm") }
@@ -275,7 +275,7 @@ private fun Notes(title: String, text: String?) {
 @Composable
 private fun FuelFacts(carbsG: Int?, fluidsMl: Int?, sodiumMg: Int?) {
     carbsG?.let { Fact("Carbs", "$it g") }
-    fluidsMl?.let { Fact("Fluids", "${fluidsText(it)} fl oz") }
+    fluidsMl?.let { Fact("Fluids", "${fluidsText(it)} ${Shown.units.fluids.label}") }
     sodiumMg?.let { Fact("Sodium", "$it mg") }
 }
 

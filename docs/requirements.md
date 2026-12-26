@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.38 · 2026-12-25 · Owner: [name]
+Version 0.39 · 2026-12-25 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -31,7 +31,7 @@ My race names and dates, the hours I can train and my goal time are not here eit
 
 Entered at setup: date of birth, gender, height, FTP and test date, pool pace, easy run pace, longest recent swim and run, open-water experience, max HR, threshold HR for the bike and the run, body weight and target, injury history, past races with their splits, races, time to train, goal time, starting race targets, current training, and strength exercises with sets, reps and weights.
 
-Units: miles and min/mile for running, yards and min/100 yd for pool swims, lb for weight.
+Units: miles, feet, lb and min/mile, or kilometers, meters, kg and min/km. The pool has its own unit: 25 yd, 25 m or 50 m (UI-15).
 
 ### Race target
 
@@ -128,7 +128,7 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-6 | Schedule recovery every 4th week† and rest on Mondays, or on the day of CAL-21; allow upper-body strength on that day from week 13†, but not in recovery or taper weeks | M |
 | CAL-7 | Avoid hard runs or rides the day after heavy leg work. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
 | CAL-8 | Give the B race 3-5 easier days† beforehand; treat the C race as training; add recovery after both | M |
-| CAL-9 | Include bricks from Build, normally Sunday, with 10-20 minute runs†; long run on Saturday. Each part of a brick is logged and rated by itself | M |
+| CAL-9 | Include bricks from Build, normally Sunday, with 10-20 minute runs†; long run on Saturday. Each part of a brick is logged and rated by itself. For a Sprint or Olympic, bricks are always easy, and 10-15 or 10-20 minutes† of a run of that week move behind the long ride, so the week has no more running (P57) | M |
 | CAL-10 | Include swim and run drills from the library | S |
 | CAL-11 | Prefer mornings; use evenings only when workouts outnumber free mornings; count a brick as one workout. On a day with several workouts, the one most likely to injure me comes first: run, bike, swim, strength | M |
 | CAL-12 | Begin the plan on a Monday, from the workouts I logged in the calendar week before it, never more than the first week of the milestones. Until that Monday, every new log updates it. My longest run becomes the long run when a second one is added. Add at most one workout per week compared with the last normal week. A workout that had no room in a week may come back in the next one on top of that. Nothing about earlier weeks has to be entered | M |
@@ -136,8 +136,8 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-14 | Plan 2-3 open-water swims before the C race, only on weekends, combined with other training | S |
 | CAL-15 | Start a newly added weekly session at 50%† of that sport's average session duration (at least 15 minutes†). Intensity and pace carry over unchanged. Strength is exempt: it has all its exercises, sets and reps from the first session, at weights I enter carefully (60-70% of my predicted max) | M |
 | CAL-16 | A season ends on the day of its A race, and the next one starts the day after. Each season has at most one A race and any number of B and C races, all entered by me. While no A race is coming and I haven't chosen what I train for (CAL-20), show a (!) badge on the Settings icon (on the tablet, also on the menu icon) and ask for the races of the season there. Races of earlier seasons stay | M |
-| CAL-17 | After the A race, start with active recovery that depends on the days since the race. Then build up again from the fitness and volume I had before the race. A few weeks with much less volume are fine; there is no long off-season. The exact values need my approval before the first A race | M |
-| CAL-18 | Each season builds on the fitness at the end of the one before and never starts from zero. Its milestones need my approval before that season is planned | M |
+| CAL-17 | After the A race, start with active recovery that depends on the days since the race. Then build up again from the fitness and volume I had before the race. A few weeks with much less volume are fine; there is no long off-season. P56 has the values: days without training and without a run, then one to four easy weeks, no strength in the first of them and half the sets in the second. My FTP stays, with a test in the first normal week. If I say on Home that I didn't start, there is no recovery | M |
+| CAL-18 | Each season builds on the fitness at the end of the one before and never starts from zero. It starts at 75% of the time of my last full week before the taper, and grows within the usual limits. Until I enter the next A race, and until week 1 of its plan, the time stays there, with one hard ride and one hard run a week. If the next A race is within 12 weeks, the recovery comes first and the taper has 2 weeks (P56) | M |
 | CAL-19 | Plan for my level and the distance of the A race. Levels: beginner, intermediate (used without a choice) and advanced. They set the first week, how fast workouts are added and how fast time increases (P50). Distances: Sprint, Olympic, 70.3 and 140.6. They set the highest week and the longest sessions (P49), the same for every level. The app fills in the usual course of a distance, and I can change it. A beginner has no hard work in the first 8 weeks†. The 70.3 plan at the intermediate level stays as it was, except for STR-21 | M |
 | CAL-20 | An A race is optional. Without one, I choose a distance or "No race". For a distance without a date, first build up to its longest sessions, then add speed. Without a race, increase as slowly as for a beginner, up to the time I have and at most the 70.3 week. Both go on without an end or a taper (P54). Another level, distance or kind of goal starts a new plan on the next Monday, from what I trained last | M |
 | CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, or none in weeks with 3 strength workouts; recovery and taper weeks keep at least 1. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
@@ -225,7 +225,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | STR-21 | With one strength workout a week, it is the whole body: lower and upper body together, with half the sets of each exercise, rounded up, and upper body A and B in turn. Those sets count in full for the next weights. With two a week, one is lower and one upper body; with three, one lower and both upper. In a recovery week, one workout becomes one of its parts, so that it is easier too | M |
 | STR-20 | In load and stress, count only the working time of strength (STR-17), and count lower body double, because heavy leg work can cause injuries on hard runs. In a workout with both, only the exercises for the lower body count double. Upper body is never doubled | M |
 | STR-2 | Replace, add or delete an exercise for this workout only (offline), or permanently (needs the NAS, if I use one) | M |
-| STR-3 | All sets and reps of an exercise completed at the prescribed weight: add its step to that exercise next week (STR-10), normally 5 lb. An exercise for time gets 5 more seconds instead, and a bodyweight exercise 5% more reps, rounded down but at least 1, up to 50 reps | M |
+| STR-3 | All sets and reps of an exercise completed at the prescribed weight: add its step to that exercise next week (STR-10), normally 5 lb, or 2.5 kg and 1 kg below 25 kg. An exercise for time gets 5 more seconds instead, and a bodyweight exercise 5% more reps, rounded down but at least 1, up to 50 reps | M |
 | STR-4 | Otherwise keep the weight. Every set done and none more than 3 reps short of its target is a **near miss** (5 of 8 reps, for example) and never lowers the weight. An exercise for time is a near miss up to 5 seconds short. A set missed by more than that, a set not done, or the whole exercise skipped is a **failed week**. A missed workout or a recovery week between two failed weeks is ignored, so they still count as 2 in a row. A break of 14 days or more (STR-9) restarts the count. After 2 failed weeks in a row, subtract its step (STR-10), normally 5 lb, from that exercise the next week and start counting again, so the weight drops by about 10 lb a month at most | M |
 | STR-5 | Workout missed: no weight change, unless STR-9 applies | M |
 | STR-6 | Exercise skipped once, or swapped: no change to the original; track the substitute separately. Skipping it 2 weeks in a row follows STR-4 | M |
@@ -425,7 +425,7 @@ Any abnormal pain that makes me skip or cut short a workout counts as an injury.
 |---|---|---|
 | TEST-1 | Bike: guided indoor ramp test or manual FTP. The ramp ends when I tap Stop or my cadence collapses: resistance is released at once, then the cool-down starts. No target goes above 200% of FTP. The new FTP applies only after I accept it, and the app asks right after the ride. A ride-only device shows the result, and I accept it on the Pixel | M |
 | TEST-2 | Run: 30-minute test or recent race; only after 4 weeks† of running with any injury at 2/10 or less. I enter the distance and the average HR of the last 20 minutes, which I get from the Laps feature of my watch. Once I accept the result, each effort of a run shows its pace range | M |
-| TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test, to follow progress and estimate race time, never to set a target. I take the times from the laps of my watch. The result also gives my easy pool pace (P30) | M |
+| TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test (the same numbers in meters for a pool in meters), to follow progress and estimate race time, never to set a target. I take the times from the laps of my watch. The result also gives my easy pool pace (P30) | M |
 | TEST-4 | Test about every 8-12 weeks, after a recovery week, never two in one week. A test counts as a hard workout. The run test never follows a day that is hard on the legs | M |
 | TEST-5 | No tests in recovery weeks, within 2 weeks before an A or B race†, or within 1 week of a C race† | M |
 | TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the highest I logged, offered as soon as it is higher; until I have one, an estimate from my age, marked as such (P31), which only a ramp test may lower. **Bike LTHR:** 5 bpm below Run LTHR, marked as an estimate, until I enter one (P32). It follows each new Run LTHR I accept. **Easy run pace:** the average of my easy runs of the last 14 days, from at least 2 with a distance. The weekly review offers it when I have none yet, or when it differs by at least 5 s per mile (P40) | S |
@@ -592,6 +592,7 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-12 | Show durations as "1 hr, 5 min", or "45 min" below an hour | M |
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
 | UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Every value can wait, and without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
+| UI-15 | One setting for units, US or metric, and one for the pool: 25 yd, 25 m or 50 m. A new device starts with the units of the phone's region; one that was already in use stays on US units and a 25 yd pool. Both are user stats, so they sync, and the server writes its texts in them. Changing them changes no logged value: distances stay in meters, and a weight keeps the unit it was entered in. Exercises that exist keep their unit. Swims planned in meters take the same time as in yards, rounded to whole lengths (P58) | M |
 
 On a device that never connected to a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
@@ -722,6 +723,13 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.39
+
+**Decided by me**
+- The season after an A race: how long I recover, where the next build-up starts, what happens without a next race, and "I didn't start" (CAL-17, CAL-18, P56). The milestones of a new season follow these rules and no longer wait for my approval.
+- Easy bricks for Sprint and Olympic (CAL-9, P57).
+- Metric units and pools in meters (UI-15, P58), with steps in kg (STR-3).
 
 ### 0.38
 

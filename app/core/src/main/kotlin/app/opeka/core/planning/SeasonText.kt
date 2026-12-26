@@ -162,8 +162,9 @@ private const val DRAWN_EASY = 2.0
 private const val DRAWN_COOLDOWN = 3.0
 
 /** Writes what to do. [poolPaceS] is per yard. */
-internal class Writer(private val library: Library, private val poolPaceS: Double, private val turns: MutableMap<String, Int>) {
+internal class Writer(private val library: Library, private val poolPaceS: Double, private val turns: MutableMap<String, Int>, private val metricPool: Boolean = false) {
     private val rules = library.rules.rules
+    private val metric = rules.metric?.values?.takeIf { metricPool }
     private val drills = (library.drills.swim.drills + library.drills.run.drills).associateBy { it.id }
 
     fun write(row: Planned, slot: String): List<WorkoutOut> {
@@ -177,7 +178,10 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         }
         val item = library.items.getValue(row.workout)
         if (item.parts.isNotEmpty()) return brick(row, item, slot, common)
-        val named = common.copy(name = item.name, purpose = item.purpose, how = item.how, sport = sport(row, row.sport), test = row.test)
+        fun shown(text: String) = if (metric != null && row.sport == "swim") text.inMeters(metric.swimRoundM, row.test) else text
+        val named = common.copy(
+            name = shown(item.name), purpose = shown(item.purpose), how = shown(item.how), sport = sport(row, row.sport), test = row.test,
+        )
         if (row.test) return listOf(test(row, named))
         val made = content(row.sport, row.steps, row, row.minutes.toDouble(), named)
         val rpe = if (row.sport == "swim") item.rpe ?: row.steps.expanded().first { it.role == "work" }.rpe else made.rpe
@@ -279,10 +283,12 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         }
         "drill" -> {
             val mine = nextDrills("swim", week, step.count).also(chosen::addAll)
-            "Drills: ${mine.joinToString(", then ") { "${drills.getValue(it).name} (${drills.getValue(it).amount})" }}."
+            "Drills: ${mine.joinToString(", then ") { "${drills.getValue(it).name} (${amount(drills.getValue(it))})" }}."
         }
         else -> repeated(step, ::text)
     }
+
+    private fun amount(drill: Drill) = metric?.let { drill.amount.inMeters(it.swimRoundM) } ?: drill.amount
 
     private fun repeated(step: PlannedStep, text: (PlannedStep) -> String): String {
         val steps = step.steps ?: return "${text(step)}."
@@ -299,7 +305,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
             "stride" -> return "${timeText(checkNotNull(step.seconds).toDouble())} stride"
             "float" -> return "${timeText(checkNotNull(step.minutes) * 60)} of floating and calm breathing"
         }
-        val length = step.yards?.let { "${it.shown()} yd" } ?: timeText(checkNotNull(step.minutes) * 60)
+        val length = step.yards?.let { "${it.shown()} yd" } ?: step.meters?.let { "${it.shown()} m" } ?: timeText(checkNotNull(step.minutes) * 60)
         val effort = step.zone?.takeIf { step.role !in ROLES }?.let { " ${EFFORT.getValue(it)}" }.orEmpty()
         return "$length${ROLES[step.role].orEmpty()}$effort at RPE ${checkNotNull(step.rpe).short()}"
     }
@@ -319,10 +325,11 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         if (step.type == "rest") return listOf(checkNotNull(step.seconds).toDouble(), 0.0)
         if (step.type == "drill") {
             val rule = checkNotNull(library.workouts.swim.drills)
-            val each = rule.minutesPer25Yards * 60 + 25 * poolPaceS + rule.restSeconds
+            val yards = metric?.let { it.drillM / METERS_PER_YARD } ?: 25.0
+            val each = rule.minutesPer25Yards * 60 + yards * poolPaceS + rule.restSeconds
             return listOf((4 * checkNotNull(step.count) * each).rounded(), DRAWN.getValue("drill"))
         }
-        val seconds = step.yards?.let { it * poolPaceS } ?: step.seconds?.toDouble() ?: (checkNotNull(step.minutes) * 60)
+        val seconds = step.yards?.let { it * poolPaceS } ?: step.meters?.let { it / METERS_PER_YARD * poolPaceS } ?: step.seconds?.toDouble() ?: (checkNotNull(step.minutes) * 60)
         return listOf(seconds.rounded(), step.rpe?.takeIf { it != 0.0 } ?: DRAWN.getValue(step.type))
     }
 
@@ -366,22 +373,24 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
             val swim = rules.testSwim.values
             val (first, second) = swim.orderYards
             val warmup = swim.warmupYards?.takeIf { it > 0 }
+            val (unit, name) = if (metric == null) "yd" to "yards" else "m" to "meters"
+            val pace = if (metric == null) poolPaceS else poolPaceS / METERS_PER_YARD
             base.copy(
                 place = row.place,
                 lines = listOfNotNull(
-                    warmup?.let { "$it yd warm-up at RPE ${DRAWN_EASY.short()}." },
-                    "$first yd as fast as you can hold evenly. Press Lap at the start and at the end.",
+                    warmup?.let { "$it $unit warm-up at RPE ${DRAWN_EASY.short()}." },
+                    "$first $unit as fast as you can hold evenly. Press Lap at the start and at the end.",
                     "${swim.easyMinutesBetween.short()} min easy.",
-                    "$second yd as fast as you can hold evenly. Press Lap at the start and at the end.",
+                    "$second $unit as fast as you can hold evenly. Press Lap at the start and at the end.",
                 ),
                 testValues = mapOf(
-                    "first_yards" to first.toDouble(), "second_yards" to second.toDouble(), "pool_pace_over" to rules.poolPace.values.secondsOverThreshold,
+                    "first_$name" to first.toDouble(), "second_$name" to second.toDouble(), "pool_pace_over" to rules.poolPace.values.secondsOverThreshold,
                 ),
                 blocks = listOfNotNull(
-                    warmup?.let { listOf((it * poolPaceS).rounded(), DRAWN_EASY) },
-                    listOf((first * poolPaceS).rounded(), DRAWN_TEST),
+                    warmup?.let { listOf((it * pace).rounded(), DRAWN_EASY) },
+                    listOf((first * pace).rounded(), DRAWN_TEST),
                     listOf((swim.easyMinutesBetween * 60).rounded(), DRAWN_EASY),
-                    listOf((second * poolPaceS).rounded(), DRAWN_TEST),
+                    listOf((second * pace).rounded(), DRAWN_TEST),
                 ),
             )
         }
@@ -408,6 +417,16 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
 internal fun Drill.shown(): JsonObject =
     JsonObject((WIRE.encodeToJsonElement(this) as JsonObject).filterKeys { it != "id" && it != "sources" }.filterValues { it != JsonNull })
 
+/** The texts of a swim drill. Those of a run drill have no yards. */
+internal fun JsonObject.inMeters(metric: Metric?): JsonObject {
+    fun changed(value: JsonElement): JsonElement = when (value) {
+        is JsonPrimitive -> if (value.isString) JsonPrimitive(value.content.inMeters(checkNotNull(metric).swimRoundM)) else value
+        is JsonArray -> JsonArray(value.map(::changed))
+        is JsonObject -> JsonObject(value.mapValues { changed(it.value) })
+    }
+    return if (metric == null) this else JsonObject(mapValues { changed(it.value) })
+}
+
 /** For the warnings when I move something. The planner keeps to the same limits. */
 internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
     val inputs = version.inputs
@@ -421,7 +440,8 @@ internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
     val calendar = rules.calendar.values
     val hard = rules.hardSessions.values.maxPerWeek
     // Recovery weeks I approved in a weekly review.
-    val recovery = calendar.recoveryWeeks.toSet() + inputs.adjustments.filter { it.change == "recovery" }.map { weekOf(it.monday) }
+    val easier = Shape.easierWeeks(rules, inputs.goal, weekOf(version.started), inputs.after?.distance, recovers = inputs.after?.skipped != true)
+    val recovery = easier.scheduled + easier.afterRace.keys + inputs.adjustments.filter { it.change == "recovery" }.map { weekOf(it.monday) }
     // Those of this season (CAL-16).
     val races = inputs.races.map { weekOf(it.day) to it.priority }.filter { (week, _) -> week in 1..shape.lastWeek }
     val raceWeeks = races.map { it.first }.toSet()
@@ -430,14 +450,17 @@ internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
     fun most(week: Int): Int? = when {
         races.any { (race, priority) -> race == week && priority != "a" } -> rules.bAndCRaceWeeks.values.hardSessions
         week in rules.taper.values.percent -> hard.taper
+        week in easier.afterRace -> 0
         week in recovery -> hard.recovery
+        Shape.isBetween(rules, inputs.goal, week) -> 2 // One ride and one run (P56).
         week < easyUntil -> null
         week < 13 -> hard.weeks9To12
         week < 17 -> hard.weeks13To16
         else -> hard.buildAndPeak
     }
 
-    return (max(1, weekOf(version.firstDay))..shape.lastWeek).map { week ->
+    val isBefore = inputs.after != null || Shape.isBetween(rules, inputs.goal, weekOf(version.started))
+    return ((if (isBefore) weekOf(version.firstDay) else max(1, weekOf(version.firstDay)))..shape.lastWeek).map { week ->
         val layout = Shape.layoutOf(rules, shorter && week !in raceWeeks && week - 1 !in raceWeeks)
         val isBeforeRace = races.any { (race, priority) -> race - week in 0..calendar.noTestWeeksBefore[priority] }
         WeekOut(dayOf(week), most(week), Shape.restDays(layout).map { dayOf(week, it) }, if (isBeforeRace) "race" else if (week in recovery) "recovery" else null)
@@ -445,8 +468,8 @@ internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
 }
 
 /** What I can choose for an extra workout (CUST-2). [filler] knows only the library and my pool pace. */
-internal class Templates(private val library: Library, private val poolPaceS: Double, private val week: Int) {
-    private val filler = Filler(library, poolPaceS)
+internal class Templates(private val library: Library, private val poolPaceS: Double, private val week: Int, private val metricPool: Boolean) {
+    private val filler = Filler(library, poolPaceS, metricPool)
 
     /** One, or two for a ride that also exists outdoors. [last]: my newest planned one. [now]: how long my sessions are. */
     fun of(item: LibraryWorkout, last: Planned?, now: Double): List<WorkoutOut> {
@@ -465,7 +488,7 @@ internal class Templates(private val library: Library, private val poolPaceS: Do
         return places.map { place ->
             val row = Planned(LocalDate.EPOCH, week, "", item.sport, item.id, minutes, hard, isTest, place, steps = steps, id = item.id)
             // Its own turns, so the drills of the plan stay as they are.
-            val written = Writer(library, poolPaceS / 100, mutableMapOf()).write(row, "").single()
+            val written = Writer(library, poolPaceS / 100, mutableMapOf(), metricPool).write(row, "").single()
             val length = if (written.minutes == 0) ceil(written.blocks.sumOf { it[0] } / 60).toInt() else written.minutes
             written.copy(id = item.id, localDate = "", minutes = length)
         }

@@ -85,6 +85,7 @@ private fun RaceCards(races: List<Saved<Race>>, actions: SetupActions) =
             Column(Modifier.padding(14.dp)) {
                 Text(race.name)
                 Dim("${race.priority.uppercase()} race, ${LocalDate.parse(race.day).asShortText()}")
+                if (race.notStarted == true) Dim("Did not start")
                 if (race.hasResult) Dim(SPLITS.zip(race.splits).mapNotNull { (name, time) -> time?.let { "$name ${clockText(it)}" } }.joinToString(", "))
                 if (!race.isWhole) Dim("Distances or climb missing")
             }
@@ -112,6 +113,7 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
     // What the boxes said first. An old "last race" is filled in for a new one.
     val splitsBefore = (shown?.splits ?: log.lastSplits() ?: SPLITS.map { null }).flatMap { it.typed() }
     var splits by rememberSaveable(stateSaver = TypedSaver) { mutableStateOf(splitsBefore) }
+    var skipped by rememberSaveable { mutableStateOf(shown?.notStarted == true) }
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
@@ -122,11 +124,14 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
         bike = newBike
         run = newRun
     }
-    NumberField("Bike climb (ft)", climb, 5) { climb = it }
+    NumberField("Bike climb (${Shown.units.climb.label})", climb, 5) { climb = it }
     Dim("Leave blank what you don't know yet. For a flat bike course, enter a climb of 0.")
     val isOver = day?.let { LocalDate.parse(it) <= log.today } == true
     if (isOver) {
         SectionTitle("Your times")
+        Choice(listOf(SKIPPED to "I didn't start"), SKIPPED.takeIf { skipped }) { skipped = it != null }
+    }
+    if (isOver && !skipped) {
         SPLITS.forEachIndexed { index, name ->
             SplitFields(name, splits.subList(index * BOXES, (index + 1) * BOXES)) { box, new ->
                 splits = splits.toMutableList().also { it[index * BOXES + box] = new }
@@ -134,18 +139,24 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
         }
     }
     val times = splits.chunked(BOXES).map { Stat.Type.DURATION.parse(it)?.roundToLong() }
-    val wrongTime = isOver && splits.chunked(BOXES).zip(times).any { (typed, time) -> time == null && typed.any { it.isNotEmpty() } }
+    val wrongTime = isOver && !skipped && splits.chunked(BOXES).zip(times).any { (typed, time) -> time == null && typed.any { it.isNotEmpty() } }
     if (wrongTime) Warning("Minutes and seconds go up to 59, and a time can't be 0.")
 
     val race = day?.let { date ->
         priority?.let {
             Race(
                 name.trim(), date, it,
-                meters(swim, swimBefore, shown?.swimM, DisplayUnit.YARDS),
-                meters(bike, bikeBefore, shown?.bikeM, DisplayUnit.MILES),
-                meters(run, runBefore, shown?.runM, DisplayUnit.MILES),
-                meters(climb, climbBefore, shown?.climbM, DisplayUnit.FEET),
-            ).let { race -> if (isOver) race.copy(swimS = times[0], t1S = times[1], bikeS = times[2], t2S = times[3], runS = times[4]) else race }
+                meters(swim, swimBefore, shown?.swimM, Shown.units.swim),
+                meters(bike, bikeBefore, shown?.bikeM, Shown.units.road),
+                meters(run, runBefore, shown?.runM, Shown.units.road),
+                meters(climb, climbBefore, shown?.climbM, Shown.units.climb),
+            ).let { race ->
+                when {
+                    !isOver -> race
+                    skipped -> race.copy(notStarted = true)
+                    else -> race.copy(swimS = times[0], t1S = times[1], bikeS = times[2], t2S = times[3], runS = times[4])
+                }
+            }
         }
     }?.takeIf { it.name.isNotEmpty() }
     val zero = race != null && listOf(race.swimM, race.bikeM, race.runM).any { it == 0.0 }
@@ -176,14 +187,14 @@ internal fun CourseFields(swim: String, bike: String, run: String, change: (swim
     Choice(RaceDistance.entries.map { it.wire to it.title }, filled?.wire) { chosen ->
         chosen?.let(RaceDistance::of)?.texts()?.let { (newSwim, newBike, newRun) -> change(newSwim, newBike, newRun) }
     }
-    SideBySide({ NumberField("Swim (yd)", swim, 5) { change(it, bike, run) } }) { NumberField("Bike (mi)", bike, 3, true) { change(swim, it, run) } }
-    NumberField("Run (mi)", run, 3, true) { change(swim, bike, it) }
+    SideBySide({ NumberField("Swim (${Shown.units.swim.label})", swim, 5) { change(it, bike, run) } }) { NumberField("Bike (${Shown.units.road.label})", bike, 3, true) { change(swim, it, run) } }
+    NumberField("Run (${Shown.units.road.label})", run, 3, true) { change(swim, bike, it) }
 }
 
 /** In meters. Null unless all three are more than 0. */
 internal fun course(swim: String, bike: String, run: String): Triple<Double, Double, Double>? {
     val (inWater, onBike, onFoot) = listOf(
-        meters(swim, "", null, DisplayUnit.YARDS), meters(bike, "", null, DisplayUnit.MILES), meters(run, "", null, DisplayUnit.MILES),
+        meters(swim, "", null, Shown.units.swim), meters(bike, "", null, Shown.units.road), meters(run, "", null, Shown.units.road),
     )
     if (inWater == null || onBike == null || onFoot == null || minOf(inWater, onBike, onFoot) <= 0) return null
     return Triple(inWater, onBike, onFoot)
@@ -192,6 +203,8 @@ internal fun course(swim: String, bike: String, run: String): Triple<Double, Dou
 /** As in the boxes for the swim, ride and run. */
 private fun RaceDistance.texts() =
     listOf(distanceText(swimM, LoggedSport.SWIM), distanceText(bikeM, LoggedSport.OUTDOOR_BIKE), distanceText(runM, LoggedSport.RUN))
+
+private const val SKIPPED = "skipped"
 
 /** Hours, minutes and seconds. */
 private const val BOXES = 3
@@ -207,9 +220,26 @@ private fun SplitFields(name: String, typed: List<String>, change: (box: Int, St
 
 /** RACE-1: on Home while the splits of a race are still fresh. */
 @Composable
-fun RaceResultCard(race: Race, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+fun RaceResultCard(race: Race, notStarted: () -> Unit, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
         Text(race.name)
         WideButton("Enter your times", onClick = open)
+        OutlinedButton(notStarted, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I didn't start") }
+        if (race.priority == Race.A) Dim("Then your plan goes on without the recovery weeks after a race.")
+    }
+}
+
+/** P56: after an A race, until there is something new to train for. */
+@Composable
+fun NextRaceCard(log: LogUi, openStats: () -> Unit) {
+    val isOver = log.races.any { it.record.priority == Race.A && LocalDate.parse(it.record.day) < log.today }
+    val nothingComes = Race.comingARaces(log.races.map { it.record }, log.today).isEmpty()
+    if (!log.racesNeedMe || !isOver || !nothingComes) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            SectionTitle("What comes next?")
+            Text("Your A race is over. After the recovery, your plan keeps your fitness until you enter the next one, or what you train for.")
+            OutlinedButton(openStats, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("User stats") }
+        }
     }
 }

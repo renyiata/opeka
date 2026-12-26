@@ -38,6 +38,21 @@ data class FtpRise(
     val finished: List<Pair<Double, Double>> = emptyList(),
 )
 
+/** The A race this season follows (CAL-17). */
+@Serializable
+data class After(
+    val distance: String,
+    val raced: Day,
+    /** The Monday of the last full week before its taper. */
+    val fullWeek: Day,
+    /** What I trained in that week. The recovery is a share of it. */
+    val week: TrainingWeek,
+    /** I didn't start, so there is nothing to recover from. */
+    val skipped: Boolean = false,
+    /** I had a threshold pace by then. */
+    val runTested: Boolean = false,
+)
+
 @Serializable
 data class PlanInputs(
     val today: Day,
@@ -61,6 +76,9 @@ data class PlanInputs(
     /** My breaks of this season, by sport. */
     val aways: List<Away> = emptyList(),
     val goal: Goal = Goal(),
+    val after: After? = null,
+    /** I swim in a pool of 25 or 50 m (P58). */
+    val metricPool: Boolean = false,
 )
 
 data class MadePlan(
@@ -99,7 +117,7 @@ internal fun LibraryWorkout.adjustedZone() = zone?.takeIf { it != "recovery" && 
  * input gives the same plan, and the same one as the server's planner.py: PlannerTest compares them. Change both
  * together. Every training value comes from the library. Numbers here only count weeks and days.
  */
-class Planner(library: Library, private val inputs: PlanInputs) : Filler(library, inputs.poolPaceS) {
+class Planner(library: Library, private val inputs: PlanInputs) : Filler(library, inputs.poolPaceS, inputs.metricPool) {
     private val goal = inputs.goal
     private val started = inputs.started ?: inputs.today
     private val aRace = if (goal.kind == "race") comingARace(inputs.races, inputs.today) else null
@@ -120,7 +138,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
     private val level = rules.levels.values[goal.level]
 
     /** No hard work before this week. */
-    private val hardFrom = level?.takeIf { it.easyWeeksAtStart > 0 }?.let { weekOf(started) + it.easyWeeksAtStart } ?: 0
+    private val hardFrom = level?.takeIf { it.easyWeeksAtStart > 0 && inputs.after == null }?.let { weekOf(started) + it.easyWeeksAtStart } ?: -LAST_WEEK
     private val newEvery = (if (goal.kind == "none") rules.levels.values.beginner else level)?.newSessionEveryWeeks ?: 1
 
     /** The last week in which a workout was added to those I started with. */
@@ -131,7 +149,8 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
     private val weekendIsShorter = Shape.isWeekendShorter(inputs.available)
     private val races: Map<Int, PlannedRace> = inputs.races.sortedByDescending { it.priority }
         .filter { it.priority != "a" && it.day in started..end }.associateBy { weekOf(it.day) }
-    private val recovery = rules.calendar.values.recoveryWeeks.toMutableSet()
+    private val easier = Shape.easierWeeks(rules, goal, weekOf(started), inputs.after?.distance, recovers = inputs.after?.skipped != true)
+    private val recovery = (easier.scheduled + easier.afterRace.keys).toMutableSet()
     private val adjustments = LinkedHashMap<Int, MutableList<Adjustment>>()
     private val notes = mutableListOf<String>()
     private var out = mutableListOf<Planned>()
@@ -152,7 +171,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
     private val retests = LinkedHashMap<String, LocalDate>()
     private var uppers = 0
     private var singles = 0
-    private var runTested = false
+    private var runTested = inputs.after?.runTested == true
     private var tests: Map<Int, Set<String>> = emptyMap()
 
     init {
@@ -166,10 +185,17 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
 
     fun plan(): MadePlan {
         var first = weekOf(started)
-        if (first < 0) notes += "The plan starts the week before week 1. Training between seasons is not planned yet."
-        first = max(0, first)
-        var load = start(first)
+        if (!isBetween(first) && easier.afterRace.isEmpty()) {
+            if (first < 0) notes += "The plan starts the week before week 1. Training before it is not planned."
+            first = max(0, first)
+        }
+        var load = start(if (easier.afterRace.isEmpty()) first else easier.firstNormal)
         for (week in first..lastWeek) {
+            val share = easier.afterRace[week]
+            if (share != null && week != lastWeek) {
+                layOut(week, recover(week, share))
+                continue
+            }
             moveTests(week)
             adjustments[week].orEmpty().filter { it.change == "restart" }.forEach { load = restart(load, it.detail.toMap()) }
             adjustBlocks(week)
@@ -187,9 +213,55 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
                 one.place = rules.outdoors.values.raceWeekRides
             }
         }
-        val plan = out.filter { it.day >= inputs.today }
+        val plan = out.filter { it.day >= inputs.today && !isRestAfterRace(it) }
             .sortedWith(compareBy({ it.day }, { it.part != "morning" }, { SPORT_ORDER.getValue(it.sport) }))
         return MadePlan(plan, notes)
+    }
+
+    // --- After an A race ---
+
+    /** Whether the time only stays as it is: until there is a new A race, and until its week 1. */
+    private fun isBetween(week: Int) = Shape.isBetween(rules, goal, week)
+
+    /** An easy week after the race. A workout that would be too short is left out, so the others are long enough. */
+    private fun recover(week: Int, share: Double): MutableMap<String, Planned> {
+        val after = checkNotNull(inputs.after)
+        val days = checkNotNull(rules.afterRace).values[after.distance]
+        val slots = LinkedHashMap<String, Planned>()
+        val order = mapOf(
+            "swim" to listOf("swim_1", "swim_2"),
+            "bike" to listOf("long_ride_or_brick", "bike_3_easy", "bike_hard"),
+            "run" to listOf("long_run", "run_3_easy", "run_hard"),
+        )
+        val shortest = checkNotNull(swimItem("swim-repeats-100", 0.0, week, shortest = true)).minutes.toDouble()
+        for ((sport, names) in order) {
+            val quiet = if (sport == "run") max(days.noTrainingDays, days.noRunDays) else days.noTrainingDays
+            val free = names.filter { slotDay(week, it) > after.raced.plusDays(quiet.toLong()) }
+            val total = floor((after.week.minutes[sport] ?: 0.0) * share)
+            val least = if (sport == "swim") shortest else easyMinimum(sport)
+            var count = min(after.week.sessions[sport] ?: 0, free.size)
+            if (count == 0 || total == 0.0) continue
+            count = max(1, min(count, floor(total / least).toInt()))
+            val longest = (after.week.longest[sport] ?: 0.0) * share
+            val long = when {
+                sport == "swim" -> total / count
+                count > 1 -> max(total / count, min(longest, total - (count - 1) * least))
+                else -> min(total, max(least, longest))
+            }
+            free.take(count).forEachIndexed { at, name ->
+                val minutes = if (at == 0) long else (total - long) / (count - 1)
+                slots[name] = easy(sport, min(floor(minutes), limit(name, week)), week, isLong = at == 0 && sport != "swim")
+            }
+        }
+        if (week != weekOf(started)) strength(week, after.week.sessions["strength"] ?: 0, full = false, slots)
+        return slots
+    }
+
+    /** P56, for a race week that follows so soon. */
+    private fun isRestAfterRace(one: Planned): Boolean {
+        val after = inputs.after?.takeIf { !it.skipped } ?: return false
+        val days = rules.afterRace?.values?.get(after.distance) ?: return false
+        return one.sport != "race" && daysBetween(after.raced, one.day) <= if (one.sport in listOf("run", "brick")) days.noRunDays else days.noTrainingDays
     }
 
     // --- Injury, illness and breaks ---
@@ -374,14 +446,22 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         val before = week - 1
         val isTiring = (before in races || before in rules.bricks.values || before in rules.workouts.values.longRide) && before !in recovery
         if (sport == "run" && isTiring) return false
-        return week in max(1, weekOf(started))..lastWeek && week !in recovery && week !in tests
+        val first = if (inputs.after == null) max(1, weekOf(started)) else weekOf(started)
+        return week in first..lastWeek && week !in recovery && week !in tests
     }
 
     /** TEST-4. A test too close to a race moves to a nearby week, or is left out. */
     private fun placeTests() {
         val values = rules.calendar.values
         var lastFtp = inputs.ftpTested
-        val due = ENDURANCE.flatMap { sport -> values.testWeeks[sport].map { it to sport } }.sortedWith(compareBy({ it.first }, { it.second }))
+        var due = ENDURANCE.flatMap { sport -> values.testWeeks[sport].map { it to sport } }.sortedWith(compareBy({ it.first }, { it.second }))
+        if (inputs.after != null && rules.afterRace != null) {
+            (0 until 4).map { easier.firstNormal + it }.firstOrNull { isFree(it, "bike") }?.let { free ->
+                tests = tests + (free to setOf("bike"))
+                lastFtp = slotDay(free, "bike_hard")
+                due = due.filter { (week, _) -> week > free }
+            }
+        }
         for ((week, sport) in due) {
             if (week < max(1, weekOf(started))) continue
             if (sport == "bike" && lastFtp != null && daysBetween(lastFtp, slotDay(week, "bike_hard")) < values.bikeTestMinWeeksSinceLast * 7) continue
@@ -439,6 +519,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
 
     /** How many sessions the plan has reached (P14). */
     private fun due(week: Int): Map<String, Int> {
+        if (isBetween(week)) return SPORTS.associateWith { inputs.before.sessions[it] ?: 0 }
         val counts = SPORTS.zip(rules.milestones.values.getValue(1).sessions).toMap(LinkedHashMap())
         for ((_, session) in rules.addingSessions.values.week.filterKeys { it <= week }) {
             val sport = session.substringBefore('_')
@@ -450,6 +531,10 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
 
     /** Even steps between the milestones, over the normal weeks only (P13). Minutes, the longest ride and the longest run. */
     private fun milestone(week: Int): Triple<Map<String, Double>, Double, Double> {
+        if (isBetween(week)) {
+            val stays = SPORTS.associateWith { max(inputs.before.minutes[it] ?: 0.0, (inputs.before.sessions[it] ?: 0) * easyMinimum(it)) }
+            return Triple(stays, inputs.before.longest["bike"] ?: 0.0, inputs.before.longest["run"] ?: 0.0)
+        }
         val goals = rules.milestones.values
         val before = goals.keys.filter { it <= max(week, 1) }.max()
         val after = goals.keys.filter { it >= week }.minOrNull() ?: before
@@ -565,7 +650,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
     fun grows(monday: LocalDate) = grows(weekOf(monday))
 
     /** Whether the calendar has a recovery week here, without those from a weekly review. */
-    fun recovers(monday: LocalDate) = weekOf(monday) in rules.calendar.values.recoveryWeeks
+    fun recovers(monday: LocalDate) = weekOf(monday).let { it in easier.afterRace || it in easier.scheduled }
 
     /** P9: after a B race (CAL-8). */
     private fun isRestart(week: Int) = races[week - 1]?.priority == "b"
@@ -640,17 +725,22 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         }
         if (full) sustained += 1
 
-        strength(week, load.counts.getValue("strength"), full, slots)
+        // P56: the second week after an A race has half the sets.
+        val half = easier.afterRace.isNotEmpty() && week == weekOf(started) + 1
+        strength(week, load.counts.getValue("strength"), full && !half, slots)
         return slots
     }
 
     /** The taper keeps its intensity (P8, P24), so the long session gives way to the short sharpening one. */
     private fun makeRoom(slot: String, week: Int, total: Double, long: Double, others: Int): Double {
         val name = scheduled(slot, week)
-        if (long == 0.0 || name == null || !name.endsWith("-sharpen")) return long
+        // P56: between two seasons, the hard run needs more time than the long run leaves.
+        val isHardRun = slot == "run_hard" && isBetween(week)
+        if (long == 0.0 || name == null || !name.endsWith("-sharpen") && !isHardRun || isHardRun && !runTested) return long
         val needed = checkNotNull(fill(name, 0.0, 0.0, shortest = true))
         val easy = if (others > 1) easyMinimum(slot.substringBefore('_')) else 0.0
-        return max(0.0, min(long, total - needed.minutes - easy))
+        val left = min(long, total - needed.minutes - easy)
+        return if (isBetween(week) && left < easyMinimum("run")) long else max(0.0, left)
     }
 
     /** The run, and the long run that is left beside it. */
@@ -660,10 +750,13 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         val before = load.runs["run_hard"] ?: 0.0
         var cap = if (before > 0 && full) floor(nextRun(before, week)) else room
         if (load.newRun != null && full) cap = floor(load.newRun)
+        // As long as before the race, and shorter than the long run was.
+        if (isBetween(week) && runTested) cap = room
         if ("run" in due) {
             val rule = rules.testRun.values
             val need = rule.warmupMinutes + rule.testMinutes + rule.cooldownMinutes
-            val exempt = week in rules.tests.values.runLimitExemptWeeks
+            // P56: between two seasons it takes its time from the long run, like the hard run.
+            val exempt = if (isBetween(week)) need <= total - easy - easyMinimum("run") else week in rules.tests.values.runLimitExemptWeeks
             val hasRun = week - max(0, weekOf(started)) >= 4 // TEST-2
             if (hasRun && (exempt || need <= cap)) {
                 runTested = true
@@ -671,7 +764,12 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
                 return test("run", need, week) to min(longRun, total - need - easy)
             }
             notes += "Week $week: no run test, because ${need.shown()} minutes would be too big a step."
-            postponeTest("run", week)
+            if (isBetween(week) && hasRun) {
+                // A week with a test has nothing hard, so it must not wait for ever.
+                tests = tests + (week to tests.getValue(week) - "run")
+            } else {
+                postponeTest("run", week)
+            }
         }
         var name = scheduled("run_hard", week)
         if (name != null && !runTested) {
@@ -727,6 +825,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         if (!mayBeHard(week)) return null
         // P24: any B or C race week gets the sharpening of the taper.
         if (week in races) return sharpening.getValue(slot)
+        if (isBetween(week)) return checkNotNull(rules.afterRace).values.between[slot].takeIf { week !in recovery && tests[week].isNullOrEmpty() }
         if (week in recovery && week < firstTaper || isRestart(week) || !hasRoom(slot, week)) return null
         val name = schedule[week]
         if (name != null && name.endsWith("-sharpen") && week < firstTaper) {
@@ -741,7 +840,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         val tempo = if (full && week in values.longRide) scheduled("long_ride", week) else null
         val note = tempo?.let { whyEasy(it, week) }
         if (tempo != null) hard(tempo, minutes, week)?.let { return outdoors(it, week, full) }
-        val raceEffort = full && week >= values.raceEffortFromWeek && !isRestart(week)
+        val raceEffort = full && week >= values.raceEffortFromWeek && !isRestart(week) && !isBetween(week)
         var ride = if (raceEffort && mayBeHard(week)) hard("bike-race-effort", minutes, week, fill = true) else null
         // Its blocks don't fill the longest rides.
         if (ride != null && ride.minutes < floor(minutes) && goal.distance == "full") ride = null
@@ -750,15 +849,18 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         ride.note = note
         outdoors(ride, week, full)
         val brick = library.items[rules.bricks.values[week].orEmpty()] ?: return ride
+        if (isBetween(week) || !full) return ride
+        val short = rules.shortBricks?.values?.let { rule -> rule[goal.distance]?.let { rule to it } }
         val easyRun = slots["run_3_easy"]
-        if (!full || easyRun == null) return ride
+        if (short == null && easyRun == null) return ride
         val sunday = slotDay(week, "long_ride_or_brick")
         val legs = listOf("bike", "run")
         if (legs.any { held("hard", it, sunday) != null } || stages.any { it.sport in legs && sunday >= it.start && sunday < it.until }) return ride
+        if (short != null) return shortBrick(week, ride, brick, slots, short.first.runKeeps, short.second)
         val runs = brick.parts.drop(1)
         val fixed = runs.dropLast(1).sumOf { it.minutes[0] }
         val (low, high) = runs.last().minutes
-        val last = floor(min(max(easyRun.minutes - fixed, low), high))
+        val last = floor(min(max(checkNotNull(easyRun).minutes - fixed, low), high))
         // Too long together. The ride and the run stay apart, so none of them is lost.
         if (ride.minutes + fixed + last > limit("long_ride_or_brick", week)) return ride
         slots -= "run_3_easy"
@@ -766,6 +868,20 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
             PlannedStep(sport = "run", minutes = if (at == runs.lastIndex) last else part.minutes[0], zone = part.zone, rpe = part.rpe)
         }
         return Planned(day(week, "sunday"), week, "morning", "brick", brick.id, floor(ride.minutes + fixed + last).toInt(), place = ride.place, steps = steps)
+    }
+
+    /** P57: with two runs a week, a part of the shorter one moves behind the ride. [keeps]: how long that run stays at least. */
+    private fun shortBrick(week: Int, ride: Planned, brick: LibraryWorkout, slots: MutableMap<String, Planned>, keeps: Double, lengths: List<Double>): Planned {
+        // Intervals and tests keep their length, so then it comes from the other run.
+        val shorter = listOf("run_hard", "long_run").filter { name -> slots[name]?.let { !it.hard && !it.test } == true }
+            .minByOrNull { slots.getValue(it).minutes } ?: return ride
+        val old = slots.getValue(shorter)
+        val after = min(lengths[1], floor(old.minutes - keeps))
+        if (after < lengths[0] || ride.minutes + after > limit("long_ride_or_brick", week)) return ride
+        slots[shorter] = easy("run", old.minutes - after, week, isLong = old.workout == "run-long", drills = old.workout == "run-easy-drills").also { it.note = old.note }
+        val run = brick.parts.last()
+        val steps = ride.steps.map { it.copy(sport = "bike") } + PlannedStep(sport = "run", minutes = after, zone = run.zone, rpe = run.rpe)
+        return Planned(day(week, "sunday"), week, "morning", "brick", brick.id, floor(ride.minutes + after).toInt(), place = ride.place, steps = steps)
     }
 
     /** BIKE-1, BIKE-4 */
@@ -934,7 +1050,8 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         }
         val (level, filled) = best ?: return null
         done[name] = level
-        returns[name] = level + 1
+        // It only grows while the weeks do.
+        returns[name] = if (isBetween(week)) level else level + 1
         return Planned(anyDay, week, "morning", sport, name, filled.minutes, hard = true, steps = filled.steps)
     }
 
@@ -990,7 +1107,8 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         if (isTest) return test("swim", minutes, week)
         val schedule = rules.workouts.values[slot]
         var note: String? = null
-        val name = schedule.getValue(schedule.keys.filter { it <= week }.maxOrNull() ?: schedule.keys.min())
+        val reached = if (isBetween(week)) 1 else week
+        val name = schedule.getValue(schedule.keys.filter { it <= reached }.maxOrNull() ?: schedule.keys.min())
         // Outside normal weeks the easy repeats stand in, which suit recovery and taper.
         val names = if (full) listOf(name, "swim-technique", "swim-repeats-100") else listOf("swim-repeats-100")
         val reason = held("hard", "swim", slotDay(week, slot))
@@ -1009,8 +1127,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
 
     companion object {
         fun comingARace(races: List<PlannedRace>, today: LocalDate): PlannedRace =
-            races.filter { it.priority == "a" && it.day >= today }.let {
-                it.singleOrNull() ?: throw CannotPlan(if (it.isEmpty()) "Enter your A race." else "A season has only one A race.")
-            }
+            // A season ends with its A race. A later one belongs to the next season (CAL-16).
+            races.filter { it.priority == "a" && it.day >= today }.minByOrNull { it.day } ?: throw CannotPlan("Enter your A race.")
     }
 }

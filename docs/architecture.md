@@ -206,8 +206,9 @@ Important constraints:
 - Permanent exercise changes don't use the outbox (STR-2). The app syncs, pushes the change directly and pulls it back; if that fails, nothing changed on the device. An exercise typed in for one workout is an ordinary record and works offline.
 - `body_weight`, `sleep_score` and `training_readiness` can have two records for a day, one from each device. The one with the later ID counts.
 - A `user_stat` is one value from one day on (UI-9), with `name` saying which. Its name also says the unit, except for a weight, which keeps the unit it was entered in. The newest day applies, and the later entry of a day. A new value is a new record, so older ones stay. FTP, paces and the four limits for the time I can train are here too, without tables of their own. Only those limits may be zero.
+- The stats `units` (`us`, `metric`) and `pool` (`25yd`, `25m`, `50m`) decide what is shown (UI-15). Everything is stored in meters, seconds, and paces per mile and per 100 yards, whatever they say. `units.py` and `TextUnits.kt` write the texts of reviews and plans in them; `Shown.kt` holds them for the screens. A swim is planned in yards and turned into whole lengths at the very end (P58), so the training is the same in both.
 - `weight_phase` holds the weekly change without a sign; `kind` says the direction. Only the app checks for overlaps and for a cut too close to an A race (WT-6).
-- A `race` has a priority, and its distances and bike climb stay blank until I know them. A season ends on the day of its A race; the app allows one coming A race at a time (CAL-16). After the race it also holds the five times (RACE-1). The five `last_...` user stats are no longer shown, but stay stored.
+- A `race` has a priority, and its distances and bike climb stay blank until I know them. A season ends on the day of its A race; the app allows one coming A race at a time (CAL-16). After the race it also holds the five times (RACE-1), or `not_started` if I was not at the start, which skips the recovery (CAL-17). The five `last_...` user stats are no longer shown, but stay stored.
 - `training_week` is no longer used. The table stays, because app versions before 0.7 may still send one.
 - `injury_illness` also holds travel (LOG-4). `kind` says which it is. The `end_date` of an illness is the day I was well again. An injury has none: it is over once its ratings were low for a week (PAIN-4). `cleared_on` and `not_cleared_on` are my answers to whether I am cleared to train hard.
 - An `injury_check` is the rating of one injury on one day. If a day has two, from two devices, the one with the later ID counts.
@@ -617,7 +618,7 @@ Private repository, released through GitHub Actions.
 
 ## 10. Phase 6: virtual ride view
 
-Stages 1 and 2 are built: the road, a browser preview, and the view in the app, still with simple shapes. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
+Stages 1 to 3 are built: the road, a browser preview, the view in the app, and the first two worlds, Mountain and Sunset coast, with automatic detail reduction. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
 
 ### Structure
 
@@ -642,7 +643,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 | Direction | Message | Content |
 |---|---|---|
-| To the view | `world` | Time of day. From Stage 3 also theme, weather and quality level |
+| To the view | `world` | Theme, time of day, and how much detail to leave out at least because the tablet is warm. From Stage 4 also weather |
 | To the view | `route` | The whole road with its seed and generator version; sent again after a skip, an extension or an intensity change |
 | To the view | `state` | Position in the workout, moving or stopped, on target yes or no |
 | From the view | `ready`, `error`, `performance` | Nothing else is accepted |
@@ -662,7 +663,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 ### In the app
 
 - `npm run build` in `world/` writes the page `app.html` to `world/dist/app`, which Gradle bundles. Without it the app builds too, but shows only the standard screen.
-- 3D is off at first. The switch is on the ride screen, and the choice is kept for the next ride. The time of day is picked at random and can be changed until the ride starts.
+- 3D is off at first. The switch is on the ride screen, and the choice is kept for the next ride. The world and its time of day are picked at random, never the same world as in the last ride, and can be changed until the ride starts.
 - `WorldViewModel` decides whether 3D is shown and in which world. `WorldHost` holds the locked-down web view. Neither can reach the engine.
 - `WebViewStart` loads the web view when the app opens on a tablet, unless a ride is active. Loading it blocks the main thread for a moment, and the ride engine runs there.
 
@@ -670,7 +671,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 `world/preview` rides without a trainer and has a button for every ride state. The browser can't run Kotlin, so `world/preview/generator.ts` repeats the generator, only for the preview. `SampleRoutesTest` writes invented rides with their roads to `world/preview/samples.json`, and a test in `world/` compares both generators with them.
 
-`?workout=<name>&at=<seconds>&time=<time of day>&seed=<number>&still` shows one moment, for screenshots.
+`?workout=<name>&at=<seconds>&theme=<mountain or coast>&time=<time of day>&seed=<number>&still` shows one moment, for screenshots.
 
 ### Isolation
 
@@ -683,8 +684,20 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_version. It is written when the ride starts, also if 3D is off then, and never syncs. A route is rebuilt with the generator version it was started with.
 
+### The worlds
+
+| File in `world/src` | Job |
+|---|---|
+| `themes.ts` | What grows and stands in each of the 4 sceneries of a theme, and its times of day (the app has the same times in `ViewFeed.kt`) |
+| `land.ts` | The height of the land. Beside the road it is always below it (VIEW-6). On the coast the sea is always on the right, about 35 m away |
+| `chunk.ts` | 100 m of road, land and plants. While a new road blends in, only heights change |
+| `plants.ts`, `vehicle.ts`, `textures.ts` | All shapes and surfaces, made in code |
+| `far.ts`, `sky.ts` | Distant mountains, the sea, the sky, clouds and light |
+| `quality.ts` | How much detail is drawn |
+
 ### Assets
 
+- All shapes so far are made in code, so there are no packs and no models yet. What follows applies as soon as one is used.
 - Download and unpack the packs outside the repository, and never run anything found in them. If a site is blocked or needs an account or payment, stop and ask me to download it.
 - Commit only the converted models that are used (GLB with compressed textures), because GitHub Actions builds the app from the repository. GitHub refuses files over 100 MB.
 - Report the size of the APK after each stage. 500 MB added is the hard limit (VIEW-15).
@@ -695,7 +708,8 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 - Draw the 3D view below the tablet's own resolution; the overlay stays sharp.
 - Use instancing, less detail far away, and fog. Create no objects per frame.
 - Keep particles near the camera, glow instead of many real lights, and faked reflections. No volumetric clouds.
-- Watch frame times and Android's thermal status, and change the quality level by them (VIEW-14).
+- Detail has 5 levels (VIEW-14): everything; without particles; also without shadows and grass; and then at 80% and 64% of the resolution. It goes down a level after about 4 seconds of slow or uneven pictures, and up again after a good minute. If the higher level was too much, the next try waits twice as long, at most 15 minutes.
+- Android's thermal status sets the least reduction: level 2 from "moderate", level 4 from "severe".
 - A development computer without GPU acceleration shows only behavior and appearance. Speed and heat are judged only on the real tablet.
 
 ### Stages

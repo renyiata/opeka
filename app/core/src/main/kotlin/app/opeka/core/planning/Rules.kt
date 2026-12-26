@@ -315,6 +315,58 @@ data class WithoutValues(
     val beginnerFirstTestAfterWeeks: Int,
 )
 
+/** The days without training, or without a run, count from the day after the race. */
+@Serializable
+data class AfterDistance(val noTrainingDays: Int, val noRunDays: Int, val percent: List<Double>)
+
+@Serializable
+data class Between(val bikeHard: String, val runHard: String, val recoveryEveryWeeks: Int) {
+    operator fun get(slot: String) = when (slot) {
+        "bike_hard" -> bikeHard
+        "run_hard" -> runHard
+        else -> null
+    }
+}
+
+@Serializable
+data class CloseRace(val weeks: Int, val taperWeeks: Int)
+
+/** P56 */
+@Serializable
+data class AfterRace(
+    val sprint: AfterDistance,
+    val olympic: AfterDistance,
+    val half: AfterDistance,
+    val full: AfterDistance,
+    val strength: List<String>,
+    val startPercent: Double,
+    val ftpTest: String,
+    val between: Between,
+    val closeRace: CloseRace,
+) {
+    operator fun get(distance: String) = when (distance) {
+        "sprint" -> sprint
+        "olympic" -> olympic
+        "half" -> half
+        "full" -> full
+        else -> error("There is no distance $distance")
+    }
+}
+
+/** P57. The shortest and the longest run after the ride, in minutes. */
+@Serializable
+data class ShortBricks(val workout: String, val sprint: List<Double>, val olympic: List<Double>, val runKeeps: Double) {
+    operator fun get(distance: String) = when (distance) {
+        "sprint" -> sprint
+        "olympic" -> olympic
+        else -> null
+    }
+}
+
+/** P58 */
+@Serializable
+data class Metric(val swimRoundM: Int, val drillM: Int)
+
 @Serializable
 data class OpenWaterRule(val day: String, val after: String, val replaces: String)
 
@@ -558,7 +610,23 @@ data class TimeShift(
 )
 
 @Serializable
-data class StrengthStep(val weightLb: Double, val holdS: Int, val repsPercent: Double)
+data class StrengthStep(
+    val weightLb: Double,
+    /** Null before version 1.20.0, like the next two. */
+    val weightKg: Double? = null,
+    val lightWeightKg: Double? = null,
+    val lightBelowKg: Double? = null,
+    val holdS: Int,
+    val repsPercent: Double,
+) {
+    /** STR-3. Null if there is none for this unit. */
+    fun usual(unit: String?, weight: Double): Double? = when {
+        unit == "lb" -> weightLb
+        unit != "kg" -> null
+        lightBelowKg != null && weight < lightBelowKg -> lightWeightKg
+        else -> weightKg
+    }
+}
 
 @Serializable
 data class SkippedOften(val weeks: Int, val ofLast: Int)
@@ -638,4 +706,8 @@ data class Rules(
     @SerialName("P53-WINTER") val winter: Rule<Winter>,
     @SerialName("P54-WITHOUT-DATE") val withoutDate: Rule<WithoutDate>,
     @SerialName("P55-WITHOUT-VALUES") val withoutValues: Rule<WithoutValues>,
+    /** Null before version 1.20.0, like the next two. A plan can still be from then. */
+    @SerialName("P56-AFTER-RACE") val afterRace: Rule<AfterRace>? = null,
+    @SerialName("P57-SHORT-BRICKS") val shortBricks: Rule<ShortBricks>? = null,
+    @SerialName("P58-METRIC") val metric: Rule<Metric>? = null,
 )

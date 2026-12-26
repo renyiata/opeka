@@ -6,12 +6,15 @@ import app.opeka.core.ride.RideStatus
 import app.opeka.core.ride.WorkoutClock
 import app.opeka.core.workout.Role
 import app.opeka.core.workout.WorkoutStep
+import java.io.File
+import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +24,8 @@ class ViewFeedTest {
         WorkoutStep(Role.WARMUP, 300, 50.0, 70.0, null), WorkoutStep(Role.WORK, 300, 95.0, 95.0, null), WorkoutStep(Role.COOLDOWN, 300, 60.0, 45.0, null),
     )
     private val clock = WorkoutClock(steps)
-    private val feed = ViewFeed(7, TimeOfDay.DAWN)
+    private val look = WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.DAWN)
+    private val feed = ViewFeed(7, look)
 
     private fun ride(watts: Int? = 100, status: RideStatus = RideStatus.RIDING, intensity: Int = 100) = RideState(
         "Invented name", status, started = true, readings = Readings(null, 85.0, watts, trainerSendsCadence = true), ftpWatts = 173,
@@ -44,8 +48,25 @@ class ViewFeedTest {
         clock.skip()
         assertEquals(listOf("route", "state"), types(send(ride(intensity = 105))))
         assertEquals("false", send(ride(status = RideStatus.PAUSED, intensity = 105)).single()["moving"].toString())
-        feed.changeTime(TimeOfDay.NIGHT)
-        assertEquals(listOf("world", "state"), types(send(ride(intensity = 105))))
+        feed.change(WorldLook(WorldTheme.COAST, TimeOfDay.DUSK, leastReduction = 2))
+        assertEquals("""{"type":"world","theme":"coast","time":"dusk","least":2}""", feed.messages(ride(intensity = 105), 2).first())
+        assertEquals(listOf("state"), types(send(ride(intensity = 105))))
+    }
+
+    // VIEW-11, VIEW-12
+    @Test
+    fun `no theme comes twice in a row, and each has its own times of day`() {
+        repeat(50) { seed ->
+            WorldTheme.entries.forEach { assertNotEquals(it, WorldTheme.next(it.wire, Random(seed))) }
+        }
+        assertEquals(WorldTheme.entries.toSet(), (0..50).map { WorldTheme.next(null, Random(it)) }.toSet())
+        assertEquals(WorldTheme.MOUNTAIN, WorldTheme.of("simple"))
+        assertEquals(listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK), WorldTheme.COAST.times)
+        // The page must allow the same ones.
+        val page = File("../../world/src/themes.ts").readText()
+        WorldTheme.entries.forEach { theme ->
+            assertTrue(theme.name, """${theme.wire}: { times: [${theme.times.joinToString { "\"${it.wire}\"" }}] }""" in page)
+        }
     }
 
     @Test
@@ -62,7 +83,7 @@ class ViewFeedTest {
         val other = ride(watts = 20).copy(
             workoutName = "Another", ftpWatts = 290, readings = Readings(9.0, 61.0, 20, trainerSendsCadence = true), sentWatts = 30, plannedWatts = 240.0,
         )
-        assertEquals(feed.messages(ride(watts = 987), 0), ViewFeed(7, TimeOfDay.DAWN).messages(other, 0))
+        assertEquals(feed.messages(ride(watts = 987), 0), ViewFeed(7, look).messages(other, 0))
     }
 
     // VIEW-10

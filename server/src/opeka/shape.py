@@ -28,8 +28,8 @@ AHEAD = timedelta(weeks=26)
 class Goal:
     """The default is the plan from before there were others."""
 
-    kind: Literal["race", "distance", "none"] = "race"
-    """An A race with its date, a race without one, or no race."""
+    kind: Literal["race", "distance", "none", "between"] = "race"
+    """An A race with its date, a race without one, no race, or the time after an A race until I enter the next one."""
     distance: Distance = "half"
     level: LevelName = "intermediate"
     winter: bool | None = None
@@ -39,6 +39,8 @@ class Goal:
     """It follows another plan, so it starts from what I did last, also above the first week of my level."""
     last_week: int = LAST_WEEK
     """Of the calendar. Without a race day it moves on by itself."""
+    short_taper: bool = False
+    """The A race before this one was so close that the taper is short (P56)."""
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -133,6 +135,12 @@ def shape(rules: Rules, goal: Goal, end: date, before: Before | None = None) -> 
     distance: RaceDistance = getattr(rules.distances.values, goal.distance)
     if goal.kind != "race":
         rules = _repeated(rules, goal)
+    first_taper = LAST_NORMAL + 1 if goal.kind == "race" else goal.last_week + 1
+    if goal.short_taper and rules.after_race is not None:
+        first_taper = LAST_WEEK + 1 - rules.after_race.values.close_race.taper_weeks
+        rules = _short_taper(rules, first_taper)
+    if goal.distance in ("sprint", "olympic") and goal.kind in ("race", "distance"):
+        rules = _short_bricks(rules)
     level: LevelStart | None = getattr(levels, goal.level, None)
     if goal.key[1:] != ("half", "intermediate") or goal.kind == "distance" or goal.carried:
         rules = _sized(rules, goal, distance, level, before if goal.carried else None)
@@ -145,12 +153,75 @@ def shape(rules: Rules, goal: Goal, end: date, before: Before | None = None) -> 
         rules = _with(rules, "week_layout", rest.beginner)
         # Its test is longer than any run so far. It waits until that is no big step.
         rules = _with(rules, "tests", rules.tests.values.model_copy(update={"run_limit_exempt_weeks": ()}))
-    first_taper = LAST_NORMAL + 1 if goal.kind == "race" else goal.last_week + 1
     return Shape(rules, week_1, goal.last_week, first_taper)
 
 
 def _with(rules: Rules, name: str, values: Any) -> Rules:
     return rules.model_copy(update={name: getattr(rules, name).model_copy(update={"values": values})})
+
+
+@dataclass(frozen=True)
+class Easier:
+    """The easy weeks of a plan."""
+
+    after_race: dict[int, float]
+    """P56: the share of my last full week."""
+    scheduled: set[int]
+    """The recovery weeks of the calendar."""
+    first_normal: int
+
+
+def is_between(rules: Rules, goal: Goal, week: int) -> bool:
+    """P56: the time only stays as it is until there is a new A race, and until its week 1."""
+    return rules.after_race is not None and (goal.kind == "between" or goal.carried and week < 1)
+
+
+def easier_weeks(rules: Rules, goal: Goal, first: int, raced: Distance | None, recovers: bool = True) -> Easier:
+    """[first]: the week in which the plan starts. [raced]: the distance of the A race before it, if it follows one."""
+    scheduled = set(rules.calendar.values.recovery_weeks)
+    if rules.after_race is None:
+        return Easier({}, scheduled, first)
+    rule, after = rules.after_race.values, {}
+    if raced is not None and recovers:
+        after = {first + at: percent / 100 for at, percent in enumerate(getattr(rule, raced).percent)}
+    normal = first + len(after)
+    if is_between(rules, goal, first):
+        every = rule.between.recovery_every_weeks
+        last = goal.last_week if goal.kind == "between" else 0
+        # Before week 1 they go on from those of the calendar.
+        rest = 0 if goal.kind == "race" else (normal - 1) % every
+        scheduled = {week for week in scheduled if not is_between(rules, goal, week)}
+        scheduled |= {week for week in range(first, last + 1) if week % every == rest}
+    if raced is not None:
+        # Not so soon after the recovery from the race, and never in the week with the FTP test.
+        scheduled -= set(range(first, normal + 2))
+    return Easier(after, scheduled, normal)
+
+
+def _short_taper(rules: Rules, first: int) -> Rules:
+    """The last weeks of the usual one. The others are normal again."""
+    taper, calendar = rules.taper.values, rules.calendar.values
+    phases = calendar.phases.model_copy(
+        update={"peak": (calendar.phases.peak[0], first - 1), "taper": (first, calendar.phases.taper[1])}
+    )
+    rules = _with(rules, "calendar", calendar.model_copy(update={"phases": phases}))
+    return _with(
+        rules,
+        "taper",
+        taper.model_copy(
+            update={
+                name: {week: one for week, one in getattr(taper, name).items() if week >= first}
+                for name in ("percent", "strength_sessions", "strength_whole_body")
+            }
+        ),
+    )
+
+
+def _short_bricks(rules: Rules) -> Rules:
+    """P57: always easy. Before version 1.20.0 there were none, because there is no third run to replace."""
+    if rules.short_bricks is None:
+        return rules
+    return _with(rules, "bricks", dict.fromkeys(rules.bricks.values, rules.short_bricks.values.workout))
 
 
 def _sized(rules: Rules, goal: Goal, distance: RaceDistance, level: LevelStart | None, before: Before | None) -> Rules:

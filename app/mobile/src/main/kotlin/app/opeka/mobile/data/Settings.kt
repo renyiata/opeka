@@ -64,6 +64,13 @@ class Settings(context: Context) {
         store.edit { it[WORLD] = wanted }
     }
 
+    /** The theme of the last ride, because none comes twice in a row (VIEW-11). */
+    val lastTheme: Flow<String?> = store.data.map { it[LAST_THEME] }
+
+    suspend fun setLastTheme(theme: String) {
+        store.edit { it[LAST_THEME] = theme }
+    }
+
     /** Set while a ride is shown in 3D. If it is still set when the app starts, the app closed during 3D. */
     suspend fun markWorldShown(shown: Boolean) {
         store.edit { if (shown) it[WORLD_SHOWN] = true else it.remove(WORLD_SHOWN) }
@@ -128,6 +135,7 @@ class Settings(context: Context) {
         val INTRODUCED = booleanPreferencesKey("introduced")
         val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
+        val LAST_THEME = stringPreferencesKey("last_theme")
         val WORLD_SHOWN = booleanPreferencesKey("world_shown")
         val SERVER_ADDRESS = stringPreferencesKey("server_address")
         val SERVER_CERTIFICATE = stringPreferencesKey("server_certificate")

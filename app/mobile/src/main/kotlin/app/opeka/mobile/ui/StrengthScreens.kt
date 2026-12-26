@@ -153,7 +153,7 @@ private fun Substitute(
         }
         FilterChip(chosen == NEW, { chosen = NEW }, { Text("New exercise") }, Modifier.heightIn(min = 48.dp))
     }
-    if (chosen == NEW) ExerciseFields(draft) { draft = it }
+    if (chosen == NEW) ExerciseFields(draft, Shown.units.weight) { draft = it }
     val found = if (chosen == NEW) draft.toExercise() else others.find { it.id == chosen }?.record
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ use(checkNotNull(chosen).takeIf { it != NEW } ?: uuidV7().toString(), checkNotNull(found)) }, enabled = found != null) {
@@ -170,12 +170,19 @@ private const val NEW = "new"
 /** Pounds or seconds (STR-3). */
 private const val USUAL_STEP = "5"
 
-/** Reps have a usual step in percent, so theirs stays blank. */
-private fun Exercise.usesUsualStep() = kind == ExerciseKind.TIMED || (kind == ExerciseKind.WEIGHT && weightUnit != WeightUnit.KG)
+// Kilograms (P36)
+private const val USUAL_KG = 2.5
+private const val USUAL_LIGHT_KG = 1.0
+private const val LIGHT_BELOW_KG = 25
+
+/** What the box says for the usual step. Blank for reps, which go by percent, and for kilograms, which go by the weight. */
+private fun usualStep(kind: ExerciseKind, unit: WeightUnit?) =
+    if (kind == ExerciseKind.TIMED || (kind == ExerciseKind.WEIGHT && unit != WeightUnit.KG)) USUAL_STEP else ""
 
 /** For example "+5 lb after a successful week" (STR-10). */
 fun Exercise.stepText(): String {
-    val size = step ?: USUAL_STEP.toDouble().takeIf { usesUsualStep() }
+    val kilograms = weight.takeIf { kind == ExerciseKind.WEIGHT && weightUnit == WeightUnit.KG }?.let { if (it < LIGHT_BELOW_KG) USUAL_LIGHT_KG else USUAL_KG }
+    val size = step ?: usualStep(kind, weightUnit).toDoubleOrNull() ?: kilograms
     return when {
         size == 0.0 -> "never changes"
         size == null -> if (kind == ExerciseKind.BODYWEIGHT) "+5% reps after a successful week" else "usual increase after a successful week"
@@ -195,7 +202,7 @@ data class ExerciseDraft(
     val count: String = "",
     val weight: String = "",
     /** STR-10. Blank is the usual step of its kind. */
-    val step: String = USUAL_STEP,
+    val step: String = usualStep(ExerciseKind.WEIGHT, Shown.units.weight),
 ) {
     /** Null if something is missing. [old] keeps its places and its unit. */
     fun toExercise(old: Exercise? = null): Exercise? {
@@ -210,7 +217,7 @@ data class ExerciseDraft(
             reps = number.takeIf { !timed },
             holdS = number.takeIf { timed },
             weight = if (kind == ExerciseKind.WEIGHT) weight.toDoubleOrNull() ?: return null else null,
-            weightUnit = (old?.weightUnit ?: WeightUnit.LB).takeIf { kind == ExerciseKind.WEIGHT },
+            weightUnit = (old?.weightUnit ?: Shown.units.weight).takeIf { kind == ExerciseKind.WEIGHT },
             step = if (step.isEmpty()) null else step.toDoubleOrNull() ?: return null,
         )
     }
@@ -221,13 +228,13 @@ data class ExerciseDraft(
         fun of(exercise: Exercise) = ExerciseDraft(
             exercise.name, exercise.kind, exercise.perSide, "${exercise.sets}", (exercise.holdS ?: exercise.reps)?.toString().orEmpty(),
             exercise.weight?.let(::plain).orEmpty(),
-            exercise.step?.let(::plain) ?: USUAL_STEP.takeIf { exercise.usesUsualStep() }.orEmpty(),
+            exercise.step?.let(::plain) ?: usualStep(exercise.kind, exercise.weightUnit),
         )
     }
 }
 
 @Composable
-private fun ExerciseFields(draft: ExerciseDraft, unit: WeightUnit = WeightUnit.LB, change: (ExerciseDraft) -> Unit) =
+private fun ExerciseFields(draft: ExerciseDraft, unit: WeightUnit, change: (ExerciseDraft) -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             draft.name, { change(draft.copy(name = it.take(100))) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true,
@@ -238,7 +245,7 @@ private fun ExerciseFields(draft: ExerciseDraft, unit: WeightUnit = WeightUnit.L
         ) {
             it?.let { name ->
                 val kind = ExerciseKind.valueOf(name)
-                change(draft.copy(kind = kind, step = if (kind == ExerciseKind.BODYWEIGHT) "" else USUAL_STEP))
+                change(draft.copy(kind = kind, step = usualStep(kind, unit)))
             }
         }
         Choice(listOf("side" to "Per side"), "side".takeIf { draft.perSide }) { change(draft.copy(perSide = it != null)) }
@@ -341,7 +348,7 @@ fun ExerciseBuilder(exercises: List<WorkoutExercise>, open: OpenExercise?, chang
     fun Editor(now: OpenExercise, old: WorkoutExercise?) = Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Text(if (now.isNew) "New exercise" else "Edit exercise", style = MaterialTheme.typography.titleMedium)
-            ExerciseFields(now.draft, old?.weightUnit ?: WeightUnit.LB) { change(exercises, now.copy(draft = it)) }
+            ExerciseFields(now.draft, old?.weightUnit ?: Shown.units.weight) { change(exercises, now.copy(draft = it)) }
             Row(
                 Modifier.fillMaxWidth().toggleable(now.lower, role = Role.Switch) { change(exercises, now.copy(lower = it)) }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -475,7 +482,7 @@ fun ExerciseScreen(
         mutableStateOf(StrengthWorkout.entries.filter { (exercise ?: replaces)?.record?.position(it) != null }.map { it.name })
     }
     saving.message?.let { Warning(it) }
-    val unit = exercise?.record?.weightUnit ?: WeightUnit.LB
+    val unit = exercise?.record?.weightUnit ?: Shown.units.weight
     ExerciseFields(draft, unit) { draft = it }
     val stepUnit = when (draft.kind) {
         ExerciseKind.WEIGHT -> unit.label
@@ -483,7 +490,13 @@ fun ExerciseScreen(
         ExerciseKind.BODYWEIGHT -> "reps"
     }
     NumberField("Increase after a successful week ($stepUnit)", draft.step, 3, decimals = draft.kind == ExerciseKind.WEIGHT) { draft = draft.copy(step = it) }
-    Dim(if (draft.kind == ExerciseKind.BODYWEIGHT) "0 never changes it. Blank adds 5%." else "0 never changes it.")
+    Dim(
+        "0 never changes it." + when {
+            draft.kind == ExerciseKind.BODYWEIGHT -> " Blank adds 5%."
+            draft.kind == ExerciseKind.WEIGHT && unit == WeightUnit.KG -> " Blank adds ${plain(USUAL_KG)} kg, or ${plain(USUAL_LIGHT_KG)} kg below $LIGHT_BELOW_KG kg."
+            else -> ""
+        },
+    )
     SectionTitle("Workouts")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StrengthWorkout.entries.forEach { workout ->

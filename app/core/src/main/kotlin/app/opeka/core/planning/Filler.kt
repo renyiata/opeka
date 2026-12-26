@@ -27,6 +27,8 @@ data class PlannedStep(
     val zone: String? = null,
     var rpe: Double? = null,
     var yards: Double? = null,
+    /** Instead of yards, for a pool in meters (P58). */
+    val meters: Double? = null,
     val seconds: Int? = null,
     val count: Int? = null,
     val drills: String? = null,
@@ -64,7 +66,8 @@ data class Planned(
 )
 
 /** Chooses the values of a library workout within its ranges (LIB-3). The templates use it too (CUST-2). */
-open class Filler(protected val library: Library, private val poolPaceS: Double) {
+open class Filler(protected val library: Library, private val poolPaceS: Double, metricPool: Boolean = false) {
+    private val metric = library.rules.rules.metric?.values?.takeIf { metricPool }
     open val rules: Rules get() = library.rules.rules
     protected var sustained = 0
 
@@ -179,7 +182,25 @@ open class Filler(protected val library: Library, private val poolPaceS: Double)
             one.yards = length
             time += count * length * pace
         }
-        return Planned(anyDay, week, "morning", "swim", name, ceil(time).toInt(), hard = (item.rpe ?: 0.0) >= 5, steps = steps, place = "pool")
+        val (swum, seconds) = metric?.let { inMeters(steps, time, pace, it) } ?: (steps to time)
+        return Planned(anyDay, week, "morning", "swim", name, ceil(seconds).toInt(), hard = (item.rpe ?: 0.0) >= 5, steps = swum, place = "pool")
+    }
+
+    /**
+     * P58: the same swim, with each distance in whole there-and-backs, and how long it takes then. [pace] is in minutes
+     * per yard.
+     */
+    private fun inMeters(steps: List<PlannedStep>, before: Double, pace: Double, metric: Metric): Pair<List<PlannedStep>, Double> {
+        var time = before
+        fun changed(step: PlannedStep, count: Int): PlannedStep {
+            if (step.type == "drill") time += 4 * checkNotNull(step.count) * (metric.drillM / METERS_PER_YARD - POOL_YARDS) * pace
+            if (step.steps != null) return step.copy(steps = step.steps.map { changed(it, checkNotNull(step.count)) })
+            val yards = step.yards ?: return step
+            val meters = poolMeters(yards, metric.swimRoundM)
+            time += count * (meters / METERS_PER_YARD - yards) * pace
+            return step.copy(yards = null, meters = meters)
+        }
+        return steps.map { changed(it, 1) } to time
     }
 
     fun openWater(minutes: Double, week: Int): Planned {

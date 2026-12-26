@@ -31,6 +31,7 @@ from opeka.tables import (
     RideSampleBlob,
     WeeklyReview,
 )
+from opeka.units import Units, units
 
 router = APIRouter(prefix="/api/v1")
 
@@ -152,20 +153,21 @@ def _parts(session: Session) -> list[Equipment]:
     return list(session.scalars(select(Equipment).where(Equipment.deleted.is_(False)).order_by(Equipment.id)))
 
 
-def _check(rule: EquipmentChecks, part: Equipment, wear_m: float, parts: list[Equipment]) -> Check:
+def _check(rule: EquipmentChecks, part: Equipment, wear_m: float, parts: list[Equipment], shown: Units) -> Check:
     miles = round(wear_m / M_PER_MILE)
+    so_far, name = round(wear_m / shown.meters), shown.long_name
     if part.kind == "shoe":
-        life = (part.lifespan_m or 0) / M_PER_MILE
-        text = f"{miles:,} of about {life:,.0f} miles ({miles / life:.0%}). Look out for:"
+        life = (part.lifespan_m or 0) / shown.meters
+        text = f"{so_far:,} of about {life:,.0f} {name} ({so_far / life:.0%}). Look out for:"
         signs = SHOE_SIGNS
     elif part.kind == "chain":
-        text = f"{miles:,} miles. Indoor miles are estimated from your power."
+        text = f"{so_far:,} {name}. Indoor {name} are estimated from your power."
         signs = [
             "Measure it with a chain checker, at a few places",
             f"At {rule.chain_replace_percent:g}% or more, replace it. A worn chain also wears out the cassette",
         ]
     else:
-        text = f"{miles:,} miles outdoors. The rear one wears out first. Look for:"
+        text = f"{so_far:,} {name} outdoors. The rear one wears out first. Look for:"
         brakes = {one.brake_type for one in parts if one.kind == "brakes"}
         pads = [sign for kind, sign in PAD_SIGNS.items() if kind in brakes] or list(PAD_SIGNS.values())
         signs = [GP5000_SIGN if "5000" in part.name else INDICATOR_SIGN, *TIRE_SIGNS, *pads]
@@ -194,7 +196,7 @@ def add_checks(session: Session, rules: Rules, today: date) -> None:
         if part.kind in ANSWERS and part.id not in answered:
             wear_m = wear(session, rules, part).wear_m
             if _is_due(rule.values, part, wear_m):
-                checks.append(_check(rule.values, part, wear_m, parts))
+                checks.append(_check(rule.values, part, wear_m, parts, units(session)))
     _save(review, checks)
 
 

@@ -1,4 +1,5 @@
-import { type FromView, TIMES, type TimeOfDay } from "../src/messages.ts";
+import type { FromView, ThemeName, TimeOfDay } from "../src/messages.ts";
+import { THEMES } from "../src/themes.ts";
 import { View } from "../src/view.ts";
 import type { Step } from "./clock.ts";
 import { FakeRide, type Status } from "./ride.ts";
@@ -34,7 +35,9 @@ const options = (id: string, values: readonly string[], chosen: string | null) =
   return select;
 };
 const workout = options("workout", [...workouts.keys()], asked.get("workout"));
-const time = options("time", TIMES, asked.get("time") ?? "midday");
+const theme = options("theme", Object.keys(THEMES), asked.get("theme"));
+const time = options("time", [], null);
+const detail = options("detail", ["auto", "least 2", "least 4"], asked.get("detail"));
 const fast = options("fast", ["1", "4", "10", "30"], asked.get("fast"));
 let endAsked = false;
 let ride = newRide(Number(asked.get("seed") ?? 7));
@@ -43,11 +46,20 @@ function newRide(seed: number) {
   endAsked = false;
   return new FakeRide(workouts.get(workout.value)!, seed, (message) => view.receive(message));
 }
-const setTime = () => view.receive({ type: "world", time: time.value as TimeOfDay });
+const setWorld = () =>
+  view.receive({ type: "world", theme: theme.value as ThemeName, time: time.value as TimeOfDay, least: Number(detail.value.split(" ")[1] ?? 0) });
+function setTheme() {
+  const { times } = THEMES[theme.value as ThemeName];
+  const chosen = times.find((one) => one === (time.value || asked.get("time"))) ?? times[0]!;
+  time.replaceChildren(...times.map((one) => new Option(one, one, false, one === chosen)));
+  setWorld();
+}
 workout.addEventListener("change", () => (ride = newRide(ride.seed + 1)));
-time.addEventListener("change", setTime);
+theme.addEventListener("change", setTheme);
+time.addEventListener("change", setWorld);
+detail.addEventListener("change", setWorld);
 find("again").addEventListener("click", () => (ride = newRide(ride.seed + 1)));
-setTime();
+setTheme();
 
 const buttons: { text: () => string; act: () => void; isOn?: () => boolean }[] = [
   { text: () => (ride.isMoving ? "Pause" : ride.status === "Ready" ? "Start" : "Resume"), act: () => ride.set(ride.isMoving ? "Paused" : "Riding") },
@@ -87,6 +99,7 @@ function showFacts() {
     ["Intensity", `${ride.intensity}%`],
     ["Distance to the workout", `${Math.abs(ride.m - view.motion.m).toFixed(0)} m`],
     ["Frames per second", performanceText],
+    ["Detail left out", `${view.quality.level} of 4`],
   ];
   find("facts").firstElementChild!.replaceChildren(
     ...facts.flatMap(([name, value]) => {

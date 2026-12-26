@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,13 +19,15 @@ import androidx.compose.ui.Modifier
 import app.opeka.core.ride.RideEngine
 import app.opeka.core.ride.RideState
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.WorldLook
+import app.opeka.core.route.WorldTheme
 
 /** The 3D view of the ride on a tablet, and its switch (VIEW-1). [view] only draws. */
 class RideWorld(
     val isOn: Boolean,
-    val time: TimeOfDay,
+    val look: WorldLook,
     val turn: (on: Boolean) -> Unit,
-    val choose: (TimeOfDay) -> Unit,
+    val choose: (WorldTheme, TimeOfDay) -> Unit,
     /** Why the standard screen is shown instead. */
     val notice: String? = null,
     val view: @Composable (RideState, Modifier) -> Unit,
@@ -53,15 +56,11 @@ internal fun RideOverlay(
     if (!ride.started) {
         Panel(look, Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(10)), Alignment.CenterVertically) {
+                val (theme, time) = world.look
+                Label("World", look)
+                WorldTheme.entries.forEach { Pick(it.label, it == theme, look) { world.choose(it, time) } }
                 Label("Time of day", look)
-                TimeOfDay.entries.forEach { time ->
-                    val isChosen = time == world.time
-                    ControlButton(
-                        time.wire.replaceFirstChar { it.uppercase() }, { world.choose(time) }, look, Modifier.weight(1f),
-                        background = if (isChosen) Brick.brick else Brick.panel,
-                        content = if (isChosen) Brick.onBrick else Brick.text,
-                    )
-                }
+                theme.times.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == time, look) { world.choose(theme, it) } }
             }
         }
     }
@@ -89,4 +88,11 @@ internal fun RideOverlay(
 private fun Panel(look: Look, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.background(Brick.background.copy(alpha = 0.88f), RoundedCornerShape(look.dp(10))).padding(horizontal = look.dp(14), vertical = look.dp(8)),
     content = content,
+)
+
+@Composable
+private fun RowScope.Pick(text: String, isChosen: Boolean, look: Look, onClick: () -> Unit) = ControlButton(
+    text, onClick, look, Modifier.weight(1f),
+    background = if (isChosen) Brick.brick else Brick.panel,
+    content = if (isChosen) Brick.onBrick else Brick.text,
 )

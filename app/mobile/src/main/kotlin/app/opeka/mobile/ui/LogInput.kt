@@ -1,6 +1,5 @@
 package app.opeka.mobile.ui
 
-import app.opeka.core.DisplayUnit
 import app.opeka.core.ride.EndReason
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.LoggedWorkout
@@ -29,15 +28,18 @@ fun LogInput.with(field: Field, value: String?): LogInput = if (value.isNullOrEm
 /** A new rating needs a new reason (LOG-7, LOG-8). */
 fun LogInput.withRpe(rpe: Int?) = with(Field.RPE, rpe?.toString()) - Field.RPE_REASON - Field.RPE_CONFIRMED
 
-/** Yards in the pool, miles on the road. */
-fun distanceUnit(sport: LoggedSport) = if (sport == LoggedSport.SWIM) DisplayUnit.YARDS else DisplayUnit.MILES
+/** UI-15 */
+fun distanceUnit(sport: LoggedSport) = if (sport == LoggedSport.SWIM) Shown.units.swim else Shown.units.road
 
 fun distanceText(meters: Double, sport: LoggedSport) =
-    distanceUnit(sport).let { it.fromStored(meters).short(if (it == DisplayUnit.MILES) 2 else 0) }
+    distanceUnit(sport).fromStored(meters).short(if (sport == LoggedSport.SWIM) 0 else 2)
 
-fun elevationText(meters: Double) = DisplayUnit.FEET.fromStored(meters).short(0)
+/** With its unit, for example "6.2 mi". */
+fun distanceWithUnit(meters: Double, sport: LoggedSport) = "${distanceText(meters, sport)} ${distanceUnit(sport).label}"
 
-fun fluidsText(milliliters: Int) = DisplayUnit.FLUID_OUNCES.fromStored(milliliters.toDouble()).short(0)
+fun elevationText(meters: Double) = Shown.units.climb.fromStored(meters).short(0)
+
+fun fluidsText(milliliters: Int) = Shown.units.fluids.fromStored(milliliters.toDouble()).short(0)
 
 /** At most this many decimals, without zeros at the end. */
 private fun Double.short(decimals: Int): String =
@@ -109,12 +111,12 @@ fun LogInput.toLog(shown: LoggedWorkout): LoggedWorkout? {
         maxHr = positive(Field.MAX_HR),
         notes = text(Field.NOTES),
         distanceM = kept(Field.DISTANCE, before, shown.distanceM) { distanceUnit(shown.sport).toStored(it) },
-        elevationM = kept(Field.ELEVATION, before, shown.elevationM) { DisplayUnit.FEET.toStored(it) },
+        elevationM = kept(Field.ELEVATION, before, shown.elevationM) { Shown.units.climb.toStored(it) },
         heat = this[Field.HEAT],
         water = this[Field.WATER],
         shoeId = this[Field.SHOE],
         carbsG = this[Field.CARBS]?.toIntOrNull(),
-        fluidsMl = kept(Field.FLUIDS, before, shown.fluidsMl) { DisplayUnit.FLUID_OUNCES.toStored(it).roundToInt() },
+        fluidsMl = kept(Field.FLUIDS, before, shown.fluidsMl) { Shown.units.fluids.toStored(it).roundToInt() },
         sodiumMg = this[Field.SODIUM]?.toIntOrNull(),
         fuelNotes = text(Field.FUEL_NOTES),
         setsJson = if (this[Field.SETS] == before[Field.SETS]) {
@@ -134,7 +136,7 @@ fun LogInput.toAnswers(shown: RideAnswers) = RideAnswers(
     rpeReason = this[Field.RPE_REASON],
     rpeConfirmed = this[Field.RPE_CONFIRMED]?.toBoolean(),
     carbsG = this[Field.CARBS]?.toIntOrNull(),
-    fluidsMl = kept(Field.FLUIDS, shown.toInput(), shown.fluidsMl) { DisplayUnit.FLUID_OUNCES.toStored(it).roundToInt() },
+    fluidsMl = kept(Field.FLUIDS, shown.toInput(), shown.fluidsMl) { Shown.units.fluids.toStored(it).roundToInt() },
     sodiumMg = this[Field.SODIUM]?.toIntOrNull(),
     fuelNotes = text(Field.FUEL_NOTES),
 )

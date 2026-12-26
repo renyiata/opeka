@@ -7,12 +7,19 @@ import app.opeka.mobile.data.Stat.Type
 import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.WeightPhase
 import java.time.LocalDate
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** UI-9, WT-3. Every value is invented. */
 class StatInputTest {
+    @After
+    fun usualUnits() {
+        Shown.units = UnitChoice()
+    }
+
     private fun roundTrip(type: Type, vararg typed: String) = type.typed(checkNotNull(type.parse(typed.toList())))
 
     @Test
@@ -21,9 +28,9 @@ class StatInputTest {
         assertEquals(listOf("5", "11.5"), roundTrip(Type.HEIGHT, "5", "11.5"))
         assertEquals(listOf("2", "05"), roundTrip(Type.SWIM_PACE, "2", "05"))
         assertEquals(listOf("0", "35", "20"), roundTrip(Type.DURATION, "", "35", "20"))
-        assertEquals(listOf("6.25"), roundTrip(Type.MILES, "6.25"))
-        assertEquals(listOf("32.5"), roundTrip(Type.INCHES, "32.5"))
-        assertEquals(listOf("1650"), roundTrip(Type.YARDS, "1650"))
+        assertEquals(listOf("6.25"), roundTrip(Type.ROAD_DISTANCE, "6.25"))
+        assertEquals(listOf("32.5"), roundTrip(Type.GIRTH, "32.5"))
+        assertEquals(listOf("1650"), roundTrip(Type.SWIM_DISTANCE, "1650"))
         assertEquals(listOf("100.5"), roundTrip(Type.WEIGHT, "100.5"))
     }
 
@@ -40,7 +47,7 @@ class StatInputTest {
     @Test
     fun `an unchanged value keeps its exact number`() {
         val meters = 1234.5678
-        assertEquals(meters, Type.MILES.parse(Type.MILES.typed(meters), meters)!!, 0.0)
+        assertEquals(meters, Type.ROAD_DISTANCE.parse(Type.ROAD_DISTANCE.typed(meters), meters)!!, 0.0)
     }
 
     @Test
@@ -56,6 +63,42 @@ class StatInputTest {
         assertEquals("Blank", shown(Stat.MAX_HR))
         assertEquals("a newer app's value", "5", UserStat("from_a_newer_app", "2027-01-05", 5.0).shownText())
         assertEquals("Gain, 0.5 lb per week", WeightPhase("gain", "2027-01-05", "2027-02-05", 0.5, WeightUnit.LB).shownText())
+    }
+
+    @Test
+    fun `metric units change what is shown and not what is stored (UI-15)`() {
+        fun shown(stat: Stat, value: Double) = UserStat(stat.wire, "2027-01-05", value).shownText()
+        Shown.units = UnitChoice(metric = true, pool = "50m")
+        assertEquals("182.9 cm", shown(Stat.HEIGHT, 1.8288))
+        assertEquals("82.6 cm", shown(Stat.WAIST, 0.8255))
+        assertEquals("2:00 per 100 m", shown(Stat.POOL_PACE, 109.728))
+        assertEquals("5:00 per km", shown(Stat.RUN_PACE, 482.8032))
+        assertEquals("1500 m", shown(Stat.LONGEST_SWIM, 1500.0))
+        assertEquals("10.5 km", shown(Stat.LONGEST_RUN, 10500.0))
+        assertEquals(109.728, Type.SWIM_PACE.parse(listOf("2", "00"))!!, 1e-9)
+        assertEquals(482.8032, Type.RUN_PACE.parse(listOf("5", ""))!!, 1e-9)
+        assertEquals(1.8, Type.HEIGHT.parse(listOf("180"))!!, 1e-9)
+        assertEquals(0.8, Type.GIRTH.parse(listOf("80"))!!, 1e-9)
+        assertEquals(10500.0, Type.ROAD_DISTANCE.parse(listOf("10.5"))!!, 1e-9)
+        assertEquals("an unchanged one stays exact", 125.0, Type.SWIM_PACE.parse(Type.SWIM_PACE.typed(125.0), 125.0)!!, 0.0)
+        assertEquals("Weight (kg)", Type.WEIGHT.parts().single().label)
+        assertEquals("a weight keeps its unit", "100.5 lb", UserStat("target_weight", "2027-01-05", 100.5, WeightUnit.LB).shownText())
+    }
+
+    @Test
+    fun `the pool has its own unit (UI-15)`() {
+        Shown.units = UnitChoice(metric = false, pool = "25m")
+        assertEquals("1500 m", UserStat("longest_swim_m", "2027-01-05", 1500.0).shownText())
+        assertEquals("10:00 per mi", UserStat("easy_run_pace_s_per_mi", "2027-01-05", 600.0).shownText())
+        Shown.units = UnitChoice(metric = true, pool = "25yd")
+        assertEquals("2:05 per 100 yd", UserStat("pool_pace_s_per_100yd", "2027-01-05", 125.0).shownText())
+    }
+
+    @Test
+    fun `a new device takes the units of its region (UI-15)`() {
+        assertEquals(UnitChoice(), UnitChoice.ofRegion(Locale.US))
+        assertEquals(UnitChoice(metric = true, pool = "25m"), UnitChoice.ofRegion(Locale.GERMANY))
+        assertEquals("no region", UnitChoice(), UnitChoice.ofRegion(Locale.ENGLISH))
     }
 
     // WT-6

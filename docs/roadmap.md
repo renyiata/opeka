@@ -8,10 +8,10 @@ Done in v0.4.0: starting without an FTP, paces or logged workouts (CAL-24, RIDE-
 
 Done in v0.5.0: planning and reviews without a server (SYS-24).
 
+Done in v0.6.0: the season after an A race (CAL-17, CAL-18), bricks for Sprint and Olympic (CAL-9), metric units (UI-15), and the first two worlds of the 3D view in full quality.
+
 ## Open
 
-- **Bricks for Sprint and Olympic.** Their plans have two runs a week, and a brick now takes the place of the third.
-- **The season after an A race** (CAL-17, CAL-18): how long the active recovery is, and where the next build-up starts.
-- **Metric units.**
+- **The other worlds of the 3D view,** after a 90-minute ride without problems.
 
 Other trainers are not planned: they can't be tested.
