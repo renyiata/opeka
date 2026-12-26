@@ -42,6 +42,8 @@ data class WorkoutEntry(
     val avgHr: Int? = null,
     val notes: String? = null,
     val durationS: Long? = null,
+    /** The planned time, which nobody corrected (LOG-2). It is no pace. */
+    val durationEstimated: Boolean? = null,
     val distanceM: Double? = null,
     val water: String? = null,
     val shoeId: String? = null,
@@ -69,7 +71,7 @@ data class WorkoutEntry(
     val wasLowered get() = !isWithoutFtp && lastIntensity != null && lastIntensity < 100
 
     /** Seconds per mile. */
-    val pace: Double? get() = distanceM?.takeIf { it > 0 && seconds > 0 }?.let { seconds / (it / METERS_PER_MILE) }
+    val pace: Double? get() = distanceM?.takeIf { it > 0 && seconds > 0 && durationEstimated != true }?.let { seconds / (it / METERS_PER_MILE) }
 
     /** What was planned, as it was then. */
     val copy: JsonObject by lazy { jsonObjectOf(planJson) }

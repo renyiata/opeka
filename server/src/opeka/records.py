@@ -126,7 +126,9 @@ ANSWERS = (
     }
 )
 """All that can change after a ride was recorded (LOG-3, LOG-9)."""
-DETAILS = frozenset({"duration_s", "distance_m", "elevation_m", "heat", "water", "sets_json", "shoe_id"})
+DETAILS = frozenset(
+    {"duration_s", "distance_m", "elevation_m", "heat", "water", "sets_json", "shoe_id", "duration_estimated"}
+)
 ENTERED = ANSWERS | DETAILS | {"sport", "local_date", "status"}
 """All that can change if the workout was entered by hand."""
 RIDE_FACTS = frozenset({"workout_id", "workout_version", "workout_json", "ftp_used", "workout_ms", "sample_count"})
@@ -183,6 +185,8 @@ class WorkoutFields(Fields):
     max_hr: Annotated[int, Field(ge=1, le=999)] | None = None
     notes: Text | None = None
     duration_s: Annotated[Count, Field(ge=1)] | None = None
+    duration_estimated: bool | None = None
+    """The planned time, saved as it was filled in (LOG-2)."""
     distance_m: Length | None = None
     elevation_m: Length | None = None
     heat: Literal["cool", "warm", "hot"] | None = None

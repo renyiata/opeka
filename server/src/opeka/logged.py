@@ -196,6 +196,8 @@ def strength_weeks(session: Session, monday: date, grows: Callable[[date], bool]
 
 def pace(row: CompletedWorkout) -> float | None:
     """Seconds per mile."""
+    if row.duration_estimated:
+        return None
     return seconds(row) / (row.distance_m / MILE_M) if row.distance_m and seconds(row) else None
 
 

@@ -1,16 +1,17 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry } from "./random.ts";
-import type { PlantName } from "./themes.ts";
+import type { MadeName } from "./themes.ts";
 
 /**
- * Every shape beside the road, made here from simple ones. Each is a single mesh with its colors in the corners, so all
+ * The shapes beside the road that are made here from simple ones; the others come from the asset packs (models.ts). Each is a single mesh with its colors in the corners, so all
  * trees of a kind are one draw call. White parts take the color of the instance.
  */
-export function makePlants(): Record<PlantName, THREE.BufferGeometry> {
+export function makePlants(): Record<MadeName, THREE.BufferGeometry> {
   return {
     pine: pine(), tree: tree(), rock: rock(), grass: grass(), flower: flower(), palm: palm(), bush: bush(), cypress: cypress(),
     house: house(0xf6efe2, 0xc4623e, 0.55), chalet: house(0x9a6b45, 0x5b3a2a, 0.95), parasol: parasol(),
+    lamp: lamp(false), neonLamp: lamp(true), island: island(), cloud: cloud(), neonTower: neonTower(), neonSign: neonSign(), pylon: pylon(), wheat: wheat(), corn: corn(),
   };
 }
 
@@ -34,7 +35,15 @@ function part(shape: THREE.BufferGeometry, hex: number, dark = 1): THREE.BufferG
   return flat;
 }
 
-const join = (...parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!;
+function join(...parts: THREE.BufferGeometry[]) {
+  if (parts.some((one) => one.hasAttribute("glow"))) for (const one of parts) if (!one.hasAttribute("glow")) shine(one, 0);
+  return mergeGeometries(parts)!;
+}
+
+/** What surface.ts lights up at night: 0.75 a lamp, 0.5 a wall with rows of windows. */
+function shine(shape: THREE.BufferGeometry, value: number) {
+  return shape.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(shape.getAttribute("position").count).fill(value), 1));
+}
 
 /** Moves every corner a little, the same for corners in one place, so no gaps open. */
 function crumple(shape: THREE.BufferGeometry, by: number, seed: number) {
@@ -187,3 +196,89 @@ function parasol() {
   parts.push(part(new THREE.BoxGeometry(0.8, 0.05, 1.8).translate(1.5, 0.1, 0.2), 0x3f9fc4), part(new THREE.BoxGeometry(0.8, 0.05, 1.8).translate(-1.4, 0.1, -0.2), 0xf2c14b));
   return join(...parts);
 }
+
+const block = (w: number, h: number, d: number, x: number, y: number, z: number, hex = WHITE, dark = 1) => part(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, dark);
+
+/** Its arm reaches over the road, which is at -z. */
+function lamp(isNeon: boolean) {
+  const post = isNeon ? 0x2a2c40 : 0x5c6068;
+  return join(
+    trunk(0.09, 0.06, 6.6, post), block(0.09, 0.09, 1.7, 0, 6.6, -0.8, post),
+    shine(isNeon ? block(0.16, 0.14, 1.5, 0, 6.48, -0.85) : block(0.26, 0.1, 0.7, 0, 6.52, -1.45, 0xfff0d0), 0.75),
+    ...(isNeon ? [shine(block(0.05, 5, 0.05, 0, 3.6, -0.11), 0.75)] : []),
+  );
+}
+
+/** A piece of meadow with trees that floats in the air. Its top is at 0. */
+function island() {
+  const ground = part(crumple(new THREE.ConeGeometry(6.5, 8, 11, 3), 0.14, 71).rotateX(Math.PI).translate(0, -4.6, 0), 0xb98a63, 0.55);
+  const top = part(crumple(new THREE.CylinderGeometry(6.9, 6.3, 1.3, 11, 1), 0.05, 72).translate(0, -0.65, 0), 0x79c25a, 0.75);
+  const trees = ([[-2.6, -1.4, 1], [2.4, 1.2, 1.25], [0.4, -3.2, 0.8], [-1.2, 3, 0.9]] as const).flatMap(([x, z, size], i) => [
+    part(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 6).scale(size, size, size).translate(x, 0.6 * size, z), 0x8a5f42),
+    part(crumple(new THREE.IcosahedronGeometry(1.5 * size, 1), 0.1, 73 + i).translate(x, 2.4 * size, z), i % 2 === 0 ? 0x4fae55 : 0x66c05c, 0.6),
+  ]);
+  return join(ground, top, ...trees);
+}
+
+function cloud() {
+  const puffs = [[0, 0, 0, 3.4], [3.6, -0.4, 0.5, 2.5], [-3.7, -0.5, -0.3, 2.7], [1.6, 1.5, -0.6, 2.4], [-1.7, 1.3, 0.7, 2.2], [6.2, -1, 0, 1.6], [-6.3, -1.1, 0.2, 1.7]] as const;
+  // Flat below, and light: a cloud has no dark side.
+  return join(...puffs.map(([x, y, z, radius]) => shine(part(new THREE.IcosahedronGeometry(radius, 2).scale(1, 0.72, 1).translate(x, y, z), WHITE, 0.86), 0.2)));
+}
+
+/** Steps back twice, with lines of light along its edges. */
+function neonTower() {
+  const steps = [[15, 34, 0], [11.5, 20, 34], [7, 12, 54]] as const;
+  return join(...steps.flatMap(([wide, tall, from]) => [
+    shine(block(wide, tall, wide, 0, from + tall / 2, 0, 0xb8bce0), 0.5),
+    ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, z]) => shine(block(0.35, tall, 0.35, (x * wide) / 2, from + tall / 2, (z * wide) / 2), 0.75)),
+    ...([[0, 1], [0, -1], [1, 0], [-1, 0]] as const).map(([x, z]) => shine(block(z === 0 ? 0.35 : wide, 0.35, z === 0 ? wide : 0.35, (x * wide) / 2, from + tall, (z * wide) / 2), 0.75)),
+  ]), block(0.4, 10, 0.4, 0, 71, 0, 0x40456a));
+}
+
+/** A tall board on a post. It shows bars and rings, never words. */
+function neonSign() {
+  const frame = ([[-1.5, 0], [1.5, 0]] as const).map(([x]) => shine(block(0.14, 5.4, 0.14, x, 5.6, 0), 0.75));
+  const bars = [3.1, 8.2].map((y) => shine(block(3.1, 0.14, 0.14, 0, y, 0), 0.75));
+  const ring = shine(part(new THREE.TorusGeometry(0.85, 0.12, 6, 20).translate(0, 6.7, 0.2), WHITE), 0.75);
+  const lines = [4.1, 4.7].map((y, i) => shine(block(i === 0 ? 2.1 : 1.4, 0.2, 0.5, 0, y, 0), 0.75));
+  return join(block(0.2, 3.2, 0.2, 0, 1.5, 0, 0x2a2c40), block(2.9, 5.1, 0.3, 0, 5.6, 0, 0x15162a), ...frame, ...bars, ring, ...lines);
+}
+
+/** Lit from above like the ground, or half of the thin leaves would be black. */
+function litFromAbove(shape: THREE.BufferGeometry) {
+  const normal = shape.getAttribute("normal");
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
+  return shape;
+}
+
+/** A tuft of grain: thin stalks with heavy heads. */
+function wheat() {
+  const random = mulberry(17);
+  const corners: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const [x, z, tall, turn] = [(random() - 0.5) * 1.3, (random() - 0.5) * 1.3, 0.85 + 0.35 * random(), random() * Math.PI];
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    corners.push(x - 0.02 * dx, 0, z - 0.02 * dz, x + 0.02 * dx, 0, z + 0.02 * dz, x, tall, z);
+    corners.push(x - 0.06 * dx, tall, z - 0.06 * dz, x + 0.06 * dx, tall, z + 0.06 * dz, x, tall + 0.26, z);
+    corners.push(x + 0.06 * dx, tall, z + 0.06 * dz, x - 0.06 * dx, tall, z - 0.06 * dz, x, tall - 0.12, z);
+  }
+  return litFromAbove(part(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(corners, 3)), WHITE, 0.62));
+}
+
+function corn() {
+  const corners: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const [turn, y] = [i * 2.4, 0.35 + i * 0.24];
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    // Up, and then hanging down at the end.
+    corners.push(-0.06 * dz, y, 0.06 * dx, 0.06 * dz, y, -0.06 * dx, 0.42 * dx, y + 0.3, 0.42 * dz);
+    corners.push(0.3 * dx, y + 0.22, 0.3 * dz, 0.42 * dx - 0.05 * dz, y + 0.3, 0.42 * dz + 0.05 * dx, 0.75 * dx, y + 0.05, 0.75 * dz);
+  }
+  const leaves = litFromAbove(part(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(corners, 3)), 0x6fa544, 0.6));
+  return join(part(new THREE.CylinderGeometry(0.025, 0.04, 2.1, 4, 1, true).translate(0, 1.05, 0), 0x7fae4e, 0.6), leaves,
+    part(new THREE.ConeGeometry(0.07, 0.36, 5).translate(0.09, 1.25, 0.03), 0xf0c04a), part(new THREE.ConeGeometry(0.08, 0.35, 4).translate(0, 2.25, 0), 0xd9b765));
+}
+
+/** A thin column of light at the edge of the road. */
+const pylon = () => join(block(0.34, 0.5, 0.34, 0, 0.2, 0, 0x2a2c40), shine(block(0.14, 3.4, 0.14, 0, 2, 0), 0.75));

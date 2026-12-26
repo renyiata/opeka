@@ -1,7 +1,8 @@
 /** What the app and the view tell each other (docs/architecture.md section 10). Nothing else is accepted (VIEW-2, VIEW-3). */
 
 export type TimeOfDay = "dawn" | "midday" | "sunset" | "dusk" | "night";
-export type ThemeName = "mountain" | "coast";
+export type Weather = "clear" | "cloudy" | "fog";
+export type ThemeName = "mountain" | "coast" | "forest" | "kart" | "platformer" | "neon" | "city" | "plains";
 
 export interface Point {
   m: number;
@@ -25,7 +26,7 @@ export interface Route {
 
 export type ToView =
   /** `least` is how much detail to leave out at least, because the tablet is warm: see quality.ts. */
-  | { type: "world"; theme: ThemeName; time: TimeOfDay; least: number }
+  | { type: "world"; theme: ThemeName; time: TimeOfDay; weather: Weather; least: number }
   | { type: "route"; route: Route }
   /** Where the workout is, whether its clock runs, and whether I am on target. */
   | { type: "state"; m: number; moving: boolean; onTarget: boolean };

@@ -202,7 +202,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
      */
     private fun poolPace(stats: Map<String, StatEntry>, rules: Rules): Double {
         stats[POOL_PACE]?.value?.takeIf { it != 0.0 }?.let { return it }
-        val swim = records.workouts.filter { it.sport == "swim" && it.water != "open_water" && (it.distanceM ?: 0.0) > 0 && (it.durationS ?: 0) > 0 }
+        val swim = records.workouts.filter { it.sport == "swim" && it.water != "open_water" && (it.distanceM ?: 0.0) > 0 && (it.durationS ?: 0) > 0 && it.durationEstimated != true }
             .minWithOrNull(compareBy({ it.localDate.orEmpty() }, { it.id }))
             ?: return rules.withoutValues.values.poolPaceS
         return (checkNotNull(swim.durationS) / (checkNotNull(swim.distanceM) / METERS_PER_YARD / 100)).rounded(1)

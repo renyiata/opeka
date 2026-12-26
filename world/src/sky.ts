@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { ThemeName, TimeOfDay } from "./messages.ts";
+import { config } from "./config.ts";
+import type { ThemeName, TimeOfDay, Weather } from "./messages.ts";
 import { mulberry } from "./random.ts";
 
 interface Light {
@@ -27,11 +28,38 @@ const LIGHTS: Record<TimeOfDay, Light> = {
   night: { top: 0x070d24, horizon: 0x22335c, sun: 0xb4c8ff, height: 34, side: 25, strength: 1.7, fill: 1.5, ground: 0x2a3450, stars: 1, clouds: 0.35, cloud: 0x34456e, brightness: 0.25 },
 };
 
+/** What the weather does to the light of the day (VIEW-12). The parts are from 0 to 1. */
+interface Air {
+  /** How much of the color of the sky and the horizon turns grey. */
+  grey: number;
+  sun: number;
+  fill: number;
+  shadow: number;
+  /** Of the light around the sun and its picture in the water. */
+  glare: number;
+  /** Null: as at that time of day. */
+  clouds: number | null;
+  /** Where fog begins and where nothing is seen any more, as parts of the view. */
+  from: number;
+  to: number;
+  /** For what is far away. */
+  haze: number;
+}
+const AIR: Record<Weather, Air> = {
+  clear: { grey: 0, sun: 1, fill: 1, shadow: 1, glare: 1, clouds: null, from: 0.3, to: 1.02, haze: 0 },
+  cloudy: { grey: 0.62, sun: 0.42, fill: 1.3, shadow: 0.5, glare: 0.12, clouds: 0.86, from: 0.22, to: 1, haze: 0.15 },
+  fog: { grey: 0.75, sun: 0.34, fill: 1.35, shadow: 0.35, glare: 0.18, clouds: 0, from: 0.05, to: 0.62, haze: 0.93 },
+};
+/** The glow of the city, instead of a dark night. */
+const NEON_NIGHT = { top: 0x0b0824, horizon: 0x4a2468, sun: 0x9aa4ff, strength: 1.1, fill: 2.1, ground: 0x43265c, cloud: 0x3c2458 };
+
 /** On the coast, the sun is above the sea, which is always on the right. */
 const COAST_SIDE = 27;
 const SHADOWS_M = 46;
 /** The middle of the shadows is ahead of the vehicle, because the camera looks there. */
 const SHADOWS_AHEAD_M = 26;
+
+const luminance = ({ r, g, b }: THREE.Color) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** The sky, the sun or moon, and the light on everything (VIEW-12). */
 export class Sky {
@@ -48,6 +76,11 @@ export class Sky {
   fillStrength = 1;
   brightness = 1;
   isDark = false;
+  isFoggy = false;
+  glare = 1;
+  haze = 0;
+  private shadow = 1;
+  private hasShadows = true;
   private readonly fill = new THREE.HemisphereLight();
   private readonly stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -62,27 +95,27 @@ export class Sky {
       depthWrite: false,
       uniforms: {
         top: { value: this.top }, horizon: { value: this.horizon }, sun: { value: this.sunColor }, toSun: { value: this.toSun },
-        clouds: { value: clouds }, cloud: { value: new THREE.Color() }, much: { value: 0 }, drift: { value: 0 },
+        clouds: { value: clouds }, cloud: { value: new THREE.Color() }, much: { value: 0 }, glare: { value: 1 }, drift: { value: 0 },
       },
       vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `
         uniform vec3 top; uniform vec3 horizon; uniform vec3 sun; uniform vec3 toSun; uniform vec3 cloud;
-        uniform sampler2D clouds; uniform float much; uniform float drift; varying vec3 way;
+        uniform sampler2D clouds; uniform float much; uniform float drift; uniform float glare; varying vec3 way;
         void main() {
           vec3 w = normalize(way);
           float up = clamp(w.y, 0.0, 1.0);
           vec3 color = mix(horizon, top, pow(up, 0.42));
           float near = max(dot(w, toSun), 0.0);
           // Warm light around the sun, close to the ground more than above.
-          color += sun * (0.20 * pow(near, 9.0) * (1.0 - up) + 0.45 * pow(near, 90.0));
+          color += glare * sun * (0.20 * pow(near, 9.0) * (1.0 - up) + 0.45 * pow(near, 90.0));
           vec2 at = w.xz / (up + 0.16) * 0.13;
           float thick = texture2D(clouds, at + drift).z * 0.66 + texture2D(clouds, at * 2.7 - drift * 1.6).x * 0.34;
           float cover = smoothstep(1.0 - much, 1.32 - much, thick + 0.12) * smoothstep(0.015, 0.16, w.y);
           // Bright towards the sun and at the thin edges, darker in the middle.
-          vec3 lit = cloud * (0.80 + 0.30 * (1.0 - cover)) + sun * 0.5 * pow(near, 5.0);
+          vec3 lit = cloud * (0.80 + 0.30 * (1.0 - cover)) + glare * sun * 0.5 * pow(near, 5.0);
           color = mix(color, lit, cover * 0.86);
           // Larger than the real one, and seen through thin clouds.
-          float disc = smoothstep(0.99905, 0.99935, near) * step(0.0, w.y) * (1.0 - 0.45 * cover);
+          float disc = smoothstep(0.99905, 0.99935, near) * step(0.0, w.y) * (1.0 - 0.45 * cover) * smoothstep(0.15, 0.6, glare);
           color = mix(color, mix(sun, vec3(1.0), 0.55) * 1.5, disc);
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -116,8 +149,10 @@ export class Sky {
     scene.add(this.group, this.sunLight, this.sunLight.target);
   }
 
-  set(theme: ThemeName, time: TimeOfDay) {
-    const light = LIGHTS[time];
+  set(theme: ThemeName, time: TimeOfDay, weather: Weather) {
+    const light = theme === "neon" ? { ...LIGHTS[time], ...NEON_NIGHT } : LIGHTS[time];
+    const air = AIR[weather];
+    [this.isFoggy, this.glare, this.haze, this.shadow] = [weather === "fog", air.glare, air.haze, air.shadow];
     this.isDark = time === "night" || time === "dusk";
     const up = (light.height * Math.PI) / 180;
     const side = ((theme === "coast" ? COAST_SIDE : light.side) * Math.PI) / 180;
@@ -126,25 +161,35 @@ export class Sky {
     this.top.setHex(light.top);
     this.horizon.setHex(light.horizon);
     this.sunColor.setHex(light.sun);
-    this.sunStrength = light.strength;
-    this.fillStrength = light.fill;
-    this.brightness = light.brightness;
+    // The grey is as bright as the sky was, a little warmer at the horizon.
+    const grey = new THREE.Color().setScalar(0.35 * luminance(this.top) + 0.65 * luminance(this.horizon));
+    this.horizon.lerp(grey, air.grey);
+    this.top.lerp(weather === "fog" ? this.horizon : grey.multiplyScalar(0.8), air.grey);
+    this.sunColor.lerp(new THREE.Color().setScalar(luminance(this.sunColor)), air.grey * 0.6);
+    this.fog.near = config.viewM * air.from;
+    this.fog.far = config.viewM * air.to;
+    this.sunStrength = light.strength * air.sun;
+    this.fillStrength = light.fill * air.fill;
+    this.brightness = light.brightness * (weather === "clear" ? 1 : 0.85);
+    this.showShadows(this.hasShadows);
     this.fog.color.copy(this.horizon);
     // The light is whiter than the sun looks, or everything would have one color.
     this.sunLight.color.copy(this.sunColor).lerp(new THREE.Color(0xffffff), 0.35);
-    this.sunLight.intensity = light.strength;
-    this.fill.color.setHex(light.top).lerp(new THREE.Color(0xffffff), this.isDark ? 0.25 : 0.5);
+    this.sunLight.intensity = this.sunStrength;
+    this.fill.color.copy(this.top).lerp(new THREE.Color(0xffffff), this.isDark ? 0.25 : 0.5);
     this.fill.groundColor.setHex(light.ground);
-    this.fill.intensity = light.fill;
-    this.dome.material.uniforms.cloud!.value.setHex(light.cloud);
-    this.dome.material.uniforms.much!.value = light.clouds;
+    this.fill.intensity = this.fillStrength;
+    this.dome.material.uniforms.cloud!.value.setHex(light.cloud).lerp(grey, air.grey * 0.8);
+    this.dome.material.uniforms.much!.value = air.clouds ?? (theme === "plains" ? light.clouds + 0.12 : light.clouds);
+    this.dome.material.uniforms.glare!.value = air.glare;
     this.stars.material.opacity = light.stars;
-    this.stars.visible = light.stars > 0;
+    this.stars.visible = light.stars > 0 && weather === "clear";
   }
 
   /** Without shadows the light stays the same, so nothing has to be prepared again in the middle of a ride. */
   showShadows(on: boolean) {
-    this.sunLight.shadow.intensity = on ? 1 : 0;
+    this.hasShadows = on;
+    this.sunLight.shadow.intensity = on ? this.shadow : 0;
     this.sunLight.shadow.autoUpdate = on;
   }
 

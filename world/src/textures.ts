@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { ThemeName } from "./messages.ts";
 import { mulberry } from "./random.ts";
 
 /** Smooth noise that repeats without a seam. Values from 0 to 1. */
@@ -59,21 +60,110 @@ export function landTexture() {
 /** How much of the road's length one picture covers. 100 m must be a whole number of them. */
 export const ROAD_PICTURE_M = 12.5;
 
-/** Asphalt with its edge lines and one dash of the middle line. */
-export function roadTexture() {
+type Rgb = readonly [number, number, number];
+interface Surface {
+  base: Rgb;
+  /** How uneven it is. */
+  rough: number;
+  edge?: Rgb;
+  middle?: Rgb;
+  /** A second line beside the middle one instead of dashes. */
+  isDouble?: true;
+  extra?: (side: number, along: number, x: number) => { color: Rgb; much: number } | null;
+}
+const PAINT: Rgb = [0.93, 0.92, 0.87];
+const ASPHALT: Rgb = [0.36, 0.362, 0.374];
+
+/** What the road is made of in each world. `side` is the distance from its middle. */
+const SURFACES: Record<ThemeName, Surface> = {
+  mountain: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
+  coast: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
+  // A track of earth with grass between the wheels.
+  forest: {
+    base: [0.50, 0.39, 0.27], rough: 1.1,
+    extra: (side) => ({ color: [0.40, 0.50, 0.24], much: Math.max(0.75 * line(side, 0, 0.42), 0.8 * Math.min(1, Math.max(0, (side - 3.25) / 0.6))) }),
+  },
+  // Broad soft arrows show the way.
+  kart: {
+    base: [0.50, 0.47, 0.60], rough: 0.35, edge: [1, 1, 1],
+    extra: (side, along) => {
+      const point = (along + side * 0.8) % (ROAD_PICTURE_M / 2);
+      return { color: [0.60, 0.57, 0.71], much: side < 2.6 ? line(point, 3, 0.8) : 0 };
+    },
+  },
+  // Large flat stones.
+  platformer: {
+    base: [0.87, 0.74, 0.52], rough: 0.5,
+    extra: (side, along, x) => {
+      const row = Math.floor(along / (ROAD_PICTURE_M / 8));
+      const joint = Math.max(line(along % (ROAD_PICTURE_M / 8), 0.05, 0.06), line((x + 4 + (row % 2) * 0.8) % 1.6, 0.05, 0.06));
+      return { color: side > 3.5 ? [0.78, 0.55, 0.34] : [0.66, 0.52, 0.35], much: Math.max(joint * 0.8, side > 3.5 ? 0.9 : 0) };
+    },
+  },
+  neon: { base: [0.12, 0.12, 0.17], rough: 0.5 },
+  // Two rails for the tram, in light concrete.
+  city: {
+    base: [0.42, 0.42, 0.43], rough: 0.7, edge: PAINT,
+    extra: (side) => {
+      const rail = line(side, 0.98, 0.05);
+      return rail > 0.02 ? { color: [0.78, 0.8, 0.83], much: rail } : { color: [0.60, 0.59, 0.57], much: side < 1.7 ? 0.85 : line(side, 0.98, 0.14) };
+    },
+  },
+  plains: { base: [0.40, 0.39, 0.38], rough: 1.3, edge: PAINT, middle: [0.92, 0.72, 0.22], isDouble: true },
+};
+
+/** The surface of the road with its lines, for one world. */
+export function roadTexture(theme: ThemeName) {
   const size = 512;
   const [rough, fine] = [noise(size, 31, 8, 4), noise(size, 32, 128, 2)];
-  return texture(size, true, (i, x, y) => {
-    const side = Math.abs((x + 0.5) / size - 0.5) * 8;
-    const along = ((y + 0.5) / size) * ROAD_PICTURE_M;
+  const { base, rough: much, edge, middle, isDouble, extra } = SURFACES[theme];
+  return texture(size, true, (i, px, py) => {
+    const x = ((px + 0.5) / size - 0.5) * 8;
+    const side = Math.abs(x);
+    const along = ((py + 0.5) / size) * ROAD_PICTURE_M;
     // Two lighter tracks where wheels go.
     const track = Math.exp(-(((side - 1.9) / 0.55) ** 2)) * 0.035;
-    const asphalt = 0.36 + 0.07 * (rough[i]! - 0.5) + 0.16 * (fine[i]! - 0.5) + track;
-    const edge = line(side, 3.55, 0.09);
-    const dash = line(side, 0, 0.09) * line(along, 3, 1.7);
-    const paint = Math.max(edge, dash) * (0.82 + 0.25 * (fine[i]! - 0.3));
-    const [r, g, b] = [0.93, 0.92, 0.87];
-    return [mixed(asphalt, r, paint), mixed(asphalt * 1.005, g, paint), mixed(asphalt * 1.04, b, paint), 1];
+    const change = (0.07 * (rough[i]! - 0.5) + 0.16 * (fine[i]! - 0.5)) * much + track;
+    let color = base.map((value) => value + change);
+    const over = (paint: Rgb, part: number) => (color = color.map((value, k) => mixed(value, paint[k]!, part)));
+    const more = extra?.(side, along, x);
+    if (more) over(more.color.map((value) => value + change) as unknown as Rgb, more.much);
+    const worn = 0.82 + 0.25 * (fine[i]! - 0.3);
+    if (edge) over(edge, line(side, 3.55, 0.09) * worn);
+    if (middle) over(middle, (isDouble ? line(side, 0.14, 0.05) : line(side, 0, 0.09) * line(along, 3, 1.7)) * worn);
+    return [color[0]!, color[1]!, color[2]!, 1];
+  });
+}
+
+/** What shines on the road of the neon city: its edges, and a dash in the middle. */
+export function neonRoadTexture() {
+  const size = 256;
+  return texture(size, true, (_, px, py) => {
+    const side = Math.abs(((px + 0.5) / size - 0.5) * 8);
+    const along = ((py + 0.5) / size) * ROAD_PICTURE_M;
+    const soft = (middle: number, wide: number) => Math.exp(-(((side - middle) / wide) ** 2));
+    const [edge, dash] = [soft(3.6, 0.07) + 0.22 * soft(3.6, 0.5), (soft(0, 0.06) + 0.18 * soft(0, 0.4)) * line(along, 3, 1.4)];
+    return [edge * 0.15 + dash, edge * 0.85 + dash * 0.25, edge + dash * 0.7, 1];
+  });
+}
+
+/** The side of a deck. One picture is 4 m long and 4 m high. */
+export function deckTexture(theme: ThemeName) {
+  const size = 256;
+  const [rough, fine] = [noise(size, 61, 6, 4), noise(size, 62, 48, 2)];
+  return texture(size, true, (i, px, py) => {
+    const [u, v] = [(px + 0.5) / size, (py + 0.5) / size];
+    const change = 0.1 * (rough[i]! - 0.5) + 0.07 * (fine[i]! - 0.5);
+    if (theme === "kart") return u < 0.5 ? [0.93 + change, 0.28 + change, 0.26 + change, 1] : [0.97, 0.96, 0.95, 1];
+    if (theme === "platformer") {
+      // Diamonds in two browns.
+      const isLight = (Math.floor(2 * (u + v)) + Math.floor(2 * (u - v) + 8)) % 2 === 0;
+      const [r, g, b] = isLight ? [0.86, 0.60, 0.36] : [0.72, 0.45, 0.26];
+      return [r! + change, g! + change, b! + change, 1];
+    }
+    const joint = Math.max(line(u, 0, 0.004), line(u, 1, 0.004)) * 0.12;
+    const grey = theme === "neon" ? 0.16 : 0.66;
+    return [grey + change - joint, grey + change - joint, grey * (theme === "neon" ? 1.5 : 0.97) + change - joint, 1];
   });
 }
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.route.OnTarget
 import app.opeka.core.route.RouteGenerator
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.Weather
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
 import app.opeka.mobile.data.RideDatabase
@@ -41,7 +42,11 @@ data class WorldUi(
     val look: WorldLook
         get() {
             val theme = WorldTheme.of(world?.theme)
-            return WorldLook(theme, world?.let { TimeOfDay.of(it.time) }?.takeIf { it in theme.times } ?: theme.times.first())
+            return WorldLook(
+                theme,
+                world?.let { TimeOfDay.of(it.time) }?.takeIf { it in theme.times } ?: theme.times.first(),
+                world?.let { Weather.of(it.weather) }?.takeIf { it in theme.weathers } ?: theme.weathers.first(),
+            )
         }
 }
 
@@ -104,10 +109,20 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Only before the start (VIEW-11, VIEW-12). A time that the theme doesn't have becomes its first. */
-    fun choose(theme: WorldTheme, time: TimeOfDay) {
+    /** Only before the start (VIEW-11, VIEW-12). A time or weather that the theme doesn't have becomes its first. */
+    fun choose(theme: WorldTheme, time: TimeOfDay, weather: Weather) {
         if (RideService.active.value?.engine?.state?.value?.started != false) return
-        mutableUi.update { it.copy(world = it.world?.copy(theme = theme.wire, time = (time.takeIf { it in theme.times } ?: theme.times.first()).wire)) }
+        val times = theme.times
+        val weathers = theme.weathers
+        mutableUi.update {
+            it.copy(
+                world = it.world?.copy(
+                    theme = theme.wire,
+                    time = (if (time in times) time else times.first()).wire,
+                    weather = (if (weather in weathers) weather else weathers.first()).wire,
+                ),
+            )
+        }
     }
 
     fun stopped() {
@@ -132,7 +147,7 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun newWorld(rideId: String): RideWorldRow {
         val theme = WorldTheme.next(settings.lastTheme.first(), Random)
-        return RideWorldRow(rideId, theme.wire, theme.times.random().wire, WEATHER, Random.nextInt(), RouteGenerator.VERSION)
+        return RideWorldRow(rideId, theme.wire, theme.times.random().wire, theme.weathers.random().wire, Random.nextInt(), RouteGenerator.VERSION)
     }
 
     // Without a saved world the ride only gets other bends after a restart.
@@ -150,9 +165,6 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        /** Until there are others (Stage 4). */
-        const val WEATHER = "clear"
-
         /**
          * Goes on after the screen is closed, or a normal end would look like a crash. One at a time, so the notes stay
          * in order, and never on the main thread.

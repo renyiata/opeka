@@ -184,6 +184,10 @@ def test_a_plan_needs_only_a_goal_the_time_and_how_i_trained(planning: Config) -
         swim = {"duration_s": 1500, "distance_m": 914.4, "local_date": "2027-02-05"}
         phone.apply(put(SWIM | swim | {"water": "open_water"}))
         assert read(planning).pool_pace_s == 180
+        # LOG-2: a planned time that nobody corrected is no pace.
+        estimated = put(SWIM | swim | {"water": "pool", "local_date": "2027-02-04", "duration_estimated": True})
+        phone.apply(estimated)
+        assert read(planning).pool_pace_s == 180
         phone.apply(put(SWIM | swim | {"water": "pool"}))
         assert read(planning).pool_pace_s == 150
         phone.apply(stat("pool_pace_s_per_100yd", 125))

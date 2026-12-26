@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.40 · 2026-12-26 · Owner: [name]
+Version 0.41 · 2026-12-26 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -183,7 +183,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | ID | Requirement | Priority |
 |---|---|---|
 | LOG-1 | Log any session in under 30 seconds† | M |
-| LOG-2 | Prefill the duration from the planned or custom workout. Every other field starts empty and is optional | M |
+| LOG-2 | Prefill the duration from the planned or custom workout, marked as estimated until I type one, also if it is the same. An estimated duration counts for time and stress, but never as a pace. Every other field starts empty and is optional | M |
 | LOG-3 | Allow later corrections. A workout belongs to the day it was done. A missed planned workout can be logged on any later day by opening it in the calendar. A future workout can never be logged. Unplanned workouts follow CUST-1 to CUST-7 | M |
 | LOG-4 | Log injury, illness or travel on one page, "Log Injury, Illness or Travel". Injury: date, location, severity (0-10) and notes. Illness: whether I have a fever or chest symptoms, and notes. Travel: start and end date only. An injury counts for its date, which is today unless I change it, and an illness for the day I log it | M |
 | LOG-5 | Let me skip RPE | M |
@@ -320,7 +320,7 @@ An optional 3D view on the tablet. A vehicle drives a generated road whose hills
 | Cartoon kart | Kart | Floating track. Boost pads where intervals start are only visual | Any | Any |
 | Retro platformer | Small original vehicle | Patterned cliffs, giant flowers, springs. Loops are only scenery | Any | Any |
 | Neon city | Futuristic car | | Night | Clear, fog, rain |
-| City | Scooter or tram | Ramps and bridges for climbs | Any | Any |
+| City | Tram | Ramps and bridges for climbs | Any | Any |
 | Plains | Pickup | Moving grass, big skies, farm buildings | Any | Any |
 
 ## 7. Intensity rules (core feature)
@@ -723,6 +723,12 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.41
+
+**Decided by me**
+- A prefilled duration is marked as estimated until I change it, and is never used as a pace (LOG-2).
+- The 3D view has all 8 worlds, with cloudy weather and fog. The city has a tram (VIEW-11, VIEW-12).
 
 ### 0.40
 

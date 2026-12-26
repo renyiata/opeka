@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { config } from "./config.ts";
 import type { ThemeName } from "./messages.ts";
+import type { Models } from "./models.ts";
 
 /** A slice of a body: how far back, how wide, and from where to where it goes up. Rounder with a smaller `square`. */
 interface Slice {
@@ -133,7 +134,94 @@ function sportsCar(): Car {
   };
 }
 
-const CARS: Record<ThemeName, () => Car> = { mountain: rallyCar, coast: sportsCar };
+/** A round bar from one place to another. */
+function bar(a: readonly [number, number, number], b: readonly [number, number, number], thick = 0.035) {
+  const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+  const way = to.clone().sub(from);
+  return new THREE.CylinderGeometry(thick, thick, way.length(), 7)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate(...from.add(to).multiplyScalar(0.5).toArray());
+}
+
+/** For the forest: a cage of bars, high wheels and a spare one at the back. */
+function buggy(): Car {
+  const wheels = { x: 0.98, front: -1.3, back: 1.2, radius: 0.47, wide: 0.36, rim: 0xe8e2d2 };
+  const cage = pair((side) => one(
+    bar([side * 0.62, 0.9, -0.85], [side * 0.55, 1.72, -0.3]), bar([side * 0.55, 1.72, -0.3], [side * 0.55, 1.76, 0.62]), bar([side * 0.55, 1.76, 0.62], [side * 0.66, 0.92, 1.45]),
+    bar([side * 0.62, 0.86, 0.62], [side * 0.55, 1.76, 0.62]), bar([side * 0.74, 0.72, -0.8], [side * 0.74, 0.72, 0.9], 0.045),
+  ));
+  return {
+    paint: 0xf08a1c,
+    body: one(
+      skin([
+        { z: -1.95, half: 0.36, from: 0.62, to: 0.8 }, { z: -1.75, half: 0.48, from: 0.52, to: 0.94 }, { z: -0.95, half: 0.62, from: 0.46, to: 1.06 },
+        { z: -0.6, half: 0.66, from: 0.44, to: 0.86 }, { z: 0.9, half: 0.66, from: 0.44, to: 0.86 }, { z: 1.35, half: 0.6, from: 0.5, to: 1.02 }, { z: 1.6, half: 0.5, from: 0.56, to: 0.96 },
+      ]),
+      ...cage, ...[[-0.3, 1.72], [0.62, 1.76], [0.16, 1.75]].map(([z, y]) => bar([-0.55, y!, z!], [0.55, y!, z!])), bar([-0.66, 0.92, 1.45], [0.66, 0.92, 1.45]),
+      ...pair((side) => one(box(0.42, 0.05, 0.86, side * 0.98, 1.0, -1.32), box(0.42, 0.05, 0.86, side * 0.98, 1.0, 1.2))),
+    ),
+    glass: box(1.06, 0.03, 0.8, 0, 1.79, 0.16),
+    dark: one(
+      ...pair((side) => box(0.42, 0.62, 0.2, side * 0.3, 1.12, 0.46, -0.15)), ...pair((side) => box(0.42, 0.16, 0.5, side * 0.3, 0.86, 0.18)),
+      box(1.1, 0.12, 0.1, 0, 0.6, -2), box(1.1, 0.12, 0.1, 0, 0.62, 1.68), box(0.8, 0.34, 0.4, 0, 0.78, 1.5),
+      ...pair((side) => one(bar([side * 0.45, 0.6, -1.3], [side * 0.95, 0.48, -1.3], 0.05), bar([side * 0.45, 0.6, 1.2], [side * 0.95, 0.48, 1.2], 0.05), bar([side * 0.34, 0.9, 1.6], [side * 0.34, 1.0, 1.92], 0.05))),
+      new THREE.TorusGeometry(0.31, 0.13, 8, 20).translate(0, 1.22, 1.62),
+    ),
+    trim: one(box(0.16, 0.012, 0.85, 0, 1.01, -1.35, 0.13), new THREE.CylinderGeometry(0.16, 0.16, 0.06, 12).rotateX(Math.PI / 2).translate(0, 1.22, 1.66)),
+    trimColor: 0xf4f1ea,
+    rear: one(...pair((side) => box(0.12, 0.12, 0.06, side * 0.44, 0.84, 1.62))),
+    front: one(...pair((side) => new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12).rotateX(Math.PI / 2).translate(side * 0.34, 0.9, -1.84)), ...[-0.36, -0.12, 0.12, 0.36].map((x) => box(0.16, 0.1, 0.07, x, 1.86, -0.32))),
+    wheels,
+  };
+}
+
+/** For the platformer: an egg on large wheels with a key in its back, like a wind-up toy. */
+function windUp(): Car {
+  const wheels = { x: 0.8, front: -0.88, back: 0.86, radius: 0.46, wide: 0.34, rim: 0xffd23c };
+  const key = pair((side) => new THREE.TorusGeometry(0.2, 0.06, 7, 16).scale(1, 1.2, 1).rotateZ(0.2 * side).translate(side * 0.24, 0.98, 1.74));
+  return {
+    paint: 0x17a398,
+    body: one(
+      skin([
+        { z: -1.42, half: 0.2, from: 0.68, to: 0.92, square: 2.2 }, { z: -1.3, half: 0.46, from: 0.5, to: 1.12, square: 2.2 }, { z: -0.95, half: 0.72, from: 0.36, to: 1.3, square: 2.3 },
+        { z: -0.4, half: 0.86, from: 0.3, to: 1.4, square: 2.4 }, { z: 0.3, half: 0.88, from: 0.3, to: 1.42, square: 2.4 }, { z: 0.9, half: 0.76, from: 0.36, to: 1.34, square: 2.3 },
+        { z: 1.24, half: 0.5, from: 0.5, to: 1.18, square: 2.2 }, { z: 1.36, half: 0.22, from: 0.68, to: 0.98, square: 2.2 },
+      ]),
+      ...pair((side) => one(...[wheels.front, wheels.back].map((z) => new THREE.TorusGeometry(0.52, 0.09, 7, 18, Math.PI).rotateY(Math.PI / 2).translate(side * 0.82, 0.5, z)))),
+    ),
+    glass: skin([
+      { z: -0.86, half: 0.04, from: 1.12, to: 1.2, square: 2.1 }, { z: -0.72, half: 0.36, from: 1.05, to: 1.42, square: 2.1 }, { z: -0.5, half: 0.56, from: 1.0, to: 1.72, square: 2.1 }, { z: 0, half: 0.66, from: 1.0, to: 1.95, square: 2.1 },
+      { z: 0.5, half: 0.56, from: 1.0, to: 1.78, square: 2.1 }, { z: 0.74, half: 0.36, from: 1.05, to: 1.5, square: 2.1 }, { z: 0.88, half: 0.04, from: 1.12, to: 1.2, square: 2.1 },
+    ]),
+    dark: one(box(1.2, 0.14, 0.12, 0, 0.42, 1.3), box(1.2, 0.14, 0.12, 0, 0.42, -1.34)),
+    trim: one(...key, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8).rotateX(Math.PI / 2).translate(0, 1.0, 1.52), ...pair((side) => box(0.03, 0.12, 1.5, side * 0.87, 0.86, 0)), new THREE.SphereGeometry(0.1, 10, 8).translate(0, 2.42, 0.2), bar([0, 1.9, 0.2], [0, 2.36, 0.2], 0.02)),
+    trimColor: 0xffd23c,
+    rear: one(...pair((side) => new THREE.SphereGeometry(0.11, 10, 8).translate(side * 0.46, 0.84, 1.24))),
+    front: one(...pair((side) => new THREE.SphereGeometry(0.16, 12, 8).translate(side * 0.44, 0.86, -1.16))),
+    wheels,
+  };
+}
+
+/** Where the camera is, and how large the vehicle is for the light under and behind it. */
+export interface Frame {
+  back: number;
+  up: number;
+  half: number;
+  long: number;
+}
+const SMALL_CAR: Frame = { back: 11, up: 4.4, half: 0.72, long: 4.5 };
+type Look = { make: () => Car; frame: Frame } | { model: string; rear: THREE.BufferGeometry; front: THREE.BufferGeometry; frame: Frame };
+const lights = (x: number, y: number, z: number, wide: number, tall: number) => one(...pair((side) => box(wide, tall, 0.06, side * x, y, z)));
+
+const LOOKS: Record<ThemeName, () => Look> = {
+  mountain: () => ({ make: rallyCar, frame: SMALL_CAR }),
+  coast: () => ({ make: sportsCar, frame: SMALL_CAR }),
+  forest: () => ({ make: buggy, frame: { ...SMALL_CAR, half: 0.98 } }),
+  platformer: () => ({ make: windUp, frame: { back: 10, up: 4.2, half: 0.8, long: 3.2 } }),
+  kart: () => ({ model: "kart", rear: lights(0.3, 0.42, 1.42, 0.22, 0.08), front: lights(0.5, 0.36, -1.46, 0.2, 0.08), frame: { back: 9.5, up: 3.9, half: 0.76, long: 3.2 } }),
+  neon: () => ({ model: "future", rear: one(box(1.5, 0.07, 0.06, 0, 0.72, 2.36)), front: lights(0.62, 0.46, -2.34, 0.4, 0.06), frame: { ...SMALL_CAR, half: 0.82, long: 4.9 } }),
+  city: () => ({ model: "tram", rear: lights(1.05, 1.1, 4.0, 0.26, 0.2), front: lights(1.05, 1.1, -4.0, 0.3, 0.2), frame: { back: 18.5, up: 10, half: 1.3, long: 8.4 } }),
+  plains: () => ({ model: "pickup", rear: lights(0.94, 0.98, 2.44, 0.2, 0.3), front: lights(0.86, 0.95, -2.44, 0.3, 0.2), frame: { ...SMALL_CAR, half: 0.9, long: 5 } }),
+};
 
 /** The car of a theme. Its light trail is the only sign of effort, and there is no sign for missing the target (VIEW-10). */
 export class Vehicle {
@@ -150,7 +238,14 @@ export class Vehicle {
   private readonly dark = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.75 });
   private readonly trim = new THREE.MeshStandardMaterial({ roughness: 0.45 });
   private readonly rim = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6 });
+  /** For the models of the packs, which have their colors in the corners. */
+  private readonly painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12 });
   private readonly shade: THREE.Mesh;
+  private readonly trails: THREE.Mesh[] = [];
+  private readonly halo: THREE.Mesh;
+  private readonly models: Models;
+  private radii: number[] = [];
+  frame = SMALL_CAR;
   private theme: ThemeName | null = null;
   private glowing = 0;
   private lastSpeed = 0;
@@ -159,9 +254,10 @@ export class Vehicle {
   private roll = 0;
   private seconds = 0;
 
-  constructor() {
+  constructor(models: Models) {
+    this.models = models;
     this.shade = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.3, 4.5).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, depthWrite: false }),
     );
     this.shade.position.y = 0.03;
@@ -173,15 +269,16 @@ export class Vehicle {
       const fade = new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
       trail.setAttribute("color", new THREE.BufferAttribute(fade, 3));
       const mesh = new THREE.Mesh(trail, this.glow);
-      mesh.position.set(side, 0.5, 5.1);
+      mesh.position.set(Math.sign(side), 0.5, 0);
+      this.trails.push(mesh);
       this.group.add(mesh);
     }
     const halo = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24).rotateX(-Math.PI / 2), this.glow);
     const white = new Float32Array(halo.geometry.getAttribute("position").count * 3);
     white.fill(0.45, 0, 3);
     halo.geometry.setAttribute("color", new THREE.BufferAttribute(white, 3));
-    halo.scale.set(1.2, 1, 2);
     halo.position.y = 0.08;
+    this.halo = halo;
 
     this.lamps.position.set(0, 1.2, -1.8);
     this.lamps.target.position.set(0, -0.5, -25);
@@ -194,27 +291,49 @@ export class Vehicle {
     for (const old of [this.body, ...this.wheels]) {
       old.traverse((child) => { if (child instanceof THREE.Mesh) (child.geometry as THREE.BufferGeometry).dispose(); });
     }
-    this.group.remove(...this.wheels);
+    if (this.wheels.length > 0) this.group.remove(...this.wheels);
     this.body.clear();
-    const car = CARS[theme]();
-    this.paint.color.setHex(car.paint);
-    this.trim.color.setHex(car.trimColor);
-    this.rim.color.setHex(car.wheels.rim);
-    const parts: [THREE.BufferGeometry, THREE.Material][] = [
-      [car.body, this.paint], [car.glass, this.glass], [car.dark, this.dark], [car.trim, this.trim], [car.rear, this.rearLight], [car.front, this.frontLight],
-    ];
+    const look = LOOKS[theme]();
+    this.frame = look.frame;
+    const { half, long } = this.frame;
+    this.shade.scale.set(2 * half + 0.9, 1, long);
+    this.halo.scale.set(half * 1.67, 1, long * 0.44);
+    this.trails.forEach((trail, i) => trail.position.set(i === 0 ? -half : half, 0.5, long / 2 + 2.85));
+    const parts: [THREE.BufferGeometry, THREE.Material][] = [];
+    if ("make" in look) {
+      const car = look.make();
+      this.paint.color.setHex(car.paint);
+      this.trim.color.setHex(car.trimColor);
+      this.rim.color.setHex(car.wheels.rim);
+      parts.push([car.body, this.paint], [car.glass, this.glass], [car.dark, this.dark], [car.trim, this.trim], [car.rear, this.rearLight], [car.front, this.frontLight]);
+      const { x, front, back, radius, wide } = car.wheels;
+      this.radii = [radius, radius, radius, radius];
+      this.wheels = [[-x, front], [x, front], [-x, back], [x, back]].map(([side, z]) => {
+        const wheel = this.wheel(radius, wide, Math.sign(side!));
+        wheel.position.set(side!, radius, z!);
+        return wheel;
+      });
+    } else {
+      parts.push([this.models.get(look.model)!.clone(), this.painted], [look.rear, this.rearLight], [look.front, this.frontLight]);
+      this.radii = [];
+      this.wheels = [...this.models].filter(([name]) => name.startsWith(`${look.model}/`)).map(([, shape]) => {
+        // Around its own middle, so that it can turn.
+        const own = shape.clone();
+        own.computeBoundingBox();
+        const middle = own.boundingBox!.getCenter(new THREE.Vector3());
+        const wheel = new THREE.Mesh(own.translate(-middle.x, -middle.y, -middle.z), this.painted);
+        wheel.castShadow = true;
+        wheel.position.copy(middle);
+        this.radii.push((own.boundingBox!.max.y - own.boundingBox!.min.y) / 2);
+        return wheel;
+      });
+    }
     for (const [shape, material] of parts) {
       const mesh = new THREE.Mesh(shape, material);
       mesh.castShadow = true;
       this.body.add(mesh);
     }
-    const { x, front, back, radius, wide } = car.wheels;
-    this.wheels = [[-x, front], [x, front], [-x, back], [x, back]].map(([side, z]) => {
-      const wheel = this.wheel(radius, wide, Math.sign(side!));
-      wheel.position.set(side!, radius, z!);
-      return wheel;
-    });
-    this.group.add(...this.wheels);
+    if (this.wheels.length > 0) this.group.add(...this.wheels);
   }
 
   private wheel(radius: number, wide: number, out: number) {
@@ -240,7 +359,7 @@ export class Vehicle {
 
   /** What the paint and the glass reflect. */
   setSky(picture: THREE.Texture, strength: number) {
-    for (const material of [this.paint, this.glass, this.dark, this.trim, this.rim]) {
+    for (const material of [this.painted, this.paint, this.glass, this.dark, this.trim, this.rim]) {
       material.envMap = picture;
       material.envMapIntensity = strength;
     }
@@ -255,7 +374,7 @@ export class Vehicle {
   update(seconds: number, speed: number, heading: number, onTarget: boolean, hasShadows: boolean) {
     if (seconds <= 0) return;
     this.seconds += seconds;
-    for (const wheel of this.wheels) wheel.rotation.x -= (speed * seconds) / 0.36;
+    for (let i = 0; i < this.wheels.length; i++) this.wheels[i]!.rotation.x -= (speed * seconds) / this.radii[i]!;
     // It leans a little in bends, and nods when it pulls away or stops.
     const bend = this.lastHeading === null ? 0 : (heading - this.lastHeading) / seconds;
     const pull = (speed - this.lastSpeed) / seconds;

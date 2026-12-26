@@ -1,7 +1,8 @@
-import type { FromView, ThemeName, TimeOfDay } from "../src/messages.ts";
+import type { FromView, ThemeName, TimeOfDay, Weather } from "../src/messages.ts";
 import { THEMES } from "../src/themes.ts";
 import { View } from "../src/view.ts";
 import type { Step } from "./clock.ts";
+import { loadModels } from "./load.ts";
 import { FakeRide, type Status } from "./ride.ts";
 import json from "./samples.json" with { type: "json" };
 
@@ -23,7 +24,7 @@ function showError(text: string) {
 const canvas = find<HTMLCanvasElement>("view");
 let view: View;
 try {
-  view = new View(canvas, hear);
+  view = new View(canvas, loadModels(), hear);
 } catch (error) {
   showError("This browser can't draw 3D. In the app, the standard ride screen would show now.");
   throw error;
@@ -37,6 +38,7 @@ const options = (id: string, values: readonly string[], chosen: string | null) =
 const workout = options("workout", [...workouts.keys()], asked.get("workout"));
 const theme = options("theme", Object.keys(THEMES), asked.get("theme"));
 const time = options("time", [], null);
+const weather = options("weather", [], null);
 const detail = options("detail", ["auto", "least 2", "least 4"], asked.get("detail"));
 const fast = options("fast", ["1", "4", "10", "30"], asked.get("fast"));
 let endAsked = false;
@@ -47,16 +49,21 @@ function newRide(seed: number) {
   return new FakeRide(workouts.get(workout.value)!, seed, (message) => view.receive(message));
 }
 const setWorld = () =>
-  view.receive({ type: "world", theme: theme.value as ThemeName, time: time.value as TimeOfDay, least: Number(detail.value.split(" ")[1] ?? 0) });
+  view.receive({ type: "world", theme: theme.value as ThemeName, time: time.value as TimeOfDay, weather: weather.value as Weather, least: Number(detail.value.split(" ")[1] ?? 0) });
 function setTheme() {
-  const { times } = THEMES[theme.value as ThemeName];
-  const chosen = times.find((one) => one === (time.value || asked.get("time"))) ?? times[0]!;
-  time.replaceChildren(...times.map((one) => new Option(one, one, false, one === chosen)));
+  const { times, weathers } = THEMES[theme.value as ThemeName];
+  const fill = (select: HTMLSelectElement, values: readonly string[], name: string) => {
+    const chosen = values.find((one) => one === (select.value || asked.get(name))) ?? values[0]!;
+    select.replaceChildren(...values.map((one) => new Option(one, one, false, one === chosen)));
+  };
+  fill(time, times, "time");
+  fill(weather, weathers, "weather");
   setWorld();
 }
 workout.addEventListener("change", () => (ride = newRide(ride.seed + 1)));
 theme.addEventListener("change", setTheme);
 time.addEventListener("change", setWorld);
+weather.addEventListener("change", setWorld);
 detail.addEventListener("change", setWorld);
 find("again").addEventListener("click", () => (ride = newRide(ride.seed + 1)));
 setTheme();

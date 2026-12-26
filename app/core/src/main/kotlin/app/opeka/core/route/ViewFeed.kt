@@ -26,10 +26,33 @@ enum class TimeOfDay {
     }
 }
 
-/** VIEW-11, with the times of day that each allows (VIEW-12). The page has the same list in themes.ts. */
-enum class WorldTheme(val label: String, val times: List<TimeOfDay>) {
-    MOUNTAIN("Mountain", listOf(TimeOfDay.DAWN, TimeOfDay.MIDDAY, TimeOfDay.SUNSET, TimeOfDay.NIGHT)),
+/** VIEW-12. Rain and snow come later. */
+enum class Weather {
+    CLEAR,
+    CLOUDY,
+    FOG,
+    ;
+
+    /** As it is stored and sent. */
+    val wire = name.lowercase()
+
+    companion object {
+        fun of(wire: String): Weather? = entries.find { it.wire == wire }
+    }
+}
+
+private val DAY_AND_NIGHT = listOf(TimeOfDay.DAWN, TimeOfDay.MIDDAY, TimeOfDay.SUNSET, TimeOfDay.NIGHT)
+
+/** VIEW-11, with the times of day and the weather that each allows (VIEW-12). The page has the same list in themes.ts. */
+enum class WorldTheme(val label: String, val times: List<TimeOfDay> = DAY_AND_NIGHT, val weathers: List<Weather> = Weather.entries) {
+    MOUNTAIN("Mountain"),
     COAST("Sunset coast", listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK)),
+    FOREST("Forest"),
+    KART("Cartoon kart"),
+    PLATFORMER("Retro platformer"),
+    NEON("Neon city", listOf(TimeOfDay.NIGHT), listOf(Weather.CLEAR, Weather.FOG)),
+    CITY("City"),
+    PLAINS("Plains"),
     ;
 
     /** As it is stored and sent. */
@@ -45,14 +68,14 @@ enum class WorldTheme(val label: String, val times: List<TimeOfDay>) {
 }
 
 /** How the world looks. [leastReduction] is how much detail to leave out at least, 0 to 4, because the tablet is warm (VIEW-14). */
-data class WorldLook(val theme: WorldTheme, val time: TimeOfDay, val leastReduction: Int = 0)
+data class WorldLook(val theme: WorldTheme, val time: TimeOfDay, val weather: Weather = Weather.CLEAR, val leastReduction: Int = 0)
 
 /** What the app sends to the 3D view. Nothing else, so no watts, FTP, heart rate or name can reach it (VIEW-3). */
 @Serializable
 internal sealed interface ToView {
     @Serializable
     @SerialName("world")
-    data class World(val theme: String, val time: String, val least: Int) : ToView
+    data class World(val theme: String, val time: String, val weather: String, val least: Int) : ToView
 
     @Serializable
     @SerialName("route")
@@ -111,7 +134,7 @@ class ViewFeed(
 
     /** What to send for this state. [nowMs] must never go backwards. */
     fun messages(ride: RideState, nowMs: Long): List<String> = buildList {
-        if (sentLook != look) add(ToView.World(look.theme.wire, look.time.wire, look.leastReduction))
+        if (sentLook != look) add(ToView.World(look.theme.wire, look.time.wire, look.weather.wire, look.leastReduction))
         sentLook = look
         val position = ride.position
         if (position == null || ride.steps.isEmpty()) return@buildList
