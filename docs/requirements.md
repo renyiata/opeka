@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.42 · 2026-12-26 · Owner: [name]
+Version 0.43 · 2026-12-26 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -283,7 +283,6 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | RIDE-6 | Release resistance if cadence collapses, then ramp back over 10 seconds†. After a pause, a lost connection or a restart of the app, all of it is back in under 3 seconds† | M |
 | RIDE-7 | Save locally and survive an app crash | M |
 | RIDE-8 | Run fully offline from downloaded workouts | M |
-| RIDE-9 | Import .zwo workouts; export rides as FIT | S |
 | RIDE-10 | Build or edit workouts by hand | S |
 | RIDE-11 | Run a complete ride on either the tablet or the Pixel. Everything else works fully on the Pixel; a ride-only tablet has only the ride (SYS-18) | M |
 | RIDE-12 | Without an FTP, an indoor ride goes by feel, as long as the planned one: the trainer starts at 50 W, and I change it in steps of 5 W, up to 150 W. All other rules of a ride apply. It counts as the planned ride, but never as an FTP, and its load comes from RPE | M |
@@ -303,11 +302,11 @@ An optional 3D view on the tablet. A vehicle drives a generated road whose hills
 | VIEW-7 | The start line is at the end of the opening warmup steps, or at the start of the ride without a warmup. The finish line is at the end of the last "work" step, else of the last "steady" step, else of the ride. The drive goes on through recovery and cooldown. Skipping the rest of the warmup moves the start line to the new step. A skip or an extension recalculates the finish. A test without a fixed end shows no finish line in advance | M |
 | VIEW-8 | Keep every choice, number and warning of the ride screen, with the same actions, as native elements over the view. Panels are dark and mostly opaque (78%†), readable over snow and midday sun. The power, the step and the graph are at the bottom. The name of the workout and the state of the trainer fade out 5 seconds† into the workout and come back when something is wrong with the trainer. The switch to the standard view always stays. Warnings are always above everything else | M |
 | VIEW-9 | Follow the ride. Pause, or a stopped workout clock: ease to a stop. Resume: pull away and return to the correct position. A lower intensity: reshape the road ahead. End ride: stop after the second tap. Cadence release: keep moving while the clock runs | M |
-| VIEW-10 | When the 3-second average power is within 5% of the target†, show a small positive cue, and fade it out otherwise. Never show a negative cue. Missing power means no cue. Switching to the standard view and back doesn't interrupt it. Speed and position never change with it | S |
+| VIEW-10 | When the 3-second average power is within 5% of the target†, show a small positive cue that fits the vehicle, and fade it out otherwise. Never show a negative cue. Missing power means no cue. Switching to the standard view and back doesn't interrupt it. Speed and position never change with it | S |
 | VIEW-11 | Offer the 8 themes below. Pick one at random before each ride, never the same twice in a row, and let me change it. Long steady rides pass through different scenery, at random every 10 to 20 minutes† | M |
 | VIEW-12 | Pick the time of day (dawn, midday, sunset, night) and weather (clear, cloudy, fog, rain, snow) at random from what the theme allows, and let me change them. They may change slowly during a ride but never signal effort | S |
 | VIEW-13 | Save the theme, time, weather, random seed and generator version with the ride, on the device only, so that Resume rebuilds the same world. The same seed and workout always give the same road | M |
-| VIEW-14 | Aim for 60 frames per second, or a steady 30, without the tablet getting too hot on a 90-minute ride. Reduce particles, then shadows, then resolution before the picture stutters, and raise them slowly again | M |
+| VIEW-14 | Aim for a steady 60 frames per second, and never draw more, without the tablet getting too hot on a 90-minute ride. Offer two levels of detail, High (the default on tablets) and Low. Reduce particles, then shadows, then resolution before the picture stutters or when Android reports heat, and raise them slowly again. Save the speed of each ride in a file on the device, without personal data | M |
 | VIEW-15 | Judge quality from 2 to 3 feet away. Put clean shapes, color, light and smooth movement before fine texture detail. App size matters little, but the view adds at most 500 MB to the APK | M |
 | VIEW-16 | No other riders, scores, badges or sound. The view shows vehicles, not a cyclist, and moves nothing with cadence | M |
 | VIEW-17 | Use only free asset packs under CC0, with source, license and download date in `docs/assets.md`. Game-inspired themes take only a general style, never characters, vehicles, tracks, logos, names or music from a game | M |
@@ -723,6 +722,13 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.43
+
+**Decided by me**
+- Importing .zwo workouts and exporting rides as FIT (RIDE-9) are dropped.
+- Each vehicle in the 3D view has its own sign of being on target, instead of the same light trails (VIEW-10).
+- The 3D view draws at most 60 pictures a second, has the presets High and Low, and saves the speed of each ride on the device (VIEW-14).
 
 ### 0.42
 

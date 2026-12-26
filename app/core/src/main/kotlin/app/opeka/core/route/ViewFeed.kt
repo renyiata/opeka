@@ -69,15 +69,49 @@ enum class WorldTheme(val label: String, val times: List<TimeOfDay> = DAY_AND_NI
     }
 }
 
+/** How much the 3D view draws at most (VIEW-14). What each means is in `world/src/options.ts`. */
+enum class ViewPreset {
+    LOW,
+    HIGH,
+    ;
+
+    val wire = name.lowercase()
+
+    companion object {
+        fun of(wire: String?): ViewPreset? = entries.find { it.wire == wire }
+
+        /** High is made for the tablet. A phone, if it ever shows the view, gets Low. */
+        fun defaultFor(smallestWidthDp: Int) = if (smallestWidthDp >= 600) HIGH else LOW
+    }
+}
+
+/** Parts of the picture that can be turned off to find out what they cost. `world/src/options.ts` has the same list. */
+enum class ViewToggle(val title: String) {
+    CAP("Limit of 60 pictures per second"),
+    AO("Soft shadows in corners"),
+    BLOBS("Dark spots under trees and buildings"),
+    SKIES("Colored skies"),
+    HAZE("Haze and colors of each world"),
+    LIGHTS("Light around lamps"),
+    GROUND("Drawn ground"),
+    CUE("On-target effect"),
+    ;
+
+    val wire = name.lowercase()
+}
+
+/** What I chose for the 3D view in Settings. */
+data class ViewSetup(val preset: ViewPreset, val off: Set<ViewToggle> = emptySet())
+
 /** How the world looks. [leastReduction] is how much detail to leave out at least, 0 to 4, because the tablet is warm (VIEW-14). */
-data class WorldLook(val theme: WorldTheme, val time: TimeOfDay, val weather: Weather = Weather.CLEAR, val leastReduction: Int = 0)
+data class WorldLook(val theme: WorldTheme, val time: TimeOfDay, val weather: Weather = Weather.CLEAR, val leastReduction: Int = 0, val setup: ViewSetup = ViewSetup(ViewPreset.HIGH))
 
 /** What the app sends to the 3D view. Nothing else, so no watts, FTP, heart rate or name can reach it (VIEW-3). */
 @Serializable
 internal sealed interface ToView {
     @Serializable
     @SerialName("world")
-    data class World(val theme: String, val time: String, val weather: String, val least: Int) : ToView
+    data class World(val theme: String, val time: String, val weather: String, val least: Int, val preset: String, val off: List<String>) : ToView
 
     @Serializable
     @SerialName("route")
@@ -94,11 +128,29 @@ sealed interface FromView {
 
     data object Failed : FromView
 
-    data class Performance(val fps: Int, val slowestMs: Int) : FromView
+    /** Of the last seconds. Null where the view didn't say it. [gpuMs] is null where the web view can't measure it. */
+    data class Performance(
+        val fps: Int,
+        val slowestMs: Int,
+        val cpuMs: Double? = null,
+        val slowestCpuMs: Int? = null,
+        val gpuMs: Double? = null,
+        /** 0 is all detail, 4 the least. */
+        val level: Int? = null,
+        val width: Int? = null,
+        val height: Int? = null,
+        val refreshHz: Int? = null,
+        val calls: Int? = null,
+        val triangles: Int? = null,
+    ) : FromView
 
     companion object {
         @Serializable
-        private data class Raw(val type: String, val reason: String? = null, val fps: Int? = null, val slowestMs: Int? = null)
+        private data class Raw(
+            val type: String, val reason: String? = null, val fps: Int? = null, val slowestMs: Int? = null, val cpuMs: Double? = null,
+            val slowestCpuMs: Int? = null, val gpuMs: Double? = null, val level: Int? = null, val width: Int? = null, val height: Int? = null,
+            val refreshHz: Int? = null, val calls: Int? = null, val triangles: Int? = null,
+        )
 
         /** Null for anything that is not in the list. */
         fun read(json: String?): FromView? {
@@ -111,7 +163,7 @@ sealed interface FromView {
             return when (raw.type) {
                 "ready" -> Ready
                 "error" -> Failed
-                "performance" -> if (raw.fps != null && raw.slowestMs != null) Performance(raw.fps, raw.slowestMs) else null
+                "performance" -> if (raw.fps != null && raw.slowestMs != null) raw.run { Performance(raw.fps, raw.slowestMs, cpuMs, slowestCpuMs, gpuMs, level, width, height, refreshHz, calls, triangles) } else null
                 else -> null
             }
         }
@@ -136,7 +188,7 @@ class ViewFeed(
 
     /** What to send for this state. [nowMs] must never go backwards. */
     fun messages(ride: RideState, nowMs: Long): List<String> = buildList {
-        if (sentLook != look) add(ToView.World(look.theme.wire, look.time.wire, look.weather.wire, look.leastReduction))
+        if (sentLook != look) add(ToView.World(look.theme.wire, look.time.wire, look.weather.wire, look.leastReduction, look.setup.preset.wire, look.setup.off.sorted().map { it.wire }))
         sentLook = look
         val position = ride.position
         if (position == null || ride.steps.isEmpty()) return@buildList

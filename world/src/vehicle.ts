@@ -1,8 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { inAir } from "./air.ts";
 import { config } from "./config.ts";
+import { Cue, CUES, hasFlames } from "./cue.ts";
 import type { ThemeName } from "./messages.ts";
 import type { Models } from "./models.ts";
+import { Soft, softMaterial, SQUARE } from "./soft.ts";
+import { newSurroundings } from "./surface.ts";
 
 /** A slice of a body: how far back, how wide, and from where to where it goes up. Rounder with a smaller `square`. */
 interface Slice {
@@ -91,7 +95,7 @@ function rallyCar(): Car {
       box(1.6, 0.16, 0.14, 0, 0.36, 1.93), box(1.5, 0.16, 0.14, 0, 0.36, -2.04), box(0.9, 0.12, 0.05, 0, 0.62, -2.09),
       ...pair((side) => box(0.08, 0.14, 2, side * 0.93, 0.3, 0)),
       ...pair((side) => box(0.26, 0.24, 0.03, side * wheels.x, 0.25, 1.72)),
-      new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10).rotateX(Math.PI / 2).translate(0.5, 0.36, 1.99),
+      ...pair((side) => new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10).rotateX(Math.PI / 2).translate(side * 0.5, 0.36, 1.99)),
       box(0.03, 0.42, 0.03, -0.3, 1.78, 0.9, 0.3),
     ),
     trim: one(
@@ -223,10 +227,10 @@ const LOOKS: Record<ThemeName, () => Look> = {
   plains: () => ({ model: "pickup", rear: lights(0.94, 0.98, 2.44, 0.2, 0.3), front: lights(0.86, 0.95, -2.44, 0.3, 0.2), frame: { ...SMALL_CAR, half: 0.9, long: 5 } }),
 };
 
-/** The car of a theme. Its light trail is the only sign of effort, and there is no sign for missing the target (VIEW-10). */
+/** The car of a theme. What flies off it (cue.ts) is the only sign of effort, and there is no sign for missing the target (VIEW-10). */
 export class Vehicle {
   readonly group = new THREE.Group();
-  /** Rolls and nods. The wheels and the trail stay on the road. */
+  /** Rolls and nods. The wheels stay on the road. */
   private readonly body = new THREE.Group();
   private wheels: THREE.Object3D[] = [];
   private readonly glow: THREE.MeshBasicMaterial;
@@ -240,8 +244,13 @@ export class Vehicle {
   private readonly rim = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6 });
   /** For the models of the packs, which have their colors in the corners. */
   private readonly painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12 });
-  private readonly shade: THREE.Mesh;
-  private readonly trails: THREE.Mesh[] = [];
+  /** The dark spot under the vehicle, and the light around its rear lamps. */
+  private readonly soft: Soft;
+  private readonly softness = { shade: { value: 0.4 }, shine: { value: 0 } };
+  private isLit = false;
+  private hasLights = true;
+  private hasCue = true;
+  private readonly cue = new Cue();
   private readonly halo: THREE.Mesh;
   private readonly models: Models;
   private radii: number[] = [];
@@ -251,38 +260,27 @@ export class Vehicle {
   private lastSpeed = 0;
   private lastHeading: number | null = null;
   private nod = 0;
+  private flames = false;
   private roll = 0;
   private seconds = 0;
 
-  constructor(models: Models) {
+  constructor(models: Models, around = newSurroundings()) {
     this.models = models;
-    this.shade = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, depthWrite: false }),
-    );
-    this.shade.position.y = 0.03;
+    this.soft = new Soft(softMaterial(around.air, this.softness), 3);
+    for (const material of [this.rearLight, this.frontLight, this.paint, this.glass, this.dark, this.trim, this.rim, this.painted]) inAir(material, around.air);
 
-    this.glow = new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: 0, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    for (const side of [-0.72, 0.72]) {
-      const trail = new THREE.PlaneGeometry(0.34, 6).rotateX(-Math.PI / 2);
-      // Bright at the car and gone at its end.
-      const fade = new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
-      trail.setAttribute("color", new THREE.BufferAttribute(fade, 3));
-      const mesh = new THREE.Mesh(trail, this.glow);
-      mesh.position.set(Math.sign(side), 0.5, 0);
-      this.trails.push(mesh);
-      this.group.add(mesh);
-    }
+    this.glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, vertexColors: true, depthWrite: false, fog: false });
     const halo = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24).rotateX(-Math.PI / 2), this.glow);
-    const white = new Float32Array(halo.geometry.getAttribute("position").count * 3);
-    white.fill(0.45, 0, 3);
-    halo.geometry.setAttribute("color", new THREE.BufferAttribute(white, 3));
+    const fade = new Float32Array(halo.geometry.getAttribute("position").count * 4).fill(1);
+    for (let i = 0; i < fade.length; i += 4) fade[i + 3] = i === 0 ? 0.45 : 0;
+    halo.geometry.setAttribute("color", new THREE.BufferAttribute(fade, 4));
     halo.position.y = 0.08;
     this.halo = halo;
 
     this.lamps.position.set(0, 1.2, -1.8);
     this.lamps.target.position.set(0, -0.5, -25);
-    this.group.add(this.shade, halo, this.lamps, this.lamps.target, this.body);
+    this.soft.mesh.renderOrder = 0;
+    this.group.add(this.soft.mesh, halo, this.cue.mesh, this.lamps, this.lamps.target, this.body);
   }
 
   setTheme(theme: ThemeName) {
@@ -296,9 +294,15 @@ export class Vehicle {
     const look = LOOKS[theme]();
     this.frame = look.frame;
     const { half, long } = this.frame;
-    this.shade.scale.set(2 * half + 0.9, 1, long);
     this.halo.scale.set(half * 1.67, 1, long * 0.44);
-    this.trails.forEach((trail, i) => trail.position.set(i === 0 ? -half : half, 0.5, long / 2 + 2.85));
+    this.cue.setTheme(theme);
+    this.flames = hasFlames(theme);
+    this.cue.mesh.rotation.set(0, 0, 0);
+    this.cue.mesh.position.set(0, 0, 0);
+    this.glow.color.setHex(CUES[theme].glow);
+    this.soft.begin();
+    const [x, z] = [half + 0.5, long / 2 + 0.35];
+    this.soft.flat(SQUARE!, [-x, 0.03, -z, x, 0.03, -z, -x, 0.03, z, x, 0.03, z], [-1, 1, -1, 1], 1, 0, 0);
     const parts: [THREE.BufferGeometry, THREE.Material][] = [];
     if ("make" in look) {
       const car = look.make();
@@ -328,6 +332,11 @@ export class Vehicle {
         return wheel;
       });
     }
+    const rear = parts.find(([, material]) => material === this.rearLight)![0];
+    rear.computeBoundingBox();
+    const { min, max } = rear.boundingBox!;
+    for (const side of [-1, 1]) this.soft.halo(side * (max.x - 0.1), (min.y + max.y) / 2, max.z + 0.05, 0.32 + 0.3 * half, 1, 0.16, 0.08);
+    this.soft.end();
     for (const [shape, material] of parts) {
       const mesh = new THREE.Mesh(shape, material);
       mesh.castShadow = true;
@@ -366,8 +375,19 @@ export class Vehicle {
   }
 
   setLamps(on: boolean) {
-    this.lamps.intensity = on ? 110 : 0;
+    this.isLit = on;
+    // Left out by day, because a light costs the same for every dot, however dark it is.
+    this.lamps.visible = on;
+    this.lamps.intensity = 110;
     this.rearLight.color.setHex(on ? 0xff2a1c : 0xb01812);
+  }
+
+  showCue(on: boolean) {
+    this.hasCue = on;
+  }
+
+  showLights(on: boolean) {
+    this.hasLights = on;
   }
 
   /** `hasShadows` is false once they are left out: the plain dark spot under the car then does alone. */
@@ -383,12 +403,22 @@ export class Vehicle {
     const follow = Math.min(1, seconds * 4);
     this.roll += (Math.max(-0.05, Math.min(0.05, bend * speed * 0.03)) - this.roll) * follow;
     this.nod += (Math.max(-0.03, Math.min(0.03, pull * 0.006)) - this.nod) * follow;
-    const shake = Math.min(1, speed / 12) * 0.008;
+    const shake = Math.min(1, speed / 12) * (this.frame.long > 6 ? 0 : 0.005);
     this.body.rotation.set(this.nod, 0, this.roll);
     this.body.position.y = shake * (Math.sin(this.seconds * 17) + Math.sin(this.seconds * 11.3));
-    (this.shade.material as THREE.MeshBasicMaterial).opacity = hasShadows ? 0.3 : 0.45;
+    // Flames stay in their pipes. All else comes from the wheels or lies on the road.
+    if (this.flames) {
+      this.cue.mesh.rotation.copy(this.body.rotation);
+      this.cue.mesh.position.copy(this.body.position);
+    }
+    this.softness.shade.value = hasShadows ? 0.38 : 0.62;
+    this.softness.shine.value = 0.8;
+    this.soft.show(true, this.isLit && this.hasLights);
     const step = seconds / config.motion.glowSeconds;
     this.glowing = Math.min(1, Math.max(0, this.glowing + (onTarget ? step : -step)));
-    this.glow.opacity = this.glowing * 0.85;
+    const strength = this.hasCue ? this.glowing : 0;
+    this.glow.opacity = strength * 0.4;
+    this.halo.visible = strength > 0;
+    this.cue.update(this.seconds, strength);
   }
 }

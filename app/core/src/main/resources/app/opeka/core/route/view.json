@@ -7,6 +7,5 @@
   "scenery": { "minMinutes": 10, "maxMinutes": 20, "kinds": 4 },
   "motion": { "easeSeconds": 2, "jumpBeyondM": 100, "blendSeconds": 2, "glowSeconds": 0.8 },
   "onTarget": { "withinPct": 5, "seconds": 3 },
-  "startLimitSeconds": 10,
-  "mostPixels": 1600
+  "startLimitSeconds": 10
 }

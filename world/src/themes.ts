@@ -15,7 +15,7 @@ export const THEMES: Record<ThemeName, { times: readonly TimeOfDay[]; weathers: 
 /** Made in plants.ts. */
 export type MadeName =
   | "pine" | "tree" | "rock" | "grass" | "flower" | "palm" | "bush" | "cypress" | "house" | "chalet" | "parasol"
-  | "lamp" | "neonLamp" | "island" | "cloud" | "neonTower" | "neonSign" | "pylon" | "wheat" | "corn";
+  | "lamp" | "neonLamp" | "island" | "cloud" | "neonTower" | "neonSign" | "pylon" | "wheat" | "corn" | "ledge" | "standBase";
 /** From the asset packs: the names in tools/models.ts. */
 export type ModelName =
   | "oak" | "broadTree" | "fatTree" | "tallTree" | "tallPine" | "roundPine" | "smallPine" | "boulder" | "slab" | "tallStone" | "log" | "logStack"
@@ -209,17 +209,20 @@ export const SCENERY: Record<ThemeName, readonly [Scenery, Scenery, Scenery, Sce
       plants: [
         { plant: "island", count: 5, from: 16, to: 95, size: [0.6, 1.7], colors: [0xffffff, 0xf4ffe0], floats: [-9, 7] },
         { plant: "cloud", count: 5, from: 24, to: 115, size: [0.8, 2], colors: WHITE, floats: [-10, 22] },
-        { plant: "banner", count: 2, from: 8.5, to: 8.5, size: [0.9, 0.9], colors: [0xffffff, 0xfff0a0], floats: [-1, -1], inRow: true },
+        { plant: "banner", count: 2, from: 7.4, to: 7.4, size: [0.9, 0.9], colors: [0xffffff, 0xfff0a0], floats: [-0.5, -0.5], inRow: true },
+        { plant: "ledge", count: 2, from: 7.4, to: 7.4, size: [1, 1], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
       ],
     },
     // A racing park
     {
       grass: 0xf4f7ff, rock: 0xdfe8fb, bare: 0,
       plants: [
-        { plant: "grandStand", count: 2, from: 17, to: 17, size: [0.8, 0.8], colors: WHITE, floats: [-3, -3], inRow: true },
-        { plant: "banner", count: 4, from: 8, to: 8, size: [0.9, 0.9], colors: [0xffffff, 0x9fd0ff, 0xfff0a0], floats: [-1, -1], inRow: true },
+        { plant: "grandStand", count: 2, from: 17, to: 17, size: [0.8, 0.8], colors: WHITE, floats: [-1.6, -1.6], inRow: true },
+        { plant: "banner", count: 4, from: 7.4, to: 7.4, size: [0.9, 0.9], colors: [0xffffff, 0x9fd0ff, 0xfff0a0], floats: [-0.5, -0.5], inRow: true },
         { plant: "island", count: 3, from: 34, to: 95, size: [0.8, 1.8], colors: WHITE, floats: [-9, 5] },
         { plant: "cloud", count: 4, from: 30, to: 115, size: [0.8, 2], colors: WHITE, floats: [-10, 20] },
+        { plant: "standBase", count: 2, from: 17, to: 17, size: [1, 1], colors: WHITE, floats: [-1.6, -1.6], inRow: true },
+        { plant: "ledge", count: 4, from: 7.4, to: 7.4, size: [1, 1], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
       ],
     },
     // High among the clouds
@@ -228,7 +231,8 @@ export const SCENERY: Record<ThemeName, readonly [Scenery, Scenery, Scenery, Sce
       plants: [
         { plant: "cloud", count: 14, from: 12, to: 110, size: [0.6, 2.2], colors: [0xffffff, 0xffe9f4, 0xe8f0ff], floats: [-12, 16] },
         { plant: "island", count: 2, from: 26, to: 95, size: [0.6, 1.3], colors: [0xffffff], floats: [-7, 8] },
-        { plant: "flag", count: 8, from: 6, to: 6, size: [0.8, 0.8], colors: WHITE, floats: [-0.6, -0.6], inRow: true },
+        { plant: "flag", count: 8, from: 6, to: 6, size: [0.8, 0.8], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
+        { plant: "ledge", count: 8, from: 6, to: 6, size: [0.45, 0.45], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
       ],
     },
     // Loops of track
@@ -238,7 +242,8 @@ export const SCENERY: Record<ThemeName, readonly [Scenery, Scenery, Scenery, Sce
         { plant: "loop", count: 1, from: 24, to: 46, size: [0.9, 1.3], colors: [0xffffff, 0xffe07a, 0xb0d8ff], floats: [-8, -3] },
         { plant: "island", count: 4, from: 20, to: 95, size: [0.6, 1.5], colors: WHITE, floats: [-9, 6] },
         { plant: "cloud", count: 4, from: 24, to: 115, size: [0.8, 1.8], colors: WHITE, floats: [-10, 20] },
-        { plant: "flag", count: 6, from: 6, to: 6, size: [0.8, 0.8], colors: WHITE, floats: [-0.6, -0.6], inRow: true },
+        { plant: "flag", count: 6, from: 6, to: 6, size: [0.8, 0.8], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
+        { plant: "ledge", count: 6, from: 6, to: 6, size: [0.45, 0.45], colors: WHITE, floats: [-0.5, -0.5], inRow: true },
       ],
     },
   ],

@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.opeka.core.route.ViewPreset
+import app.opeka.core.route.ViewToggle
 import app.opeka.mobile.ble.SavedTrainer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -62,6 +64,20 @@ class Settings(context: Context) {
 
     suspend fun setWantsWorld(wanted: Boolean) {
         store.edit { it[WORLD] = wanted }
+    }
+
+    /** Null until I choose one. */
+    val viewPreset: Flow<ViewPreset?> = store.data.map { ViewPreset.of(it[VIEW_PRESET]) }
+
+    suspend fun setViewPreset(preset: ViewPreset) {
+        store.edit { it[VIEW_PRESET] = preset.wire }
+    }
+
+    /** Parts of the 3D view that I turned off to compare. */
+    val viewOff: Flow<Set<ViewToggle>> = store.data.map { saved -> ViewToggle.entries.filter { it.wire in saved[VIEW_OFF].orEmpty() }.toSet() }
+
+    suspend fun setViewOff(toggle: ViewToggle, off: Boolean) {
+        store.edit { it[VIEW_OFF] = if (off) it[VIEW_OFF].orEmpty() + toggle.wire else it[VIEW_OFF].orEmpty() - toggle.wire }
     }
 
     /** The theme of the last ride, because none comes twice in a row (VIEW-11). */
@@ -135,6 +151,8 @@ class Settings(context: Context) {
         val INTRODUCED = booleanPreferencesKey("introduced")
         val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
+        val VIEW_PRESET = stringPreferencesKey("view_preset")
+        val VIEW_OFF = stringSetPreferencesKey("view_off")
         val LAST_THEME = stringPreferencesKey("last_theme")
         val WORLD_SHOWN = booleanPreferencesKey("world_shown")
         val SERVER_ADDRESS = stringPreferencesKey("server_address")

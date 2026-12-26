@@ -95,9 +95,10 @@ export class Falling {
     return this.mesh.visible ? this.mesh.geometry.drawRange.count / 6 : 0;
   }
 
-  thin(level: number) {
+  /** `most` is what the preset allows. */
+  thin(level: number, most = MOST) {
     // Always the same ones, so none of the others jumps.
-    this.mesh.geometry.setDrawRange(0, Math.floor(MOST * PARTS[level]!) * 6);
+    this.mesh.geometry.setDrawRange(0, Math.floor(Math.min(MOST, most) * PARTS[level]!) * 6);
   }
 
   /** The world moves back by `dx, dy, dz`, and they fall in it. `ahead` is where the camera looks. */

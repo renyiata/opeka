@@ -12,6 +12,6 @@ class WarmthTest {
             PowerManager.THERMAL_STATUS_NONE, PowerManager.THERMAL_STATUS_LIGHT, PowerManager.THERMAL_STATUS_MODERATE,
             PowerManager.THERMAL_STATUS_SEVERE, PowerManager.THERMAL_STATUS_SHUTDOWN,
         )
-        assertEquals(listOf(0, 0, 2, 4, 4), levels.map(::reductionFor))
+        assertEquals(listOf(0, 1, 2, 4, 4), levels.map(::reductionFor))
     }
 }

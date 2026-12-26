@@ -41,5 +41,5 @@ export const MODELS: Record<string, Source> = {
   kart: { pack: "car", file: "kart-oobi", size: 2.9, by: "ground", turns: 2, without: ["character"], wheels: true },
   future: { pack: "car", file: "race-future", size: 4.7, by: "ground", turns: 2, wheels: true },
   pickup: { pack: "car", file: "truck", size: 4.9, by: "ground", turns: 2, wheels: true },
-  tram: { pack: "train", file: "train-tram-modern", size: 8, by: "ground", turns: 2 },
+  tram: { pack: "train", file: "train-tram-modern", size: 8, by: "ground", turns: 2, without: ["collector"] },
 };

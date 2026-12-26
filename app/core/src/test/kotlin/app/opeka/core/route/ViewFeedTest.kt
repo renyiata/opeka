@@ -48,8 +48,8 @@ class ViewFeedTest {
         clock.skip()
         assertEquals(listOf("route", "state"), types(send(ride(intensity = 105))))
         assertEquals("false", send(ride(status = RideStatus.PAUSED, intensity = 105)).single()["moving"].toString())
-        feed.change(WorldLook(WorldTheme.COAST, TimeOfDay.DUSK, Weather.FOG, leastReduction = 2))
-        assertEquals("""{"type":"world","theme":"coast","time":"dusk","weather":"fog","least":2}""", feed.messages(ride(intensity = 105), 2).first())
+        feed.change(WorldLook(WorldTheme.COAST, TimeOfDay.DUSK, Weather.FOG, leastReduction = 2, ViewSetup(ViewPreset.LOW, setOf(ViewToggle.CUE, ViewToggle.CAP))))
+        assertEquals("""{"type":"world","theme":"coast","time":"dusk","weather":"fog","least":2,"preset":"low","off":["cap","cue"]}""", feed.messages(ride(intensity = 105), 2).first())
         assertEquals(listOf("state"), types(send(ride(intensity = 105))))
     }
 
@@ -72,6 +72,17 @@ class ViewFeedTest {
         WorldTheme.entries.forEach { theme ->
             assertTrue(theme.name, """${theme.wire}: { times: [${theme.times.joinToString { "\"${it.wire}\"" }}], weathers: [${theme.weathers.joinToString { "\"${it.wire}\"" }}] }""" in page)
         }
+    }
+
+    // VIEW-14
+    @Test
+    fun `the page knows the same presets and switches, and a phone starts with low`() {
+        val page = File("../../world/src/options.ts").readText()
+        ViewPreset.entries.forEach { assertTrue(it.name, "  ${it.wire}: { longSide:" in page) }
+        assertTrue("TOGGLES = [${ViewToggle.entries.joinToString { "\"${it.wire}\"" }}]" in page)
+        assertEquals(ViewPreset.HIGH, ViewPreset.defaultFor(800))
+        assertEquals(ViewPreset.LOW, ViewPreset.defaultFor(411))
+        assertEquals(null, ViewPreset.of("medium"))
     }
 
     @Test
@@ -118,6 +129,10 @@ class ViewFeedTest {
         assertEquals(FromView.Ready, FromView.read("""{"type":"ready"}"""))
         assertEquals(FromView.Failed, FromView.read("""{"type":"error","reason":"context_lost"}"""))
         assertEquals(FromView.Performance(58, 40), FromView.read("""{"type":"performance","fps":58,"slowestMs":40}"""))
+        assertEquals(
+            FromView.Performance(60, 17, 3.4, 8, null, 1, 2200, 1376, 120, 149, 174_000),
+            FromView.read("""{"type":"performance","fps":60,"slowestMs":17,"cpuMs":3.4,"slowestCpuMs":8,"gpuMs":null,"level":1,"width":2200,"height":1376,"refreshHz":120,"calls":149,"triangles":174000}"""),
+        )
         for (other in listOf(
             null, "", "ready", "[]", """{"type":"pause"}""", """{"type":"performance"}""", """{"type":"ready","watts":200}""",
             """{"type":"error","reason":"${"x".repeat(600)}"}""",

@@ -5,15 +5,18 @@
 export const LOWEST = 4;
 
 const WINDOW_S = 2;
-/** Slower than this for two windows is too slow. The aim is 60. */
-const LEAST_FPS = 52;
-/** Longer than this shows as a stutter, and only so many may be. */
-const LONG_MS = 28;
+/** Of the pictures that there should be. Fewer than this for two windows is too slow: 52 of 60. */
+const LEAST_PART = 0.867;
+/** A picture that takes so many times as long as it should shows as a stutter, and only so many may be. */
+const LONG_PART = 1.68;
 const MOST_LONG = 0.06;
 const FIRST_WAIT_S = 60;
 const LONGEST_WAIT_S = 900;
 /** Too slow so soon after more detail means that the detail was too much. */
 const TRIAL_S = 40;
+/** Heat takes longer to come back than a slow picture. */
+const WARM_TRIAL_S = 600;
+const WARM_WAIT_S = 180;
 
 export class Quality {
   level = 0;
@@ -32,20 +35,22 @@ export class Quality {
   /** Heat, as the app tells it. */
   warm(least: number) {
     const now = Math.min(LOWEST, Math.max(0, least));
+    // It got warm again soon after there was more detail, so that waits longer next time.
+    if (now > this.least) this.waitS = Math.min(LONGEST_WAIT_S, Math.max(WARM_WAIT_S, this.sinceRaisedS < WARM_TRIAL_S ? this.waitS * 2 : 0));
     // What it did while it was warm says nothing about more detail.
     if (now < this.least) this.goodS = 0;
     this.least = now;
     if (this.level < this.least) this.go(this.least);
   }
 
-  /** Call it for every picture. */
-  tell(tookMs: number) {
+  /** Call it for every picture. `aimMs` is how long one should take. */
+  tell(tookMs: number, aimMs = 1000 / 60) {
     if (tookMs <= 0) return;
     this.frames++;
     this.windowS += tookMs / 1000;
-    if (tookMs > LONG_MS) this.long++;
+    if (tookMs > LONG_PART * aimMs) this.long++;
     if (this.windowS < WINDOW_S) return;
-    const isSlow = this.frames / this.windowS < LEAST_FPS || this.long / this.frames > MOST_LONG;
+    const isSlow = (this.frames / this.windowS) * aimMs < LEAST_PART * 1000 || this.long / this.frames > MOST_LONG;
     const seconds = this.windowS;
     this.frames = this.long = this.windowS = 0;
     if (this.skips > 0) {
