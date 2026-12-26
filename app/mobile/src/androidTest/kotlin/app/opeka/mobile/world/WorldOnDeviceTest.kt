@@ -185,8 +185,21 @@ class WorldOnDeviceTest {
         val until = SystemClock.elapsedRealtime() + limitMs
         while (!condition()) {
             check(SystemClock.elapsedRealtime() < until) { "Never happened: $what. ${detail()} On the screen: ${nodes().mapNotNull { it.text }}" }
+            waitForOtherApp()
             Thread.sleep(250)
         }
+    }
+
+    /**
+     * On a slow emulator, Android sometimes says that its own launcher isn't responding, on top of the app. That is not
+     * about this app, so it is told to wait. The same about Opeka is a real failure, and stays.
+     */
+    private fun waitForOtherApp() {
+        val shown = nodes()
+        val title = shown.firstNotNullOfOrNull { it.text?.toString()?.takeIf { text -> "isn't responding" in text } } ?: return
+        if ("Opeka" in title) return
+        Log.i(TAG, "Told to wait: $title")
+        shown.find { it.text?.toString() == "Wait" }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     private fun node(text: String, isWhole: Boolean = true): AccessibilityNodeInfo? =
