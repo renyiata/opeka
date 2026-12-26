@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { type Air, GLOW, inAir } from "./air.ts";
 import type { ThemeName } from "./messages.ts";
 import { mulberry } from "./random.ts";
 import type { Sky } from "./sky.ts";
@@ -30,14 +31,15 @@ export class Far {
   /** Of the world that is shown. Its light is worked out once for each sky, so it costs almost nothing. */
   private hills: Ring | null = null;
   private theme: ThemeName | null = null;
-  private readonly peaks = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  private readonly peaks: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly valley: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly sea: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private seconds = 0;
 
-  constructor(waves: THREE.Texture) {
+  constructor(waves: THREE.Texture, air: Air) {
+    this.peaks = new THREE.Mesh(new THREE.BufferGeometry(), inAir(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), air));
     const disc = new THREE.CircleGeometry(895, 64).rotateX(-Math.PI / 2);
-    this.valley = new THREE.Mesh(disc, new THREE.MeshLambertMaterial({ color: 0x4c7040 }));
+    this.valley = new THREE.Mesh(disc, inAir(new THREE.MeshLambertMaterial({ color: 0x4c7040 }), air));
     this.sea = new THREE.Mesh(
       disc,
       new THREE.ShaderMaterial({
@@ -45,11 +47,13 @@ export class Far {
           waves: { value: waves }, offsets: { value: new THREE.Vector4() }, drift: { value: 0 },
           deep: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, top: { value: new THREE.Color() },
           sun: { value: new THREE.Color() }, toSun: { value: new THREE.Vector3() }, haze: { value: new THREE.Vector2(330, 880) },
+          hazeSun: air.hazeSun, gradeTint: air.gradeTint, gradeMore: air.gradeMore,
         },
         vertexShader: "varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
         fragmentShader: `
           uniform sampler2D waves; uniform vec4 offsets; uniform float drift;
-          uniform vec3 deep; uniform vec3 horizon; uniform vec3 top; uniform vec3 sun; uniform vec3 toSun; uniform vec2 haze; varying vec3 at;
+          uniform vec3 deep; uniform vec3 horizon; uniform vec3 top; uniform vec3 sun; uniform vec3 toSun; uniform vec2 haze; uniform vec3 hazeSun; varying vec3 at;
+          ${GLOW}
           void main() {
             vec3 toEye = cameraPosition - at;
             float away = length(toEye);
@@ -66,7 +70,7 @@ export class Far {
             float glint = pow(max(dot(back, toSun), 0.0), 160.0);
             color += sun * (glint * 1.6 + 0.12 * pow(max(dot(back, toSun), 0.0), 12.0));
             color += vec3(0.35) * smoothstep(0.66, 0.78, a.w * 0.5 + b.z * 0.5) * exp(-away / 160.0);
-            color = mix(color, horizon, smoothstep(haze.x, haze.y, away) * (haze.x < 300.0 ? 1.0 : 0.85));
+            color = mix(color, horizon + hazeSun * glowOf(max(dot(-toEye, toSun), 0.0)), smoothstep(haze.x, haze.y, away) * (haze.x < 300.0 ? 1.0 : 0.85));
             gl_FragColor = vec4(color, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -78,7 +82,7 @@ export class Far {
     for (const mesh of [this.valley, this.sea, this.peaks]) mesh.frustumCulled = false;
   }
 
-  set(theme: ThemeName, sky: Sky) {
+  set(theme: ThemeName, sky: Sky, isHazed = true) {
     const { colors, floor } = RINGS_OF[theme];
     if (theme !== this.theme) {
       this.theme = theme;
@@ -93,7 +97,7 @@ export class Far {
       if (sky.isWhite) this.valley.material.color.lerp(SNOW, 0.95);
       this.valley.position.y = floor.at;
     }
-    light(this.hills!, theme, colors, sky);
+    light(this.hills!, theme, colors, sky, isHazed);
     const { deep, horizon, top, sun, toSun } = this.sea.material.uniforms;
     horizon!.value.copy(sky.horizon);
     top!.value.copy(sky.top);
@@ -225,7 +229,7 @@ function skyline(): Ring {
 const color = new THREE.Color();
 const normal = new THREE.Vector3();
 
-function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky) {
+function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky, isHazed: boolean) {
   const at = ring.shape.getAttribute("position");
   const colors = ring.shape.getAttribute("color") as THREE.BufferAttribute;
   const [low, middle, high] = hexes.map((hex) => new THREE.Color(hex)) as [THREE.Color, THREE.Color, THREE.Color];
@@ -244,14 +248,21 @@ function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky)
     const away = Math.hypot(at.getX(i), at.getZ(i));
     // Haze: more far away and close to the ground.
     const haze = Math.min(1, 0.26 + 0.3 * ((away - NEAR_M) / (FAR_M - NEAR_M)) + 0.4 * Math.max(0, 1 - ring.heights[i]! / 55)) * (1 - sky.haze) + sky.haze;
+    // The color that the sky has behind it.
+    air.copy(sky.horizon);
+    if (isHazed) {
+      const near = Math.max(0, normal.set(at.getX(i), ring.heights[i]!, at.getZ(i)).normalize().dot(sky.toSun));
+      air.add(tint.copy(sky.hazeSun).multiplyScalar(near ** 9));
+    }
     const lamp = sky.isDark ? ring.windows?.[i] ?? 0 : 0;
-    if (lamp > 0) color.copy(theme === "neon" && lamp < 5 ? NEON[lamp - 1]! : WARM).lerp(sky.horizon, sky.haze * 0.96);
-    else color.lerp(sky.horizon, haze);
+    if (lamp > 0) color.copy(theme === "neon" && lamp < 5 ? NEON[lamp - 1]! : WARM).lerp(air, sky.haze * 0.96);
+    else color.lerp(air, haze);
     colors.setXYZ(i, color.r, color.g, color.b);
   }
   colors.needsUpdate = true;
 }
 
 const tint = new THREE.Color();
+const air = new THREE.Color();
 const WHITE = new THREE.Color(0xffffff);
 const SNOW = new THREE.Color().setRGB(0.78, 0.83, 0.9);

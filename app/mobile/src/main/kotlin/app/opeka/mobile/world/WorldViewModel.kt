@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.route.OnTarget
 import app.opeka.core.route.RouteGenerator
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.ViewPreset
+import app.opeka.core.route.ViewSetup
+import app.opeka.core.route.ViewToggle
 import app.opeka.core.route.Weather
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
@@ -23,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +41,8 @@ data class WorldUi(
     val notice: String? = null,
     /** Goes on in both views, so the glow is there at once when 3D comes back (VIEW-10). */
     val onTarget: OnTarget = OnTarget(),
+    /** Null where there is no 3D view (VIEW-1). */
+    val setup: ViewSetup? = null,
 ) {
     val isOn get() = world != null && wanted && !failed
     val look: WorldLook
@@ -46,6 +52,7 @@ data class WorldUi(
                 theme,
                 world?.let { TimeOfDay.of(it.time) }?.takeIf { it in theme.times } ?: theme.times.first(),
                 world?.let { Weather.of(it.weather) }?.takeIf { it in theme.weathers } ?: theme.weathers.first(),
+                setup = setup ?: ViewSetup(ViewPreset.HIGH),
             )
         }
 }
@@ -64,6 +71,10 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun follow() {
+        val usual = ViewPreset.defaultFor(getApplication<Application>().resources.configuration.smallestScreenWidthDp)
+        scope.launch {
+            combine(settings.viewPreset, settings.viewOff) { preset, off -> ViewSetup(preset ?: usual, off) }.collect { setup -> mutableUi.update { it.copy(setup = setup) } }
+        }
         if (RideService.active.value == null) WebViewStart.begin(getApplication())
         scope.launch {
             // While a ride goes on, only the screen was closed, not the app.
@@ -76,7 +87,7 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
             RideService.active.collectLatest { active ->
                 if (active == null) {
                     // A notice from the start of the app waits for its ride.
-                    mutableUi.update { if (it.world == null) it else WorldUi(wanted = it.wanted) }
+                    mutableUi.update { if (it.world == null) it else WorldUi(wanted = it.wanted, setup = it.setup) }
                     return@collectLatest
                 }
                 val rideId = active.engine.rideId
@@ -107,6 +118,14 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
             settings.setWantsWorld(on)
             if (!on) settings.markWorldShown(false)
         }
+    }
+
+    fun choosePreset(preset: ViewPreset) {
+        lasting.launch { settings.setViewPreset(preset) }
+    }
+
+    fun turnPart(toggle: ViewToggle, on: Boolean) {
+        lasting.launch { settings.setViewOff(toggle, !on) }
     }
 
     /** Only before the start (VIEW-11, VIEW-12). A time or weather that the theme doesn't have becomes its first. */

@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun WorldView(
     ride: RideState,
+    rideId: String,
     seed: Int,
     look: WorldLook,
     onTarget: OnTarget,
@@ -46,7 +47,10 @@ fun WorldView(
     val owner = LocalLifecycleOwner.current
     val fail by rememberUpdatedState(onFail)
     val now by rememberUpdatedState(ride)
-    val warmth = leastReduction()
+    val thermalStatus = thermalStatus()
+    val warmth = reductionFor(thermalStatus)
+    val thermalNow by rememberUpdatedState(thermalStatus)
+    val log = remember(rideId) { PerformanceLog.of(context, rideId) }
     val lookNow by rememberUpdatedState(look.copy(leastReduction = warmth))
     var host by remember { mutableStateOf<WorldHost?>(null) }
     var isReady by remember { mutableStateOf(false) }
@@ -61,6 +65,7 @@ fun WorldView(
                 onMessage = {
                     lastSignMs = SystemClock.elapsedRealtime()
                     if (it == FromView.Ready) isReady = true
+                    if (it is FromView.Performance) log.add(context, it, lookNow, thermalNow)
                 },
                 onFail = { fail() },
             )
@@ -106,9 +111,9 @@ fun WorldView(
     }
 }
 
-/** How much detail the tablet's heat asks to leave out (VIEW-14). Frame times alone would show it only once it is too late. */
+/** How warm the tablet is (VIEW-14). Frame times alone would show it only once it is too late. */
 @Composable
-private fun leastReduction(): Int {
+private fun thermalStatus(): Int {
     val context = LocalContext.current
     var status by remember { mutableIntStateOf(PowerManager.THERMAL_STATUS_NONE) }
     DisposableEffect(context) {
@@ -117,12 +122,13 @@ private fun leastReduction(): Int {
         power.addThermalStatusListener(context.mainExecutor, listener)
         onDispose { power.removeThermalStatusListener(listener) }
     }
-    return reductionFor(status)
+    return status
 }
 
-/** Android says "moderate" when it starts to slow the tablet down a little, and "severe" when it does so a lot. */
+/** How much detail to leave out at least. Android says "light" when it begins to get warm, "moderate" when it starts to slow the tablet down a little, and "severe" when it does so a lot. */
 internal fun reductionFor(thermalStatus: Int) = when {
     thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 4
     thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> 2
+    thermalStatus >= PowerManager.THERMAL_STATUS_LIGHT -> 1
     else -> 0
 }

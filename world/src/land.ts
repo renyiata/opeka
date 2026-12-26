@@ -19,28 +19,32 @@ export function riseAt(m: number, side: number, phase: number) {
   return ease(0.5 + 1.2 * (side < 0 ? left : -left));
 }
 
-/** A road that stands above the land on a deck: how wide that is, and how thick. Without `thick` it goes down to the land. */
+/** A road that stands above the land on a deck: how wide that is, and how thick. Without `thick` its walls go down to the land. */
 export interface Deck {
   half: number;
   thick?: number;
-  /** Carried by pillars, so a climb becomes a bridge. */
-  hasPillars?: true;
 }
 export const DECKS: Partial<Record<ThemeName, Deck>> = {
   kart: { half: 5.2, thick: 0.9 },
   platformer: { half: 8.6 },
-  neon: { half: 5.6, thick: 1.1, hasPillars: true },
-  city: { half: 5.6, thick: 1.1, hasPillars: true },
+  neon: { half: 5.6 },
+  city: { half: 5.6 },
 };
 export const DECK_BELOW_M = 0.07;
 
 /** The platformer: how far from the road the meadow ends in the water. */
 const meadowAt = (m: number, side: number, phase: number) => 52 + 16 * Math.sin(m * 0.011 + phase + (side > 0 ? 2 : 0));
 
+/** So far from the road the streets and houses of a city are as steep as the road. */
+const STREET_M = 55;
+
 const BEACH_M = 19;
 const BEACH_SLOPE = 0.065;
 
-/** Height = `y` × the road + `level` × the sea + `own`. */
+/**
+ * Height = `y` × the road + `level` × the sea + `own`. The sea is one flat plane at the height that belongs to the place of the
+ * vehicle, and moves up with it. So the graphics chip keeps all land at that same height: see LIFT in surface.ts.
+ */
 export interface Ground {
   y: number;
   level: number;
@@ -61,19 +65,25 @@ export function groundAt(theme: ThemeName, m: number, side: number, phase: numbe
  */
 export function landHeight(theme: ThemeName, at: Pick<Place, "y" | "level">, m: number, side: number, phase: number): number {
   const far = Math.abs(side);
-  // Below a deck the land follows only the slow rise of the whole country. It never comes up to the road, see Road.
+  // Beside a deck the land climbs with the road, or houses would rise beside it during a climb. Far to the side it follows only
+  // the slow rise of the whole country. Below the clouds of the kart nothing is near enough for that.
   switch (theme) {
     case "kart":
       return at.level - 16 + 3.5 * Math.sin(m * 0.052 + phase) * Math.sin(side * 0.061 + m * 0.013) + 1.5 * Math.sin(m * 0.12 - side * 0.1);
     case "platformer":
-      return at.level + mix(1.3 + 0.4 * Math.sin(m * 0.05 + side * 0.07), -2.5, ease((far - meadowAt(m, side, phase)) / 9));
+    {
+      // A hillside from the road down to the meadow by the water.
+      const edge = meadowAt(m, side, phase);
+      const wavy = 0.4 * Math.sin(m * 0.05 + side * 0.07);
+      return mix(mix(at.y - 1.7, at.level + 1.3, ease((far - 13) / (edge - 17))) + wavy, at.level - 2.5, ease((far - edge) / 9));
+    }
     case "neon":
-      return at.level - 7;
+      return mix(at.y - 10, at.level - 7, ease((far - STREET_M) / 60));
     case "city":
-      return at.level + 2.1;
+      return mix(at.y - 0.9, at.level + 2.1, ease((far - STREET_M) / 60));
     default:
   }
-  const road = at.y - (far > HALF_ROAD_M ? 0.12 : 0.06);
+  const road = at.y - (far > HALF_ROAD_M ? 0.12 : 0.02);
   if (far <= 6) return road;
   const away = ease((far - 8) / 95);
   const bumps = ease((far - 7) / 30) * (0.9 * Math.sin(m * 0.047 - side * 0.08) + 0.5 * Math.sin(m * 0.11 + side * 0.17));

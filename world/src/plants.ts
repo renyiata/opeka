@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { occlusion, PARTS, windowsOf } from "./bake.ts";
 import { mulberry } from "./random.ts";
 import type { MadeName } from "./themes.ts";
 
@@ -8,11 +9,13 @@ import type { MadeName } from "./themes.ts";
  * trees of a kind are one draw call. White parts take the color of the instance.
  */
 export function makePlants(): Record<MadeName, THREE.BufferGeometry> {
-  return {
+  const made = {
     pine: pine(), tree: tree(), rock: rock(), grass: grass(), flower: flower(), palm: palm(), bush: bush(), cypress: cypress(),
     house: house(0xf6efe2, 0xc4623e, 0.55), chalet: house(0x9a6b45, 0x5b3a2a, 0.95), parasol: parasol(),
-    lamp: lamp(false), neonLamp: lamp(true), island: island(), cloud: cloud(), neonTower: neonTower(), neonSign: neonSign(), pylon: pylon(), wheat: wheat(), corn: corn(),
+    lamp: lamp(false), neonLamp: lamp(true), island: island(), cloud: cloud(), neonTower: neonTower(), neonSign: neonSign(), pylon: pylon(), wheat: wheat(), corn: corn(), ledge: ledge(), standBase: standBase(),
   };
+  for (const name of ["pine", "tree", "palm", "bush", "cypress", "house", "chalet", "island", "neonTower", "neonSign", "ledge", "standBase"] as const) shut(made[name]);
+  return made;
 }
 
 const color = new THREE.Color();
@@ -36,13 +39,26 @@ function part(shape: THREE.BufferGeometry, hex: number, dark = 1): THREE.BufferG
 }
 
 function join(...parts: THREE.BufferGeometry[]) {
-  if (parts.some((one) => one.hasAttribute("glow"))) for (const one of parts) if (!one.hasAttribute("glow")) shine(one, 0);
+  for (const one of parts) if (!one.hasAttribute("extra")) shine(one, 0);
   return mergeGeometries(parts)!;
 }
 
-/** What surface.ts lights up at night: 0.75 a lamp, 0.5 a wall with rows of windows. */
+/** What surface.ts lights up at night: 0.75 a lamp, 0.5 a wall with rows of windows. The other three numbers are as in tools/make-models.ts. */
 function shine(shape: THREE.BufferGeometry, value: number) {
-  return shape.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(shape.getAttribute("position").count).fill(value), 1));
+  const { count, array } = shape.getAttribute("position");
+  const extra = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i++) extra[i * 4] = Math.round(value * 255);
+  if (value === 0.5) {
+    const windows = windowsOf(array, () => true);
+    for (let i = 0; i < count; i++) extra.set([Math.round(windows[i * 2 + 1]! * PARTS), 0, Math.round(windows[i * 2]! * PARTS)], i * 4 + 1);
+  }
+  return shape.setAttribute("extra", new THREE.BufferAttribute(extra, 4, true));
+}
+
+/** Darker where its own parts keep the light away, such as under a roof. */
+function shut(shape: THREE.BufferGeometry) {
+  const extra = shape.getAttribute("extra") as THREE.BufferAttribute;
+  occlusion(shape.getAttribute("position").array, shape.getAttribute("normal").array, 1.6, 20).forEach((value, i) => extra.setZ(i, value));
 }
 
 /** Moves every corner a little, the same for corners in one place, so no gaps open. */
@@ -282,3 +298,30 @@ function corn() {
 
 /** A thin column of light at the edge of the road. */
 const pylon = () => join(block(0.34, 0.5, 0.34, 0, 0.2, 0, 0x2a2c40), shine(block(0.14, 3.4, 0.14, 0, 2, 0), 0.75));
+
+/** An outline of side (away from the road is positive) and height, `wide` along the road. */
+function rib(outline: readonly (readonly [number, number])[], wide: number, along = 0) {
+  const shape = new THREE.Shape(outline.map(([side, up]) => new THREE.Vector2(side, up)));
+  return new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2).rotateY(-Math.PI / 2).translate(along, 0, 0);
+}
+
+const [CONCRETE, RED] = [0xe4dfd5, 0xd8413a];
+
+/** Carries a flag beside a road in the air. Its top is at 0, and its beams go on below the deck. */
+function ledge() {
+  const beam = [[1.4, -0.3], [-2.2, -0.3], [-7.4, -0.5], [-7.4, -1.05], [-2.4, -1.05], [1.4, -0.5]] as const;
+  return join(
+    part(new THREE.BoxGeometry(3.4, 0.3, 4.3).translate(0, -0.15, -0.45), CONCRETE),
+    part(new THREE.BoxGeometry(3.44, 0.12, 0.08).translate(0, -0.1, 1.72), RED),
+    part(rib(beam, 0.35, -1.1), CONCRETE, 0.8), part(rib(beam, 0.35, 1.1), CONCRETE, 0.8),
+  );
+}
+
+/** The floor below a grandstand whose middle is 17 m from the road, and a solid ramp from there to the deck. */
+function standBase() {
+  return join(
+    part(new THREE.BoxGeometry(13.4, 0.5, 13.6).translate(0, -0.27, 0), CONCRETE),
+    part(new THREE.BoxGeometry(13.46, 0.14, 0.08).translate(0, -0.16, -6.82), RED),
+    part(rib([[5.5, -0.4], [-6.6, -0.02], [-11.6, 0.95], [-17, 0.9], [-17, 0.3], [-11, -0.1], [-6, -1.9], [-3, -1.9]], 4.6), CONCRETE, 0.8),
+  );
+}

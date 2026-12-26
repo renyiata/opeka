@@ -44,6 +44,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,14 +112,18 @@ class WorldOnDeviceTest {
             waitFor("the web view is there") { webView(scenario) != null }
             val picture = webView(scenario)!!
             waitFor("the page has a height", detail = { "Page and canvas: ${heights(picture)}, view: ${picture.height}." }) { heights(picture).all { it > 0 } }
-            ask(picture, "window.gaps = []; let last = performance.now(); (function next(now) { gaps.push(Math.round(now - last)); last = now; requestAnimationFrame(next) })(last)")
+            ask(picture, WATCH)
             // Longer than the 10 seconds in which it must say that it is ready.
             val until = SystemClock.elapsedRealtime() + 15_000
             while (SystemClock.elapsedRealtime() < until) {
-                assertTrue("the standard screen came back", node("Standard view") != null)
+                if (node("Standard view") == null) {
+                    val notice = node("The 3D view stopped", isWhole = false)
+                    logPictures(picture)
+                    fail("The standard screen came back. Its notice: ${notice != null}. Ride: ${status()}.")
+                }
                 Thread.sleep(500)
             }
-            Log.i(TAG, "ms between pictures: ${ask(picture, "document.visibilityState + ' ' + gaps.join(' ')")}")
+            logPictures(picture)
             // "Ready" only says that the page runs. On the tablet it once ran without any picture.
             // The emulator sometimes takes too long for a screenshot. Then there is none, and the next try counts.
             waitFor("a landscape is drawn", 60_000, { "Drawn: ${drawnPercent(picture)}%." }) { (drawnPercent(picture) ?: 0) > 50 }
@@ -173,6 +178,14 @@ class WorldOnDeviceTest {
     /** Of the page and its canvas, as the page sees them. The canvas is -1 until the page is loaded. */
     private fun heights(view: WebView): List<Int> =
         Json.decodeFromString<List<Int>>(ask(view, "[innerHeight, document.querySelector('canvas')?.clientHeight ?? -1]")).also { Log.i(TAG, "page and canvas: $it, view: ${view.height}") }
+
+    /** For whoever reads the log after a failure. A page that no longer answers has nothing to tell. */
+    private fun logPictures(view: WebView) {
+        val pictures = runCatching { ask(view, "document.visibilityState + ' ' + made.join(' ') + ' | ' + gaps.join(' ')") }.getOrElse { "No answer: $it" }
+        pictures.chunked(3_000).forEach { Log.i(TAG, "pictures: $it") }
+        val world = RideService.active.value?.engine?.rideId?.let { id -> runBlocking { dao.world(id) } }
+        Log.i(TAG, "world: ${world?.theme}, ${world?.time}, ${world?.weather}")
+    }
 
     /** The page's answer, as JSON. */
     private fun ask(view: WebView, script: String): String {
@@ -236,6 +249,44 @@ class WorldOnDeviceTest {
     }
 
     private companion object {
+        /**
+         * Notes the pictures: quick ones only as a number, and for each long one when it was, how long it took, and what the page
+         * did before it: shapes drawn, shaders made, and how long the graphics chip took by its own account.
+         */
+        const val WATCH = """
+            window.gaps = [];
+            window.made = [];
+            (() => {
+                const gl = document.querySelector('canvas').getContext('webgl2');
+                const did = { drawElements: 0, drawElementsInstanced: 0, drawArrays: 0, linkProgram: 0 };
+                for (const name in did) { const real = gl[name].bind(gl); gl[name] = (...all) => { did[name]++; return real(...all); }; }
+                const start = performance.now();
+                // Which shaders, by when, kind and length.
+                const source = gl.shaderSource.bind(gl);
+                gl.shaderSource = (shader, text) => {
+                    const kind = (/SHADER_TYPE (\w+)/.exec(text) ?? [])[1];
+                    if (gl.getShaderParameter(shader, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER) made.push(((performance.now() - start) / 1000).toFixed(1) + 's:' + kind + '/' + text.length);
+                    source(shader, text);
+                };
+                let last = start, quick = 0, quickShapes = 0, sign = null, signMs = 0, chipMs = 0;
+                const next = (now) => {
+                    const ms = Math.round(now - last);
+                    const shapes = did.drawElements + did.drawElementsInstanced + did.drawArrays;
+                    if (sign && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(sign); sign = null; chipMs = Math.round(now - signMs); }
+                    if (!sign && shapes > 0) { sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); signMs = now; }
+                    if (ms < 100 && shapes < 60) { quick++; quickShapes += shapes; }
+                    else {
+                        gaps.push(quick + 'q/' + quickShapes + ' ' + ((now - start) / 1000).toFixed(1) + 's:' + ms + 'ms/' + shapes + 'd/' + did.linkProgram + 'p/' + chipMs + 'c');
+                        quick = quickShapes = 0;
+                    }
+                    for (const name in did) did[name] = 0;
+                    last = now;
+                    requestAnimationFrame(next);
+                };
+                next(last);
+            })()
+        """
+
         const val TAG = "WorldOnDeviceTest"
         const val PICTURE = "/data/local/tmp/3d.png"
         const val RIDE = "0190a1b2-0000-7000-8000-000000000001"

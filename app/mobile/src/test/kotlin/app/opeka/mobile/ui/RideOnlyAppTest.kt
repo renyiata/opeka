@@ -19,6 +19,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.opeka.core.route.ViewPreset
+import app.opeka.core.route.ViewSetup
+import app.opeka.core.route.ViewToggle
 import app.opeka.core.workout.SampleWorkouts
 import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.LoggedSport
@@ -59,6 +62,8 @@ class RideOnlyAppTest {
     private val done = mutableListOf<String>()
     private var answers: RideAnswers? = null
 
+    private var view by mutableStateOf(ViewSetup(ViewPreset.HIGH))
+
     private fun show() = compose.setContent {
         RideOnlyApp(
             ui,
@@ -69,6 +74,7 @@ class RideOnlyAppTest {
             SyncActions(),
             device,
             DeviceActions(enroll = { server, code -> done += "code $code at ${server.address}" }),
+            view = ViewChoice(view, { view = view.copy(preset = it) }, { part, on -> view = view.copy(off = if (on) view.off - part else view.off + part) }),
         )
     }
 
@@ -109,6 +115,22 @@ class RideOnlyAppTest {
         tap("Save")
         assertEquals(listOf<Any?>(7, 141, null), listOf(answers?.rpe, answers?.avgHr, answers?.reason))
         assertEquals(listOf("leave"), done)
+    }
+
+    // VIEW-14, SYS-21
+    @Test
+    fun `the detail of the 3D view and its debug switches are in the settings of the tablet`() {
+        show()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Low detail").performScrollTo().performClick()
+        assertEquals(ViewPreset.LOW, view.preset)
+        compose.onNodeWithText("Light around lamps").assertDoesNotExist()
+        compose.onNodeWithText("Debug switches").performScrollTo().performClick()
+        assertNothingElse()
+        ViewToggle.entries.forEach { compose.onNodeWithText(it.title).performScrollTo().performClick() }
+        assertEquals(ViewToggle.entries.toSet(), view.off)
+        compose.onNodeWithText("On-target effect").performScrollTo().performClick()
+        assertEquals(ViewToggle.entries.toSet() - ViewToggle.CUE, view.off)
     }
 
     @Test

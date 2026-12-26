@@ -28,6 +28,15 @@ export function noise(size: number, seed: number, first: number, octaves: number
 
 const soft = (t: number) => t * t * (3 - 2 * t);
 
+let anisotropy = 8;
+const all: THREE.Texture[] = [];
+/** How sharp surfaces stay at a flat angle. For all pictures, also those that are made later. */
+export function setAnisotropy(to: number) {
+  if (to === anisotropy) return;
+  anisotropy = to;
+  for (const one of all) Object.assign(one, { anisotropy: to, needsUpdate: true });
+}
+
 function texture(size: number, isColor: boolean, pixel: (i: number, x: number, y: number) => readonly [number, number, number, number]) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data.set(pixel(y * size + x, x, y).map((value) => Math.round(255 * Math.min(1, Math.max(0, value)))), (y * size + x) * 4);
@@ -36,7 +45,8 @@ function texture(size: number, isColor: boolean, pixel: (i: number, x: number, y
   made.magFilter = THREE.LinearFilter;
   made.minFilter = THREE.LinearMipmapLinearFilter;
   made.generateMipmaps = true;
-  made.anisotropy = 8;
+  made.anisotropy = anisotropy;
+  all.push(made);
   if (isColor) made.colorSpace = THREE.SRGBColorSpace;
   made.needsUpdate = true;
   return made;
@@ -48,12 +58,72 @@ export function noiseTexture() {
   return texture(256, false, (i) => [a[i]!, b[i]!, c[i]!, d[i]!]);
 }
 
-/** Light and dark spots over the color of the land. */
+/** How large the picture of the land is on the ground. */
+export const LAND_PICTURE_M = 12.5;
+
+/**
+ * Three patterns for the land, for surface.ts: red is grass seen from above, green is bare ground with small stones, blue are clouds.
+ * Drawn with clear edges and not as noise, or it would look smeared close to the camera. Alpha is the plain picture from before.
+ */
 export function landTexture() {
-  const [rough, fine] = [noise(256, 21, 5, 5), noise(256, 22, 48, 3)];
-  return texture(256, true, (i) => {
-    const value = 0.66 + 0.34 * rough[i]! + 0.3 * (fine[i]! - 0.5);
-    return [value, value, value, 1];
+  const size = 1024;
+  const random = mulberry(23);
+  const [rough, fine, plainRough, plainFine] = [noise(512, 24, 6, 4), noise(512, 25, 40, 2), noise(256, 21, 5, 5), noise(256, 22, 48, 3)];
+  const [grass, ground, puffs] = [new Float32Array(size * size), new Float32Array(size * size), new Float32Array(size * size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const small = (y >> 1) * 512 + (x >> 1);
+      grass[y * size + x] = 0.8 + 0.1 * (rough[small]! - 0.5);
+      ground[y * size + x] = 0.84 + 0.16 * (rough[small]! - 0.5) + 0.05 * (fine[small]! - 0.5);
+    }
+  }
+  const wrap = (value: number) => ((value % size) + size) % size;
+  /** One leaf: broad at its foot, a point at its end, and lighter towards it. */
+  const leaf = (x: number, y: number, angle: number, long: number, wide: number, from: number, to: number) => {
+    const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+    for (let along = 0; along < long; along += 0.7) {
+      const part = along / long;
+      const half = wide * (1 - part) + 0.4;
+      for (let across = -half; across <= half; across += 0.7) {
+        grass[wrap(Math.round(y + dy * along + dx * across)) * size + wrap(Math.round(x + dx * along - dy * across))] = from + (to - from) * part;
+      }
+    }
+  };
+  for (let tuft = 0; tuft < 2600; tuft++) {
+    const [x, y, turn, light] = [random() * size, random() * size, random() * 6.283, random()];
+    const leaves = 4 + Math.floor(random() * 4);
+    for (let i = 0; i < leaves; i++) leaf(x, y, turn + (i / leaves) * 6.283 + random() * 0.7, 13 + 14 * random(), 2.2, 0.66 + 0.06 * light, 0.86 + 0.14 * light);
+  }
+  for (let stone = 0; stone < 1500; stone++) {
+    const [x, y, radius, light, flat] = [random() * size, random() * size, 1.6 + 5.5 * random() ** 3, random(), 0.65 + 0.35 * random()];
+    for (let dy = -radius - 1; dy <= radius + 2; dy++) {
+      for (let dx = -radius - 1; dx <= radius + 1; dx++) {
+        const at = wrap(Math.round(y + dy)) * size + wrap(Math.round(x + dx));
+        // Light above and its shadow below, so it lies on the ground.
+        if (Math.hypot(dx, dy / flat) < radius) ground[at] = 0.8 + 0.17 * light + (dy < 0 ? 0.05 : -0.05);
+        else if (Math.hypot(dx, (dy - 1.5) / flat) < radius) ground[at] = 0.62;
+      }
+    }
+  }
+  // Round heaps, the higher one always in front.
+  for (const [many, least, more, high] of [[46, 90, 90, 1], [190, 34, 46, 0.86]] as const) {
+    for (let puff = 0; puff < many; puff++) {
+      const [x, y, radius] = [Math.floor(random() * size), Math.floor(random() * size), least + more * random()];
+      const top = high * (0.72 + 0.28 * random());
+      for (let dy = -Math.ceil(radius); dy <= radius; dy++) {
+        for (let dx = -Math.ceil(radius); dx <= radius; dx++) {
+          const far = (dx * dx + dy * dy) / (radius * radius);
+          if (far >= 1) continue;
+          const at = wrap(y + dy) * size + wrap(x + dx);
+          // Lit from one side.
+          puffs[at] = Math.max(puffs[at]!, top * Math.sqrt(1 - far) * (0.86 - (0.14 * (dx + dy)) / radius));
+        }
+      }
+    }
+  }
+  return texture(size, true, (i, x, y) => {
+    const small = (y >> 2) * 256 + (x >> 2);
+    return [grass[i]!, ground[i]!, puffs[i]!, 0.66 + 0.34 * plainRough[small]! + 0.3 * (plainFine[small]! - 0.5)];
   });
 }
 
@@ -78,10 +148,9 @@ const ASPHALT: Rgb = [0.36, 0.362, 0.374];
 const SURFACES: Record<ThemeName, Surface> = {
   mountain: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
   coast: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
-  // A track of earth with grass between the wheels.
+  // A track of earth. The grass between the wheels is drawn in surface.ts.
   forest: {
     base: [0.50, 0.39, 0.27], rough: 1.1,
-    extra: (side) => ({ color: [0.40, 0.50, 0.24], much: Math.max(0.75 * line(side, 0, 0.42), 0.8 * Math.min(1, Math.max(0, (side - 3.25) / 0.6))) }),
   },
   // Broad soft arrows show the way.
   kart: {
@@ -114,8 +183,8 @@ const SURFACES: Record<ThemeName, Surface> = {
 
 /** The surface of the road with its lines, for one world. */
 export function roadTexture(theme: ThemeName) {
-  const size = 512;
-  const [rough, fine] = [noise(size, 31, 8, 4), noise(size, 32, 128, 2)];
+  const size = 1024;
+  const [rough, fine] = [noise(size, 31, 8, 4), noise(size, 32, 256, 2)];
   const { base, rough: much, edge, middle, isDouble, extra } = SURFACES[theme];
   return texture(size, true, (i, px, py) => {
     const x = ((px + 0.5) / size - 0.5) * 8;
@@ -123,7 +192,8 @@ export function roadTexture(theme: ThemeName) {
     const along = ((py + 0.5) / size) * ROAD_PICTURE_M;
     // Two lighter tracks where wheels go.
     const track = Math.exp(-(((side - 1.9) / 0.55) ** 2)) * 0.035;
-    const change = (0.07 * (rough[i]! - 0.5) + 0.16 * (fine[i]! - 0.5)) * much + track;
+    const grain = fine[i]! > 0.66 ? 0.05 : fine[i]! < 0.32 ? -0.045 : 0;
+    const change = (0.08 * (rough[i]! - 0.5) + 0.05 * (fine[i]! - 0.5) + grain) * much + track;
     let color = base.map((value) => value + change);
     const over = (paint: Rgb, part: number) => (color = color.map((value, k) => mixed(value, paint[k]!, part)));
     const more = extra?.(side, along, x);

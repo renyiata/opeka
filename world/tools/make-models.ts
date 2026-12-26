@@ -1,11 +1,12 @@
 /**
  * Writes models/models.glb from the unpacked asset packs: `node tools/make-models.ts <folder of the packs>`. Only needed
- * when tools/models.ts changes. The colors of the packs' small palette pictures go into the corners of the models, so
+ * when tools/models.ts or src/bake.ts changes. The colors of the packs' small palette pictures go into the corners of the models, so
  * the view needs no pictures, and one material and one light serve them all.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { inflateSync } from "node:zlib";
+import { islands, occlusion, PARTS, windowsOf } from "../src/bake.ts";
 import { MODELS, type Source } from "./models.ts";
 
 interface Shape {
@@ -15,6 +16,8 @@ interface Shape {
   colors: number[];
   /** 1 where a window or lamp shines at night. */
   glow: number[];
+  /** Written by [bake]: 4 bytes for each corner, as surface.ts reads them. */
+  extra: number[];
   index: number[];
 }
 interface Picture { width: number; height: number; pixels: Uint8Array }
@@ -22,7 +25,7 @@ interface Node { name?: string; mesh?: number; children?: number[]; translation?
 
 const packs = process.argv[2];
 if (!packs) throw new Error("Which folder has the unpacked packs?");
-const newShape = (): Shape => ({ positions: [], normals: [], colors: [], glow: [], index: [] });
+const newShape = (): Shape => ({ positions: [], normals: [], colors: [], glow: [], extra: [], index: [] });
 const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
 /** PNG with 8 bits for each part, which is all that the packs have. */
@@ -74,10 +77,10 @@ function matrixOf(node: Node): Matrix {
   ];
 }
 
-/** 1 for the glass in the buildings. 0.5 for plain walls, on which the view draws rows of windows (see surface.ts). */
+/** 1 for the glass in the buildings, which is bright blue. Frames are a bluish gray and doors a bluish green, and those must not light up. 0.5 for plain walls, on which the view draws rows of windows (see surface.ts). */
 function shines(name: string, [r, g, b]: readonly number[], normalY: number) {
   if (/^block/.test(name)) return Math.abs(normalY) < 0.3 ? 0.5 : 0;
-  return /^(shop|tower|home)/.test(name) && b! > r! * 1.35 && b! > 0.4 && normalY < 0.5 ? 1 : 0;
+  return /^(shop|tower|home)/.test(name) && b! > r! * 1.2 && b! > 0.8 && normalY < 0.5 ? 1 : 0;
 }
 
 /** What takes the color of the instance: leaves, grass and stone. The packs with plain colors have names for them. */
@@ -196,18 +199,39 @@ function fit(shapes: Map<string, Shape>, { size, by = "ground", turns = 0 }: Sou
   return sides.map((value) => value * scale);
 }
 
+/** Works out what the corners say about light: which pane or window they belong to, and how much the shape covers them. */
+function bake(shape: Shape): Shape {
+  const list = (from: number[]) => shape.index.flatMap((i) => from.slice(i * 3, i * 3 + 3));
+  const out: Shape = { positions: list(shape.positions), normals: list(shape.normals), colors: list(shape.colors), glow: shape.index.map((i) => shape.glow[i]!), extra: [], index: shape.index.map((_, i) => i) };
+  const is = (value: number) => (t: number) => [0, 1, 2].some((k) => out.glow[t * 3 + k] === value);
+  // One number for each pane, so it is lit as a whole.
+  const panes = islands(out.positions, is(1));
+  const windows = windowsOf(out.positions, is(0.5));
+  let high = 0;
+  for (let i = 1; i < out.positions.length; i += 3) high = Math.max(high, out.positions[i]!);
+  const shut = occlusion(out.positions, out.normals, Math.min(3, Math.max(0.4, high * 0.3)), 32);
+  for (let i = 0; i < out.glow.length; i++) {
+    const pane = panes[Math.floor(i / 3)]!;
+    if (pane >= 0) out.glow[i] = 1;
+    const isWall = out.glow[i] === 0.5;
+    out.extra.push(Math.round(out.glow[i]! * 255), isWall ? Math.round(windows[i * 2 + 1]! * PARTS) : pane >= 0 ? (pane * 97 + 13) % 256 : 0, Math.round(shut[i]! * 255), isWall ? Math.round(windows[i * 2]! * PARTS) : 0);
+  }
+  return out;
+}
+
 /** The same corner only once. */
 function joined(shape: Shape): Shape {
   const out = newShape();
   const seen = new Map<string, number>();
   for (const i of shape.index) {
     const of = (list: number[], digits: number) => list.slice(i * 3, i * 3 + 3).map((value) => value.toFixed(digits)).join();
-    const key = `${of(shape.positions, 3)}|${of(shape.normals, 2)}|${of(shape.colors, 3)}|${shape.glow[i]}`;
+    const key = `${of(shape.positions, 3)}|${of(shape.normals, 2)}|${of(shape.colors, 3)}|${shape.extra[i * 4]},${shape.extra[i * 4 + 1]},${shape.extra[i * 4 + 2]! >> 2},${shape.extra[i * 4 + 3]}`;
     let at = seen.get(key);
     if (at === undefined) {
       seen.set(key, (at = out.glow.length));
       for (const list of ["positions", "normals", "colors"] as const) out[list].push(...shape[list].slice(i * 3, i * 3 + 3));
       out.glow.push(shape.glow[i]!);
+      out.extra.push(...shape.extra.slice(i * 4, i * 4 + 4));
     }
     out.index.push(at);
   }
@@ -245,18 +269,17 @@ for (const [name, source] of Object.entries(MODELS)) {
   const sides = fit(shapes, source);
   let triangles = 0;
   for (const [part, raw] of shapes) {
-    const shape = joined(raw);
+    const shape = joined(bake(raw));
     const count = shape.glow.length;
     if (count > 65535) throw new Error(`${name} is too large`);
     triangles += shape.index.length / 3;
-    const [colors, normals, glow] = [Buffer.alloc(count * 8), Buffer.alloc(count * 4), Buffer.alloc(count * 4)];
+    const [colors, normals] = [Buffer.alloc(count * 8), Buffer.alloc(count * 4)];
     for (let i = 0; i < count; i++) {
       for (let k = 0; k < 3; k++) {
         colors.writeUInt16LE(rounded(shape.colors[i * 3 + k]!, 65535), i * 8 + k * 2);
         normals.writeInt8(rounded(shape.normals[i * 3 + k]!, 127), i * 4 + k);
       }
       colors.writeUInt16LE(65535, i * 8 + 6);
-      glow.writeUInt8(shape.glow[i]! * 255, i * 4);
     }
     const ends = (pick: (...all: number[]) => number) => [0, 1, 2].map((k) => shape.positions.filter((_, i) => i % 3 === k).reduce((a, b) => pick(a, Math.fround(b)), pick === Math.min ? Infinity : -Infinity));
     const corners = { target: 34962 };
@@ -264,7 +287,7 @@ for (const [name, source] of Object.entries(MODELS)) {
       POSITION: put(Buffer.from(new Float32Array(shape.positions).buffer), corners, { componentType: 5126, count, type: "VEC3", min: ends(Math.min), max: ends(Math.max) }),
       NORMAL: put(normals, { ...corners, byteStride: 4 }, { componentType: 5120, normalized: true, count, type: "VEC3" }),
       COLOR_0: put(colors, { ...corners, byteStride: 8 }, { componentType: 5123, normalized: true, count, type: "VEC4" }),
-      ...(shape.glow.some((value) => value > 0) && { _GLOW: put(glow, { ...corners, byteStride: 4 }, { componentType: 5121, normalized: true, count, type: "SCALAR" }) }),
+      _EXTRA: put(Buffer.from(shape.extra), { ...corners, byteStride: 4 }, { componentType: 5121, normalized: true, count, type: "VEC4" }),
     };
     const indices = put(Buffer.from(new Uint16Array(shape.index).buffer), { target: 34963 }, { componentType: 5123, count: shape.index.length, type: "SCALAR" });
     const full = part ? `${name}/${part}` : name;

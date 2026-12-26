@@ -43,6 +43,7 @@ fun RideOnlyApp(
     deviceActions: DeviceActions,
     /** The 3D view of the ride in progress. Used only on a tablet (VIEW-1). */
     world: RideWorld? = null,
+    view: ViewChoice? = null,
 ) {
     /** The ID of a ride, or [SETTINGS]. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -62,7 +63,7 @@ fun RideOnlyApp(
             opened == SETTINGS -> {
                 BackHandler(onBack = home)
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, home)
+                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, view, home)
             }
             else -> {
                 // The next 14 days are stored too, so that it works offline (SYS-18).
@@ -112,10 +113,15 @@ private fun RideOnlySettings(
     syncActions: SyncActions,
     device: DeviceUi,
     deviceActions: DeviceActions,
+    view: ViewChoice?,
     back: () -> Unit,
 ) = Page("Settings", back) {
     ui.message?.let { Warning(it) }
     TrainerSection(ui, actions)
+    if (view != null) {
+        HorizontalDivider()
+        ViewSection(view)
+    }
     HorizontalDivider()
     SectionTitle("Server")
     Text("Last sync: ${sync.lastSyncAt?.asLocalText() ?: "never"}")

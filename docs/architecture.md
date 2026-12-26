@@ -130,7 +130,7 @@ As built then. Later screens are in `docs/screens/app.html`.
 
 Until app version 0.4, the app could export its rides to a file. The export command on the NAS replaced that (SYS-8).
 
-Not in Phase 1: .zwo import, FIT export and workout editing (RIDE-9, RIDE-10), and prompts about unusual RPE (LOG-7, LOG-8).
+Not in Phase 1: workout editing (RIDE-10), and prompts about unusual RPE (LOG-7, LOG-8).
 
 ### Phase 2 changes to the app database
 
@@ -643,10 +643,10 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 | Direction | Message | Content |
 |---|---|---|
-| To the view | `world` | Theme, time of day, weather, and how much detail to leave out at least because the tablet is warm |
+| To the view | `world` | Theme, time of day, weather, the preset, the parts that are turned off, and how much detail to leave out at least because the tablet is warm |
 | To the view | `route` | The whole road with its seed and generator version; sent again after a skip, an extension or an intensity change |
 | To the view | `state` | Position in the workout, moving or stopped, on target yes or no |
-| From the view | `ready`, `error`, `performance` | Nothing else is accepted |
+| From the view | `ready`, `error`, `performance` | Nothing else is accepted. `performance` has the speed, detail, size and drawing work of the last seconds |
 
 `ViewFeed` in `core/route` writes and reads all of them. The app calculates "on target" itself: the average power of the last 3 seconds, only while riding at the planned target. Watts, FTP, heart rate, names and dates never reach the view. It moves smoothly between two `state` messages and then follows the next one, so small errors don't add up.
 
@@ -671,7 +671,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 `world/preview` rides without a trainer and has a button for every ride state. The browser can't run Kotlin, so `world/preview/generator.ts` repeats the generator, only for the preview. `SampleRoutesTest` writes invented rides with their roads to `world/preview/samples.json`, and a test in `world/` compares both generators with them.
 
-`?workout=<name>&at=<seconds>&theme=<theme>&time=<time of day>&weather=<weather>&seed=<number>&still` shows one moment, for screenshots.
+`?workout=<name>&at=<seconds>&theme=<theme>&time=<time of day>&weather=<weather>&seed=<number>&still` shows one moment, for screenshots. `&preset=low` and `&off=<parts>` work there too.
 
 ### Isolation
 
@@ -689,14 +689,20 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 | File in `world/src` | Job |
 |---|---|
 | `themes.ts` | What grows and stands in each of the 4 sceneries of a theme, and its times of day and weather (the app has the same lists in `ViewFeed.kt`) |
-| `land.ts` | The height of the land. Beside the road it is always below it (VIEW-6). On the coast the sea is always on the right, about 35 m away. In 4 worlds the road stands on a deck above the land, so a climb in the city becomes a bridge |
+| `land.ts` | The height of the land. Beside the road it is always below it (VIEW-6). On the coast the sea is always on the right, about 35 m away. In 4 worlds the road stands on a deck above the land |
 | `chunk.ts` | 100 m of road, land and plants. While a new road blends in, only heights change |
 | `plants.ts`, `vehicle.ts`, `textures.ts` | Shapes and surfaces made in code |
 | `models.ts`, `models/models.glb` | Shapes from the asset packs, see below |
-| `surface.ts` | Windows and lamps that shine at night, the wind in grass and grain, snow on all that looks up, and the wet road. Nothing is a real mirror: the lamps in the wet are painted on |
+| `surface.ts` | Windows and lamps that shine at night, the wind in grass and grain, snow on all that looks up, and the wet road with its puddles. Nothing is a real mirror: the shader works out, as seen from the camera, where a mirrored ray meets the sky, the 12 nearest lamps and the lit walls. The forest track gets dark mud instead. It also lifts the land with the sea, so the shore meets the water however the road climbs |
+| `air.ts` | Haze and a light color grade for each world, inside the materials |
+| `soft.ts` | Soft dark spots under things, light under lamps and halos around them, in one drawing for each 100 m |
+| `bake.ts` | Used by `tools/make-models.ts`: soft shade in corners and one number for each window pane, saved in the models |
+| `cue.ts` | What flies off each vehicle while I am on target (VIEW-10): flames, blue jets, leaves, stars, sparks, rings or dust, in one drawing |
+| `gates.ts` | Start, finish and the arrows on the kart track |
 | `falling.ts` | Rain and snow in one drawing, moved by the graphics chip. A slow or warm tablet gets fewer drops first |
 | `far.ts`, `sky.ts` | Distant mountains, the sea, the sky, clouds, light and weather |
-| `quality.ts` | How much detail is drawn |
+| `options.ts`, `quality.ts` | The presets and debug switches; how much detail is drawn |
+| `pacer.ts`, `gpu.ts` | Even steps at 60 pictures a second or less; GPU time where the browser tells it |
 
 ### Assets
 
@@ -709,10 +715,23 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 ### Performance
 
 - Draw the 3D view below the tablet's own resolution; the overlay stays sharp.
+- In the city, the neon city and the platformer, the ground near the road climbs with the road. Only far to the side does it blend into the slow rise of the country and the sea. Otherwise the houses would rise beside the road during a climb.
+- What is far away fades in over the last third of the view, through a second set of materials that only the far sections use.
+- The vehicle and the camera follow the middle of a few places on the road, because it is straight for 4 m at a time.
 - Use instancing, less detail far away, and fog. Create no objects per frame.
 - Keep particles near the camera, glow instead of many real lights, and faked reflections. No volumetric clouds.
-- Detail has 5 levels (VIEW-14): everything; without particles and with half of the rain or snow; also without shadows and grass, and with a quarter of it; and then at 80% and 64% of the resolution. It goes down a level after about 4 seconds of slow or uneven pictures, and up again after a good minute. If the higher level was too much, the next try waits twice as long, at most 15 minutes.
-- Android's thermal status sets the least reduction: level 2 from "moderate", level 4 from "severe".
+- At most 60 pictures a second, evenly spaced, also on a 120 Hz display. Movement goes by time, not by pictures. All shaders are compiled before the ride, in small steps. On a slow graphics chip, a new picture waits until the last one is done: the app draws with the same chip, and a queue of pictures would keep it from listening to the trainer.
+
+| Preset | Longer side | Shadow map | Draw distance | Grass | Rain or snow | Anisotropy |
+|---|---|---|---|---|---|---|
+| High | 2200 | 2048², 92 m | 400 m | yes | 1300 | 8 |
+| Low | 1280 | none, a soft spot under the vehicle | 300 m | no | 325 | 2 |
+
+- Each preset has 5 levels of detail (VIEW-14): everything; without particles and with half of the rain or snow; also without shadows and grass; and then at 75% and 55% of the resolution. It goes down a level after about 4 seconds of slow or uneven pictures, and up again after a good minute. If the higher level was too much, the next try waits twice as long, at most 15 minutes.
+- Android's thermal status sets the least reduction: level 1 from "light", 2 from "moderate", 4 from "severe". After heat, more detail comes back after 3 minutes at the earliest.
+- Settings can turn off the cap and each part of the look, to see what it costs.
+- Each ride writes `ride-NNNN.csv` with its speed, detail and heat, without dates or anything about the training. The last 20 stay. Read them with `adb pull /sdcard/Android/data/app.opeka/files/performance`.
+- A test counts drawing calls and triangles in every world, only to notice a jump. They are no limit: the tablet drew 456,000 triangles at 60 pictures a second.
 - A development computer without GPU acceleration shows only behavior and appearance. Speed and heat are judged only on the real tablet.
 
 ### Stages

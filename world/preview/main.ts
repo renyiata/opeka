@@ -1,3 +1,4 @@
+import { TOGGLES } from "../src/options.ts";
 import type { FromView, ThemeName, TimeOfDay, Weather } from "../src/messages.ts";
 import { THEMES } from "../src/themes.ts";
 import { View } from "../src/view.ts";
@@ -49,7 +50,7 @@ function newRide(seed: number) {
   return new FakeRide(workouts.get(workout.value)!, seed, (message) => view.receive(message));
 }
 const setWorld = () =>
-  view.receive({ type: "world", theme: theme.value as ThemeName, time: time.value as TimeOfDay, weather: weather.value as Weather, least: Number(detail.value.split(" ")[1] ?? 0) });
+  view.receive({ type: "world", theme: theme.value as ThemeName, time: time.value as TimeOfDay, weather: weather.value as Weather, least: Number(detail.value.split(" ")[1] ?? 0), preset: asked.get("preset") === "low" ? "low" : "high", off: TOGGLES.filter((one) => (asked.get("off") ?? "").split(",").includes(one)) });
 function setTheme() {
   const { times, weathers } = THEMES[theme.value as ThemeName];
   const fill = (select: HTMLSelectElement, values: readonly string[], name: string) => {

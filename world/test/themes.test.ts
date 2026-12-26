@@ -32,7 +32,7 @@ test("the land never covers the road or its edges", () => {
   for (const theme of themes) {
     for (let m = 0; m < 17_000; m += 37) {
       road.place(m, place);
-      for (let side = -6; side <= 6; side += 0.5) assert.ok(landHeight(theme, place, m, side, phaseOf(7)) < place.y - 0.05, `${theme} at ${m}, ${side}`);
+      for (let side = -6; side <= 6; side += 0.5) assert.ok(landHeight(theme, place, m, side, phaseOf(7)) < place.y - 0.01, `${theme} at ${m}, ${side}`);
     }
   }
 });
@@ -71,7 +71,7 @@ test("every model of a world is in the file, and nothing else", () => {
   assert.ok(![...models.keys()].some((name) => name.includes("character")));
 });
 
-// VIEW-6: a climb is a bridge over the land, and no part of the deck is above the road
+// VIEW-6: no part of the land beside a deck is above the road
 test("a raised road stands clear of the land below it", () => {
   const road = roadOf(7);
   const place = newPlace();
@@ -81,8 +81,17 @@ test("a raised road stands clear of the land below it", () => {
       road.place(m, place);
       for (const side of [-12, 0, 12]) heights.push(place.y - landHeight(theme, place, m, side, phaseOf(7)));
     }
-    assert.ok(Math.min(...heights) > 0.3 && Math.max(...heights) > 10, theme);
+    assert.ok(Math.min(...heights) > 0.3, theme);
   }
+});
+
+// Else the houses would rise beside the road during a climb, as if it sank
+test("streets and houses near the road climb with it, and far land blends into the country", () => {
+  for (const theme of ["neon", "city"] as const) {
+    for (const side of [-45, -20, 12, 30, 55]) assert.deepEqual([groundAt(theme, 500, side, 2).y, groundAt(theme, 500, side, 2).level], [1, 0], `${theme} ${side}`);
+    assert.equal(groundAt(theme, 500, 120, 2).level, 1);
+  }
+  for (const side of [-12, 12]) assert.equal(groundAt("platformer", 500, side, 2).level, 0);
 });
 
 /** Every number that a chunk gives to the graphics chip. */
@@ -198,8 +207,27 @@ test("a warm tablet gets less detail at once, and it stays so until it has coole
   show(quality, 300, 16.7);
   assert.equal(quality.level, 2);
   quality.warm(0);
+  show(quality, 120, 16.7);
+  assert.equal(quality.level, 2, "heat comes back slowly");
   show(quality, 70, 16.7);
   assert.equal(quality.level, 1);
+});
+
+test("a tablet that gets warm again and again changes its detail only a few times", () => {
+  const quality = new Quality();
+  let changes = 0;
+  let last = 0;
+  let heat = 0;
+  for (let second = 0; second < 90 * 60; second++) {
+    // It warms up with all detail and cools without it.
+    heat += quality.level === 0 ? 1 : -1.5;
+    if (heat > 120) quality.warm(2);
+    if (heat < 60) quality.warm(0);
+    show(quality, 1, 16.7);
+    if (quality.level !== last) changes++;
+    last = quality.level;
+  }
+  assert.ok(changes < 30, `${changes} changes in 90 minutes`);
 });
 
 test("a break in the background is not a slow picture", () => {

@@ -1,4 +1,3 @@
-import { config } from "./config.ts";
 import type { FromView, ToView } from "./messages.ts";
 import { type Models, readModels } from "./models.ts";
 import { View } from "./view.ts";
@@ -34,10 +33,10 @@ function start(models: Models): View | null {
 // From the app itself, like the page. A failure is reported as "script" above.
 const view = start(readModels(await (await fetch(modelsUrl)).arrayBuffer()));
 if (view) {
-  // Below the tablet's own resolution (VIEW-14). The size of the canvas and not of the window: only the canvas is seen.
+  // The size of the canvas and not of the window: only the canvas is seen.
   const resize = () => {
     const [width, height] = [canvas.clientWidth, canvas.clientHeight];
-    view.resize(width, height, Math.min(devicePixelRatio, config.mostPixels / Math.max(width, height, 1)));
+    view.resize(width, height, devicePixelRatio);
   };
   new ResizeObserver(resize).observe(canvas);
   resize();

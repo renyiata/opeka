@@ -4,7 +4,7 @@ export type Models = ReadonlyMap<string, THREE.BufferGeometry>;
 
 const JSON_START = 20;
 const PARTS: Record<string, number> = { SCALAR: 1, VEC3: 3, VEC4: 4 };
-const NAMES: Record<string, string> = { POSITION: "position", NORMAL: "normal", COLOR_0: "color", _GLOW: "glow" };
+const NAMES: Record<string, string> = { POSITION: "position", NORMAL: "normal", COLOR_0: "color", _EXTRA: "extra" };
 
 /**
  * The shapes in models/models.glb by their names. It reads only what tools/make-models.ts writes: one mesh for each

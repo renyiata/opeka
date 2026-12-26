@@ -16,9 +16,10 @@ Done in v0.8.0: six more worlds of the 3D view, cloudy weather and fog (VIEW-11,
 
 Done in v0.9.0: rain and snow in the 3D view (VIEW-12).
 
+Done in v0.10.0: a steady 60 pictures a second, two levels of detail and a clearer look of the 3D view, with its own on-target sign for each vehicle (VIEW-10, VIEW-14, VIEW-15).
+
 ## Open
 
 - **The final 90-minute ride in 3D**, in the city on a rainy night, with the tablet charging.
-- **Files for rides:** import .zwo workouts, export rides as FIT (RIDE-9).
 
 Other trainers are not planned: they can't be tested.

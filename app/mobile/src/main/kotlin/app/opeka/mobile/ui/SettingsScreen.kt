@@ -38,6 +38,8 @@ fun SettingsScreen(
     openRideOnly: () -> Unit,
     backup: BackupUi = BackupUi(),
     backupActions: BackupActions = BackupActions(),
+    /** Null where there is no 3D view (VIEW-1). */
+    view: ViewChoice? = null,
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -50,6 +52,11 @@ fun SettingsScreen(
 
         HorizontalDivider()
         TrainerSection(ui, actions)
+
+        if (view != null) {
+            HorizontalDivider()
+            ViewSection(view)
+        }
 
         HorizontalDivider()
         ServerSection(sync, syncActions)

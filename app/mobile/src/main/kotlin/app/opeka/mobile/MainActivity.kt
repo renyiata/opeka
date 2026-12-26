@@ -40,6 +40,7 @@ import app.opeka.mobile.ui.RideViewModel
 import app.opeka.mobile.ui.RideWorld
 import app.opeka.mobile.ui.SyncActions
 import app.opeka.mobile.ui.SyncViewModel
+import app.opeka.mobile.ui.ViewChoice
 import app.opeka.mobile.world.WorldView
 import app.opeka.mobile.world.WorldViewModel
 import kotlin.system.exitProcess
@@ -115,16 +116,17 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(restart, restored) { if (restart || restored) closeForGood() }
             val rideWorld = worldUi.world?.let { row ->
                 RideWorld(worldUi.isOn, worldUi.look, world::turn, world::choose, worldUi.notice) { ride, modifier ->
-                    WorldView(ride, row.seed, worldUi.look, worldUi.onTarget, world::mark, world::stopped, modifier)
+                    WorldView(ride, row.rideId, row.seed, worldUi.look, worldUi.onTarget, world::mark, world::stopped, modifier)
                 }
             }
+            val viewChoice = worldUi.setup?.let { ViewChoice(it, world::choosePreset, world::turnPart) }
             OpekaTheme {
                 Scaffold { padding ->
                     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                         if (isRideOnly) {
-                            RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld)
+                            RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld, viewChoice)
                         } else {
-                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld, backupUi, backupActions)
+                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld, backupUi, backupActions, viewChoice)
                         }
                     }
                 }
