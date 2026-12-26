@@ -84,7 +84,7 @@ private fun UserStat.slower(factor: Double) = if (factor == 1.0) this else copy(
 fun PlannedWorkout.Pace.text(thresholdPaceS: Double): String {
     fun pace(percent: Double) = Stat.Type.RUN_PACE.typed(thresholdPaceS * percent / 100).joinToString(":")
     val range = slow?.let { "${pace(fast)}-${pace(it)}" } ?: "slower than ${pace(fast)}"
-    return "${effort.replaceFirstChar { it.uppercase() }}: $range per mi"
+    return "${effort.replaceFirstChar { it.uppercase() }}: $range per ${Shown.units.road.label}"
 }
 
 /** For example "Easy: 130-142 bpm" (P29). */

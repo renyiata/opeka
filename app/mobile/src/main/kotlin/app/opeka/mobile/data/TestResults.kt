@@ -1,5 +1,6 @@
 package app.opeka.mobile.data
 
+import app.opeka.core.DisplayUnit
 import app.opeka.core.load.bestAverage
 import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.Role
@@ -24,17 +25,28 @@ fun RideDetail.testedFtp(): TestValue? {
 val RideDetail.reachedLimit get() = summary.firstTest != null && events.any { it.type == "test_end" && it.data["by"] == "limit" }
 
 /** TEST-2: the average pace of the test, and the average HR of its last part. */
-fun PlannedWorkout.runResult(miles: Double?, hr: Int?): List<TestValue> {
+fun PlannedWorkout.runResult(meters: Double?, hr: Int?): List<TestValue> {
     val minutes = testValue("minutes") ?: return emptyList()
     return listOfNotNull(
-        miles?.takeIf { it > 0 }?.let { TestValue(Stat.RUN_THRESHOLD, minutes * MINUTE_S / it) },
+        meters?.takeIf { it > 0 }?.let { TestValue(Stat.RUN_THRESHOLD, minutes * MINUTE_S / DisplayUnit.MILES.fromStored(it)) },
         hr?.takeIf { it > 0 }?.let { TestValue(Stat.RUN_HR, it.toDouble()) },
     )
 }
 
+/** TEST-3: 400 and 200 of the unit of the pool this was planned for (UI-15). */
+private val PlannedWorkout.testUnit get() = if ("first_meters" in testValues) DisplayUnit.METERS else DisplayUnit.YARDS
+
+/** The two distances of a swim test, for example "400 yd". */
+val PlannedWorkout.testDistances: List<String> get() {
+    val name = if (testUnit == DisplayUnit.METERS) "meters" else "yards"
+    return listOfNotNull(testValue("first_$name"), testValue("second_$name")).map { "${it.roundToInt()} ${testUnit.label}" }
+}
+
 /** TEST-3: the pace between the two distances, per 100 yards, and the easy pace that follows from it (P30). */
 fun PlannedWorkout.swimResult(first: Double?, second: Double?): List<TestValue> {
-    val yards = (testValue("first_yards") ?: return emptyList()) - (testValue("second_yards") ?: return emptyList())
+    val name = if (testUnit == DisplayUnit.METERS) "meters" else "yards"
+    val distance = (testValue("first_$name") ?: return emptyList()) - (testValue("second_$name") ?: return emptyList())
+    val yards = DisplayUnit.YARDS.fromStored(testUnit.toStored(distance))
     val seconds = (first ?: return emptyList()) - (second ?: return emptyList())
     if (second <= 0 || seconds <= 0) return emptyList()
     val threshold = seconds / yards * 100

@@ -166,6 +166,10 @@ fun OpekaApp(
     backup: BackupUi = BackupUi(),
     backupActions: BackupActions = BackupActions(),
 ) {
+    // UI-15, before anything below reads it.
+    val chosen = log.unitChoice
+    val units = chosen ?: if (ui.isFirstStart) UnitChoice.ofRegion(LocalConfiguration.current.locales[0]) else UnitChoice()
+    if (Shown.units != units) Shown.units = units
     // Also when it stands upright: the same limit as Android's own apps.
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     var settingUpRideOnly by rememberSaveable { mutableStateOf(false) }
@@ -208,7 +212,8 @@ fun OpekaApp(
                 BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back)
             }
             ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats ->
-                records.forEach(logActions.add)
+                // The usual ones need no entry.
+                (records + if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()).forEach(logActions.add)
                 statsFirst = openStats
                 actions.leaveFirstStart()
             }

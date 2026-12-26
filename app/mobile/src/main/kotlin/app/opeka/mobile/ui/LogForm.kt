@@ -191,7 +191,7 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
             Worn(form, input, change)
             if (form.showsMaxHr(input)) SideBySide({ NumberField("Highest HR (bpm)", input[Field.MAX_HR], 3) { change(Field.MAX_HR, it) } }) {}
             if (sport == LoggedSport.RUN || sport == LoggedSport.OUTDOOR_BIKE) {
-                SideBySide({ NumberField("Elevation (ft)", input[Field.ELEVATION], 5) { change(Field.ELEVATION, it) } }) {}
+                SideBySide({ NumberField("Elevation (${Shown.units.climb.label})", input[Field.ELEVATION], 5) { change(Field.ELEVATION, it) } }) {}
                 SectionTitle("Heat")
                 Choice(listOf("cool" to "Cool", "warm" to "Warm", "hot" to "Hot"), input[Field.HEAT]) { change(Field.HEAT, it) }
             }
@@ -279,7 +279,7 @@ private fun ReasonDialog(back: () -> Unit, answer: (String?) -> Unit) {
 private fun Fuel(input: LogInput, change: (Field, String?) -> Unit) {
     SectionTitle("Fuel")
     SideBySide({ NumberField("Carbs (g)", input[Field.CARBS], 4) { change(Field.CARBS, it) } }) {
-        NumberField("Fluids (fl oz)", input[Field.FLUIDS], 4) { change(Field.FLUIDS, it) }
+        NumberField("Fluids (${Shown.units.fluids.label})", input[Field.FLUIDS], 4) { change(Field.FLUIDS, it) }
     }
     SideBySide({ NumberField("Sodium (mg)", input[Field.SODIUM], 5) { change(Field.SODIUM, it) } }) {}
     NotesField("Fuel notes", input[Field.FUEL_NOTES]) { change(Field.FUEL_NOTES, it) }

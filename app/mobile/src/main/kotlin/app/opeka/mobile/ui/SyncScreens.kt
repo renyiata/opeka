@@ -103,6 +103,7 @@ val CONFLICT_FIELDS = mapOf(
     "bike_s" to "Bike time",
     "t2_s" to "Transition 2",
     "run_s" to "Run time",
+    "not_started" to "Did not start",
     "part" to "Part of the day",
     "removed" to "Removed",
 )
@@ -113,18 +114,18 @@ fun answerText(field: String, value: JsonElement, sport: LoggedSport? = null): S
     return when (field) {
         "avg_hr", "max_hr" -> "$text bpm"
         "end_reason", "status", "heat", "water", "rpe_reason", "sport", "location", "side", "kind", "part", "brake_type" -> answerText(field, text) ?: text
-        "rpe_confirmed", "reason_needed", "deleted", "per_side", "removed", "walking", "fever" -> if (text == "true") "Yes" else "No"
+        "rpe_confirmed", "reason_needed", "deleted", "per_side", "removed", "walking", "fever", "not_started" -> if (text == "true") "Yes" else "No"
         "duration_s" -> durationText(text.toLong())
-        "distance_m" -> (sport ?: LoggedSport.RUN).let { "${distanceText(text.toDouble(), it)} ${distanceUnit(it).label}" }
-        "swim_m" -> "${distanceText(text.toDouble(), LoggedSport.SWIM)} yd"
+        "distance_m" -> distanceWithUnit(text.toDouble(), sport ?: LoggedSport.RUN)
+        "swim_m" -> distanceWithUnit(text.toDouble(), LoggedSport.SWIM)
         "shoe_id" -> "Other shoes"
-        "lifespan_m", "start_m", "checked_m" -> "${milesText(text.toDouble())} mi"
-        "bike_m", "run_m" -> "${distanceText(text.toDouble(), LoggedSport.RUN)} mi"
+        "lifespan_m", "start_m", "checked_m" -> "${roadText(text.toDouble())} ${Shown.units.road.label}"
+        "bike_m", "run_m" -> distanceWithUnit(text.toDouble(), LoggedSport.RUN)
         "swim_s", "t1_s", "bike_s", "t2_s", "run_s" -> clockText(text.toLong())
         "priority" -> text.uppercase()
-        "elevation_m", "climb_m" -> "${elevationText(text.toDouble())} ft"
+        "elevation_m", "climb_m" -> "${elevationText(text.toDouble())} ${Shown.units.climb.label}"
         "carbs_g" -> "$text g"
-        "fluids_ml" -> "${fluidsText(text.toInt())} fl oz"
+        "fluids_ml" -> "${fluidsText(text.toInt())} ${Shown.units.fluids.label}"
         "sodium_mg" -> "$text mg"
         "local_date", "start_date", "end_date", "cleared_on", "not_cleared_on" -> LocalDate.parse(text).asShortText()
         "target_rpe" -> "${text.toDouble().roundToInt()}/10"

@@ -36,6 +36,8 @@ data class Race(
     @SerialName("bike_s") val bikeS: Long? = null,
     @SerialName("t2_s") val t2S: Long? = null,
     @SerialName("run_s") val runS: Long? = null,
+    /** CAL-17: I was not at the start, so the plan needs no recovery. Null is that I was. */
+    @SerialName("not_started") val notStarted: Boolean? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
     override val type get() = RecordType.RACE
@@ -46,7 +48,7 @@ data class Race(
     val hasResult get() = splits.any { it != null }
 
     /** RACE-1: Home asks for the splits on race day and for 3 days after it. */
-    fun asksForSplits(today: LocalDate) = !hasResult && today in LocalDate.parse(day)..LocalDate.parse(day).plusDays(ASK_DAYS)
+    fun asksForSplits(today: LocalDate) = !hasResult && notStarted != true && today in LocalDate.parse(day)..LocalDate.parse(day).plusDays(ASK_DAYS)
 
     companion object {
         const val A = "a"

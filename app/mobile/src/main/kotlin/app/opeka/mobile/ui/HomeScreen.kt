@@ -52,7 +52,10 @@ fun HomeScreen(
     PlanNeedsCard(log, sync, openStats, openSettings) { logActions.dismiss(PLAN_NEEDS) }
     HealthCards(log, logActions, openInjury)
     BodyCard(log, logActions.add)
-    log.races.filter { it.record.asksForSplits(log.today) }.forEach { (id, race) -> RaceResultCard(race) { openRace(id) } }
+    log.races.filter { it.record.asksForSplits(log.today) }.forEach { (id, race) ->
+        RaceResultCard(race, { logActions.correct(id, race.copy(notStarted = true), race) }) { openRace(id) }
+    }
+    NextRaceCard(log, openStats)
     // Its card with the other sports is above.
     val left = log.left.filter { it.singleOrNull()?.id != (log.runOffer?.second?.id ?: "") }
     if (LocalIsTablet.current) {

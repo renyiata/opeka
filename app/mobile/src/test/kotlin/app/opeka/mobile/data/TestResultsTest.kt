@@ -58,8 +58,8 @@ class TestResultsTest {
     @Test
     fun `the run gives threshold pace and heart rate`() {
         val run = test("run", """{"minutes":30,"hr_minutes":20}""")
-        assertEquals(listOf(TestValue(Stat.RUN_THRESHOLD, 600.0), TestValue(Stat.RUN_HR, 150.0)), run.runResult(3.0, 150))
-        assertEquals(listOf(TestValue(Stat.RUN_THRESHOLD, 600.0)), run.runResult(3.0, null))
+        assertEquals(listOf(TestValue(Stat.RUN_THRESHOLD, 600.0), TestValue(Stat.RUN_HR, 150.0)), run.runResult(3 * MILE, 150))
+        assertEquals(listOf(TestValue(Stat.RUN_THRESHOLD, 600.0)), run.runResult(3 * MILE, null))
         assertEquals(emptyList<TestValue>(), run.runResult(0.0, null))
     }
 
@@ -72,5 +72,20 @@ class TestResultsTest {
         assertEquals("P30", listOf(TestValue(Stat.SWIM_THRESHOLD, 125.0), TestValue(Stat.POOL_PACE, 133.0)), withPool.swimResult(490.0, 240.0))
         assertEquals("mixed up", emptyList<TestValue>(), swim.swimResult(240.0, 490.0))
         assertEquals(emptyList<TestValue>(), swim.swimResult(490.0, null))
+        assertEquals(listOf("400 yd", "200 yd"), swim.testDistances)
+    }
+
+    // TEST-3, UI-15: 100 m take 125 s, so 100 yd take 114.3 s
+    @Test
+    fun `a test in meters gives the same pace per 100 yards`() {
+        val swim = test("swim", """{"first_meters":400,"second_meters":200,"pool_pace_over":8}""")
+        assertEquals(listOf("400 m", "200 m"), swim.testDistances)
+        val (threshold, pool) = swim.swimResult(490.0, 240.0)
+        assertEquals(114.3, threshold.value, 1e-9)
+        assertEquals(122.3, pool.value, 1e-9)
+    }
+
+    private companion object {
+        const val MILE = 1609.344
     }
 }

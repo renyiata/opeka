@@ -49,15 +49,15 @@ enum class Reading(val title: String, val digits: Int, val decimals: Boolean) {
     /** WT-9: the waist only on Mondays. */
     fun isDue(day: LocalDate) = this != WAIST || day.dayOfWeek == DayOfWeek.MONDAY
 
-    fun label(unit: WeightUnit = WeightUnit.LB) = when (this) {
+    fun label(unit: WeightUnit = Shown.units.weight) = when (this) {
         WEIGHT -> "Weight (${unit.label})"
-        WAIST -> "Waist (in), optional"
+        WAIST -> "Waist (${if (Shown.units.metric) "cm" else "in"}), optional"
         else -> "$title (0-100)"
     }
 
     /** Null if it can't be right. */
     fun parse(typed: String, day: LocalDate): LogRecord? = when (this) {
-        WEIGHT -> typed.toDoubleOrNull()?.takeIf { it > 0 }?.let { BodyWeight(day.toString(), it, WeightUnit.LB) }
+        WEIGHT -> typed.toDoubleOrNull()?.takeIf { it > 0 }?.let { BodyWeight(day.toString(), it, Shown.units.weight) }
         SLEEP -> typed.toIntOrNull()?.takeIf { it in SleepScore.RANGE }?.let { SleepScore(day.toString(), it) }
         READINESS -> typed.toIntOrNull()?.takeIf { it in TrainingReadiness.RANGE }?.let { TrainingReadiness(day.toString(), it) }
         WAIST -> Stat.WAIST.type.parse(listOf(typed))?.let { UserStat(Stat.WAIST.wire, day.toString(), it) }
@@ -116,7 +116,7 @@ fun ReadingsScreen(reading: Reading, log: LogUi, actions: LogActions, back: () -
                 Text("${LocalDate.parse(record.day).asLongText()}: ${record.readingText()}")
                 if (editing == id) {
                     var typed by rememberSaveable(id) { mutableStateOf("") }
-                    val unit = (record as? BodyWeight)?.unit ?: WeightUnit.LB
+                    val unit = (record as? BodyWeight)?.unit ?: Shown.units.weight
                     val new = reading.parse(typed, LocalDate.parse(record.day)).let { if (it is BodyWeight) it.copy(unit = unit) else it }
                     NumberField(reading.label(unit), typed, reading.digits, reading.decimals) { typed = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

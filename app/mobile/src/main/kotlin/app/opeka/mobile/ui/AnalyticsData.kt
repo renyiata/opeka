@@ -1,7 +1,6 @@
 package app.opeka.mobile.ui
 
 import androidx.compose.ui.graphics.Color
-import app.opeka.core.DisplayUnit
 import app.opeka.core.load.Difficulty
 import app.opeka.core.load.fitnessDays
 import app.opeka.core.load.sevenDayAverage
@@ -167,17 +166,17 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
     // Swim, bike and run
 
     fun swimPace() = LineChart(
-        "Swim pace (min/100 yd)", "Higher is faster",
-        listOf(Series("Pace", Brick.brick, paces(LoggedSport.SWIM, DisplayUnit.YARDS.toStored(100.0)).map { it.first.day to it.second })),
+        "Swim pace (min/100 ${Shown.units.swim.label})", "Higher is faster",
+        listOf(Series("Pace", Brick.brick, paces(LoggedSport.SWIM, Shown.units.swim.toStored(100.0)).map { it.first.day to it.second })),
         ::paceText, 20.0, inverted = true,
     )
 
     fun runPace() = LineChart(
-        "Easy run pace (min/mi)", "Runs planned as easy. Higher is faster",
+        "Easy run pace (min/${Shown.units.road.label})", "Runs planned as easy. Higher is faster",
         listOf(
             Series(
                 "Pace", Brick.brick,
-                paces(LoggedSport.RUN, MILE).filter { (run) -> run.difficulty == Difficulty.EASY }.map { it.first.day to it.second },
+                paces(LoggedSport.RUN, Shown.units.road.toStored(1.0)).filter { (run) -> run.difficulty == Difficulty.EASY }.map { it.first.day to it.second },
             ),
         ),
         ::paceText, 60.0, inverted = true,
@@ -185,13 +184,13 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     /** PROG-1: one line for each minute of pace, so that a run is compared only with runs at a similar pace. */
     fun hrByPace(): LineChart {
-        val bands = paces(LoggedSport.RUN, MILE)
+        val bands = paces(LoggedSport.RUN, Shown.units.road.toStored(1.0))
             .mapNotNull { (run, pace) -> run.log?.avgHr?.let { Triple((pace / 60).toInt(), run.day, it.toDouble()) } }
             .groupBy({ it.first }, { it.second to it.third })
         val most = bands.entries.sortedWith(compareBy({ -it.value.size }, { it.key })).take(MOST_LINES).sortedBy { it.key }
         return LineChart(
             "Average HR by run pace (bpm)",
-            "Each line is one minute of pace per mile. Lower is fitter" +
+            "Each line is one minute of pace per ${Shown.units.roadName.dropLast(1)}. Lower is fitter" +
                 if (bands.size > most.size) ". The $MOST_LINES paces with the most runs" else "",
             most.map { (band, runs) -> Series("$band:00-$band:59", ChartColors.LINES[band % ChartColors.LINES.size], runs) },
             ::whole, 20.0,
@@ -275,7 +274,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         val (unit, about) = when (byDay.lastOrNull()?.second?.kind) {
             ExerciseKind.TIMED -> "s" to "Longest completed set"
             ExerciseKind.BODYWEIGHT -> "reps" to "Most reps in a completed set"
-            else -> "lb" to "Heaviest completed set"
+            else -> Shown.units.weight.label to "Heaviest completed set"
         }
         return LineChart(
             "$name ($unit)", about,
@@ -289,7 +288,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         when (kind) {
             ExerciseKind.TIMED -> set.holdS?.toDouble()
             ExerciseKind.BODYWEIGHT -> set.reps?.toDouble()
-            ExerciseKind.WEIGHT -> set.weight?.let { pounds(it, weightUnit ?: WeightUnit.LB) }
+            ExerciseKind.WEIGHT -> set.weight?.let { shown(it, weightUnit ?: WeightUnit.LB) }
         }
     }.maxOrNull()
 
@@ -308,8 +307,8 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     /** WT-2 */
     fun weight() = LineChart(
-        "Weight (lb)", "The line is the 7-day average, from 4 entries on. Tap for the entries",
-        withAverage(weights.mapValues { (_, it) -> it.pounds() }), ::oneDecimal, 4.0,
+        "Weight (${Shown.units.weight.label})", "The line is the 7-day average, from 4 entries on. Tap for the entries",
+        withAverage(weights.mapValues { (_, it) -> it.shown() }), ::oneDecimal, 4.0,
     )
 
     /** SLEEP-2 */
@@ -333,13 +332,12 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         return LineChart("Power to weight (W/kg)", "FTP and the 7-day average weight", listOf(Series("W/kg", Brick.brick, points, daily = true)), ::twoDecimals, 0.2)
     }
 
-    private fun BodyWeight.pounds() = pounds(weight, unit)
+    private fun BodyWeight.shown() = shown(weight, unit)
 
-    private fun pounds(value: Double, unit: WeightUnit) =
-        if (unit == WeightUnit.LB) value else WeightUnit.LB.fromKilograms(unit.toKilograms(value))
+    private fun shown(value: Double, unit: WeightUnit) =
+        if (unit == Shown.units.weight) value else Shown.units.weight.fromKilograms(unit.toKilograms(value))
 
     private companion object {
-        val MILE = DisplayUnit.MILES.toStored(1.0)
         const val MOST_LINES = 6
     }
 }

@@ -19,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.opeka.core.DisplayUnit
 import app.opeka.mobile.data.Equipment
 import java.time.LocalDate
 import java.util.Locale
@@ -30,22 +29,22 @@ private val BRAKE_TYPES = listOf("disc" to "Disc", "rim" to "Rim")
 /** The parts of the bike, in the order they are shown. There is one of each. */
 private val BIKE = listOf(Equipment.CHAIN to "Chain", Equipment.TIRES to "Tires", Equipment.BRAKES to "Brakes")
 
-fun milesText(meters: Double): String = String.format(Locale.US, "%,d", DisplayUnit.MILES.fromStored(meters).roundToInt())
+fun roadText(meters: Double): String = String.format(Locale.US, "%,d", Shown.units.road.fromStored(meters).roundToInt())
 
 /** GEAR-1: a section of User stats. [open] gets an ID, or a kind for a new one. */
 @Composable
 fun EquipmentSection(log: LogUi, open: (String) -> Unit) {
     SectionTitle("Equipment")
-    Dim("Your logs add the miles. The weekly review says when to check something.")
+    Dim("Your logs add the ${Shown.units.roadName}. The weekly review says when to check something.")
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 14.dp)) {
             log.shoes.forEach { (id, shoe) ->
-                ValueRow(shoe.name, "${milesText(log.wearOf(id, shoe))} of ${milesText(shoe.lifespanM ?: 0.0)} mi") { open(id) }
+                ValueRow(shoe.name, "${roadText(log.wearOf(id, shoe))} of ${roadText(shoe.lifespanM ?: 0.0)} ${Shown.units.road.label}") { open(id) }
             }
             BIKE.forEach { (kind, title) ->
                 val part = log.part(kind)
                 val value = part?.let { (id, it) ->
-                    "${it.name}, " + if (kind == Equipment.BRAKES) BRAKE_TYPES.toMap()[it.brakeType].orEmpty().lowercase() else "${milesText(log.wearOf(id, it))} mi"
+                    "${it.name}, " + if (kind == Equipment.BRAKES) BRAKE_TYPES.toMap()[it.brakeType].orEmpty().lowercase() else "${roadText(log.wearOf(id, it))} ${Shown.units.road.label}"
                 }
                 ValueRow(title, value) { open(part?.id ?: kind) }
             }
@@ -65,8 +64,8 @@ fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, 
     val isBrakes = kind == Equipment.BRAKES
     val title = BIKE.toMap()[kind] ?: "Shoes"
     Page(title, back) {
-        val lifeBefore = shown?.lifespanM?.let(::typedMiles).orEmpty()
-        val startBefore = shown?.startM?.let(::typedMiles).orEmpty()
+        val lifeBefore = shown?.lifespanM?.let(::typedRoad).orEmpty()
+        val startBefore = shown?.startM?.let(::typedRoad).orEmpty()
         var name by rememberSaveable { mutableStateOf(shown?.name.orEmpty()) }
         var life by rememberSaveable { mutableStateOf(lifeBefore) }
         var start by rememberSaveable { mutableStateOf(startBefore) }
@@ -75,23 +74,24 @@ fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, 
         var replacing by rememberSaveable { mutableStateOf(false) }
 
         OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
-        if (isShoe) NumberField("Estimated lifespan (mi)", life, 4) { life = it }
+        if (isShoe) NumberField("Estimated lifespan (${Shown.units.road.label})", life, 4) { life = it }
         if (isBrakes) {
             Choice(BRAKE_TYPES, brakes) { brakes = it ?: brakes }
             Dim("The type decides how to check the pads. They are checked together with the tires.")
         } else {
-            NumberField(if (current == null) "Miles so far" else "Miles when you added it", start, 5) { start = it }
+            val distance = Shown.units.roadName.replaceFirstChar { it.uppercase() }
+            NumberField(if (current == null) "$distance so far" else "$distance when you added it", start, 5) { start = it }
             Dim(
                 when (kind) {
                     Equipment.SHOE -> "Blank is 0. Runs you log with these shoes are added."
-                    Equipment.CHAIN -> "Blank is 0. Every ride from today is added. Indoor miles are estimated from your power."
+                    Equipment.CHAIN -> "Blank is 0. Every ride from today is added. Indoor ${Shown.units.roadName} are estimated from your power."
                     else -> "Blank is 0. Outdoor rides from today are added."
-                }.takeIf { current == null } ?: "Your logs add the miles since then.",
+                }.takeIf { current == null } ?: "Your logs add the ${Shown.units.roadName} since then.",
             )
         }
 
-        val lifespan = miles(life, lifeBefore, shown?.lifespanM)?.takeIf { it > 0 }
-        val startM = miles(start, startBefore, shown?.startM) ?: 0.0
+        val lifespan = stored(life, lifeBefore, shown?.lifespanM)?.takeIf { it > 0 }
+        val startM = stored(start, startBefore, shown?.startM) ?: 0.0
         val isComplete = name.isNotBlank() && (!isShoe || lifespan != null) && (!isBrakes || brakes != null)
         WideButton("Save", isComplete) {
             val part = Equipment(
@@ -100,7 +100,7 @@ fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, 
                 startM = if (isBrakes) 0.0 else startM,
                 startDay = if (isShoe || isBrakes) null else shown?.startDay ?: today.toString(),
                 brakeType = brakes.takeIf { isBrakes },
-                // Other miles make an earlier check meaningless.
+                // Another start makes an earlier check meaningless.
                 checkedM = shown?.checkedM?.takeIf { shown.startM == startM },
             )
             if (current == null) actions.add(part) else actions.correct(current.id, part, current.record)
@@ -131,19 +131,19 @@ fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, 
 }
 
 /** GEAR-6 */
-const val GONE = "Its name and miles are erased. Your workouts stay."
+val GONE get() = "Its name and ${Shown.units.roadName} are erased. Your workouts stay."
 
 @Composable
 fun ReplaceDialog(name: String, cancel: () -> Unit, replace: () -> Unit) = AlertDialog(
     onDismissRequest = cancel,
-    title = { Text("Start again at 0 miles?") },
+    title = { Text("Start again at 0 ${Shown.units.roadName}?") },
     text = { Text("$name counts as new from today. You can change the name in User stats.") },
     confirmButton = { Button(replace) { Text("Replaced") } },
     dismissButton = { TextButton(cancel) { Text("Cancel") } },
 )
 
-private fun typedMiles(meters: Double) = DisplayUnit.MILES.fromStored(meters).roundToInt().toString()
+private fun typedRoad(meters: Double) = Shown.units.road.fromStored(meters).roundToInt().toString()
 
 /** A text that still says what was shown keeps its exact value, because the display is rounded. */
-private fun miles(typed: String, before: String, stored: Double?): Double? =
-    if (typed == before) stored else typed.toDoubleOrNull()?.let(DisplayUnit.MILES::toStored)
+private fun stored(typed: String, before: String, stored: Double?): Double? =
+    if (typed == before) stored else typed.toDoubleOrNull()?.let(Shown.units.road::toStored)

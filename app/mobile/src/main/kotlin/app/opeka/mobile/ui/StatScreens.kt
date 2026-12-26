@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.opeka.core.load.durationText
-import app.opeka.core.strength.WeightUnit
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.Longest
 import app.opeka.mobile.data.Race
@@ -61,7 +60,7 @@ fun StatsScreen(log: LogUi, open: (Stat) -> Unit, openWeight: () -> Unit, openPh
                     if (group == Stat.Group.FITNESS) {
                         if (log.thresholdHrIsTooHigh) Box(Modifier.padding(horizontal = 14.dp)) { Warning("An LTHR is as high as your max HR. Check both values.") }
                         val ride = Longest.of(log.workouts, log.today, LoggedSport.INDOOR_BIKE, LoggedSport.OUTDOOR_BIKE)
-                        if (ride != null) LongestRow("Longest recent ride", ride, Type.MILES, log.today, isRide = true) else ValueRow("Longest recent ride", null, null)
+                        if (ride != null) LongestRow("Longest recent ride", ride, Type.ROAD_DISTANCE, log.today, isRide = true) else ValueRow("Longest recent ride", null, null)
                     }
                 }
             }
@@ -84,6 +83,9 @@ private fun LogUi.valueText(stat: Stat): String? = when (stat) {
     Stat.MAX_HR -> maxHr.shownText()
     Stat.BIKE_HR -> bikeLthr.shownText()
     Stat.INJURIES, Stat.OPEN_WATER -> logText(stat)
+    // What applies without a choice.
+    Stat.UNITS -> stat.choices.toMap()[if (Shown.units.metric) Stat.METRIC else Stat.US]
+    Stat.POOL -> stat.choices.toMap()[Shown.units.pool]
     else -> history(stat).lastOrNull()?.record?.shownText()
 }
 
@@ -96,7 +98,7 @@ private val LogUi.thresholdHrIsTooHigh: Boolean get() {
 /** From my workouts, so there is nothing to edit. */
 @Composable
 private fun LongestRow(title: String, longest: Longest, unit: Type, today: LocalDate, isRide: Boolean = false) {
-    val distance = longest.distanceM?.let { "${unit.typed(it).single()} ${if (unit == Type.YARDS) "yd" else "mi"}" }
+    val distance = longest.distanceM?.let { "${unit.typed(it).single()} ${(if (unit == Type.SWIM_DISTANCE) Shown.units.swim else Shown.units.road).label}" }
     // Rides go by time, the others by distance.
     val value = if (isRide) listOfNotNull(durationText(longest.seconds), distance).joinToString(", ") else distance ?: durationText(longest.seconds)
     ValueRow(title, value, null)
@@ -116,6 +118,12 @@ internal fun ValueRow(title: String, value: String?, open: (() -> Unit)?) = Row(
 /** A new value, and every value there was, newest first. */
 @Composable
 fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = Page(titleOf(stat), back) {
+    if (stat.group == Stat.Group.UNITS) {
+        Dim(HELP.getValue(stat))
+        val now = if (stat == Stat.POOL) Shown.units.pool else if (Shown.units.metric) Stat.METRIC else Stat.US
+        Choice(stat.choices, now) { new -> new?.let { actions.add(UserStat(stat.wire, log.today.toString(), text = it)) } }
+        return@Page
+    }
     val history = log.history(stat).asReversed()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,7 +173,9 @@ private val HELP = mapOf(
     Stat.FIRST_WEEK to "Whether you trained about as much last week as the first week of your level. If not, the plan starts with a beginner's first week. It counts only for a plan that starts within a week.",
     Stat.FTP to "If you don't know it, leave it out. Indoor rides then go by feel, and a first test finds it.",
     Stat.RUN_PACE to "Optional. Runs go by time and effort. After two easy runs with a distance, the weekly review offers a pace.",
-    Stat.POOL_PACE to "Only used to turn yards into time. Until you enter one, the plan uses your first pool swim with a distance, and before that 3:00 per 100 yd.",
+    Stat.POOL_PACE to "Only used to turn distance into time. Until you enter one, the plan uses your first pool swim with a distance, and before that 3:00 per 100 yd (3:17 per 100 m).",
+    Stat.UNITS to "For distances, paces, heights and fluids. What you entered stays the same. A weight keeps the unit it was entered in, and new ones use this one.",
+    Stat.POOL to "The pool you usually swim in. For a pool in meters, swims take the same time and are rounded to whole lengths. It changes the plan of the weeks to come.",
     Stat.LEVEL to "Sets the first weeks and how fast the plan builds up. Without a choice, it is Intermediate. $NEW_PLAN",
     Stat.TRAINING_FOR to "Only counts while no A race is coming. For a distance, the plan first builds up the longest workouts, then speed. $NEW_PLAN",
     Stat.WINTER to "Indoor rides: from October to March, or from April to September south of the equator. Rides in the week of a race are always outdoors. Without a choice, outdoor rides are from late March to October.",
@@ -186,9 +196,10 @@ private fun titleOf(stat: Stat) = when (stat.group) {
 @Composable
 private fun StatForm(key: String, stat: Stat, shown: UserStat?, today: LocalDate, button: String, save: (UserStat) -> Unit) {
     val type = stat.type
-    val unit = shown?.unit ?: WeightUnit.LB
+    val unit = shown?.unit ?: Shown.units.weight
     val parts = type.parts(unit)
-    var typed by rememberSaveable(key, stateSaver = TypedSaver) { mutableStateOf(shown?.value?.let(type::typed) ?: parts.map { "" }) }
+    // From new when the units change, because the boxes do too.
+    var typed by rememberSaveable(key, Shown.units.toString(), stateSaver = TypedSaver) { mutableStateOf(shown?.value?.let(type::typed) ?: parts.map { "" }) }
     var text by rememberSaveable(key) { mutableStateOf(shown?.text) }
     // Null means today, also after midnight.
     var day by rememberSaveable(key) { mutableStateOf(shown?.day) }
@@ -225,7 +236,7 @@ private val PHASES = listOf(WeightPhase.GAIN to "Gain", WeightPhase.HOLD to "Hol
 @Composable
 fun PhaseScreen(current: Saved<WeightPhase>?, log: LogUi, actions: LogActions, back: () -> Unit) = Page("Weight phase", back) {
     val shown = current?.record
-    val unit = shown?.unit ?: WeightUnit.LB
+    val unit = shown?.unit ?: Shown.units.weight
     var kind by rememberSaveable { mutableStateOf(shown?.kind ?: WeightPhase.HOLD) }
     var start by rememberSaveable { mutableStateOf(shown?.day ?: log.today.toString()) }
     var end by rememberSaveable { mutableStateOf(shown?.endDay) }
