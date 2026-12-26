@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { ThemeName } from "./messages.ts";
+import type { ThemeName, Weather } from "./messages.ts";
 import { mulberry } from "./random.ts";
 
 const DUST = 70;
@@ -10,7 +10,7 @@ const BOX_M = 34;
 /** On earth and gravel more than on asphalt, and none in the air or in the city. */
 const DUSTY: Partial<Record<ThemeName, number>> = { mountain: 0.34, forest: 0.42, platformer: 0.24, plains: 0.26, kart: 0, neon: 0, city: 0 };
 
-/** Dust behind the wheels, and specks in the air close to the camera. The first to be left out (VIEW-14). */
+/** Dust behind the wheels, or spray in rain and snow, and specks in the air close to the camera. The first to be left out (VIEW-14). */
 export class Particles {
   readonly group = new THREE.Group();
   private readonly dust = points(DUST, 0.5);
@@ -30,9 +30,12 @@ export class Particles {
     this.group.add(this.specks, this.dust);
   }
 
-  set(theme: ThemeName, isDark: boolean, light: THREE.Color) {
-    this.strength = DUSTY[theme] ?? 0.13;
-    (this.dust.material.uniforms.color!.value as THREE.Color).setHex(0xcbb594).lerp(light, 0.4).multiplyScalar(isDark ? 0.3 : 0.95);
+  set(theme: ThemeName, isDark: boolean, light: THREE.Color, weather: Weather) {
+    const isSpray = weather === "rain" || weather === "snow";
+    this.strength = isSpray ? 0.2 : (DUSTY[theme] ?? 0.13);
+    this.specks.visible = !isSpray;
+    this.dust.material.uniforms.size!.value = isSpray ? 0.75 : 0.5;
+    (this.dust.material.uniforms.color!.value as THREE.Color).setHex(isSpray ? 0xdfe6ee : 0xcbb594).lerp(light, 0.4).multiplyScalar(isDark ? 0.3 : 0.95);
     // Seeds that catch the sun by day, fireflies after it.
     (this.specks.material.uniforms.color!.value as THREE.Color).setHex(isDark ? 0xe8ff8a : 0xfff4d0);
     this.specks.material.uniforms.size!.value = isDark ? 0.09 : 0.06;

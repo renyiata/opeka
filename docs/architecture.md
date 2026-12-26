@@ -618,7 +618,7 @@ Private repository, released through GitHub Actions.
 
 ## 10. Phase 6: virtual ride view
 
-Stages 1 to 4 are built: the road, a browser preview, the view in the app, all 8 worlds with clear and cloudy weather and fog, and automatic detail reduction. Rain and snow come in Stage 5. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
+Stages 1 to 4 are built: the road, a browser preview, the view in the app, all 8 worlds, and automatic detail reduction. Of Stage 5, rain and snow are built, and the final 90-minute test is open. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
 
 ### Structure
 
@@ -693,7 +693,8 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 | `chunk.ts` | 100 m of road, land and plants. While a new road blends in, only heights change |
 | `plants.ts`, `vehicle.ts`, `textures.ts` | Shapes and surfaces made in code |
 | `models.ts`, `models/models.glb` | Shapes from the asset packs, see below |
-| `surface.ts` | Windows and lamps that shine at night, and the wind in grass and grain |
+| `surface.ts` | Windows and lamps that shine at night, the wind in grass and grain, snow on all that looks up, and the wet road. Nothing is a real mirror: the lamps in the wet are painted on |
+| `falling.ts` | Rain and snow in one drawing, moved by the graphics chip. A slow or warm tablet gets fewer drops first |
 | `far.ts`, `sky.ts` | Distant mountains, the sea, the sky, clouds, light and weather |
 | `quality.ts` | How much detail is drawn |
 
@@ -710,7 +711,7 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 - Draw the 3D view below the tablet's own resolution; the overlay stays sharp.
 - Use instancing, less detail far away, and fog. Create no objects per frame.
 - Keep particles near the camera, glow instead of many real lights, and faked reflections. No volumetric clouds.
-- Detail has 5 levels (VIEW-14): everything; without particles; also without shadows and grass; and then at 80% and 64% of the resolution. It goes down a level after about 4 seconds of slow or uneven pictures, and up again after a good minute. If the higher level was too much, the next try waits twice as long, at most 15 minutes.
+- Detail has 5 levels (VIEW-14): everything; without particles and with half of the rain or snow; also without shadows and grass, and with a quarter of it; and then at 80% and 64% of the resolution. It goes down a level after about 4 seconds of slow or uneven pictures, and up again after a good minute. If the higher level was too much, the next try waits twice as long, at most 15 minutes.
 - Android's thermal status sets the least reduction: level 2 from "moderate", level 4 from "severe".
 - A development computer without GPU acceleration shows only behavior and appearance. Speed and heat are judged only on the real tablet.
 

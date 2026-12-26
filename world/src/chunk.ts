@@ -5,7 +5,7 @@ import type { Models } from "./models.ts";
 import { makePlants } from "./plants.ts";
 import { mulberry } from "./random.ts";
 import { CELL_M, ease, newPlace, type Place, type Road } from "./road.ts";
-import { newSurroundings, standingMaterial, type Surroundings, swayingMaterial } from "./surface.ts";
+import { newSurroundings, standingMaterial, type Surroundings, swayingMaterial, weathered } from "./surface.ts";
 import { deckTexture, foamTexture, landTexture, neonRoadTexture, ROAD_PICTURE_M, roadTexture } from "./textures.ts";
 import { type PlantName, type Planting, SCENERY, type Scenery, SMALL } from "./themes.ts";
 
@@ -72,7 +72,7 @@ export function makeShapes(models: Models): Shapes {
   const around = newSurroundings();
   const made = new Map<ThemeName, Ways>();
   return {
-    land: new THREE.MeshLambertMaterial({ map: landTexture(), vertexColors: true }),
+    land: weathered(new THREE.MeshLambertMaterial({ map: landTexture(), vertexColors: true }), around),
     foam: new THREE.MeshBasicMaterial({ map: foamTexture(), transparent: true, depthWrite: false, opacity: 0.9 }),
     plants: { ...Object.fromEntries(models), ...makePlants() } as Record<PlantName, THREE.BufferGeometry>,
     standing: standingMaterial(around),
@@ -81,7 +81,7 @@ export function makeShapes(models: Models): Shapes {
     pillar: new THREE.CylinderGeometry(0.75, 0.75, 1, 10, 1, true).translate(0, -0.5, 0),
     around,
     ways: (theme) => {
-      if (!made.has(theme)) made.set(theme, makeWays(theme));
+      if (!made.has(theme)) made.set(theme, makeWays(theme, around));
       return made.get(theme)!;
     },
   };
@@ -89,9 +89,9 @@ export function makeShapes(models: Models): Shapes {
 
 const DECK_TOPS: Partial<Record<ThemeName, number>> = { kart: 0xf4f1ea, platformer: 0x5dbb68, neon: 0x1c1d2e, city: 0xb7b3aa };
 
-function makeWays(theme: ThemeName): Ways {
-  const plain = (color: number) => new THREE.MeshLambertMaterial({ color });
-  const road = new THREE.MeshLambertMaterial({ map: roadTexture(theme) });
+function makeWays(theme: ThemeName, around: Surroundings): Ways {
+  const plain = (color: number) => weathered(new THREE.MeshLambertMaterial({ color }), around);
+  const road = weathered(new THREE.MeshLambertMaterial({ map: roadTexture(theme) }), around, true);
   if (theme === "neon") Object.assign(road, { emissive: new THREE.Color(0xffffff), emissiveMap: neonRoadTexture() });
   const always = () => true;
   const white = [0xffffff];

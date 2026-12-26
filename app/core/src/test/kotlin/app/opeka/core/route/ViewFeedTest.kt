@@ -64,7 +64,9 @@ class ViewFeedTest {
         assertEquals(listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK), WorldTheme.COAST.times)
         assertEquals(8, WorldTheme.entries.size)
         assertEquals(listOf(TimeOfDay.NIGHT), WorldTheme.NEON.times)
-        assertEquals(listOf(Weather.CLEAR, Weather.FOG), WorldTheme.NEON.weathers)
+        assertEquals(listOf(Weather.CLEAR, Weather.FOG, Weather.RAIN), WorldTheme.NEON.weathers)
+        assertEquals(listOf(Weather.CLEAR, Weather.CLOUDY, Weather.FOG), WorldTheme.COAST.weathers)
+        assertEquals(Weather.entries, WorldTheme.CITY.weathers)
         // The page must allow the same ones.
         val page = File("../../world/src/themes.ts").readText()
         WorldTheme.entries.forEach { theme ->

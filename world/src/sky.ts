@@ -49,6 +49,8 @@ const AIR: Record<Weather, Air> = {
   clear: { grey: 0, sun: 1, fill: 1, shadow: 1, glare: 1, clouds: null, from: 0.3, to: 1.02, haze: 0 },
   cloudy: { grey: 0.62, sun: 0.42, fill: 1.3, shadow: 0.5, glare: 0.12, clouds: 0.86, from: 0.22, to: 1, haze: 0.15 },
   fog: { grey: 0.75, sun: 0.34, fill: 1.35, shadow: 0.35, glare: 0.18, clouds: 0, from: 0.05, to: 0.62, haze: 0.93 },
+  rain: { grey: 0.82, sun: 0.22, fill: 1.2, shadow: 0.3, glare: 0.05, clouds: 0.95, from: 0.1, to: 0.8, haze: 0.55 },
+  snow: { grey: 0.78, sun: 0.55, fill: 1.35, shadow: 0.45, glare: 0.1, clouds: 0.95, from: 0.08, to: 0.72, haze: 0.65 },
 };
 /** The glow of the city, instead of a dark night. */
 const NEON_NIGHT = { top: 0x0b0824, horizon: 0x4a2468, sun: 0x9aa4ff, strength: 1.1, fill: 2.1, ground: 0x43265c, cloud: 0x3c2458 };
@@ -76,7 +78,11 @@ export class Sky {
   fillStrength = 1;
   brightness = 1;
   isDark = false;
-  isFoggy = false;
+  isHazy = false;
+  /** Snow lies on the land, also far away. */
+  isWhite = false;
+  /** Nothing is seen beyond it. */
+  seenM = 0;
   glare = 1;
   haze = 0;
   private shadow = 1;
@@ -152,7 +158,7 @@ export class Sky {
   set(theme: ThemeName, time: TimeOfDay, weather: Weather) {
     const light = theme === "neon" ? { ...LIGHTS[time], ...NEON_NIGHT } : LIGHTS[time];
     const air = AIR[weather];
-    [this.isFoggy, this.glare, this.haze, this.shadow] = [weather === "fog", air.glare, air.haze, air.shadow];
+    [this.isHazy, this.glare, this.haze, this.shadow] = [weather !== "clear" && weather !== "cloudy", air.glare, air.haze, air.shadow];
     this.isDark = time === "night" || time === "dusk";
     const up = (light.height * Math.PI) / 180;
     const side = ((theme === "coast" ? COAST_SIDE : light.side) * Math.PI) / 180;
@@ -167,10 +173,11 @@ export class Sky {
     this.top.lerp(weather === "fog" ? this.horizon : grey.multiplyScalar(0.8), air.grey);
     this.sunColor.lerp(new THREE.Color().setScalar(luminance(this.sunColor)), air.grey * 0.6);
     this.fog.near = config.viewM * air.from;
-    this.fog.far = config.viewM * air.to;
+    this.fog.far = this.seenM = config.viewM * air.to;
+    this.isWhite = weather === "snow";
     this.sunStrength = light.strength * air.sun;
     this.fillStrength = light.fill * air.fill;
-    this.brightness = light.brightness * (weather === "clear" ? 1 : 0.85);
+    this.brightness = light.brightness * (weather === "clear" ? 1 : weather === "rain" ? 0.7 : 0.85);
     this.showShadows(this.hasShadows);
     this.fog.color.copy(this.horizon);
     // The light is whiter than the sun looks, or everything would have one color.
@@ -178,6 +185,7 @@ export class Sky {
     this.sunLight.intensity = this.sunStrength;
     this.fill.color.copy(this.top).lerp(new THREE.Color(0xffffff), this.isDark ? 0.25 : 0.5);
     this.fill.groundColor.setHex(light.ground);
+    if (this.isWhite) this.fill.groundColor.lerp(this.horizon, 0.5);
     this.fill.intensity = this.fillStrength;
     this.dome.material.uniforms.cloud!.value.setHex(light.cloud).lerp(grey, air.grey * 0.8);
     this.dome.material.uniforms.much!.value = air.clouds ?? (theme === "plains" ? light.clouds + 0.12 : light.clouds);

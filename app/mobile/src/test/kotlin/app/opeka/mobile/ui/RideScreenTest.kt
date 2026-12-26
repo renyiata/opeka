@@ -184,16 +184,28 @@ class RideScreenTest {
         compose.onNodeWithText("3D view").assertIsDisplayed()
     }
 
+    // VIEW-12: nine choices in one row would be cut off
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun `on a tablet held upright, the weather has a row of its own`() {
+        world = world(true)
+        show(TestRides.riding.copy(status = RideStatus.READY, started = false))
+        val (time, weather) = listOf("Midday", "Snow").map { compose.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot() }
+        assertTrue(weather.top >= time.bottom)
+        assertTrue("wide enough for its text", weather.right - weather.left >= 72.dp)
+    }
+
     // VIEW-12
     @Test
     @Config(qualifiers = "w1480dp-h924dp-xhdpi")
     fun `the world, its time of day and its weather can be chosen only before the start`() {
         world = world(true)
         show(TestRides.riding.copy(status = RideStatus.READY, started = false))
-        listOf("Sunset coast", "Retro platformer", "Dawn", "Midday", "Sunset", "Night", "Fog").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
+        listOf("Sunset coast", "Retro platformer", "Dawn", "Midday", "Sunset", "Night", "Fog", "Rain", "Snow").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
         assertEquals(
             listOf(WorldLook(WorldTheme.COAST, TimeOfDay.SUNSET), WorldLook(WorldTheme.PLATFORMER, TimeOfDay.SUNSET)) +
-                WorldTheme.MOUNTAIN.times.map { WorldLook(WorldTheme.MOUNTAIN, it) } + WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.SUNSET, Weather.FOG),
+                WorldTheme.MOUNTAIN.times.map { WorldLook(WorldTheme.MOUNTAIN, it) } +
+                listOf(Weather.FOG, Weather.RAIN, Weather.SNOW).map { WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.SUNSET, it) },
             chosen,
         )
         compose.onNodeWithText("Dusk").assertDoesNotExist()

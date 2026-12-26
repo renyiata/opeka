@@ -1,15 +1,15 @@
 import type { ThemeName, TimeOfDay, Weather } from "./messages.ts";
 
-/** What a theme allows (VIEW-12). The app has the same list in ViewFeed.kt. Rain and snow come later. */
+/** What a theme allows (VIEW-12). The app has the same list in ViewFeed.kt. */
 export const THEMES: Record<ThemeName, { times: readonly TimeOfDay[]; weathers: readonly Weather[] }> = {
-  mountain: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
+  mountain: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
   coast: { times: ["sunset", "dusk"], weathers: ["clear", "cloudy", "fog"] },
-  forest: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
-  kart: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
-  platformer: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
-  neon: { times: ["night"], weathers: ["clear", "fog"] },
-  city: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
-  plains: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog"] },
+  forest: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
+  kart: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
+  platformer: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
+  neon: { times: ["night"], weathers: ["clear", "fog", "rain"] },
+  city: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
+  plains: { times: ["dawn", "midday", "sunset", "night"], weathers: ["clear", "cloudy", "fog", "rain", "snow"] },
 };
 
 /** Made in plants.ts. */

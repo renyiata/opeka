@@ -90,6 +90,7 @@ export class Far {
     this.sea.visible = floor === null;
     if (floor) {
       this.valley.material.color.setHex(floor.color);
+      if (sky.isWhite) this.valley.material.color.lerp(SNOW, 0.95);
       this.valley.position.y = floor.at;
     }
     light(this.hills!, theme, colors, sky);
@@ -98,7 +99,7 @@ export class Far {
     top!.value.copy(sky.top);
     sun!.value.copy(sky.sunColor).multiplyScalar((sky.sunStrength / 2.2) * sky.glare);
     toSun!.value.copy(sky.toSun);
-    this.sea.material.uniforms.haze!.value.set(...(sky.isFoggy ? [40, 260] : [330, 880]));
+    this.sea.material.uniforms.haze!.value.set(...(sky.isHazy ? [40, 260] : [330, 880]));
     deep!.value.setHex(theme === "platformer" ? 0x1a86a8 : 0x0f5a78).multiplyScalar(sky.brightness).lerp(sky.horizon, 0.12);
   }
 
@@ -237,6 +238,7 @@ function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky)
     if (theme === "mountain" || theme === "coast") color.copy(up > 128 - normal.y * 45 ? high : up > 70 || normal.y < 0.6 ? middle : low);
     else if (isCity) color.copy([low, middle, high][Math.floor(first / 6 / 7) % 3]!);
     else color.copy(low).lerp(up > 45 ? high : middle, Math.min(1, Math.max(0, up / 45)));
+    if (sky.isWhite) color.lerp(SNOW, 0.92 * Math.min(1, Math.max(0, (normal.y - 0.35) / 0.35)));
     const lit = Math.max(0, normal.dot(sky.toLight)) * sky.sunStrength * 0.42 + sky.fillStrength * 0.42 * (0.6 + 0.4 * normal.y);
     color.multiplyScalar(lit).multiply(tint.copy(sky.sunColor).lerp(sky.top, 0.35).lerp(WHITE, 0.45));
     const away = Math.hypot(at.getX(i), at.getZ(i));
@@ -252,3 +254,4 @@ function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky)
 
 const tint = new THREE.Color();
 const WHITE = new THREE.Color(0xffffff);
+const SNOW = new THREE.Color().setRGB(0.78, 0.83, 0.9);

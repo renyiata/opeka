@@ -1,7 +1,7 @@
 /** What the app and the view tell each other (docs/architecture.md section 10). Nothing else is accepted (VIEW-2, VIEW-3). */
 
 export type TimeOfDay = "dawn" | "midday" | "sunset" | "dusk" | "night";
-export type Weather = "clear" | "cloudy" | "fog";
+export type Weather = "clear" | "cloudy" | "fog" | "rain" | "snow";
 export type ThemeName = "mountain" | "coast" | "forest" | "kart" | "platformer" | "neon" | "city" | "plains";
 
 export interface Point {

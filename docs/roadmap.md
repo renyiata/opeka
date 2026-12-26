@@ -14,8 +14,11 @@ Done in v0.7.0: a ride screen without buttons (RIDE-4), a quick return of the re
 
 Done in v0.8.0: six more worlds of the 3D view, cloudy weather and fog (VIEW-11, VIEW-12), and a mark for estimated durations (LOG-2).
 
+Done in v0.9.0: rain and snow in the 3D view (VIEW-12).
+
 ## Open
 
-- **The other worlds of the 3D view.** The 90-minute ride went well.
+- **The final 90-minute ride in 3D**, in the city on a rainy night, with the tablet charging.
+- **Files for rides:** import .zwo workouts, export rides as FIT (RIDE-9).
 
 Other trainers are not planned: they can't be tested.

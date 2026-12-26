@@ -1,5 +1,5 @@
 /**
- * How much detail is drawn (VIEW-14). 0 is everything. Each level leaves out more: 1 the particles, 2 the shadows and
+ * How much detail is drawn (VIEW-14). 0 is everything. Each level leaves out more: 1 the particles and half of the rain or snow, 2 the shadows and
  * the grass as well, 3 and 4 some of the resolution.
  */
 export const LOWEST = 4;
