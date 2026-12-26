@@ -1,11 +1,13 @@
 package app.opeka.mobile.world
 
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.AndroidRuntimeException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,9 +22,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.opeka.core.ride.RideState
 import app.opeka.core.route.FromView
-import app.opeka.core.route.TimeOfDay
 import app.opeka.core.route.ViewConfig
 import app.opeka.core.route.ViewFeed
+import app.opeka.core.route.WorldLook
 import kotlinx.coroutines.delay
 
 /**
@@ -30,12 +32,13 @@ import kotlinx.coroutines.delay
  * start or stop working (VIEW-4). [mark] notes on the device that 3D is on, before anything is drawn.
  */
 @Composable
-fun WorldView(ride: RideState, seed: Int, time: TimeOfDay, mark: suspend () -> Unit, onFail: () -> Unit, modifier: Modifier = Modifier) {
+fun WorldView(ride: RideState, seed: Int, look: WorldLook, mark: suspend () -> Unit, onFail: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val fail by rememberUpdatedState(onFail)
     val now by rememberUpdatedState(ride)
-    val timeNow by rememberUpdatedState(time)
+    val warmth = leastReduction()
+    val lookNow by rememberUpdatedState(look.copy(leastReduction = warmth))
     var host by remember { mutableStateOf<WorldHost?>(null) }
     var isReady by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
@@ -86,10 +89,31 @@ fun WorldView(ride: RideState, seed: Int, time: TimeOfDay, mark: suspend () -> U
     }
     LaunchedEffect(shown, isReady) {
         if (!isReady) return@LaunchedEffect
-        val feed = ViewFeed(seed, timeNow)
-        snapshotFlow { now to timeNow }.collect { (state, chosen) ->
-            feed.changeTime(chosen)
+        val feed = ViewFeed(seed, lookNow)
+        snapshotFlow { now to lookNow }.collect { (state, chosen) ->
+            feed.change(chosen)
             feed.messages(state, SystemClock.elapsedRealtime()).forEach(shown::send)
         }
     }
+}
+
+/** How much detail the tablet's heat asks to leave out (VIEW-14). Frame times alone would show it only once it is too late. */
+@Composable
+private fun leastReduction(): Int {
+    val context = LocalContext.current
+    var status by remember { mutableIntStateOf(PowerManager.THERMAL_STATUS_NONE) }
+    DisposableEffect(context) {
+        val power = context.getSystemService(PowerManager::class.java)
+        val listener = PowerManager.OnThermalStatusChangedListener { status = it }
+        power.addThermalStatusListener(context.mainExecutor, listener)
+        onDispose { power.removeThermalStatusListener(listener) }
+    }
+    return reductionFor(status)
+}
+
+/** Android says "moderate" when it starts to slow the tablet down a little, and "severe" when it does so a lot. */
+internal fun reductionFor(thermalStatus: Int) = when {
+    thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 4
+    thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> 2
+    else -> 0
 }

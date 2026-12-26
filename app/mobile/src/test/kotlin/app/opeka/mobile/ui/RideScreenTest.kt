@@ -28,6 +28,8 @@ import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.ride.TrainerProblem
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.WorldLook
+import app.opeka.core.route.WorldTheme
 import app.opeka.core.workout.Role
 import app.opeka.core.workout.WorkoutStep
 import kotlin.math.sin
@@ -55,9 +57,10 @@ class RideScreenTest {
     private var world by mutableStateOf<RideWorld?>(null)
 
     private fun world(isOn: Boolean, notice: String? = null): RideWorld =
-        RideWorld(isOn, TimeOfDay.SUNSET, { world = world(it) }, { chosen += it }, notice) { _, modifier -> Box(modifier.testTag("3D")) }
+        RideWorld(isOn, worldLook, { world = world(it) }, { theme, time -> chosen += theme to time }, notice) { _, modifier -> Box(modifier.testTag("3D")) }
 
-    private val chosen = mutableListOf<TimeOfDay>()
+    private val chosen = mutableListOf<Pair<WorldTheme, TimeOfDay>>()
+    private var worldLook = WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.SUNSET)
 
     private fun show(state: RideState) {
         ride = state
@@ -183,11 +186,16 @@ class RideScreenTest {
     // VIEW-12
     @Test
     @Config(qualifiers = "w1480dp-h924dp-xhdpi")
-    fun `the time of day can be chosen only before the start`() {
+    fun `the world and its time of day can be chosen only before the start`() {
         world = world(true)
         show(TestRides.riding.copy(status = RideStatus.READY, started = false))
-        listOf("Dawn", "Midday", "Sunset", "Night").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
-        assertEquals(TimeOfDay.entries, chosen)
+        listOf("Sunset coast", "Dawn", "Midday", "Sunset", "Night").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
+        assertEquals(listOf(WorldTheme.COAST to TimeOfDay.SUNSET) + WorldTheme.MOUNTAIN.times.map { WorldTheme.MOUNTAIN to it }, chosen)
+        compose.onNodeWithText("Dusk").assertDoesNotExist()
+        worldLook = WorldLook(WorldTheme.COAST, TimeOfDay.DUSK)
+        world = world(true)
+        compose.onNodeWithText("Dusk").assertIsDisplayed()
+        compose.onNodeWithText("Night").assertDoesNotExist()
         ride = TestRides.riding
         compose.onNodeWithText("Dawn").assertDoesNotExist()
     }
