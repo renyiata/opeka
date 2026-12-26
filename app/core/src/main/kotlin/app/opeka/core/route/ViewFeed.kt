@@ -26,11 +26,13 @@ enum class TimeOfDay {
     }
 }
 
-/** VIEW-12. Rain and snow come later. */
+/** VIEW-12. */
 enum class Weather {
     CLEAR,
     CLOUDY,
     FOG,
+    RAIN,
+    SNOW,
     ;
 
     /** As it is stored and sent. */
@@ -46,11 +48,11 @@ private val DAY_AND_NIGHT = listOf(TimeOfDay.DAWN, TimeOfDay.MIDDAY, TimeOfDay.S
 /** VIEW-11, with the times of day and the weather that each allows (VIEW-12). The page has the same list in themes.ts. */
 enum class WorldTheme(val label: String, val times: List<TimeOfDay> = DAY_AND_NIGHT, val weathers: List<Weather> = Weather.entries) {
     MOUNTAIN("Mountain"),
-    COAST("Sunset coast", listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK)),
+    COAST("Sunset coast", listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK), listOf(Weather.CLEAR, Weather.CLOUDY, Weather.FOG)),
     FOREST("Forest"),
     KART("Cartoon kart"),
     PLATFORMER("Retro platformer"),
-    NEON("Neon city", listOf(TimeOfDay.NIGHT), listOf(Weather.CLEAR, Weather.FOG)),
+    NEON("Neon city", listOf(TimeOfDay.NIGHT), listOf(Weather.CLEAR, Weather.FOG, Weather.RAIN)),
     CITY("City"),
     PLAINS("Plains"),
     ;

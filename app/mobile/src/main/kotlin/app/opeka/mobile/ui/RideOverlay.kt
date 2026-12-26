@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,9 @@ class RideWorld(
 
 /** How long the name of the workout and the trainer's state stay after the start. */
 private const val TOP_LINE_MS = 5_000L
+
+/** Narrower than this, nine choices beside each other would be cut off. The layout itself is the wide one in 3D, always. */
+private val ONE_ROW = 900.dp
 
 /** See-through enough for the world behind it, and dark enough to read over snow and midday sun (VIEW-8). */
 private const val PANEL_ALPHA = 0.78f
@@ -80,11 +84,26 @@ internal fun RideOverlay(
                 WorldTheme.entries.chunked(4).forEach { some ->
                     PickRow(look) { some.forEach { Pick(it.label, it == theme, look) { world.choose(it, time, weather) } } }
                 }
-                PickRow(look) {
+                val times: @Composable RowScope.() -> Unit = {
                     Label("Time of day", look)
                     theme.times.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == time, look) { world.choose(theme, it, weather) } }
+                }
+                val weathers: @Composable RowScope.() -> Unit = {
                     Label("Weather", look)
                     theme.weathers.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == weather, look) { world.choose(theme, time, it) } }
+                }
+                BoxWithConstraints {
+                    if (maxWidth >= ONE_ROW) {
+                        PickRow(look) {
+                            times()
+                            weathers()
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(look.dp(8))) {
+                            PickRow(look, times)
+                            PickRow(look, weathers)
+                        }
+                    }
                 }
             }
         }

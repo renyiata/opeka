@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Clock, type Step } from "../preview/clock.ts";
 import { makeRoute } from "../preview/generator.ts";
 import { Chunk, makeShapes } from "../src/chunk.ts";
+import { Falling } from "../src/falling.ts";
 import { groundAt, headlandAt, landHeight, phaseOf, shoreAt } from "../src/land.ts";
 import type { ThemeName } from "../src/messages.ts";
 import { readModels } from "../src/models.ts";
@@ -208,4 +209,46 @@ test("a break in the background is not a slow picture", () => {
     quality.rest();
   }
   assert.equal(quality.level, 0);
+});
+
+// VIEW-12: the table in requirements section 6
+test("rain and snow fall only where a theme allows them", () => {
+  const allowing = (weather: "rain" | "snow") => themes.filter((theme) => THEMES[theme].weathers.includes(weather)).sort();
+  assert.deepEqual(allowing("snow"), ["city", "forest", "kart", "mountain", "plains", "platformer"]);
+  assert.deepEqual(allowing("rain"), ["city", "forest", "kart", "mountain", "neon", "plains", "platformer"]);
+});
+
+// VIEW-14
+test("less detail means fewer drops and flakes, but never none", () => {
+  const falling = new Falling();
+  const light = new THREE.Color(0x888888);
+  for (const weather of ["clear", "cloudy", "fog"] as const) {
+    falling.set(weather, light, false);
+    assert.equal(falling.count, 0);
+  }
+  for (const weather of ["rain", "snow"] as const) {
+    falling.set(weather, light, false);
+    const counts = Array.from({ length: LOWEST + 1 }, (_, level) => (falling.thin(level), falling.count));
+    assert.ok(counts[1]! <= counts[0]! / 2);
+    counts.reduce((before, count) => (assert.ok(count > 0 && count <= before), count));
+  }
+});
+
+// VIEW-9: they fall on while the vehicle stands still, and 90 minutes change nothing
+test("rain keeps falling at a stop, and its numbers stay small on a long ride", () => {
+  const falling = new Falling();
+  falling.set("rain", new THREE.Color(0x888888), true);
+  const camera = new THREE.Vector3(0, 4, 8);
+  const { moved, streak } = falling.mesh.material.uniforms as { moved: { value: THREE.Vector3 }; streak: { value: THREE.Vector3 } };
+  falling.update(1 / 60, 0, 0, 0, camera, 0);
+  const before = moved.value.y;
+  falling.update(1 / 60, 0, 0, 0, camera, 0);
+  assert.notEqual(moved.value.y, before);
+  assert.ok(streak.value.y < 0 && streak.value.z === 0, "straight down at a stop");
+  for (let i = 0; i < 90 * 60 * 10; i++) falling.update(0.1, 0.4, 0.05, -1.2, camera, 0.3);
+  for (const value of moved.value.toArray()) assert.ok(value >= 0 && value <= 1);
+  assert.ok(streak.value.z > 0, "towards the camera while driving");
+  const speed = streak.value.z;
+  falling.update(0.1, 5000, 0, 0, camera, 0);
+  assert.equal(streak.value.z, speed, "a jump is no speed");
 });

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Chunk, CHUNK_M, makeShapes, type Shapes } from "./chunk.ts";
 import { config } from "./config.ts";
+import { Falling } from "./falling.ts";
 import { Far } from "./far.ts";
 import type { FromView, Route, ThemeName, TimeOfDay, ToView, Weather } from "./messages.ts";
 import type { Models } from "./models.ts";
@@ -21,6 +22,7 @@ const REPORT_S = 5;
 const RESOLUTION = [1, 1, 1, 0.8, 0.64];
 /** More are never in view at once. */
 const BOOSTS = 6;
+const HIDDEN_BEHIND_M = 40;
 /** Shadows further away are hardly seen. */
 const SHADOWS_TO_M = 90;
 
@@ -38,6 +40,7 @@ export class View {
   private readonly shapes: Shapes;
   private readonly far: Far;
   private readonly particles = new Particles();
+  private readonly falling = new Falling();
   private readonly mirror: THREE.PMREMGenerator;
   private reflected: THREE.WebGLRenderTarget | null = null;
   private readonly start = gate(0x3f8fe2, false);
@@ -76,7 +79,7 @@ export class View {
     this.far = new Far(waves);
     this.mirror = new THREE.PMREMGenerator(this.renderer);
     this.chunks = Array.from({ length: CHUNKS }, () => new Chunk(this.shapes));
-    this.scene.add(this.vehicle.group, this.far.group, this.particles.group, this.start, this.finish, ...this.boosts, ...this.chunks.map((chunk) => chunk.group));
+    this.scene.add(this.vehicle.group, this.far.group, this.particles.group, this.falling.mesh, this.start, this.finish, ...this.boosts, ...this.chunks.map((chunk) => chunk.group));
     this.setWorld("mountain", "midday", "clear");
   }
 
@@ -86,11 +89,16 @@ export class View {
     [this.theme, this.time, this.weather] = [theme, time, weather];
     this.sky.set(theme, time, weather);
     const { around } = this.shapes;
-    around.night.value = this.sky.isDark ? 1 : weather === "clear" ? 0 : 0.3;
+    around.night.value = this.sky.isDark ? 1 : weather === "clear" ? 0 : weather === "rain" ? 0.5 : 0.3;
     around.brightness.value = this.sky.brightness;
     around.neon.value = theme === "neon" ? 1 : 0;
+    around.snow.value = weather === "snow" ? 1 : 0;
+    around.wet.value = weather === "rain" ? 1 : 0;
+    around.sheen.value.copy(this.sky.horizon).lerp(this.sky.top, 0.3);
+    around.streaks.value = !this.sky.isDark ? 0 : theme === "neon" ? 1 : theme === "city" ? 0.8 : 0;
+    this.falling.set(weather, this.sky.horizon, this.sky.isDark);
     this.far.set(theme, this.sky);
-    this.particles.set(theme, this.sky.isDark, this.sky.sunColor);
+    this.particles.set(theme, this.sky.isDark, this.sky.sunColor, weather);
     this.vehicle.setTheme(theme);
     this.vehicle.setLamps(this.sky.isDark);
     this.reflected?.dispose();
@@ -121,6 +129,7 @@ export class View {
     if (level === this.shown) return;
     const isSharper = this.shown >= 0 && RESOLUTION[level] !== RESOLUTION[this.shown];
     this.shown = level;
+    this.falling.thin(level);
     this.particles.group.visible = level < 1;
     this.sky.showShadows(level < 2);
     for (const chunk of this.chunks) chunk.showGrass(level < 2);
@@ -190,9 +199,8 @@ export class View {
     this.shapes.around.seconds.value = this.foamS % 3600;
     // The waves run up the sand and back.
     this.shapes.foam.map!.offset.set(0.09 * Math.sin(this.foamS * 0.55), 0);
-    if (this.particles.group.visible) {
-      this.particles.update(seconds, this.motion.speed, this.here.x - this.last.x, this.here.y - this.last.y, this.here.z - this.last.z, this.here.heading);
-    }
+    const [dx, dy, dz] = [this.here.x - this.last.x, this.here.y - this.last.y, this.here.z - this.last.z];
+    if (this.particles.group.visible) this.particles.update(seconds, this.motion.speed, dx, dy, dz, this.here.heading);
     this.last.set(this.here.x, this.here.y, this.here.z);
 
     // Everything is drawn around the vehicle, so numbers stay small on a long ride.
@@ -207,6 +215,7 @@ export class View {
     this.road.place(m + 16, this.there);
     this.camera.lookAt(this.there.x - this.here.x, this.there.y - this.here.y - 1, this.there.z - this.here.z);
     this.sky.group.position.copy(this.camera.position);
+    this.falling.update(seconds, dx, dy, dz, this.camera.position, this.here.heading);
     this.renderer.render(this.scene, this.camera);
     return true;
   }
@@ -223,6 +232,8 @@ export class View {
       } else if (isBlending) {
         chunk.settle(this.road, kind, before, !this.road.isBlending);
       }
+      // What rain, snow or fog hides completely is not drawn. The road bends, so the straight way is a little shorter.
+      chunk.group.visible = index * CHUNK_M - m < this.sky.seenM + HIDDEN_BEHIND_M;
       chunk.castShadows(index * CHUNK_M < m + SHADOWS_TO_M);
       chunk.group.position.set(chunk.origin.x - this.here.x, chunk.origin.y - this.here.y, chunk.origin.z - this.here.z);
     }

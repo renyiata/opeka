@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.41 · 2026-12-26 · Owner: [name]
+Version 0.42 · 2026-12-26 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -624,7 +624,7 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 | `docs/trainer.md` | Bluetooth FTMS commands, reconnection and ERG safety | Phase 1 | Ready |
 | `docs/screens/ride.html` | Ride screen sketch | Phase 1 | Ready |
 | `docs/screens/virtual-ride.html` | Overlay of the 3D ride view | Phase 6 | Ready |
-| `docs/assets.md` | Source, license and download date of each 3D asset | Phase 6, stage 3 | To write |
+| `docs/assets.md` | Source, license and download date of each 3D asset | Phase 6, stage 3 | Ready |
 | `docs/setup.md` | Building the app and running the server | Phase 1 | Ready |
 | `docs/screens/app.html` | Sketches of all screens except the ride | Phase 2 | Ready |
 | `docs/screens/review.html` | Weekly review sketch | Phase 4 | Approved |
@@ -723,6 +723,11 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.42
+
+**Decided by me**
+- Rain and snow in every theme that allows them. The weather stays the same during a ride (VIEW-12).
 
 ### 0.41
 

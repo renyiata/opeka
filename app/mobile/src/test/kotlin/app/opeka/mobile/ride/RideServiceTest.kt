@@ -239,14 +239,16 @@ class RideServiceTest {
         }
         world.choose(WorldTheme.NEON, TimeOfDay.DUSK, Weather.CLOUDY)
         assertEquals("the neon city has only nights, without clouds", WorldLook(WorldTheme.NEON, TimeOfDay.NIGHT, Weather.CLEAR), world.ui.value.look)
+        world.choose(WorldTheme.COAST, TimeOfDay.SUNSET, Weather.SNOW)
+        assertEquals("it never snows on the coast", Weather.CLEAR, world.ui.value.look.weather)
         world.choose(WorldTheme.MOUNTAIN, TimeOfDay.DUSK, Weather.CLEAR)
         assertEquals("the mountains have no dusk", TimeOfDay.DAWN, world.ui.value.look.time)
-        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.FOG)
+        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.SNOW)
         assertNull(runBlocking { dao.world(RideService.active.value!!.engine.rideId) })
         pedal(3)
         waitFor("the world is saved") { activeRide()?.let { runBlocking { dao.world(it.id) } } == world.ui.value.world }
         world.choose(WorldTheme.COAST, TimeOfDay.DUSK, Weather.CLEAR)
-        assertEquals(WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.FOG), world.ui.value.look)
+        assertEquals(WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.SNOW), world.ui.value.look)
         waitFor("the theme is kept") { runBlocking { Settings(context).lastTheme.first() } == "mountain" }
         waitFor("the choice is kept") { runBlocking { Settings(context).wantsWorld.first() } }
     }
