@@ -213,6 +213,8 @@ class RideServiceTest {
         assertTrue(links.last().isClosed)
     }
 
+    private fun wantsWorld() = runBlocking { Settings(context).wantsWorld.first() }
+
     private fun newWorld() = WorldViewModel(context as Application).also { worlds += it }
 
     private fun mark(world: WorldViewModel) = CoroutineScope(Dispatchers.Main.immediate).launch { world.mark() }.let { job -> waitFor("3D is noted") { job.isCompleted } }
@@ -302,6 +304,7 @@ class RideServiceTest {
         startRide()
         waitFor("3D is on") { world.ui.value.isOn }
         world.turn(false)
+        waitFor("the choice is saved") { !wantsWorld() }
         val again = newWorld()
         waitFor("the ride is there") { again.ui.value.world != null }
         assertFalse("reopening the screen keeps it", again.ui.value.isOn)
@@ -309,6 +312,22 @@ class RideServiceTest {
         waitFor("the ride is over") { RideService.active.value == null && world.ui.value.world == null }
         launch(startIntent("endurance-60"))
         waitFor("the next one is in 3D") { world.ui.value.isOn }
+    }
+
+    // VIEW-1: the world is saved only at the start
+    @Test
+    @Config(qualifiers = "sw800dp")
+    fun `my switch before the start survives reopening the screen`() {
+        val world = newWorld()
+        launch(startIntent("endurance-45"))
+        waitFor("3D is on") { world.ui.value.isOn }
+        assertNull(runBlocking { dao.world(RideService.active.value!!.engine.rideId) })
+        world.turn(false)
+        waitFor("the choice is saved") { !wantsWorld() }
+        val again = newWorld()
+        waitFor("the ride is there") { again.ui.value.world != null }
+        assertFalse(wantsWorld())
+        assertFalse(again.ui.value.isOn)
     }
 
     // VIEW-4: only the screen was closed

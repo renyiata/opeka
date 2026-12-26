@@ -77,7 +77,10 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
                 val rideId = active.engine.rideId
                 val saved = saved(rideId)
                 // After a crash the first ride stays on the standard screen, or a broken 3D view could prevent every ride.
-                if (saved == null && !isAfterCrash) settings.setWantsWorld(true)
+                // Once per ride: reopening the screen before the world is saved must not undo my choice.
+                val isNew = saved == null && rideId != lastRideId
+                lastRideId = rideId
+                if (isNew && !isAfterCrash) settings.setWantsWorld(true)
                 isAfterCrash = false
                 val onTarget = OnTarget()
                 launch { active.engine.state.collect { onTarget.isOn(it, SystemClock.elapsedRealtime()) } }
@@ -156,5 +159,8 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
          */
         val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
         var rideEnd: Job? = null
+
+        /** The last ride that a screen of this process has seen. Only for the main thread. */
+        var lastRideId: String? = null
     }
 }

@@ -105,9 +105,9 @@ class WorldOnDeviceTest {
             Thread.sleep(5_000)
             scenario.onActivity { it.startForegroundService(RideService.startIntent(it, RIDE)) }
             waitFor("the ride starts", 30_000) { status() == RideStatus.RIDING }
-            waitFor("the switch is there") { node("3D view") != null }
+            // VIEW-1: without a tap
+            waitFor("the ride is in 3D") { node("Standard view") != null }
             val turnedOn = samples(RideService.active.value!!.engine.rideId).lastOrNull()?.tMs
-            tap("3D view")
             waitFor("the web view is there") { webView(scenario) != null }
             val picture = webView(scenario)!!
             waitFor("the page has a height", detail = { "Page and canvas: ${heights(picture)}, view: ${picture.height}." }) { heights(picture).all { it > 0 } }
@@ -136,7 +136,7 @@ class WorldOnDeviceTest {
             // The engine shares the main thread with the web view. Opening it must never take so long that the trainer's
             // data would count as lost (docs/trainer.md, section 7). The emulator is too slow to ask for less.
             val late = samples.zipWithNext { a, b -> "${b.tMs - a.tMs} ms before ${b.tMs}".takeIf { b.tMs - a.tMs >= ReconnectTiming.SIGNAL_LOST_MS } }.filterNotNull()
-            assertEquals("the ride never stood still. 3D was turned on at $turnedOn", emptyList<String>(), late)
+            assertEquals("the ride never stood still. 3D was seen at $turnedOn", emptyList<String>(), late)
 
             tap("3D view")
             waitFor("3D is back") { node("Standard view") != null }
