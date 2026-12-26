@@ -19,6 +19,24 @@ export function riseAt(m: number, side: number, phase: number) {
   return ease(0.5 + 1.2 * (side < 0 ? left : -left));
 }
 
+/** A road that stands above the land on a deck: how wide that is, and how thick. Without `thick` it goes down to the land. */
+export interface Deck {
+  half: number;
+  thick?: number;
+  /** Carried by pillars, so a climb becomes a bridge. */
+  hasPillars?: true;
+}
+export const DECKS: Partial<Record<ThemeName, Deck>> = {
+  kart: { half: 5.2, thick: 0.9 },
+  platformer: { half: 8.6 },
+  neon: { half: 5.6, thick: 1.1, hasPillars: true },
+  city: { half: 5.6, thick: 1.1, hasPillars: true },
+};
+export const DECK_BELOW_M = 0.07;
+
+/** The platformer: how far from the road the meadow ends in the water. */
+const meadowAt = (m: number, side: number, phase: number) => 52 + 16 * Math.sin(m * 0.011 + phase + (side > 0 ? 2 : 0));
+
 const BEACH_M = 19;
 const BEACH_SLOPE = 0.065;
 
@@ -43,10 +61,28 @@ export function groundAt(theme: ThemeName, m: number, side: number, phase: numbe
  */
 export function landHeight(theme: ThemeName, at: Pick<Place, "y" | "level">, m: number, side: number, phase: number): number {
   const far = Math.abs(side);
+  // Below a deck the land follows only the slow rise of the whole country. It never comes up to the road, see Road.
+  switch (theme) {
+    case "kart":
+      return at.level - 16 + 3.5 * Math.sin(m * 0.052 + phase) * Math.sin(side * 0.061 + m * 0.013) + 1.5 * Math.sin(m * 0.12 - side * 0.1);
+    case "platformer":
+      return at.level + mix(1.3 + 0.4 * Math.sin(m * 0.05 + side * 0.07), -2.5, ease((far - meadowAt(m, side, phase)) / 9));
+    case "neon":
+      return at.level - 7;
+    case "city":
+      return at.level + 2.1;
+    default:
+  }
   const road = at.y - (far > HALF_ROAD_M ? 0.12 : 0.06);
   if (far <= 6) return road;
   const away = ease((far - 8) / 95);
   const bumps = ease((far - 7) / 30) * (0.9 * Math.sin(m * 0.047 - side * 0.08) + 0.5 * Math.sin(m * 0.11 + side * 0.17));
+  if (theme === "forest") {
+    const down = (at.level - at.y - 2) * 0.7 * away;
+    const up = 1.1 * ease((far - 6.5) / 5) + 17 * ease((far - 12) / 100) * (0.75 + 0.25 * Math.sin(m * 0.017 + side * 0.04));
+    return road + mix(down, up, riseAt(m, side, phase)) + bumps * 1.2;
+  }
+  if (theme === "plains") return road + (at.level + 1.5 - at.y) * ease((far - 30) / 90) + bumps * 0.45;
   if (theme === "mountain") {
     const down = (at.level - at.y - 4) * away;
     const up = 2.4 * ease((far - 6.5) / 4) + 52 * ease((far - 9) / 125) * (0.8 + 0.2 * Math.sin(m * 0.013 + side * 0.03));

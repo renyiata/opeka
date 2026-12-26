@@ -26,6 +26,7 @@ import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.ride.TrainerProblem
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.Weather
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
 import app.opeka.core.workout.Role
@@ -55,9 +56,9 @@ class RideScreenTest {
     private var world by mutableStateOf<RideWorld?>(null)
 
     private fun world(isOn: Boolean, notice: String? = null): RideWorld =
-        RideWorld(isOn, worldLook, { world = world(it) }, { theme, time -> chosen += theme to time }, notice) { _, modifier -> Box(modifier.testTag("3D")) }
+        RideWorld(isOn, worldLook, { world = world(it) }, { theme, time, weather -> chosen += WorldLook(theme, time, weather) }, notice) { _, modifier -> Box(modifier.testTag("3D")) }
 
-    private val chosen = mutableListOf<Pair<WorldTheme, TimeOfDay>>()
+    private val chosen = mutableListOf<WorldLook>()
     private var worldLook = WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.SUNSET)
 
     private fun show(state: RideState) {
@@ -186,11 +187,15 @@ class RideScreenTest {
     // VIEW-12
     @Test
     @Config(qualifiers = "w1480dp-h924dp-xhdpi")
-    fun `the world and its time of day can be chosen only before the start`() {
+    fun `the world, its time of day and its weather can be chosen only before the start`() {
         world = world(true)
         show(TestRides.riding.copy(status = RideStatus.READY, started = false))
-        listOf("Sunset coast", "Dawn", "Midday", "Sunset", "Night").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
-        assertEquals(listOf(WorldTheme.COAST to TimeOfDay.SUNSET) + WorldTheme.MOUNTAIN.times.map { WorldTheme.MOUNTAIN to it }, chosen)
+        listOf("Sunset coast", "Retro platformer", "Dawn", "Midday", "Sunset", "Night", "Fog").forEach { compose.onNodeWithText(it).assertIsDisplayed().performClick() }
+        assertEquals(
+            listOf(WorldLook(WorldTheme.COAST, TimeOfDay.SUNSET), WorldLook(WorldTheme.PLATFORMER, TimeOfDay.SUNSET)) +
+                WorldTheme.MOUNTAIN.times.map { WorldLook(WorldTheme.MOUNTAIN, it) } + WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.SUNSET, Weather.FOG),
+            chosen,
+        )
         compose.onNodeWithText("Dusk").assertDoesNotExist()
         worldLook = WorldLook(WorldTheme.COAST, TimeOfDay.DUSK)
         world = world(true)

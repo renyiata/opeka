@@ -13,7 +13,11 @@ import kotlinx.serialization.json.Json
 
 /** What can be entered in a log form, as typed. A field that is missing is blank. */
 enum class Field {
-    HOURS, MINUTES, DISTANCE, ELEVATION, HR, MAX_HR, HEAT, WATER, SHOE, RPE, RPE_REASON, RPE_CONFIRMED, STATUS, END_REASON, NOTES,
+    HOURS, MINUTES,
+
+    /** "true" while hours and minutes are only the planned time (LOG-2). */
+    TIME_ESTIMATED,
+    DISTANCE, ELEVATION, HR, MAX_HR, HEAT, WATER, SHOE, RPE, RPE_REASON, RPE_CONFIRMED, STATUS, END_REASON, NOTES,
     CARBS, FLUIDS, SODIUM, FUEL_NOTES,
 
     /** The exercises of a strength workout, as JSON of [ExerciseInput]s. */
@@ -48,6 +52,7 @@ private fun Double.short(decimals: Int): String =
 fun LoggedWorkout.toInput(): LogInput = inputOf(
     Field.HOURS to (minutes / 60).takeIf { it > 0 },
     Field.MINUTES to minutes % 60,
+    Field.TIME_ESTIMATED to durationEstimated.takeIf { it == true },
     Field.DISTANCE to distanceM?.let { distanceText(it, sport) },
     Field.ELEVATION to elevationM?.let(::elevationText),
     Field.HR to avgHr,
@@ -87,6 +92,9 @@ fun RideAnswers.toInput(): LogInput = inputOf(
 private fun inputOf(vararg fields: Pair<Field, Any?>): LogInput =
     fields.mapNotNull { (field, value) -> value?.let { field to it.toString() } }.toMap()
 
+/** Hours or minutes, as I type them. From then on the time is mine, also if it is the planned one again (LOG-2). */
+fun LogInput.withTime(field: Field, value: String?) = with(field, value) - Field.TIME_ESTIMATED
+
 /** Null without hours and minutes, or if they are 0. */
 fun LogInput.enteredSeconds(): Long? =
     (((this[Field.HOURS]?.toLongOrNull() ?: 0) * 60 + (this[Field.MINUTES]?.toLongOrNull() ?: 0)) * 60).takeIf { it > 0 }
@@ -102,6 +110,7 @@ fun LogInput.toLog(shown: LoggedWorkout): LoggedWorkout? {
     val status = this[Field.STATUS] ?: RideRow.COMPLETED
     return shown.copy(
         durationS = seconds,
+        durationEstimated = true.takeIf { same && Field.TIME_ESTIMATED in this },
         status = status,
         endReason = this[Field.END_REASON].takeIf { status == RideRow.PARTIAL },
         rpe = this[Field.RPE]?.toIntOrNull(),

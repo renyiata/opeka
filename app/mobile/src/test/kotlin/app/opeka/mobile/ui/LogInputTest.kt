@@ -38,6 +38,18 @@ class LogInputTest {
         assertNull("a duration is needed", (blank.toInput() - Field.MINUTES).toLog(blank))
     }
 
+    // LOG-2
+    @Test
+    fun `the planned time stays marked as estimated until I type one`() {
+        val planned = blank.copy(durationEstimated = true)
+        assertEquals(true, planned.toInput().toLog(planned)!!.durationEstimated)
+        assertEquals(true, (planned.toInput() + (Field.DISTANCE to "1000")).toLog(planned)!!.durationEstimated)
+        val typed = planned.toInput().withTime(Field.MINUTES, "").withTime(Field.MINUTES, "18").toLog(planned)!!
+        assertNull("the same time, but mine", typed.durationEstimated)
+        assertNull(planned.toInput().withTime(Field.MINUTES, "21").toLog(planned)!!.durationEstimated)
+        assertNull("and it stays mine", typed.toInput().toLog(typed)!!.durationEstimated)
+    }
+
     @Test
     fun `entered values are stored in metric units`() {
         val input = blank.toInput() + mapOf(

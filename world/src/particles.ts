@@ -7,6 +7,9 @@ const SPECKS = 90;
 const DUST_S = 1.5;
 const BOX_M = 34;
 
+/** On earth and gravel more than on asphalt, and none in the air or in the city. */
+const DUSTY: Partial<Record<ThemeName, number>> = { mountain: 0.34, forest: 0.42, platformer: 0.24, plains: 0.26, kart: 0, neon: 0, city: 0 };
+
 /** Dust behind the wheels, and specks in the air close to the camera. The first to be left out (VIEW-14). */
 export class Particles {
   readonly group = new THREE.Group();
@@ -28,7 +31,7 @@ export class Particles {
   }
 
   set(theme: ThemeName, isDark: boolean, light: THREE.Color) {
-    this.strength = theme === "mountain" ? 0.34 : 0.13;
+    this.strength = DUSTY[theme] ?? 0.13;
     (this.dust.material.uniforms.color!.value as THREE.Color).setHex(0xcbb594).lerp(light, 0.4).multiplyScalar(isDark ? 0.3 : 0.95);
     // Seeds that catch the sun by day, fireflies after it.
     (this.specks.material.uniforms.color!.value as THREE.Color).setHex(isDark ? 0xe8ff8a : 0xfff4d0);

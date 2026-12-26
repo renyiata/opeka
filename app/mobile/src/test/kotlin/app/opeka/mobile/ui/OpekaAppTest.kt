@@ -575,6 +575,7 @@ class OpekaAppTest {
         tap("Save")
         val logged = added.single() as LoggedWorkout
         assertEquals(1800, logged.durationS)
+        assertEquals("nobody typed it", true, logged.durationEstimated)
         assertEquals(4828.032, logged.distanceM!!, 1e-9)
         assertEquals("log-0", logged.planId)
         assertEquals(null, logged.rpe)

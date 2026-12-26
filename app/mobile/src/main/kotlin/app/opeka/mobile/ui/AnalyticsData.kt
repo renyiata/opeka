@@ -200,7 +200,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
     /** Seconds for each [distance] in meters. */
     private fun paces(sport: LoggedSport, distance: Double): List<Pair<DayWorkout, Double>> =
         done.filter { it.day >= first && it.sport == sport }.mapNotNull { workout ->
-            workout.log?.distanceM?.takeIf { it > 0 }?.let { workout to workout.seconds / (it / distance) }
+            workout.log?.takeIf { it.durationEstimated != true }?.distanceM?.takeIf { it > 0 }?.let { workout to workout.seconds / (it / distance) }
         }
 
     private val rides = done.filter { it.ride != null }

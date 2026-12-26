@@ -618,7 +618,7 @@ Private repository, released through GitHub Actions.
 
 ## 10. Phase 6: virtual ride view
 
-Stages 1 to 3 are built: the road, a browser preview, the view in the app, and the first two worlds, Mountain and Sunset coast, with automatic detail reduction. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
+Stages 1 to 4 are built: the road, a browser preview, the view in the app, all 8 worlds with clear and cloudy weather and fog, and automatic detail reduction. Rain and snow come in Stage 5. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
 
 ### Structure
 
@@ -643,7 +643,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 | Direction | Message | Content |
 |---|---|---|
-| To the view | `world` | Theme, time of day, and how much detail to leave out at least because the tablet is warm. From Stage 4 also weather |
+| To the view | `world` | Theme, time of day, weather, and how much detail to leave out at least because the tablet is warm |
 | To the view | `route` | The whole road with its seed and generator version; sent again after a skip, an extension or an intensity change |
 | To the view | `state` | Position in the workout, moving or stopped, on target yes or no |
 | From the view | `ready`, `error`, `performance` | Nothing else is accepted |
@@ -663,7 +663,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 ### In the app
 
 - `npm run build` in `world/` writes the page `app.html` to `world/dist/app`, which Gradle bundles. Without it the app builds too, but shows only the standard screen.
-- Every ride starts in 3D, except the first one after the app closed during 3D. The switch is on the ride screen, and the choice is kept until the end of the ride. `WorldViewModel` watches whether I am on target in both views. The world and its time of day are picked at random, never the same world as in the last ride, and can be changed until the ride starts.
+- Every ride starts in 3D, except the first one after the app closed during 3D. The switch is on the ride screen, and the choice is kept until the end of the ride. `WorldViewModel` watches whether I am on target in both views. The world, its time of day and its weather are picked at random, never the same world as in the last ride, and can be changed until the ride starts.
 - `WorldViewModel` decides whether 3D is shown and in which world. `WorldHost` holds the locked-down web view. Neither can reach the engine.
 - `WebViewStart` loads the web view when the app opens on a tablet, unless a ride is active. Loading it blocks the main thread for a moment, and the ride engine runs there.
 
@@ -671,7 +671,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 
 `world/preview` rides without a trainer and has a button for every ride state. The browser can't run Kotlin, so `world/preview/generator.ts` repeats the generator, only for the preview. `SampleRoutesTest` writes invented rides with their roads to `world/preview/samples.json`, and a test in `world/` compares both generators with them.
 
-`?workout=<name>&at=<seconds>&theme=<mountain or coast>&time=<time of day>&seed=<number>&still` shows one moment, for screenshots.
+`?workout=<name>&at=<seconds>&theme=<theme>&time=<time of day>&weather=<weather>&seed=<number>&still` shows one moment, for screenshots.
 
 ### Isolation
 
@@ -688,18 +688,20 @@ A new Room table `ride_world`: ride_id, theme, time, weather, seed, generator_ve
 
 | File in `world/src` | Job |
 |---|---|
-| `themes.ts` | What grows and stands in each of the 4 sceneries of a theme, and its times of day (the app has the same times in `ViewFeed.kt`) |
-| `land.ts` | The height of the land. Beside the road it is always below it (VIEW-6). On the coast the sea is always on the right, about 35 m away |
+| `themes.ts` | What grows and stands in each of the 4 sceneries of a theme, and its times of day and weather (the app has the same lists in `ViewFeed.kt`) |
+| `land.ts` | The height of the land. Beside the road it is always below it (VIEW-6). On the coast the sea is always on the right, about 35 m away. In 4 worlds the road stands on a deck above the land, so a climb in the city becomes a bridge |
 | `chunk.ts` | 100 m of road, land and plants. While a new road blends in, only heights change |
-| `plants.ts`, `vehicle.ts`, `textures.ts` | All shapes and surfaces, made in code |
-| `far.ts`, `sky.ts` | Distant mountains, the sea, the sky, clouds and light |
+| `plants.ts`, `vehicle.ts`, `textures.ts` | Shapes and surfaces made in code |
+| `models.ts`, `models/models.glb` | Shapes from the asset packs, see below |
+| `surface.ts` | Windows and lamps that shine at night, and the wind in grass and grain |
+| `far.ts`, `sky.ts` | Distant mountains, the sea, the sky, clouds, light and weather |
 | `quality.ts` | How much detail is drawn |
 
 ### Assets
 
-- All shapes so far are made in code, so there are no packs and no models yet. What follows applies as soon as one is used.
+- `node tools/make-models.ts <folder of the packs>` in `world/` writes `models/models.glb` with the models listed in `tools/models.ts`. It puts the packs' colors into the corners of the models, so there are no pictures to load and one material and one light serve all worlds. The packs are in `docs/assets.md`.
 - Download and unpack the packs outside the repository, and never run anything found in them. If a site is blocked or needs an account or payment, stop and ask me to download it.
-- Commit only the converted models that are used (GLB with compressed textures), because GitHub Actions builds the app from the repository. GitHub refuses files over 100 MB.
+- Commit only the converted models that are used (GLB), because GitHub Actions builds the app from the repository. GitHub refuses files over 100 MB.
 - Report the size of the APK after each stage. 500 MB added is the hard limit (VIEW-15).
 - One main pack for each theme, with shared colors and light so they look alike.
 

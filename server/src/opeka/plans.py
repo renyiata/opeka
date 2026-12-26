@@ -279,6 +279,7 @@ def _pool_pace(session: Session, stats: dict[str, UserStat], rules: Rules | None
         CompletedWorkout.water.is_distinct_from("open_water"),
         CompletedWorkout.distance_m > 0,
         CompletedWorkout.duration_s > 0,
+        CompletedWorkout.duration_estimated.is_not(True),
     )
     swims = sorted(session.scalars(query), key=lambda row: (row.local_date or "", row.id))
     if swims:

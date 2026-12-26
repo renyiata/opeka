@@ -177,9 +177,10 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
                 }
             }
             if (!form.recorded) {
-                SideBySide({ NumberField("Hours", input[Field.HOURS], 2) { change(Field.HOURS, it) } }) {
-                    NumberField("Minutes", input[Field.MINUTES], 3) { change(Field.MINUTES, it) }
+                SideBySide({ NumberField("Hours", input[Field.HOURS], 2) { update(input.withTime(Field.HOURS, it)) } }) {
+                    NumberField("Minutes", input[Field.MINUTES], 3) { update(input.withTime(Field.MINUTES, it)) }
                 }
+                if (Field.TIME_ESTIMATED in input) Dim("Estimated from the plan. Type your real time, even if it is the same.")
             }
             if (sport != LoggedSport.STRENGTH) {
                 SideBySide({ NumberField("Average HR (bpm)", input[Field.HR], 3) { change(Field.HR, it) } }) {

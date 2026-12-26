@@ -97,6 +97,8 @@ data class LoggedWorkout(
     val sport: LoggedSport,
     @SerialName("local_date") override val day: String,
     @SerialName("duration_s") val durationS: Long,
+    /** The planned time, saved as it was filled in (LOG-2). Null once I entered the real one. */
+    @SerialName("duration_estimated") val durationEstimated: Boolean? = null,
     /** `completed`, or `partial` if it was cut short. */
     val status: String = RideRow.COMPLETED,
     @SerialName("end_reason") val endReason: String? = null,

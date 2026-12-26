@@ -151,11 +151,12 @@ fun FirstTest.shownText() = when (this) {
     FirstTest.STANDARD -> "Standard, if you ride regularly: "
 } + "starts at $startWatts W and adds $stepWatts W each minute, up to $mostWatts W. Stop when you can't hold it. Your FTP is 75% of the best minute."
 
-/** LOG-2: only the duration is filled in, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
+/** LOG-2: only the duration is filled in, marked as estimated until I change it, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
 fun DayWorkout.newLog() = LoggedWorkout(
     sport = sport,
     day = day.toString(),
     durationS = seconds,
+    durationEstimated = true,
     water = (if (isOpenWater) "open_water" else "pool").takeIf { sport == LoggedSport.SWIM },
     planId = planId,
     planJson = planJson,
@@ -201,7 +202,7 @@ fun DeleteDialog(title: String, text: String, cancel: () -> Unit, yes: String = 
 private fun LogFacts(log: LoggedWorkout) {
     Text(endText(log.status == RideRow.COMPLETED, answerText("end_reason", log.endReason)))
     Facts {
-        Fact("Duration", durationText(log.durationS))
+        Fact("Duration", durationText(log.durationS) + if (log.durationEstimated == true) " (estimated)" else "")
         log.distanceM?.let { Fact("Distance", distanceWithUnit(it, log.sport)) }
         log.elevationM?.let { Fact("Elevation", "${elevationText(it)} ${Shown.units.climb.label}") }
         log.rpe?.let { Fact("RPE", "$it") }

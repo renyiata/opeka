@@ -234,7 +234,7 @@ data class LogUi(
     fun secondsPerMeter(sport: LoggedSport): Double? = when (sport) {
         LoggedSport.RUN -> history(Stat.RUN_PACE).lastOrNull()?.record?.value?.let { it / DisplayUnit.MILES.toStored(1.0) }
         LoggedSport.SWIM -> {
-            val first = workouts.filter { it.sport == sport && it.log != null && !it.isOpenWater && (it.log.distanceM ?: 0.0) > 0 }.minByOrNull { it.day }?.log
+            val first = workouts.filter { it.sport == sport && it.log != null && !it.isOpenWater && (it.log.distanceM ?: 0.0) > 0 && it.log.durationEstimated != true }.minByOrNull { it.day }?.log
             history(Stat.POOL_PACE).lastOrNull()?.record?.value?.let { it / DisplayUnit.YARDS.toStored(100.0) }
                 ?: first?.let { it.durationS / checkNotNull(it.distanceM) }
                 ?: (USUAL_POOL_PACE_S / DisplayUnit.YARDS.toStored(100.0))

@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.Weather
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
 import app.opeka.core.workout.ByFeel
@@ -229,19 +230,23 @@ class RideServiceTest {
         waitFor("3D is on by itself") { world.ui.value.isOn }
         waitFor("the trainer is ready") { state?.status == RideStatus.READY }
         WorldTheme.entries.forEach { theme ->
-            theme.times.forEach {
-                world.choose(theme, it)
-                assertEquals(WorldLook(theme, it), world.ui.value.look)
+            theme.times.forEach { time ->
+                theme.weathers.forEach { weather ->
+                    world.choose(theme, time, weather)
+                    assertEquals(WorldLook(theme, time, weather), world.ui.value.look)
+                }
             }
         }
-        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.DUSK)
+        world.choose(WorldTheme.NEON, TimeOfDay.DUSK, Weather.CLOUDY)
+        assertEquals("the neon city has only nights, without clouds", WorldLook(WorldTheme.NEON, TimeOfDay.NIGHT, Weather.CLEAR), world.ui.value.look)
+        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.DUSK, Weather.CLEAR)
         assertEquals("the mountains have no dusk", TimeOfDay.DAWN, world.ui.value.look.time)
-        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT)
+        world.choose(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.FOG)
         assertNull(runBlocking { dao.world(RideService.active.value!!.engine.rideId) })
         pedal(3)
         waitFor("the world is saved") { activeRide()?.let { runBlocking { dao.world(it.id) } } == world.ui.value.world }
-        world.choose(WorldTheme.COAST, TimeOfDay.DUSK)
-        assertEquals(WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT), world.ui.value.look)
+        world.choose(WorldTheme.COAST, TimeOfDay.DUSK, Weather.CLEAR)
+        assertEquals(WorldLook(WorldTheme.MOUNTAIN, TimeOfDay.NIGHT, Weather.FOG), world.ui.value.look)
         waitFor("the theme is kept") { runBlocking { Settings(context).lastTheme.first() } == "mountain" }
         waitFor("the choice is kept") { runBlocking { Settings(context).wantsWorld.first() } }
     }

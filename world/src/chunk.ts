@@ -1,11 +1,13 @@
 import * as THREE from "three";
-import { type Ground, groundAt, HALF_ROAD_M, phaseOf, riseAt, shoreAt } from "./land.ts";
+import { DECK_BELOW_M, DECKS, type Ground, groundAt, HALF_ROAD_M, phaseOf, riseAt, shoreAt } from "./land.ts";
 import type { ThemeName } from "./messages.ts";
+import type { Models } from "./models.ts";
 import { makePlants } from "./plants.ts";
 import { mulberry } from "./random.ts";
 import { CELL_M, ease, newPlace, type Place, type Road } from "./road.ts";
-import { foamTexture, landTexture, ROAD_PICTURE_M, roadTexture } from "./textures.ts";
-import { type PlantName, SCENERY, type Scenery } from "./themes.ts";
+import { newSurroundings, standingMaterial, type Surroundings, swayingMaterial } from "./surface.ts";
+import { deckTexture, foamTexture, landTexture, neonRoadTexture, ROAD_PICTURE_M, roadTexture } from "./textures.ts";
+import { type PlantName, type Planting, SCENERY, type Scenery, SMALL } from "./themes.ts";
 
 export const CHUNK_M = 100;
 const ROWS = CHUNK_M / CELL_M + 1;
@@ -19,43 +21,90 @@ const RAIL_M = 5;
 const RAILS = CHUNK_M / RAIL_M;
 /** Across the edge of the water: where the foam begins and ends, seen from the shore line. */
 const FOAM = [-9, 5];
-const PLANTS = Object.keys(makeCounts()) as PlantName[];
+/** Pictures on the side of a deck repeat every so many meters. */
+const DECK_PICTURE_M = 4;
+const PILLAR_M = 25;
+const PILLARS = CHUNK_M / PILLAR_M;
 
-/** The most of each plant in any scenery, so every chunk has room for them. */
-function makeCounts(): Partial<Record<PlantName, number>> {
-  const most: Partial<Record<PlantName, number>> = {};
-  for (const theme of Object.values(SCENERY)) {
-    for (const scenery of theme) {
-      const here: Partial<Record<PlantName, number>> = {};
-      for (const { plant, count } of scenery.plants) here[plant] = (here[plant] ?? 0) + count;
-      for (const [plant, count] of Object.entries(here) as [PlantName, number][]) most[plant] = Math.max(most[plant] ?? 0, count);
-    }
+const kindsOf = ({ plant }: Planting): readonly PlantName[] => (typeof plant === "string" ? [plant] : plant);
+
+/** The most of each plant in any scenery of a theme, so every chunk has room for them. */
+function makeCounts(theme: ThemeName): Map<PlantName, number> {
+  const most = new Map<PlantName, number>();
+  for (const scenery of SCENERY[theme]) {
+    const here = new Map<PlantName, number>();
+    for (const planting of scenery.plants) for (const plant of kindsOf(planting)) here.set(plant, (here.get(plant) ?? 0) + Math.ceil(planting.count));
+    for (const [plant, count] of here) most.set(plant, Math.max(most.get(plant) ?? 0, count));
   }
   return most;
 }
 
+interface Rail {
+  shape: THREE.BufferGeometry;
+  material: THREE.Material;
+  /** One after the other: left, right, left, and so on. */
+  colors: readonly number[];
+  isAt: (m: number, side: number, phase: number) => boolean;
+}
+
+/** What one world needs beside its plants. Made when it is first shown. */
+interface Ways {
+  road: THREE.Material;
+  /** The top and the sides of the deck, if the road has one. */
+  deck?: { top: THREE.Material; side: THREE.Material };
+  rail?: Rail;
+}
+
 /** What all chunks share. */
 export interface Shapes {
-  road: THREE.Material;
   land: THREE.Material;
   foam: THREE.MeshBasicMaterial;
   plants: Record<PlantName, THREE.BufferGeometry>;
-  /** Grass and leaves are seen from both sides. */
-  plant: THREE.Material;
-  rails: Record<ThemeName, THREE.BufferGeometry>;
-  rail: Record<ThemeName, THREE.Material>;
+  standing: THREE.Material;
+  /** Grass and grain in the wind. */
+  swaying: THREE.Material;
+  pillar: THREE.BufferGeometry;
+  around: Surroundings;
+  ways: (theme: ThemeName) => Ways;
 }
 
-export function makeShapes(): Shapes {
+export function makeShapes(models: Models): Shapes {
+  const around = newSurroundings();
+  const made = new Map<ThemeName, Ways>();
   return {
-    road: new THREE.MeshLambertMaterial({ map: roadTexture() }),
     land: new THREE.MeshLambertMaterial({ map: landTexture(), vertexColors: true }),
     foam: new THREE.MeshBasicMaterial({ map: foamTexture(), transparent: true, depthWrite: false, opacity: 0.9 }),
-    plants: makePlants(),
-    plant: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    rails: { mountain: rail(0.72, 0.3, 0.06, 0.1), coast: rail(0.62, 0.34, 0.24, 0.3) },
-    rail: { mountain: new THREE.MeshLambertMaterial({ color: 0xd9d8d3 }), coast: new THREE.MeshLambertMaterial({ color: 0xf3e6cf }) },
+    plants: { ...Object.fromEntries(models), ...makePlants() } as Record<PlantName, THREE.BufferGeometry>,
+    standing: standingMaterial(around),
+    swaying: swayingMaterial(around),
+    // Its top is at 0, and it is 1 m high until it is stretched to the ground.
+    pillar: new THREE.CylinderGeometry(0.75, 0.75, 1, 10, 1, true).translate(0, -0.5, 0),
+    around,
+    ways: (theme) => {
+      if (!made.has(theme)) made.set(theme, makeWays(theme));
+      return made.get(theme)!;
+    },
   };
+}
+
+const DECK_TOPS: Partial<Record<ThemeName, number>> = { kart: 0xf4f1ea, platformer: 0x5dbb68, neon: 0x1c1d2e, city: 0xb7b3aa };
+
+function makeWays(theme: ThemeName): Ways {
+  const plain = (color: number) => new THREE.MeshLambertMaterial({ color });
+  const road = new THREE.MeshLambertMaterial({ map: roadTexture(theme) });
+  if (theme === "neon") Object.assign(road, { emissive: new THREE.Color(0xffffff), emissiveMap: neonRoadTexture() });
+  const always = () => true;
+  const white = [0xffffff];
+  const rails: Partial<Record<ThemeName, Rail>> = {
+    mountain: { shape: rail(0.72, 0.3, 0.06, 0.1), material: plain(0xd9d8d3), colors: white, isAt: (m, side, phase) => riseAt(m, side, phase) < 0.35 },
+    coast: { shape: rail(0.62, 0.34, 0.24, 0.3), material: plain(0xf3e6cf), colors: white, isAt: (_, side) => side > 0 },
+    forest: { shape: rail(0.9, 0.16, 0.12, 0.16), material: plain(0x8a6545), colors: white, isAt: (m, side, phase) => riseAt(m, side, phase) < 0.25 },
+    kart: { shape: rail(0.42, 0.42, 0.4, 0.4), material: plain(0xffffff), colors: [0xe8443c, 0xe8443c, 0xffffff, 0xffffff], isAt: always },
+    neon: { shape: rail(0.8, 0.1, 0.1, 0.08), material: new THREE.MeshBasicMaterial({ color: 0xffffff }), colors: [0xff3fa8, 0x37e6ff], isAt: always },
+    city: { shape: rail(0.75, 0.62, 0.22, 0.3), material: plain(0xc9c5bc), colors: white, isAt: always },
+  };
+  const top = DECK_TOPS[theme];
+  return { road, rail: rails[theme], ...(top !== undefined && { deck: { top: plain(top), side: new THREE.MeshLambertMaterial({ map: deckTexture(theme) }) } }) };
 }
 
 /** One piece of a guard rail or of a low wall: a beam and its post. */
@@ -77,6 +126,7 @@ interface Standing {
   size: number;
   turn: number;
   sink: number;
+  /** For what floats, it says how high above the road. */
   ground: Ground;
 }
 
@@ -88,7 +138,7 @@ const scale = new THREE.Vector3();
 const color = new THREE.Color();
 const other = new THREE.Color();
 const place = newPlace();
-const [GRAVEL, SAND, WET, SNOW] = [0x8f887c, 0xecd3a0, 0xb99a6c, 0xf2f5f8].map((hex) => new THREE.Color(hex)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+const [GRAVEL, SAND, WET, SNOW, EARTH] = [0x8f887c, 0xecd3a0, 0xb99a6c, 0xf2f5f8, 0x7d6748].map((hex) => new THREE.Color(hex)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
 
 /** 100 m of road with the land beside it. Moved ahead and filled again once the vehicle has passed it. */
 export class Chunk {
@@ -101,13 +151,20 @@ export class Chunk {
   private phase = 0;
   private casts = true;
   private readonly road: THREE.BufferGeometry;
+  private readonly roadMesh: THREE.Mesh;
+  /** The two edges of a deck beside the road, and what is below them. */
+  private readonly deckTop: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  private readonly deckSide: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  private readonly pillars: THREE.InstancedMesh;
   private readonly land: THREE.BufferGeometry;
   private readonly foam: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly rails: THREE.InstancedMesh;
+  /** Only those of the theme. */
   private readonly plants = new Map<PlantName, THREE.InstancedMesh>();
   private readonly standing = new Map<PlantName, Standing[]>();
   private readonly shapes: Shapes;
   private railing: { m: number; side: number }[] = [];
+  private hasGrass = true;
   /** With a row before and one after it, for the light on the first and the last. */
   private readonly heights = new Float32Array((ROWS + 2) * ACROSS.length);
   private grounds: Ground[] = [];
@@ -123,44 +180,80 @@ export class Chunk {
     pictures(this.foam.geometry, [0, 1], LAND_PICTURE_M);
     this.foam.renderOrder = 1;
 
-    const counts = makeCounts();
-    for (const name of PLANTS) {
-      const mesh = new THREE.InstancedMesh(shapes.plants[name], shapes.plant, counts[name]!);
-      mesh.castShadow = name !== "grass" && name !== "flower";
-      this.plants.set(name, mesh);
-      this.standing.set(name, []);
-    }
-    this.rails = new THREE.InstancedMesh(shapes.rails.mountain, shapes.rail.mountain, RAILS * 2);
-    this.rails.castShadow = true;
-    const surfaces = [new THREE.Mesh(this.road, shapes.road), new THREE.Mesh(this.land, shapes.land)];
+    this.rails = new THREE.InstancedMesh(new THREE.BufferGeometry(), shapes.land, RAILS * 2);
+    this.roadMesh = new THREE.Mesh(this.road, shapes.land);
+    // Seen from behind, clockwise: up the left side, over the top, down the right side, and back below.
+    this.deckTop = new THREE.Mesh(strip(4, [1]), shapes.land);
+    pictures(this.deckTop.geometry, [0, 1, 0, 1], DECK_PICTURE_M);
+    this.deckSide = new THREE.Mesh(strip(6, [1, 3]), shapes.land);
+    this.deckSide.geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(ROWS * 6 * 2), 2));
+    this.pillars = new THREE.InstancedMesh(shapes.pillar, shapes.land, PILLARS * 2);
+    const surfaces = [this.roadMesh, new THREE.Mesh(this.land, shapes.land), this.deckTop, this.deckSide];
     for (const mesh of surfaces) mesh.receiveShadow = true;
-    const all = [...surfaces, this.foam, this.rails, ...this.plants.values()];
+    this.add(...surfaces, this.foam, this.rails, this.pillars);
+  }
+
+  private add(...all: THREE.Mesh[]) {
     // The whole chunk is hidden by distance, so its parts need no check of their own.
     for (const mesh of all) mesh.frustumCulled = false;
     this.group.add(...all);
   }
 
+  /** Before a ride, as the world can't change during it. */
+  private setTheme(theme: ThemeName) {
+    this.theme = theme;
+    for (const mesh of this.plants.values()) {
+      this.group.remove(mesh);
+      mesh.dispose();
+    }
+    this.plants.clear();
+    this.standing.clear();
+    for (const [name, count] of makeCounts(theme)) {
+      const isSmall = SMALL.has(name);
+      const mesh = new THREE.InstancedMesh(this.shapes.plants[name], isSmall ? this.shapes.swaying : this.shapes.standing, count);
+      mesh.castShadow = this.casts && !isSmall && name !== "cloud";
+      this.plants.set(name, mesh);
+      this.standing.set(name, []);
+    }
+    this.add(...this.plants.values());
+    const { road, deck, rail } = this.shapes.ways(theme);
+    this.roadMesh.material = road;
+    this.foam.visible = theme === "coast";
+    this.rails.visible = rail !== undefined;
+    if (rail) {
+      this.rails.geometry = rail.shape;
+      this.rails.material = rail.material;
+      for (let i = 0; i < RAILS * 2; i++) this.rails.setColorAt(i, color.setHex(rail.colors[i % rail.colors.length]!));
+      this.rails.instanceColor!.needsUpdate = true;
+    }
+    this.rails.castShadow = this.casts;
+    this.deckTop.visible = this.deckSide.visible = deck !== undefined;
+    this.pillars.visible = DECKS[theme]?.hasPillars === true;
+    if (deck) {
+      this.deckTop.material = deck.top;
+      this.deckSide.material = this.pillars.material = deck.side;
+    }
+  }
+
   /** Grass is the first thing to go (VIEW-14). */
   showGrass(on: boolean) {
-    for (const name of ["grass", "flower"] as const) this.plants.get(name)!.visible = on && this.plants.get(name)!.count > 0;
+    this.hasGrass = on;
+    for (const [name, mesh] of this.plants) mesh.visible = mesh.count > 0 && (on || !SMALL.has(name));
   }
 
   castShadows(on: boolean) {
     if (this.casts === on) return;
     this.casts = on;
     this.rails.castShadow = on;
-    for (const [name, mesh] of this.plants) mesh.castShadow = on && name !== "grass" && name !== "flower";
+    for (const [name, mesh] of this.plants) mesh.castShadow = on && !SMALL.has(name) && name !== "cloud";
   }
 
   /** `before` is the scenery of the chunk before it, so the color of the land changes gradually. */
   fill(index: number, road: Road, theme: ThemeName, seed: number, scenery: number, before: number) {
     this.index = index;
     this.scenery = scenery;
-    this.theme = theme;
+    if (theme !== this.theme || this.plants.size === 0) this.setTheme(theme);
     this.phase = phaseOf(seed);
-    this.foam.visible = theme === "coast";
-    this.rails.geometry = this.shapes.rails[theme];
-    this.rails.material = this.shapes.rail[theme];
     this.choosePlants(seed, SCENERY[theme][scenery]!);
     this.chooseRails();
     this.grounds = [];
@@ -178,6 +271,7 @@ export class Chunk {
     road.place(fromM, this.origin);
     this.fillStrips(fromM, road, scenery, before, isPainted);
     if (this.theme === "coast") this.fillFoam(fromM, road);
+    if (DECKS[this.theme]) this.fillDeck(fromM, road);
     this.railing.forEach(({ m, side }, i) => {
       road.place(m, place);
       this.put(this.rails, i, place, side * 5, -0.12, 1, 0, Math.atan(place.slope));
@@ -237,6 +331,37 @@ export class Chunk {
     if (isPainted) colors.needsUpdate = true;
   }
 
+  private fillDeck(fromM: number, road: Road) {
+    const { half, thick, hasPillars } = DECKS[this.theme]!;
+    const [tops, sides, uvs] = [attribute(this.deckTop.geometry, "position"), attribute(this.deckSide.geometry, "position"), attribute(this.deckSide.geometry, "uv")];
+    const normals = attribute(this.deckSide.geometry, "normal");
+    for (let row = 0; row < ROWS; row++) {
+      const m = fromM + row * CELL_M;
+      road.place(m, place);
+      const [dx, dz] = [place.x - this.origin.x, place.z - this.origin.z];
+      const [rightX, rightZ] = [Math.cos(place.heading), Math.sin(place.heading)];
+      const top = place.y - this.origin.y - DECK_BELOW_M;
+      const deep = thick ?? place.y - place.level + 2;
+      const along = (row * CELL_M) / DECK_PICTURE_M;
+      [-half, -HALF_ROAD_M, HALF_ROAD_M, half].forEach((side, i) => tops.setXYZ(row * 4 + i, dx + rightX * side, top, dz + rightZ * side));
+      for (let i = 0; i < 6; i++) {
+        const [side, up, face] = DECK_CORNERS[i]!;
+        const at = row * 6 + i;
+        sides.setXYZ(at, dx + rightX * side * half, top - (up ? 0 : deep), dz + rightZ * side * half);
+        normals.setXYZ(at, rightX * face, face === 0 ? -1 : 0, rightZ * face);
+        // From the top down, so the pattern hangs on the edge of the road.
+        uvs.setXY(at, along, face === 0 ? side : up ? 0 : -deep / DECK_PICTURE_M);
+      }
+    }
+    for (const one of [tops, sides, uvs, normals]) one.needsUpdate = true;
+    if (!hasPillars) return;
+    for (let i = 0; i < PILLARS * 2; i++) {
+      road.place(fromM + (Math.floor(i / 2) + 0.5) * PILLAR_M, place);
+      this.put(this.pillars, i, place, i % 2 === 0 ? -3.4 : 3.4, -thick!, 1, 0, 0, place.y - place.level + 9);
+    }
+    this.pillars.instanceMatrix.needsUpdate = true;
+  }
+
   /** Into `color`: gravel beside the road, rock where it is steep, sand by the sea, else grass. */
   private paint(m: number, side: number, above: number, steep: number, scenery: Scenery, before: Scenery, newer: number) {
     const far = Math.abs(side);
@@ -245,14 +370,22 @@ export class Chunk {
     const bare = before.bare + (scenery.bare - before.bare) * newer;
     const rock = Math.max(ease((steep - 0.42) / 0.35), ease((patch - 1.05 + bare) / 0.25) * Math.min(1, bare * 2.4));
     color.lerp(other.setHex(before.rock).lerp(shade.setHex(scenery.rock), newer), rock);
+    if (DECKS[this.theme]) {
+      // The sand where the meadow ends in the water.
+      // Clouds are brighter than any ground.
+      if (this.theme === "kart") color.multiplyScalar(1.45);
+      if (this.theme === "platformer") color.lerp(SAND, 1 - ease((above - 0.45) / 0.5));
+      color.multiplyScalar(0.94 + 0.12 * patch);
+      return;
+    }
     if (this.theme === "mountain") {
       // Old snow on the high side of the barest stretches.
       if (bare > 0.3) color.lerp(SNOW, ease((far - 55) / 40) * ease((patch - 0.35) / 0.3) * riseAt(m, side, this.phase) * 0.9);
-    } else if (side > 0) {
+    } else if (this.theme === "coast" && side > 0) {
       color.lerp(SAND, ease((3.4 - above) / 1.6) * (1 - ease((above - 1.6) / 1.5) * rock));
       color.lerp(WET, ease((0.55 - above) / 0.5));
     }
-    color.lerp(GRAVEL, 1 - ease((far - 5) / 2.6));
+    color.lerp(this.theme === "forest" ? EARTH : GRAVEL, 1 - ease((far - 5) / 2.6));
     color.multiplyScalar(0.94 + 0.12 * patch);
   }
 
@@ -278,13 +411,18 @@ export class Chunk {
   private choosePlants(seed: number, scenery: Scenery) {
     const random = mulberry(Math.imul(seed ^ 0x51ed27, 31) + this.index * 7919);
     for (const all of this.standing.values()) all.length = 0;
-    for (const { plant, count, from, to, size, colors, where } of scenery.plants) {
-      const all = this.standing.get(plant)!;
-      const mesh = this.plants.get(plant)!;
-      for (let i = 0; i < count; i++) {
-        const m = (this.index + random()) * CHUNK_M;
+    for (const planting of scenery.plants) {
+      const { count, from, to, size, colors, where, inRow, floats, onDeck } = planting;
+      const kinds = kindsOf(planting);
+      // Less than one in 100 m: in some of them.
+      const many = Number.isInteger(count) ? count : Math.floor(count + random());
+      for (let i = 0; i < many; i++) {
+        const plant = kinds.length === 1 ? kinds[0]! : kinds[Math.floor(random() * kinds.length)]!;
+        const all = this.standing.get(plant)!;
+        const spread = random();
+        const m = (this.index + (inRow ? (Math.floor(i / 2) + 0.5) / Math.ceil(many / 2) : spread)) * CHUNK_M;
         const far = from + (to - from) * random() ** 1.5;
-        const isLeft = random() < 0.5;
+        const isLeft = inRow ? i % 2 === 0 : random() < 0.5;
         const big = size[0] + (size[1] - size[0]) * random();
         const turned = random() * 2 * Math.PI;
         const tint = colors[Math.floor(random() * colors.length)]!;
@@ -297,36 +435,43 @@ export class Chunk {
         }
         // Houses stand along the road. The rest is turned at random.
         const isHouse = plant === "house" || plant === "chalet";
-        mesh.setColorAt(all.length, color.setHex(tint).multiplyScalar(isHouse ? 1 : light));
-        all.push({ m, side, size: big, turn: isHouse ? Math.round(turned) * 0.2 : turned, sink: isHouse ? -0.4 : plant === "rock" ? 0.1 : 0.08, ground: groundAt(this.theme, m, side, this.phase) });
+        const facing = inRow ? (isLeft ? -Math.PI / 2 : Math.PI / 2) : isHouse ? Math.round(turned) * 0.2 : turned;
+        const above = floats ? floats[0] + (floats[1] - floats[0]) * random() : -DECK_BELOW_M;
+        this.plants.get(plant)!.setColorAt(all.length, color.setHex(tint).multiplyScalar(isHouse || inRow ? 1 : light));
+        all.push({
+          m, side, size: big, turn: facing,
+          sink: isHouse ? -0.4 : floats || onDeck ? 0 : plant === "rock" ? 0.1 : 0.08,
+          ground: floats || onDeck ? { y: 1, level: 0, own: above } : groundAt(this.theme, m, side, this.phase),
+        });
       }
     }
     for (const [name, mesh] of this.plants) {
       mesh.count = this.standing.get(name)!.length;
-      mesh.visible = mesh.count > 0;
+      mesh.visible = mesh.count > 0 && (this.hasGrass || !SMALL.has(name));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
-  /** Only where the land goes down beside the road. */
+  /** Mostly only where the land goes down beside the road. */
   private chooseRails() {
     this.railing = [];
+    const { rail } = this.shapes.ways(this.theme);
+    if (!rail) return;
     for (let i = 0; i < RAILS; i++) {
       const m = this.index * CHUNK_M + i * RAIL_M;
-      for (const side of [-1, 1]) {
-        const isOpen = this.theme === "coast" ? side > 0 : riseAt(m, side, this.phase) < 0.35;
-        if (isOpen) this.railing.push({ m, side });
-      }
+      for (const side of [-1, 1]) if (rail.isAt(m, side, this.phase)) this.railing.push({ m, side });
     }
   }
 
-  private put(mesh: THREE.InstancedMesh, i: number, at: Place, side: number, up: number, size: number, turned: number, tilt: number) {
+  private put(mesh: THREE.InstancedMesh, i: number, at: Place, side: number, up: number, size: number, turned: number, tilt: number, tall = size) {
     angles.set(tilt, turned - at.heading, 0);
     spot.set(at.x - this.origin.x + Math.cos(at.heading) * side, at.y - this.origin.y + up, at.z - this.origin.z + Math.sin(at.heading) * side);
-    mesh.setMatrixAt(i, matrix.compose(spot, turn.setFromEuler(angles), scale.setScalar(size)));
+    mesh.setMatrixAt(i, matrix.compose(spot, turn.setFromEuler(angles), scale.set(size, tall, size)));
   }
 }
 
+/** Of a deck: left or right, top or bottom, and where the face looks (0 is down). In the order of its columns. */
+const DECK_CORNERS = [[-1, false, -1], [-1, true, -1], [1, true, 1], [1, false, 1], [1, false, 0], [-1, false, 0]] as const;
 const shade = new THREE.Color();
 const heightOf = (ground: Ground, at: Place) => ground.y * at.y + ground.level * at.level + ground.own;
 const attribute = (shape: THREE.BufferGeometry, name: string) => shape.getAttribute(name) as THREE.BufferAttribute;

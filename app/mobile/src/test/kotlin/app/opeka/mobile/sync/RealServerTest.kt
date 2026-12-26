@@ -111,7 +111,7 @@ class RealServerTest {
             UserStat(Stat.WEEKDAY_EVENING.wire, "2027-01-05", 0.0),
             PlanChange("Easy run", newDay = "2027-01-07", part = "evening"),
             PlanChange("Swim", removed = true),
-            LoggedWorkout(LoggedSport.RUN, "2027-01-05", 1800, distanceM = 5000.0, shoeId = uuidV7().toString()),
+            LoggedWorkout(LoggedSport.RUN, "2027-01-05", 1800, durationEstimated = true, distanceM = 5000.0, shoeId = uuidV7().toString()),
             Equipment(Equipment.SHOE, "Invented shoe", lifespanM = 640_000.0, startM = 1000.5),
             Equipment(Equipment.CHAIN, "Invented chain", startM = 0.0, startDay = "2027-01-05", checkedM = 5.5),
             Equipment(Equipment.TIRES, "Invented tires", startDay = "2027-01-05"),

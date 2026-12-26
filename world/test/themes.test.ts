@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as THREE from "three";
 import { Clock, type Step } from "../preview/clock.ts";
@@ -6,6 +7,7 @@ import { makeRoute } from "../preview/generator.ts";
 import { Chunk, makeShapes } from "../src/chunk.ts";
 import { groundAt, headlandAt, landHeight, phaseOf, shoreAt } from "../src/land.ts";
 import type { ThemeName } from "../src/messages.ts";
+import { readModels } from "../src/models.ts";
 import { LOWEST, Quality } from "../src/quality.ts";
 import { newPlace, Road } from "../src/road.ts";
 import { SCENERY, THEMES } from "../src/themes.ts";
@@ -18,7 +20,9 @@ function roadOf(seed: number, intensity = 100) {
   road.setRoute(makeRoute(steps, new Clock(steps).position, intensity, seed), 0);
   return road;
 }
-const shapes = makeShapes();
+const file = readFileSync(new URL("../models/models.glb", import.meta.url));
+const models = readModels(new Uint8Array(file).buffer);
+const shapes = makeShapes(models);
 
 // VIEW-6: only the workout makes hills
 test("the land never covers the road or its edges", () => {
@@ -54,6 +58,29 @@ test("the land follows any road without being worked out again", () => {
         assert.ok(Math.abs(ground.y * 640 + ground.level * 610 + ground.own - height) < 1e-6);
       }
     }
+  }
+});
+
+// VIEW-17: the packs' drivers stay out
+test("every model of a world is in the file, and nothing else", () => {
+  const used = new Set(themes.flatMap((theme) => SCENERY[theme].flatMap(({ plants }) => plants.flatMap(({ plant }) => plant))));
+  for (const plant of used) assert.ok(shapes.plants[plant]?.getAttribute("position").count > 0, plant);
+  const vehicles = ["kart", "future", "pickup", "tram"];
+  for (const name of models.keys()) assert.ok(used.has(name as never) || vehicles.includes(name.split("/")[0]!), `${name} is not used`);
+  assert.ok(![...models.keys()].some((name) => name.includes("character")));
+});
+
+// VIEW-6: a climb is a bridge over the land, and no part of the deck is above the road
+test("a raised road stands clear of the land below it", () => {
+  const road = roadOf(7);
+  const place = newPlace();
+  for (const theme of ["kart", "platformer", "neon", "city"] as const) {
+    const heights: number[] = [];
+    for (let m = 0; m < 17_000; m += 37) {
+      road.place(m, place);
+      for (const side of [-12, 0, 12]) heights.push(place.y - landHeight(theme, place, m, side, phaseOf(7)));
+    }
+    assert.ok(Math.min(...heights) > 0.3 && Math.max(...heights) > 10, theme);
   }
 });
 
@@ -108,7 +135,7 @@ test("all numbers are real, in every theme and scenery", () => {
       }
     }
   }
-  const vehicle = new Vehicle();
+  const vehicle = new Vehicle(models);
   for (const theme of themes) {
     vehicle.setTheme(theme);
     vehicle.update(1 / 60, 12, 0.1, true, true);

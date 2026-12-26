@@ -12,6 +12,8 @@ Done in v0.6.0: the season after an A race (CAL-17, CAL-18), bricks for Sprint a
 
 Done in v0.7.0: a ride screen without buttons (RIDE-4), a quick return of the resistance (RIDE-6), 3D from the start (VIEW-1), and custom swims and runs by distance (CUST-7).
 
+Done in v0.8.0: six more worlds of the 3D view, cloudy weather and fog (VIEW-11, VIEW-12), and a mark for estimated durations (LOG-2).
+
 ## Open
 
 - **The other worlds of the 3D view.** The 90-minute ride went well.

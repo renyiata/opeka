@@ -48,24 +48,27 @@ class ViewFeedTest {
         clock.skip()
         assertEquals(listOf("route", "state"), types(send(ride(intensity = 105))))
         assertEquals("false", send(ride(status = RideStatus.PAUSED, intensity = 105)).single()["moving"].toString())
-        feed.change(WorldLook(WorldTheme.COAST, TimeOfDay.DUSK, leastReduction = 2))
-        assertEquals("""{"type":"world","theme":"coast","time":"dusk","least":2}""", feed.messages(ride(intensity = 105), 2).first())
+        feed.change(WorldLook(WorldTheme.COAST, TimeOfDay.DUSK, Weather.FOG, leastReduction = 2))
+        assertEquals("""{"type":"world","theme":"coast","time":"dusk","weather":"fog","least":2}""", feed.messages(ride(intensity = 105), 2).first())
         assertEquals(listOf("state"), types(send(ride(intensity = 105))))
     }
 
     // VIEW-11, VIEW-12
     @Test
-    fun `no theme comes twice in a row, and each has its own times of day`() {
+    fun `no theme comes twice in a row, and each has its own times of day and weather`() {
         repeat(50) { seed ->
             WorldTheme.entries.forEach { assertNotEquals(it, WorldTheme.next(it.wire, Random(seed))) }
         }
         assertEquals(WorldTheme.entries.toSet(), (0..50).map { WorldTheme.next(null, Random(it)) }.toSet())
         assertEquals(WorldTheme.MOUNTAIN, WorldTheme.of("simple"))
         assertEquals(listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK), WorldTheme.COAST.times)
+        assertEquals(8, WorldTheme.entries.size)
+        assertEquals(listOf(TimeOfDay.NIGHT), WorldTheme.NEON.times)
+        assertEquals(listOf(Weather.CLEAR, Weather.FOG), WorldTheme.NEON.weathers)
         // The page must allow the same ones.
         val page = File("../../world/src/themes.ts").readText()
         WorldTheme.entries.forEach { theme ->
-            assertTrue(theme.name, """${theme.wire}: { times: [${theme.times.joinToString { "\"${it.wire}\"" }}] }""" in page)
+            assertTrue(theme.name, """${theme.wire}: { times: [${theme.times.joinToString { "\"${it.wire}\"" }}], weathers: [${theme.weathers.joinToString { "\"${it.wire}\"" }}] }""" in page)
         }
     }
 

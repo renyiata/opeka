@@ -54,6 +54,7 @@ val CONFLICT_FIELDS = mapOf(
     "status" to "Finished",
     "end_reason" to "Reason for stopping early",
     "duration_s" to "Duration",
+    "duration_estimated" to "Duration is estimated",
     "distance_m" to "Distance",
     "elevation_m" to "Elevation",
     "heat" to "Heat",
@@ -114,7 +115,7 @@ fun answerText(field: String, value: JsonElement, sport: LoggedSport? = null): S
     return when (field) {
         "avg_hr", "max_hr" -> "$text bpm"
         "end_reason", "status", "heat", "water", "rpe_reason", "sport", "location", "side", "kind", "part", "brake_type" -> answerText(field, text) ?: text
-        "rpe_confirmed", "reason_needed", "deleted", "per_side", "removed", "walking", "fever", "not_started" -> if (text == "true") "Yes" else "No"
+        "rpe_confirmed", "reason_needed", "deleted", "per_side", "removed", "walking", "fever", "not_started", "duration_estimated" -> if (text == "true") "Yes" else "No"
         "duration_s" -> durationText(text.toLong())
         "distance_m" -> distanceWithUnit(text.toDouble(), sport ?: LoggedSport.RUN)
         "swim_m" -> distanceWithUnit(text.toDouble(), LoggedSport.SWIM)

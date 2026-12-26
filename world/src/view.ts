@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { Chunk, CHUNK_M, makeShapes } from "./chunk.ts";
+import { Chunk, CHUNK_M, makeShapes, type Shapes } from "./chunk.ts";
 import { config } from "./config.ts";
 import { Far } from "./far.ts";
-import type { FromView, Route, ThemeName, TimeOfDay, ToView } from "./messages.ts";
+import type { FromView, Route, ThemeName, TimeOfDay, ToView, Weather } from "./messages.ts";
+import type { Models } from "./models.ts";
 import { Motion } from "./motion.ts";
 import { Particles } from "./particles.ts";
 import { Quality } from "./quality.ts";
@@ -18,6 +19,8 @@ const LONGEST_FRAME_S = 0.1;
 const REPORT_S = 5;
 /** Of the pixels in each direction, for each level of quality.ts. */
 const RESOLUTION = [1, 1, 1, 0.8, 0.64];
+/** More are never in view at once. */
+const BOOSTS = 6;
 /** Shadows further away are hardly seen. */
 const SHADOWS_TO_M = 90;
 
@@ -30,15 +33,18 @@ export class View {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1000);
   private readonly sky: Sky;
-  private readonly vehicle = new Vehicle();
+  private readonly vehicle: Vehicle;
   private readonly chunks: Chunk[];
-  private readonly shapes = makeShapes();
+  private readonly shapes: Shapes;
   private readonly far: Far;
   private readonly particles = new Particles();
   private readonly mirror: THREE.PMREMGenerator;
   private reflected: THREE.WebGLRenderTarget | null = null;
   private readonly start = gate(0x3f8fe2, false);
   private readonly finish = gate(0xf4f1ea, true);
+  /** Where intervals start, only in the kart world and only to look at. */
+  private readonly boosts = Array.from({ length: BOOSTS }, () => boost());
+  private boosted = 0;
   private readonly send: (message: FromView) => void;
   private readonly here = newPlace();
   private readonly there = newPlace();
@@ -47,6 +53,7 @@ export class View {
   private hasState = false;
   private theme: ThemeName | null = null;
   private time: TimeOfDay | null = null;
+  private weather: Weather | null = null;
   private shown = -1;
   private size = { width: 0, height: 0, pixelRatio: 1 };
   private readonly last = new THREE.Vector3();
@@ -56,8 +63,10 @@ export class View {
   private framesMs = 0;
   private slowestMs = 0;
 
-  constructor(canvas: HTMLCanvasElement, send: (message: FromView) => void) {
+  constructor(canvas: HTMLCanvasElement, models: Models, send: (message: FromView) => void) {
     this.send = send;
+    this.vehicle = new Vehicle(models);
+    this.shapes = makeShapes(models);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     canvas.addEventListener("webglcontextlost", () => send({ type: "error", reason: "context_lost" }));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -67,15 +76,19 @@ export class View {
     this.far = new Far(waves);
     this.mirror = new THREE.PMREMGenerator(this.renderer);
     this.chunks = Array.from({ length: CHUNKS }, () => new Chunk(this.shapes));
-    this.scene.add(this.vehicle.group, this.far.group, this.particles.group, this.start, this.finish, ...this.chunks.map((chunk) => chunk.group));
-    this.setWorld("mountain", "midday");
+    this.scene.add(this.vehicle.group, this.far.group, this.particles.group, this.start, this.finish, ...this.boosts, ...this.chunks.map((chunk) => chunk.group));
+    this.setWorld("mountain", "midday", "clear");
   }
 
-  private setWorld(theme: ThemeName, time: TimeOfDay) {
-    if (theme === this.theme && time === this.time) return;
+  private setWorld(theme: ThemeName, time: TimeOfDay, weather: Weather) {
+    if (theme === this.theme && time === this.time && weather === this.weather) return;
     const isOther = theme !== this.theme;
-    [this.theme, this.time] = [theme, time];
-    this.sky.set(theme, time);
+    [this.theme, this.time, this.weather] = [theme, time, weather];
+    this.sky.set(theme, time, weather);
+    const { around } = this.shapes;
+    around.night.value = this.sky.isDark ? 1 : weather === "clear" ? 0 : 0.3;
+    around.brightness.value = this.sky.brightness;
+    around.neon.value = theme === "neon" ? 1 : 0;
     this.far.set(theme, this.sky);
     this.particles.set(theme, this.sky.isDark, this.sky.sunColor);
     this.vehicle.setTheme(theme);
@@ -117,7 +130,7 @@ export class View {
   receive(message: ToView) {
     switch (message.type) {
       case "world":
-        this.setWorld(message.theme, message.time);
+        this.setWorld(message.theme, message.time, message.weather);
         this.quality.warm(message.least);
         break;
       case "route":
@@ -173,6 +186,8 @@ export class View {
     this.sky.update(seconds, this.here.heading);
     this.far.update(seconds, this.here.x, this.here.z);
     this.foamS += seconds;
+    // Starts again after a while, or it would get too large for the graphics chip.
+    this.shapes.around.seconds.value = this.foamS % 3600;
     // The waves run up the sand and back.
     this.shapes.foam.map!.offset.set(0.09 * Math.sin(this.foamS * 0.55), 0);
     if (this.particles.group.visible) {
@@ -185,8 +200,10 @@ export class View {
     this.far.group.position.y = this.here.level - this.here.y;
     this.putGate(this.start, this.road.startM);
     this.putGate(this.finish, this.road.finishM);
-    this.road.place(m - 11, this.there);
-    this.camera.position.set(this.there.x - this.here.x, this.there.y - this.here.y + 4.4, this.there.z - this.here.z);
+    this.putBoosts(route, seconds);
+    const { back, up } = this.vehicle.frame;
+    this.road.place(m - back, this.there);
+    this.camera.position.set(this.there.x - this.here.x, this.there.y - this.here.y + up, this.there.z - this.here.z);
     this.road.place(m + 16, this.there);
     this.camera.lookAt(this.there.x - this.here.x, this.there.y - this.here.y - 1, this.there.z - this.here.z);
     this.sky.group.position.copy(this.camera.position);
@@ -219,6 +236,24 @@ export class View {
     gate.rotation.y = -this.there.heading;
   }
 
+  /** They change nothing: speed and place come from the workout alone (VIEW-5). They shrink away while a new road blends in. */
+  private putBoosts(route: Route, seconds: number) {
+    const isShown = this.theme === "kart" && !this.road.isBlending;
+    this.boosted = Math.min(1, Math.max(0, this.boosted + (isShown ? 2 : -8) * seconds));
+    let used = 0;
+    if (this.theme === "kart" && this.boosted > 0) {
+      for (const m of route.intervals) {
+        if (m < this.motion.m - BEHIND_M || m > this.motion.m + config.viewM || used >= BOOSTS) continue;
+        const pad = this.boosts[used++]!;
+        this.putGate(pad, m);
+        this.road.place(m, this.there);
+        pad.rotation.set(Math.atan(this.there.slope), -this.there.heading, 0, "YXZ");
+        pad.scale.setScalar(Math.max(0.01, this.boosted));
+      }
+    }
+    for (let i = used; i < BOOSTS; i++) this.boosts[i]!.visible = false;
+  }
+
   private measure(tookMs: number) {
     if (tookMs <= 0) return;
     // A new road costs time by itself. That says nothing about the detail.
@@ -237,6 +272,24 @@ function kindAt(route: Route, m: number) {
   let kind = 0;
   for (const point of route.scenery) if (point.m <= Math.max(0, m)) kind = point.value;
   return kind;
+}
+
+/** Three bright arrows on the track. */
+function boost() {
+  const group = new THREE.Group();
+  const [plate, arrow] = [new THREE.MeshLambertMaterial({ color: 0x3a3560 }), new THREE.MeshBasicMaterial({ color: 0xffc62e })];
+  const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 6.4), plate);
+  base.position.y = 0.05;
+  group.add(base);
+  for (let i = 0; i < 3; i++) {
+    for (const side of [-1, 1]) {
+      const half = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.03, 0.55), arrow);
+      half.position.set(side * 0.78, 0.09, 1.9 - i * 1.9);
+      half.rotation.y = side * -0.7;
+      group.add(half);
+    }
+  }
+  return group;
 }
 
 /** Two posts with a banner over the road and a line across it. Checkered for the finish (VIEW-7). */

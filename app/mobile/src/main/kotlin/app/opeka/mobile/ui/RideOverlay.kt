@@ -24,6 +24,7 @@ import app.opeka.core.ride.RideEngine
 import app.opeka.core.ride.RideState
 import app.opeka.core.ride.RideStatus
 import app.opeka.core.route.TimeOfDay
+import app.opeka.core.route.Weather
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
 
@@ -32,7 +33,7 @@ class RideWorld(
     val isOn: Boolean,
     val look: WorldLook,
     val turn: (on: Boolean) -> Unit,
-    val choose: (WorldTheme, TimeOfDay) -> Unit,
+    val choose: (WorldTheme, TimeOfDay, Weather) -> Unit,
     /** Why the standard screen is shown instead. */
     val notice: String? = null,
     val view: @Composable (RideState, Modifier) -> Unit,
@@ -73,12 +74,18 @@ internal fun RideOverlay(
     if (message.notice != null && !message.isPopup) MessageBar(message, look, alpha = 0.9f)
     if (!ride.started) {
         Panel(look, Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(10)), Alignment.CenterVertically) {
-                val (theme, time) = world.look
+            Column(verticalArrangement = Arrangement.spacedBy(look.dp(8))) {
+                val (theme, time, weather) = world.look
                 Label("World", look)
-                WorldTheme.entries.forEach { Pick(it.label, it == theme, look) { world.choose(it, time) } }
-                Label("Time of day", look)
-                theme.times.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == time, look) { world.choose(theme, it) } }
+                WorldTheme.entries.chunked(4).forEach { some ->
+                    PickRow(look) { some.forEach { Pick(it.label, it == theme, look) { world.choose(it, time, weather) } } }
+                }
+                PickRow(look) {
+                    Label("Time of day", look)
+                    theme.times.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == time, look) { world.choose(theme, it, weather) } }
+                    Label("Weather", look)
+                    theme.weathers.forEach { Pick(it.wire.replaceFirstChar(Char::uppercase), it == weather, look) { world.choose(theme, time, it) } }
+                }
             }
         }
     }
@@ -108,6 +115,10 @@ private fun Panel(look: Look, modifier: Modifier = Modifier, content: @Composabl
     modifier.background(Brick.background.copy(alpha = PANEL_ALPHA), RoundedCornerShape(look.dp(10))).padding(horizontal = look.dp(14), vertical = look.dp(8)),
     content = content,
 )
+
+@Composable
+private fun PickRow(look: Look, content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(10)), Alignment.CenterVertically, content)
 
 @Composable
 private fun RowScope.Pick(text: String, isChosen: Boolean, look: Look, onClick: () -> Unit) = ControlButton(

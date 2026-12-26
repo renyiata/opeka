@@ -68,6 +68,8 @@ class CompletedWorkout(Base):
     """A ride-only device never asks why. The Pixel does, until this is false (SYS-21)."""
     duration_s: Mapped[int | None]
     """Only if logged by hand. A recorded ride has `workout_ms`."""
+    duration_estimated: Mapped[bool | None]
+    """Nobody entered the real time (LOG-2), so it is no pace."""
     distance_m: Mapped[float | None]
     elevation_m: Mapped[float | None]
     heat: Mapped[str | None]
