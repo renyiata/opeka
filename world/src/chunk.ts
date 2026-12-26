@@ -94,6 +94,7 @@ const [GRAVEL, SAND, WET, SNOW] = [0x8f887c, 0xecd3a0, 0xb99a6c, 0xf2f5f8].map((
 export class Chunk {
   readonly group = new THREE.Group();
   index = Number.NaN;
+  scenery = 0;
   /** Where the group belongs, in the meters of the road. */
   readonly origin = newPlace();
   private theme: ThemeName = "mountain";
@@ -154,6 +155,7 @@ export class Chunk {
   /** `before` is the scenery of the chunk before it, so the color of the land changes gradually. */
   fill(index: number, road: Road, theme: ThemeName, seed: number, scenery: number, before: number) {
     this.index = index;
+    this.scenery = scenery;
     this.theme = theme;
     this.phase = phaseOf(seed);
     this.foam.visible = theme === "coast";

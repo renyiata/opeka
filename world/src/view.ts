@@ -131,9 +131,12 @@ export class View {
 
   private setRoute(route: Route) {
     // Another ride starts at its own place.
-    if (this.road.route?.seed !== route.seed) this.motion = new Motion();
+    if (this.road.route?.seed !== route.seed) {
+      this.motion = new Motion();
+      for (const chunk of this.chunks) chunk.index = Number.NaN;
+    }
+    // Else the land and its plants stay, and only follow the new heights while the road blends.
     this.road.setRoute(route, this.motion.m);
-    for (const chunk of this.chunks) chunk.index = Number.NaN;
   }
 
   /** After a break in the background, which is not a slow picture. */
@@ -193,7 +196,7 @@ export class View {
       // Each index always uses the same chunk, so only the one that was passed is filled again.
       const chunk = this.chunks[((index % CHUNKS) + CHUNKS) % CHUNKS]!;
       const [kind, before] = [kindAt(route, index * CHUNK_M), kindAt(route, (index - 1) * CHUNK_M)];
-      if (chunk.index !== index) {
+      if (chunk.index !== index || chunk.scenery !== kind) {
         chunk.fill(index, this.road, this.theme!, route.seed, kind, before);
         chunk.showGrass(this.shown < 2);
       } else if (isBlending) {
