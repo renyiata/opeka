@@ -42,6 +42,14 @@ class PlannerTest {
     @Test
     fun `a start below the level gives the same plan as on the server`() = compare("below")
 
+    // CAL-16 to CAL-18
+    @Test
+    fun `the season after an A race is the same as on the server`() = compare("after")
+
+    // UI-15
+    @Test
+    fun `swims in meters are the same as on the server`() = compare("meters")
+
     // CAL-1
     @Test
     fun `the same input gives the same plan`() {
@@ -92,13 +100,14 @@ class PlannerTest {
         fun numbers(value: JsonElement?) = value!!.jsonObject.mapValues { it.value.jsonPrimitive.double }
         fun list(from: JsonObject, name: String) = from.getValue(name).jsonArray
         fun pairs(value: JsonArray) = value.map { it.jsonArray }
-        val before = one.getValue("before").jsonObject
+        fun week(value: JsonObject) =
+            TrainingWeek(numbers(value["sessions"]).mapValues { it.value.toInt() }, numbers(value["minutes"]), numbers(value["longest"]))
         val goal = one.getValue("goal").jsonObject
         return PlanInputs(
             today = day(one["today"])!!,
             races = list(one, "races").map { it.jsonObject }.map { PlannedRace(text(it["name"])!!, day(it["day"])!!, text(it["priority"])!!) },
             available = numbers(one["available"]).mapKeys { (key, _) -> key.startsWith("weekend") to key.substringAfter('_') },
-            before = TrainingWeek(numbers(before["sessions"]).mapValues { it.value.toInt() }, numbers(before["minutes"]), numbers(before["longest"])),
+            before = week(one.getValue("before").jsonObject),
             poolPaceS = one.getValue("pool_pace_s").jsonPrimitive.double,
             started = day(one["started"]),
             ftpTested = day(one["ftp_tested"]),
@@ -130,7 +139,15 @@ class PlannerTest {
             goal = Goal(
                 text(goal["kind"])!!, text(goal["distance"])!!, text(goal["level"])!!, goal["winter"]!!.jsonPrimitive.booleanOrNull,
                 goal.getValue("south").jsonPrimitive.boolean, goal.getValue("carried").jsonPrimitive.boolean, goal.getValue("last_week").jsonPrimitive.int,
+                goal.getValue("short_taper").jsonPrimitive.boolean,
             ),
+            after = (one["after"] as? JsonObject)?.let { after ->
+                After(
+                    text(after["distance"])!!, day(after["raced"])!!, day(after["full_week"])!!, week(after.getValue("week").jsonObject),
+                    after.getValue("skipped").jsonPrimitive.boolean, after.getValue("run_tested").jsonPrimitive.boolean,
+                )
+            },
+            metricPool = one.getValue("metric_pool").jsonPrimitive.boolean,
         )
     }
 }

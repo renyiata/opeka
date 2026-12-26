@@ -175,13 +175,15 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
     private fun performance(): List<MetricOut> {
         if (normal.isEmpty()) return emptyList()
         val scores = progress.scores()
+        val units = TextUnits.of(records)
+        fun pace(name: String, change: (Double) -> Double): (LocalDate) -> Double? = stat(name).let { on -> { day -> on(day)?.let(change) } }
         return listOfNotNull(
             metric("FTP", "watts", stat(FTP)),
             metric("W/kg", "ratio", ::perKg),
-            metric("Run threshold pace", "pace", stat(RUN_THRESHOLD), " per mile"),
-            metric("Easy run pace", "pace", stat(EASY_PACE), " per mile"),
+            metric("Run threshold pace", "pace", pace(RUN_THRESHOLD, units.runPace), units.perLong),
+            metric("Easy run pace", "pace", pace(EASY_PACE, units.runPace), units.perLong),
             similar("Heart rate at a similar run pace", progress::runHr),
-            metric("Swim threshold pace", "pace", stat(SWIM_THRESHOLD), " per 100 yd"),
+            metric("Swim threshold pace", "pace", pace(SWIM_THRESHOLD, units.swimPace), units.perShort),
             similar("Swim speed at a similar effort", progress::swimSpeed),
             metric("Strength score", "score", { scores.scoreBefore(it.plusDays(1)) }),
         )

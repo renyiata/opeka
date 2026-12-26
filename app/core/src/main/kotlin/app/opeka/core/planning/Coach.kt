@@ -81,21 +81,26 @@ internal class Book(val records: Records, var state: CoachState, private val act
 
     /**
      * [started]: the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null is what
-     * the plan already says.
+     * the plan already says. [follows]: the A race that plan came after.
      */
-    fun inputs(today: LocalDate, rules: Rules, started: LocalDate? = null, carried: Boolean? = null): PlanInputs {
+    fun inputs(today: LocalDate, rules: Rules, started: LocalDate? = null, carried: Boolean? = null, follows: Follows? = null): PlanInputs {
         val missing = mutableListOf<String>()
         val stats = records.stats.filter { it.localDate <= today.toString() }.sortedWith(compareBy({ it.localDate }, { it.id })).associateBy { it.name }
         val races = records.races.sortedWith(compareBy({ it.localDate }, { it.id }))
         val first = started ?: today.nextMonday
-        val goal = goal(rules, stats, races, today, first, carried ?: (current?.inputs?.goal?.carried == true))
+        val after = (if (carried == null) current?.let(Follows::of) else follows)?.let { after(it, races) }
+        val goal = goal(rules, stats, races, today, first, carried ?: (current?.inputs?.goal?.carried == true), after)
         if (goal == null) missing += "your A race, or what you train for"
         if (!stats.keys.containsAll(AVAILABLE.keys)) missing += "your time to train, all four values"
 
         var before = lastWeek(first.minusWeeks(1))
+        if (after != null) {
+            val full = if (goal != null && after.week.isEmpty) after.week.atLeast(Shape.firstWeek(rules, goal.level)) else after.week
+            rules.afterRace?.let { before = full.share(it.values.startPercent / 100) }
+        }
         // Said in the week before the start, or it says nothing about that week. A later answer changes no plan.
         val said = records.history("first_week", first).lastOrNull()?.takeIf { it.localDate >= first.minusWeeks(1).toString() }
-        fun hasNone() = ENDURANCE.all { before.sessions.getValue(it) == 0 }
+        fun hasNone() = before.isEmpty
         if (goal != null && !goal.carried) {
             if (said != null) {
                 before = before.atLeast(Shape.firstWeek(rules, if (said.text == "beginner") "beginner" else goal.level))
@@ -117,14 +122,46 @@ internal class Book(val records: Records, var state: CoachState, private val act
             strengthMinutes = strengthMinutes(),
             adjustments = adjustments(first),
             rises = rises(records, first, today),
-            health = Absence(this).health(first, today),
-            aways = Absence(this).aways(first, today),
+            // What hurt in the taper or the race still counts.
+            health = Absence(this).health(after?.fullWeek ?: first, today),
+            // Rest after a race is no break.
+            aways = Absence(this).aways(backToNormal(first, after, rules), today),
             goal = goal,
+            after = after,
+            metricPool = (stats["pool"]?.text ?: TextUnits.YARD_POOL) != TextUnits.YARD_POOL,
         )
     }
 
-    /** An A race to come counts before what I said I train for. Null if there is neither. */
-    private fun goal(rules: Rules, stats: Map<String, StatEntry>, races: List<RaceEntry>, today: LocalDate, started: LocalDate, carried: Boolean): Goal? {
+    /** The last full week, or an earlier one if I logged nothing in it. */
+    private fun after(follows: Follows, races: List<RaceEntry>): After {
+        var monday = follows.fullWeek
+        var week = lastWeek(monday)
+        while (monday > follows.since && week.isEmpty) {
+            monday = monday.minusWeeks(1)
+            week = lastWeek(monday)
+        }
+        val skipped = races.any { it.notStarted == true && it.priority == "a" && it.day == follows.raced }
+        return After(follows.distance, follows.raced, monday, week, skipped, runTested = records.history(RUN_THRESHOLD, follows.raced).isNotEmpty())
+    }
+
+    private val TrainingWeek.isEmpty get() = ENDURANCE.all { sessions.getValue(it) == 0 }
+
+    /** The time of the sports. Strength is not lighter. */
+    private fun TrainingWeek.share(share: Double) =
+        copy(minutes = minutes.mapValues { (sport, one) -> if (sport == "strength") one else one * share }, longest = longest.mapValues { it.value * share })
+
+    fun backToNormal(started: LocalDate, after: After?, rules: Rules): LocalDate {
+        val rule = rules.afterRace?.values
+        return if (after == null || after.skipped || rule == null) started else started.plusWeeks(rule[after.distance].percent.size.toLong())
+    }
+
+    /**
+     * An A race to come counts before what I said I train for. Without either, there is only a plan after an A race, which
+     * keeps me fit for the next one (CAL-17).
+     */
+    private fun goal(
+        rules: Rules, stats: Map<String, StatEntry>, races: List<RaceEntry>, today: LocalDate, started: LocalDate, carried: Boolean, after: After?,
+    ): Goal? {
         val usual = Goal(
             level = stats["level"]?.text ?: "intermediate",
             winter = stats["winter"]?.text?.let { it == "on" },
@@ -132,10 +169,12 @@ internal class Book(val records: Records, var state: CoachState, private val act
             carried = carried,
         )
         races.firstOrNull { it.priority == "a" && it.localDate >= today.toString() }?.let {
-            return usual.copy(kind = "race", distance = Shape.distanceOf(rules, it.bikeM))
+            val close = rules.afterRace?.values?.closeRace
+            val isClose = after != null && close != null && daysBetween(after.raced, it.day) <= close.weeks * 7
+            return usual.copy(kind = "race", distance = Shape.distanceOf(rules, it.bikeM), shortTaper = isClose)
         }
-        val wanted = stats["training_for"]?.text ?: return null
         val last = Shape.lastWeekFrom(rules, started, maxOf(today, started))
+        val wanted = stats["training_for"]?.text ?: return after?.let { usual.copy(kind = "between", distance = it.distance, lastWeek = last) }
         if (wanted == "none") return usual.copy(kind = "none", distance = rules.withoutDate.values.noRace.distance, lastWeek = last)
         return usual.copy(kind = "distance", distance = wanted, lastWeek = last)
     }
@@ -190,6 +229,25 @@ internal class Book(val records: Records, var state: CoachState, private val act
             val file = checkNotNull(Book::class.java.getResource("southern-zones.json")) { "southern-zones.json is missing" }
             WIRE.decodeFromString<Set<String>>(file.readText())
         }
+    }
+}
+
+/** The A race that a plan came after, from the plan before it (CAL-17). */
+internal class Follows(
+    val distance: String,
+    val raced: LocalDate,
+    val fullWeek: LocalDate,
+    /** The start of that plan. */
+    val since: LocalDate,
+) {
+    companion object {
+        fun raceOf(plan: PlanVersion, rules: Rules): Follows {
+            val made = Shape.of(rules, plan.inputs.goal, plan.end, null)
+            return Follows(plan.inputs.goal.distance, plan.end, made.week1.plusWeeks(made.firstTaper - 2L), plan.started)
+        }
+
+        /** As that plan remembers it. */
+        fun of(plan: PlanVersion): Follows? = plan.inputs.after?.let { Follows(it.distance, it.raced, it.fullWeek, it.fullWeek) }
     }
 }
 
@@ -269,10 +327,13 @@ class Coach(private val records: Records, state: CoachState, private val active:
 
     private fun makePlan(today: LocalDate) {
         val current = book.current
-        if (current != null && current.inputs.goal.kind == "race" && current.end < today) {
-            throw CannotPlan("The rules for the season after an A race are not approved yet (CAL-17, CAL-18).")
-        }
         val rules = active.library.rules.rules
+        if (current != null && current.inputs.goal.kind == "race" && current.end < today) {
+            // CAL-16 to CAL-18: the next season, on the Monday after the race.
+            val follows = Follows.raceOf(current, book.library(current.library).rules.rules)
+            approve(version(active.id, book.inputs(today, rules, current.end.plusDays(1).nextMonday, carried = true, follows = follows)))
+            return
+        }
         var inputs = book.inputs(today, rules, current?.started)
         if (current == null) {
             approve(version(active.id, inputs))
@@ -281,7 +342,10 @@ class Coach(private val records: Records, state: CoachState, private val active:
         if (inputs.goal.key != current.inputs.goal.key) {
             // CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. One that hasn't
             // begun yet just changes.
-            if (current.started < today) inputs = book.inputs(today, rules, today.nextMonday, carried = true)
+            // In the weeks after a race it changes too, because what I train then says little about what I can do.
+            val changes = inputs.after != null &&
+                (inputs.goal.kind == "between" || today < book.backToNormal(current.started, inputs.after, rules).plusWeeks(1))
+            if (current.started < today && !changes) inputs = book.inputs(today, rules, today.nextMonday, carried = true)
             approve(version(active.id, inputs))
             return
         }
@@ -310,7 +374,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         val made = Planner(book.library(library), inputs).plan()
         val started = inputs.started ?: inputs.today
         val end = if (inputs.goal.kind == "race") {
-            inputs.races.first { it.priority == "a" && it.day >= inputs.today }.day
+            Planner.comingARace(inputs.races, inputs.today).day
         } else {
             Shape.lastDay(inputs.goal, started)
         }
@@ -342,7 +406,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         val changes = proposed(today) ?: return null
         val proposal = checkNotNull(book.state.proposal)
         fun lines(of: List<Planned>, version: PlanVersion): Map<LocalDate, List<String>> {
-            val writer = Writer(book.library(version.library), version.inputs.poolPaceS / 100, mutableMapOf())
+            val writer = Writer(book.library(version.library), version.inputs.poolPaceS / 100, mutableMapOf(), version.inputs.metricPool)
             return of.groupBy({ it.day }) { row ->
                 val name = if (row.sport == "race") "Race" else writer.write(row, "").joinToString(" + ") { it.name }
                 listOfNotNull(
@@ -372,7 +436,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         val turns = mutableMapOf<String, Int>()
         val workouts = mutableListOf<WorkoutOut>()
         for (version in versions) {
-            val writer = Writer(book.library(version.library), version.inputs.poolPaceS / 100, turns)
+            val writer = Writer(book.library(version.library), version.inputs.poolPaceS / 100, turns, version.inputs.metricPool)
             val slots = Slots()
             version.workouts.filter { it.sport != "race" }.forEach { workouts += writer.write(it, slots.of(it)) }
         }
@@ -382,6 +446,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         val templates = templates(library, versions, today)
         val wanted = (workouts + templates).flatMap { it.drills }.toSet()
         val injury = rules.injury.values
+        val metric = rules.metric?.values?.takeIf { newest.inputs.metricPool }
         return SeasonOut(
             reach = reach(rules, newest),
             workouts = workouts,
@@ -389,8 +454,8 @@ class Coach(private val records: Records, state: CoachState, private val active:
             breaks = breaks(rules, newest, today),
             injury = InjuryOut(injury.otherSportFrom, injury.otherSportLocations, injury.healedAtMost, injury.healedDays, injury.adviceAfterDays),
             weeks = weekLimits(rules, newest),
-            drills = (library.drills.swim.drills + library.drills.run.drills).filter { it.id in wanted }.associate { it.id to it.shown() },
-            drillRules = mapOf("swim" to library.drills.swim.rules, "run" to library.drills.run.rules),
+            drills = (library.drills.swim.drills + library.drills.run.drills).filter { it.id in wanted }.associate { it.id to it.shown().inMeters(metric) },
+            drillRules = mapOf("swim" to library.drills.swim.rules.map { rule -> metric?.let { rule.inMeters(it.swimRoundM) } ?: rule }, "run" to library.drills.run.rules),
             templates = templates,
         )
     }
@@ -436,9 +501,12 @@ class Coach(private val records: Records, state: CoachState, private val active:
     private fun templates(library: Library, versions: List<PlanVersion>, today: LocalDate): List<WorkoutOut> {
         val newest = versions.last()
         // The values only fit the library they were chosen from.
-        val last = versions.filter { it.library == newest.library }.flatMap { it.workouts }.filter { it.day <= today }.associateBy { it.workout }
+        val last = versions.filter { it.library == newest.library }
+            // A swim in the other unit is made again.
+            .flatMap { version -> version.workouts.filter { it.sport != "swim" || version.inputs.metricPool == newest.inputs.metricPool } }
+            .filter { it.day <= today }.associateBy { it.workout }
         val week1 = Shape.of(library.rules.rules, newest.inputs.goal, newest.end, null).week1
-        val maker = Templates(library, newest.inputs.poolPaceS, maxOf(0, daysBetween(week1, today).floorDiv(7) + 1))
+        val maker = Templates(library, newest.inputs.poolPaceS, maxOf(0, daysBetween(week1, today).floorDiv(7) + 1), newest.inputs.metricPool)
         val now = fitness(newest.workouts, today)
         return library.items.values.filter { it.parts.isEmpty() }.flatMap { item ->
             val found = now[item.sport].orEmpty()
@@ -485,7 +553,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
 
     companion object {
         /** Raise it when the planner would make another plan from the same input. Then every device makes a new one. */
-        const val PLANNER = 1
+        const val PLANNER = 2
     }
 }
 

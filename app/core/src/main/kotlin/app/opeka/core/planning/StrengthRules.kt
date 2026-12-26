@@ -99,8 +99,7 @@ private fun ExerciseEntry.changed(way: Int, rule: StrengthSteps): ExerciseEntry?
     val size = step ?: when {
         kind == "bodyweight" -> max(1.0, floor(now * rule.step.repsPercent / 100))
         kind == "timed" -> rule.step.holdS.toDouble()
-        weightUnit == "lb" -> rule.step.weightLb
-        else -> return null
+        else -> rule.step.usual(weightUnit, now) ?: return null
     }
     val new = now + way * size
     if (kind == "weight") return if (new >= 0) copy(weight = new) else null

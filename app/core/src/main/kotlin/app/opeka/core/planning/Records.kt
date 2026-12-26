@@ -183,6 +183,8 @@ data class RaceEntry(
     val bikeS: Int? = null,
     @SerialName("t2_s") val t2S: Int? = null,
     val runS: Int? = null,
+    /** I didn't start, so there is nothing to recover from (CAL-17). */
+    val notStarted: Boolean? = null,
     override val deleted: Boolean = false,
 ) : Entry {
     val day: LocalDate get() = LocalDate.parse(localDate)

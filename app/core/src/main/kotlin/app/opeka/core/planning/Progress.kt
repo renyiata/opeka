@@ -126,13 +126,14 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
     private fun testResult(row: WorkoutEntry): String? {
         if (!row.content.has("test") && !row.steps.has("test")) return null
         val suggested = book.suggested
+        val units = TextUnits.of(records)
         val found = LinkedHashMap<String, String>()
         records.stats.filter { it.localDate == row.localDate && it.id !in suggested }.sortedBy { it.id }.forEach { one ->
             val value = one.value ?: return@forEach
             val (sport, text) = when (one.name) {
                 FTP -> "bike" to "FTP ${value.short()} W"
-                RUN_THRESHOLD -> "run" to "threshold pace ${clockText(value)} per mile"
-                SWIM_THRESHOLD -> "swim" to "threshold pace ${clockText(value)} per 100 yd"
+                RUN_THRESHOLD -> "run" to "threshold pace ${clockText(units.runPace(value))}${units.perLong}"
+                SWIM_THRESHOLD -> "swim" to "threshold pace ${clockText(units.swimPace(value))}${units.perShort}"
                 else -> return@forEach
             }
             if (sport == row.plain) found[one.name] = text
@@ -389,6 +390,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         val rule = rules.raceTargets.values
         val left = max(0, rules.calendar.values.phases.taper.first() - weeks.weekOf(monday))
         val suggested = book.suggested
+        val units = TextUnits.of(records)
         return SERIES.mapNotNull { (sport, names) ->
             val entered = values("target_${sport}_s").lastOrNull()?.value ?: return@mapNotNull null
             val name = names.firstOrNull { values(it).isNotEmpty() } ?: return@mapNotNull null
@@ -407,7 +409,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
             val seconds = max(then.expectedS.toDouble(), now.expectedS * (1 - rule.mostPercentFaster / 100))
             val target = 60 * (seconds / 60).rounded()
             if (target == entered) return@mapNotNull null
-            fun show(value: Double) = if (name == FTP) "${value.short()} W" else clockText(value)
+            fun show(value: Double) = if (name == FTP) "${value.short()} W" else clockText((if (sport == "run") units.runPace else units.swimPace)(value))
             val reach = if (gained > 0 && left > 0) "This is what you can reach by race day at half that rate." else "This is what you can do now."
             NewTarget(
                 sport, entered, target, "Your ${CALLED[name]} went from ${show(old)} to ${show(new)} since ${first.day.shown()}. $reach No workout changes.",

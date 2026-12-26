@@ -69,20 +69,23 @@ internal class Garage(private val book: Book, private val rules: Rules) {
 
     private fun check(part: PartEntry, wearM: Double, parts: List<PartEntry>): CheckOut {
         val miles = (wearM / METERS_PER_MILE).whole()
+        val units = TextUnits.of(records)
+        val soFar = (wearM / units.meters).whole()
+        val name = units.longName
         fun shown(number: Long) = String.format(Locale.ROOT, "%,d", number)
         val (text, signs) = when (part.kind) {
             "shoe" -> {
-                val life = (part.lifespanM ?: 0.0) / METERS_PER_MILE
-                "${shown(miles)} of about ${shown(life.whole())} miles (${(miles / life * 100).fixed(0)}%). Look out for:" to SHOE_SIGNS
+                val life = (part.lifespanM ?: 0.0) / units.meters
+                "${shown(soFar)} of about ${shown(life.whole())} $name (${(soFar / life * 100).fixed(0)}%). Look out for:" to SHOE_SIGNS
             }
-            "chain" -> "${shown(miles)} miles. Indoor miles are estimated from your power." to listOf(
+            "chain" -> "${shown(soFar)} $name. Indoor $name are estimated from your power." to listOf(
                 "Measure it with a chain checker, at a few places",
                 "At ${rule.chainReplacePercent.short()}% or more, replace it. A worn chain also wears out the cassette",
             )
             else -> {
                 val brakes = parts.filter { it.kind == "brakes" }.map { it.brakeType }
                 val pads = PAD_SIGNS.filterKeys { it in brakes }.ifEmpty { PAD_SIGNS }.values
-                "${shown(miles)} miles outdoors. The rear one wears out first. Look for:" to
+                "${shown(soFar)} $name outdoors. The rear one wears out first. Look for:" to
                     listOf(if ("5000" in part.name) GP5000_SIGN else INDICATOR_SIGN) + TIRE_SIGNS + pads
             }
         }
