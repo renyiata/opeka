@@ -452,6 +452,55 @@ class WithoutValues(Strict):
     beginner_first_test_after_weeks: Annotated[int, Field(ge=1)]
 
 
+class AfterDistance(Strict):
+    """The days without training, or without a run, count from the day after the race."""
+
+    no_training_days: Count
+    no_run_days: Count
+    percent: Annotated[tuple[Percent, ...], Field(min_length=1)]
+
+
+class Between(Strict):
+    bike_hard: str
+    run_hard: str
+    recovery_every_weeks: Annotated[int, Field(ge=2)]
+
+
+class CloseRace(Strict):
+    weeks: Annotated[int, Field(ge=1)]
+    taper_weeks: Annotated[int, Field(ge=1, le=4)]
+
+
+class AfterRace(Strict):
+    """P56"""
+
+    sprint: AfterDistance
+    olympic: AfterDistance
+    half: AfterDistance
+    full: AfterDistance
+    strength: tuple[Literal["none"], Literal["half_sets"]]
+    start_percent: Percent
+    ftp_test: Literal["first_normal_week"]
+    between: Between
+    close_race: CloseRace
+
+
+class ShortBricks(Strict):
+    """P57"""
+
+    workout: str
+    sprint: tuple[Minutes, Minutes]
+    olympic: tuple[Minutes, Minutes]
+    run_keeps: Minutes
+
+
+class Metric(Strict):
+    """P58"""
+
+    swim_round_m: Annotated[int, Field(gt=0, multiple_of=25)]
+    drill_m: Literal[25]
+
+
 class OpenWater(Strict):
     day: Literal["saturday", "sunday"]
     """Only on weekends (CAL-14)."""
@@ -796,6 +845,10 @@ class TimeShift(Strict):
 
 class StrengthStep(Strict):
     weight_lb: Annotated[float, Field(gt=0)]
+    weight_kg: Annotated[float, Field(gt=0)] | None = None
+    """Null before version 1.20.0, like the next two."""
+    light_weight_kg: Annotated[float, Field(gt=0)] | None = None
+    light_below_kg: Annotated[float, Field(gt=0)] | None = None
     hold_s: Annotated[int, Field(ge=1)]
     reps_percent: Percent
 
@@ -899,3 +952,7 @@ class Rules(Strict):
     without_date: Annotated[Rule[WithoutDate] | None, Field(alias="P54-WITHOUT-DATE")] = None
     without_values: Annotated[Rule[WithoutValues] | None, Field(alias="P55-WITHOUT-VALUES")] = None
     """Null before version 1.19.0."""
+    after_race: Annotated[Rule[AfterRace] | None, Field(alias="P56-AFTER-RACE")] = None
+    """Null before version 1.20.0, like the next two."""
+    short_bricks: Annotated[Rule[ShortBricks] | None, Field(alias="P57-SHORT-BRICKS")] = None
+    metric: Annotated[Rule[Metric] | None, Field(alias="P58-METRIC")] = None

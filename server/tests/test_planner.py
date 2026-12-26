@@ -353,10 +353,16 @@ def test_a_swim_never_gets_longer_than_3000_yards(library: Library) -> None:
 
 
 # CAL-16
-def test_without_exactly_one_coming_a_race_there_is_no_plan(library: Library) -> None:
-    for races in ((), NORMAL.races[1:], (*NORMAL.races, Race("A2", date(2027, 12, 5), "a"))):
+def test_without_a_coming_a_race_there_is_no_plan(library: Library) -> None:
+    for races in ((), NORMAL.races[1:]):
         with pytest.raises(CannotPlan):
             plan(library, replace(NORMAL, races=races))
+
+
+# CAL-16: a later A race belongs to the next season
+def test_a_second_a_race_changes_nothing_in_this_season(library: Library) -> None:
+    both = replace(NORMAL, races=(*NORMAL.races, Race("A2", date(2028, 6, 4), "a")))
+    assert plan(library, both).workouts == plan(library, NORMAL).workouts
 
 
 def test_the_same_input_gives_the_same_plan(library: Library) -> None:

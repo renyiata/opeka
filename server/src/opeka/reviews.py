@@ -39,7 +39,7 @@ from opeka.logged import (
 )
 from opeka.planned import by_id, rows
 from opeka.planner import ENDURANCE, Adjustment, CannotPlan, Inputs, Planned, SeasonWeeks, plan, zone_of
-from opeka.progress import PHASE, Note, Progress, WeightTrend, clock, efforts
+from opeka.progress import PHASE, Note, Progress, WeightTrend, efforts
 from opeka.records import (
     BODY_WEIGHT,
     INJURY_CHECK,
@@ -51,7 +51,7 @@ from opeka.records import (
 )
 from opeka.rules import Rules, Signals
 from opeka.season import time_text
-from opeka.strength import Decision, Result, Target, WeekDone, decide
+from opeka.strength import Decision, Result, Target, WeekDone, decide, usual_step
 from opeka.tables import (
     CompletedWorkout,
     Device,
@@ -67,6 +67,7 @@ from opeka.tables import (
     WeeklyReview,
     WeightPhase,
 )
+from opeka.units import Units, clock, units
 
 log = logging.getLogger("opeka")
 
@@ -448,8 +449,9 @@ def _lighten(session: Session, today: date) -> None:
             if exercise.kind != "weight" or not exercise.weight:
                 continue
             before, now_ = weights.get(exercise.id, (exercise.weight, exercise.weight))
-            step = exercise.step or (0 if steps is None else steps.values.step.weight_lb)
             wanted = before * (100 - percent) / 100
+            usual = None if steps is None else usual_step(steps.values, exercise.weight_unit, wanted)
+            step = exercise.step or usual or 0
             lighter = floor(round(wanted / step, 6)) * step if step else wanted
             if 0 < lighter < before and set_amount(session, exercise.id, now_, lighter):
                 weights[exercise.id] = (before, lighter)
@@ -1018,8 +1020,8 @@ class _Maker:
                 "",
                 "value",
                 "Easy run pace",
-                "not entered" if old is None else _pace_text(old),
-                _pace_text(new),
+                "not entered" if old is None else _pace_text(old, units(self.session)),
+                _pace_text(new, units(self.session)),
                 reason,
                 old_value=old,
                 new_value=new,
@@ -1237,6 +1239,5 @@ class _Maker:
         return None
 
 
-def _pace_text(seconds: float) -> str:
-    whole = round(seconds)
-    return f"{whole // 60}:{whole % 60:02} per mile"
+def _pace_text(per_mile: float, shown: Units) -> str:
+    return f"{clock(shown.run_pace(per_mile))}{shown.per_long}"

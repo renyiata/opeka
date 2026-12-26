@@ -6,7 +6,7 @@ The app makes a season plan, with weekly and monthly reviews, on your device. An
 
 **Plans for:** beginner, intermediate and advanced athletes; Sprint, Olympic, 70.3 and 140.6, with or without a race date.
 
-**Limits today:** a season with a race has up to 39 weeks. Units are miles, yards and pounds. One athlete per device or server. Only the Wahoo KICKR CORE 2 has been tested.
+**Limits today:** a season with a race has up to 39 weeks. One athlete per device or server. Only the Wahoo KICKR CORE 2 has been tested.
 
 This is a personal project in development. It is not medical advice.
 

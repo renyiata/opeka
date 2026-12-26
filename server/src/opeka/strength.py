@@ -145,6 +145,15 @@ def _amount_reached(target: Target, done: ExerciseDone, ticked: list[SetDone]) -
     return len(heavy) >= target.sets
 
 
+def usual_step(rule: StrengthSteps, unit: str | None, weight: float) -> float | None:
+    """STR-3. Null if there is none for this unit."""
+    if unit == "lb":
+        return rule.step.weight_lb
+    if unit == "kg" and rule.step.light_below_kg is not None and weight < rule.step.light_below_kg:
+        return rule.step.light_weight_kg
+    return rule.step.weight_kg if unit == "kg" else None
+
+
 def _changed(target: Target, way: int, rule: StrengthSteps) -> Target | None:
     """One step up or down. Null if it never changes, is at its limit, or its usual step isn't known."""
     now = target.amount
@@ -156,10 +165,10 @@ def _changed(target: Target, way: int, rule: StrengthSteps) -> Target | None:
             step = max(1, floor(now * rule.step.reps_percent / 100))
         elif target.kind == "timed":
             step = rule.step.hold_s
-        elif target.weight_unit == "lb":
-            step = rule.step.weight_lb
         else:
-            return None
+            step = usual_step(rule, target.weight_unit, now)
+            if step is None:
+                return None
     new = now + way * step
     if target.kind == "weight":
         return replace(target, weight=new) if new >= 0 else None

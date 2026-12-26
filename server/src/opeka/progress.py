@@ -46,6 +46,7 @@ from opeka.tables import (
     WeeklyReview,
     WeightPhase,
 )
+from opeka.units import Units, clock, units
 
 UNUSUAL = 4
 FAR_TOO_HARD = 8
@@ -60,10 +61,14 @@ NAMES = {
     "strength": "Strength",
 }
 REASONS = {"too_hard": "too hard", "pain": "injury"}
-RESULTS = {
-    fitness.FTP: lambda value: f"FTP {value:g} W",
-    "threshold_run_pace_s_per_mi": lambda value: f"threshold pace {clock(value)} per mile",
-    "threshold_swim_pace_s_per_100yd": lambda value: f"threshold pace {clock(value)} per 100 yd",
+RESULTS: dict[str, Callable[[float, Units], str]] = {
+    fitness.FTP: lambda value, _: f"FTP {value:g} W",
+    "threshold_run_pace_s_per_mi": lambda value, shown: (
+        f"threshold pace {clock(shown.run_pace(value))}{shown.per_long}"
+    ),
+    "threshold_swim_pace_s_per_100yd": lambda value, shown: (
+        f"threshold pace {clock(shown.swim_pace(value))}{shown.per_short}"
+    ),
 }
 SERIES: dict[Sport, tuple[str, ...]] = {
     "swim": ("threshold_swim_pace_s_per_100yd", "pool_pace_s_per_100yd"),
@@ -78,13 +83,6 @@ CALLED = {
     "threshold_swim_pace_s_per_100yd": "threshold pace",
     "pool_pace_s_per_100yd": "pool pace",
 }
-
-
-def clock(value: float) -> str:
-    """For example 9:05 or 3:20:00."""
-    whole = round(value)
-    hours, rest = divmod(whole, 3600)
-    return f"{hours}:{rest // 60:02}:{rest % 60:02}" if hours else f"{rest // 60}:{rest % 60:02}"
 
 
 def day_text(day: date) -> str:
@@ -306,12 +304,12 @@ class Progress:
         content = as_object(copy.get("template_json")) or copy
         if not (content.get("test") or as_object(row.workout_json).get("test")):
             return []
-        suggested = fitness.suggested(self.session)
+        suggested, shown = fitness.suggested(self.session), units(self.session)
         query = select(UserStat).where(
             UserStat.deleted.is_(False), UserStat.name.in_(RESULTS), UserStat.local_date == row.local_date
         )
         found = {
-            one.name: RESULTS[one.name](one.value)
+            one.name: RESULTS[one.name](one.value, shown)
             for one in sorted(self.session.scalars(query), key=lambda one: one.id)
             if one.value is not None and one.id not in suggested and _sport_of(one.name) == _plain(row.sport)
         }
@@ -704,7 +702,13 @@ class Progress:
             target = 60 * round(seconds_ / 60)
             if target == entered[-1].value:
                 continue
-            show = (lambda value: f"{value:g} W") if name == fitness.FTP else clock
+            shown = units(self.session)
+
+            def show(value: float, name: str = name, sport: str = sport, shown: Units = shown) -> str:
+                if name == fitness.FTP:
+                    return f"{value:g} W"
+                return clock(shown.run_pace(value) if sport == "run" else shown.swim_pace(value))
+
             reason = f"Your {CALLED[name]} went from {show(old)} to {show(new)} since {day_text(_day(first))}. "
             reason += (
                 "This is what you can reach by race day at half that rate."

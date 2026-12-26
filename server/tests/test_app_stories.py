@@ -224,6 +224,29 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
             choice("first_week", "level", "2027-02-02"),
         ],
     ),
+    # CAL-16 to CAL-18, UI-15: past the A race, up to the build-up for the next one
+    "a metric one with two olympics": (
+        34,
+        lambda: [
+            race("Invented olympic", "2027-06-13", "a", **OLYMPIC),
+            race("Invented next olympic", "2028-04-16", "a", **OLYMPIC),
+            *(stat(name, value) for name, value in (TIME | BASE | TARGETS).items()),
+            stat("ftp", 230, "2027-01-20"),
+            choice("first_week", "level", "2027-02-02"),
+            choice("units", "metric"),
+            choice("pool", "50m"),
+        ],
+    ),
+    # CAL-17: no next race, and "I didn't start"
+    "one who did not start a sprint": (
+        24,
+        lambda: [
+            race("Invented sprint", "2027-05-09", "a", swim_m=750.0, bike_m=20000.0, run_m=5000.0, not_started=True),
+            *(stat(name, value) for name, value in (TIME | BASE).items()),
+            stat("ftp", 190, "2027-01-20"),
+            choice("first_week", "level", "2027-02-02"),
+        ],
+    ),
 }
 LIFTS: list[dict[str, Any]] = [
     EXERCISE | {"name": "Invented squat", "weight": 95.0, "upper_a_position": None, "lower_position": 0},

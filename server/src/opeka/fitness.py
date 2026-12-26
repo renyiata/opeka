@@ -15,6 +15,7 @@ from opeka.rules import FtpSteps, SimilarHeartRate
 from opeka.tables import CompletedWorkout, UserStat, WeeklyAdjustment, WorkoutEvent
 
 FTP = "ftp"
+THRESHOLD_PACE = "threshold_run_pace_s_per_mi"
 EASY_PACE = "easy_run_pace_s_per_mi"
 
 

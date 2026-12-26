@@ -22,7 +22,7 @@ from opeka.library import read_stored
 from opeka.logged import WEEK, Judge, Rated, average, logged, seconds
 from opeka.planned import by_id, rows
 from opeka.planner import ENDURANCE, SeasonWeeks
-from opeka.progress import CALLED, REASONS, Note, Progress, clock, name_of, score_before
+from opeka.progress import CALLED, REASONS, Note, Progress, name_of, score_before
 from opeka.rules import MonthlyReview as Rule
 from opeka.season import time_text
 from opeka.tables import (
@@ -35,6 +35,7 @@ from opeka.tables import (
     WeeklyAdjustment,
     WeeklyReview,
 )
+from opeka.units import clock, units
 
 log = logging.getLogger("opeka")
 LONG_S = 90 * 60
@@ -265,13 +266,19 @@ class _Month:
         if not self.normal:
             return []
         scores = self.progress.scores()
+        shown = units(self.session)
+
+        def pace(name: str, change: Callable[[float], float]) -> Callable[[date], float | None]:
+            on = self.stat(name)
+            return lambda day: None if (value := on(day)) is None else change(value)
+
         found = [
             self.value(CALLED[fitness.FTP], "watts", self.stat(fitness.FTP)),
             self.value("W/kg", "ratio", self.per_kg),
-            self.value("Run threshold pace", "pace", self.stat(RUN_THRESHOLD), " per mile"),
-            self.value("Easy run pace", "pace", self.stat(fitness.EASY_PACE), " per mile"),
+            self.value("Run threshold pace", "pace", pace(RUN_THRESHOLD, shown.run_pace), shown.per_long),
+            self.value("Easy run pace", "pace", pace(fitness.EASY_PACE, shown.run_pace), shown.per_long),
             self.similar("Heart rate at a similar run pace", self.run_hr),
-            self.value("Swim threshold pace", "pace", self.stat(SWIM_THRESHOLD), " per 100 yd"),
+            self.value("Swim threshold pace", "pace", pace(SWIM_THRESHOLD, shown.swim_pace), shown.per_short),
             self.similar("Swim speed at a similar effort", self.progress.swim_speed),
             self.value("Strength score", "score", lambda day: score_before(scores, day + timedelta(days=1))),
         ]

@@ -432,6 +432,9 @@ CHOICES = {
     "level": LEVELS,
     "training_for": (*DISTANCES, "none"),
     "winter": ("on", "off"),
+    # UI-15. Without a choice, miles and yards.
+    "units": ("us", "metric"),
+    "pool": ("25yd", "25m", "50m"),
     # CAL-24: the first week of my level, or that of a beginner
     "first_week": ("level", "beginner"),
 }
@@ -560,6 +563,8 @@ class RaceFields(Fields):
     bike_s: Annotated[Count, Field(ge=1)] | None = None
     t2_s: Annotated[Count, Field(ge=1)] | None = None
     run_s: Annotated[Count, Field(ge=1)] | None = None
+    not_started: bool | None = None
+    """CAL-17: then there is nothing to recover from."""
 
 
 class WholeRace(RaceFields):

@@ -298,6 +298,8 @@ class Race(Base):
     bike_s: Mapped[int | None]
     t2_s: Mapped[int | None]
     run_s: Mapped[int | None]
+    not_started: Mapped[bool | None]
+    """Null until I say so (CAL-17)."""
     deleted: Mapped[bool]
 
 

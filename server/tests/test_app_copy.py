@@ -14,13 +14,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_planner import NORMAL, SCENARIOS, WEEK_1, library
+from test_planner import NORMAL, SCENARIOS, WEEK_1, library, week
 from test_shape import OPEN, RACES, inputs_of, name
 
 from opeka.clock import SOUTHERN, SOUTHERN_AREAS
 from opeka.health import Away, Health, Illness, Injury, Stop
 from opeka.library import Library
-from opeka.planner import Adjustment, Inputs, Rise, Week, plan
+from opeka.planner import Adjustment, After, Inputs, Race, Rise, Week, plan
 from opeka.shape import Goal
 
 __all__ = ["library"]
@@ -106,6 +106,57 @@ CHANGED = {
 }  # fmt: skip
 
 
+FULL_WEEKS = {
+    "sprint": week((2, 2, 2, 3), (56, 156, 87, 90), 90, 50),
+    "olympic": week((2, 2, 2, 3), (79, 219, 122, 90), 120, 75),
+    "half": week((2, 3, 3, 2), (110, 305, 170, 70), 195, 110),
+    "full": week((2, 3, 3, 2), (166, 461, 257, 70), 330, 150),
+}
+"""What someone trained in the last full week before the A race."""
+
+
+def after_race(distance: Any, weeks: int | None = None, skipped: bool = False, **more: Any) -> Inputs:
+    """The season after an A race. [weeks]: until the next one, or null if there is none."""
+    raced, full = date(2027, 11, 7), FULL_WEEKS[distance]
+    before = Week(
+        full.sessions,
+        {sport: one if sport == "strength" else one * 0.75 for sport, one in full.minutes.items()},
+        {sport: one * 0.75 for sport, one in full.longest.items()},
+    )
+    goal = Goal("between", distance, carried=True, last_week=47)
+    if weeks is not None:
+        goal = Goal("race", distance, carried=True, short_taper=weeks <= 12)
+    monday = raced + timedelta(days=1)
+    made = replace(
+        NORMAL,
+        today=monday,
+        started=monday,
+        before=before,
+        races=() if weeks is None else (Race("Next", raced + weeks * WEEK, "a"),),
+        ftp_tested=raced - 9 * WEEK,
+        goal=goal,
+        after=After(distance, raced, monday - 5 * WEEK, full, skipped, run_tested=True),
+        available=dict.fromkeys(NORMAL.available, 420.0),
+    )
+    return replace(made, **more)
+
+
+AFTER = {f"{distance}, no race": after_race(distance) for distance in FULL_WEEKS}
+AFTER |= {f"half, race in {weeks} weeks": after_race("half", weeks) for weeks in (1, 2, 5, 10, 12, 13, 30, 45)}
+AFTER |= {f"{distance}, race in 4 weeks": after_race(distance, 4) for distance in ("sprint", "full")}
+AFTER["not started"] = after_race("half", skipped=True)
+AFTER["not started, race in 20 weeks"] = after_race("olympic", 20, skipped=True)
+AFTER["no run test yet"] = replace(
+    after_race("olympic"),
+    after=replace(after_race("olympic").after, run_tested=False),  # type: ignore[type-var]
+)
+AFTER["a cut and a break"] = after_race(
+    "half",
+    adjustments=(Adjustment(date(2027, 12, 13), "bike", "easy", "less"),),
+    aways=(Away("run", date(2028, 1, 11), date(2028, 1, 24)),),
+)
+
+
 def inputs() -> dict[str, Inputs]:
     few = Week(
         {"swim": 0, "bike": 1, "run": 1, "strength": 0}, {"bike": 40.0, "run": 25.0}, {"bike": 40.0, "run": 25.0}
@@ -114,6 +165,8 @@ def inputs() -> dict[str, Inputs]:
     found |= {f"changed, {title}": one for title, one in CHANGED.items()}
     found |= {f"goal, {name(goal)}": inputs_of(goal) for goal in RACES + OPEN}
     found |= {f"late, {name(goal)}": inputs_of(goal, 14) for goal in RACES}
+    found |= {f"after, {title}": one for title, one in AFTER.items()}
+    found |= {f"meters, {name(goal)}": replace(inputs_of(goal), metric_pool=True) for goal in RACES}
     # Fewer sessions than the level starts with. An advanced one of these had no plan at all before version 0.30.
     found |= {f"below, {name(goal)}": replace(inputs_of(goal), before=few) for goal in RACES + OPEN}
     return found
@@ -151,7 +204,7 @@ def test_the_app_knows_the_same_southern_time_zones() -> None:
 
 
 # SYS-24
-@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below"])
+@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below", "after", "meters"])
 def test_the_app_is_compared_with_these_plans(kind: str, library: Library) -> None:
     made = {}
     for title, one in inputs().items():

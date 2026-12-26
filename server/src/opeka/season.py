@@ -22,9 +22,10 @@ from opeka.health import Away, is_long, is_real, slower, stages
 from opeka.library import POOL_YARDS, BikeWorkout, Brick, Drill, Library, RunWorkout, SwimWorkout, read_stored
 from opeka.planned import rows, slot_id, slot_of
 from opeka.planner import ENDURANCE, Filler, ramp_minutes
-from opeka.rules import Rules
-from opeka.shape import goal_of, is_weekend_shorter, layout_of, reach, rest_days, shape
+from opeka.rules import Metric, Rules
+from opeka.shape import easier_weeks, goal_of, is_between, is_weekend_shorter, layout_of, reach, rest_days, shape
 from opeka.tables import CompletedWorkout, PlannedWorkout, PlanVersion
+from opeka.units import M_PER_YARD, in_meters
 
 router = APIRouter(prefix="/api/v1")
 
@@ -236,7 +237,7 @@ def season(session: Session) -> Season:
         if library is None:
             continue
         pace = json.loads(version.inputs_json)["pool_pace_s"] / 100
-        writer = _Writer(library, pace, turns)
+        writer = _Writer(library, pace, turns, is_metric(version))
         result.weeks = week_limits(library.rules.rules, version)
         result.reach = Reach.of(library.rules.rules, version, every)
         result.started = version.started
@@ -249,10 +250,17 @@ def season(session: Session) -> Season:
                 continue
             result.workouts += writer.write(row, slot_of(row, seen))
         for sport, file in (("swim", library.drills.swim), ("run", library.drills.run)):
-            result.drill_rules[sport] = list(file.rules)
+            result.drill_rules[sport] = [
+                one if writer.metric is None else _in_meters(one, writer.metric) for one in file.rules
+            ]
             wanted = {one for workout in result.workouts for one in workout.drills}
-            result.drills |= {drill.id: _drill(drill) for drill in file.drills if drill.id in wanted}
+            result.drills |= {drill.id: _drill(drill, writer.metric) for drill in file.drills if drill.id in wanted}
     return result
+
+
+def is_metric(version: PlanVersion) -> bool:
+    """Whether its swims are in meters."""
+    return bool(json.loads(version.inputs_json).get("metric_pool"))
 
 
 def _breaks(session: Session, rules: Rules, version: PlanVersion) -> list[BreakInfo]:
@@ -307,18 +315,27 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
     if level is not None:
         easy_until = max(9, week_of(date.fromisoformat(version.started)) + level.easy_weeks_at_start)
 
-    first = max(1, week_of(date.fromisoformat(version.first_day)))
+    after = json.loads(version.inputs_json).get("after")
+    start = week_of(date.fromisoformat(version.started))
+    first = week_of(date.fromisoformat(version.first_day))
+    if after is None and not is_between(rules, goal, start):
+        first = max(1, first)
+    easier = easier_weeks(rules, goal, start, after and after["distance"], not (after and after["skipped"]))
     calendar, hard = rules.calendar.values, rules.hard_sessions.values.max_per_week
     entered = [
         (week_of(date.fromisoformat(race["day"])), race["priority"])
         for race in json.loads(version.inputs_json)["races"]
     ]
     # Recovery weeks I approved in a weekly review.
-    recovery = set(calendar.recovery_weeks) | {
-        week_of(date.fromisoformat(one["monday"]))
-        for one in json.loads(version.inputs_json).get("adjustments", [])
-        if one["change"] == "recovery"
-    }
+    recovery = (
+        easier.scheduled
+        | easier.after_race.keys()
+        | {
+            week_of(date.fromisoformat(one["monday"]))
+            for one in json.loads(version.inputs_json).get("adjustments", [])
+            if one["change"] == "recovery"
+        }
+    )
     # Those of this season (CAL-16).
     races = [(week, priority) for week, priority in entered if 1 <= week <= made.last_week]
 
@@ -327,8 +344,12 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
             return rules.b_and_c_race_weeks.values.hard_sessions
         if week in rules.taper.values.percent:
             return hard.taper
+        if week in easier.after_race:
+            return 0
         if week in recovery:
             return hard.recovery
+        if is_between(rules, goal, week):
+            return 2  # One ride and one run (P56).
         if week < easy_until:
             return None
         return hard.weeks_9_to_12 if week < 13 else hard.weeks_13_to_16 if week < 17 else hard.build_and_peak
@@ -356,8 +377,20 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
     ]
 
 
-def _drill(drill: Drill) -> dict[str, Any]:
-    return drill.model_dump(mode="json", exclude={"id", "sources"})
+def _drill(drill: Drill, metric: Metric | None) -> dict[str, Any]:
+    found = drill.model_dump(mode="json", exclude={"id", "sources"})
+    return found if metric is None else _in_meters(found, metric)
+
+
+def _in_meters(value: Any, metric: Metric) -> Any:
+    """The texts of a swim drill. Those of a run drill have no yards."""
+    if isinstance(value, str):
+        return in_meters(value, metric.swim_round_m)
+    if isinstance(value, list):
+        return [_in_meters(one, metric) for one in value]
+    if isinstance(value, dict):
+        return {name: _in_meters(one, metric) for name, one in value.items()}
+    return value
 
 
 def expected_rpe(rules: Rules, main: Iterable[tuple[float, str]], minutes: float) -> float | None:
@@ -414,9 +447,11 @@ class _Writer:
     """Per yard."""
     turns: dict[str, int]
     """How many drills came before, because they take turns."""
+    metric_pool: bool = False
 
     def __post_init__(self) -> None:
         self.rules = self.library.rules.rules
+        self.metric = self.rules.metric.values if self.metric_pool and self.rules.metric is not None else None
         self.items = {item.id: item for item in self.library.items()}
         self.files = {"swim": self.library.drills.swim, "run": self.library.drills.run}
         self.about = {drill.id: drill for file in self.files.values() for drill in file.drills}
@@ -435,11 +470,18 @@ class _Writer:
         if isinstance(item, Brick):
             return self.brick(row, item, steps, slot, common)
         text = {"name": item.name, "purpose": item.purpose, "how": item.how}
+        if self.metric is not None and isinstance(item, SwimWorkout):
+            whole = self.metric.swim_round_m
+            text = {name: in_meters(one, whole, row.test) for name, one in text.items()}
         content = self.test(row) if row.test else self.content(row.sport, steps, row, row.minutes, item.name)
         if isinstance(item, SwimWorkout) and not row.test:
             work = [step["rpe"] for step in expand(steps) if step.get("role") == "work"]
             content["rpe"] = work[0] if item.rpe == "from_steps" else item.rpe
         return [_workout(common, text, content, id=slot_id(slot), sport=self.sport(row, row.sport), test=row.test)]
+
+    def amount(self, drill: str) -> str:
+        found = self.about[drill].amount
+        return found if self.metric is None else in_meters(found, self.metric.swim_round_m)
 
     @staticmethod
     def sport(row: PlannedWorkout, sport: str) -> str:
@@ -559,11 +601,7 @@ class _Writer:
         if step["type"] == "drill":
             chosen = self.next_drills("swim", week, step["count"])
             drills += chosen
-            return (
-                "Drills: "
-                + ", then ".join(f"{self.about[one].name} ({self.about[one].amount})" for one in chosen)
-                + "."
-            )
+            return "Drills: " + ", then ".join(f"{self.about[one].name} ({self.amount(one)})" for one in chosen) + "."
         return self.repeated(step, self.text)
 
     @staticmethod
@@ -585,7 +623,12 @@ class _Writer:
             return f"{time_text(step['seconds'])} stride"
         if step["type"] == "float":
             return f"{time_text(step['minutes'] * 60)} of floating and calm breathing"
-        length = f"{step['yards']} yd" if "yards" in step else time_text(step["minutes"] * 60)
+        if "yards" in step:
+            length = f"{step['yards']} yd"
+        elif "meters" in step:
+            length = f"{step['meters']} m"
+        else:
+            length = time_text(step["minutes"] * 60)
         effort = f" {EFFORT[step['zone']]}" if "zone" in step and step["role"] not in ROLES else ""
         return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {step['rpe']:g}"
 
@@ -607,10 +650,13 @@ class _Writer:
             return [(step["seconds"], 0.0)]
         if step["type"] == "drill":
             rule = self.library.workouts.swim.drills
-            each = rule.minutes_per_25_yards_of_drill * 60 + POOL_YARDS * self.pool_pace_s + rule.rest_seconds
+            yards = POOL_YARDS if self.metric is None else self.metric.drill_m / M_PER_YARD
+            each = rule.minutes_per_25_yards_of_drill * 60 + yards * self.pool_pace_s + rule.rest_seconds
             return [(round(4 * step["count"] * each), DRAWN["drill"])]
         if "yards" in step:
             seconds = step["yards"] * self.pool_pace_s
+        elif "meters" in step:
+            seconds = step["meters"] / M_PER_YARD * self.pool_pace_s
         else:
             seconds = step["seconds"] if "seconds" in step else step["minutes"] * 60
         return [(round(seconds), step.get("rpe") or DRAWN[step["type"]])]
@@ -646,18 +692,21 @@ class _Writer:
             swim = self.rules.test_swim.values
             first, second = swim.order_yards
             warmup = swim.warmup_yards
+            unit, name, pace = "yd", "yards", self.pool_pace_s
+            if self.metric is not None:
+                unit, name, pace = "m", "meters", self.pool_pace_s / M_PER_YARD
             lines = [
-                *([f"{warmup} yd warm-up at RPE {TEST_EFFORT['easy']:g}."] if warmup else []),
-                f"{first} yd as fast as you can hold evenly. Press Lap at the start and at the end.",
+                *([f"{warmup} {unit} warm-up at RPE {TEST_EFFORT['easy']:g}."] if warmup else []),
+                f"{first} {unit} as fast as you can hold evenly. Press Lap at the start and at the end.",
                 f"{swim.easy_minutes_between:g} min easy.",
-                f"{second} yd as fast as you can hold evenly. Press Lap at the start and at the end.",
+                f"{second} {unit} as fast as you can hold evenly. Press Lap at the start and at the end.",
             ]
-            content["test_values"] = {"first_yards": first, "second_yards": second}
+            content["test_values"] = {f"first_{name}": first, f"second_{name}": second}
             content["blocks"] = [
-                *([(round(warmup * self.pool_pace_s), TEST_EFFORT["easy"])] if warmup else []),
-                (round(first * self.pool_pace_s), TEST_EFFORT["test"]),
+                *([(round(warmup * pace), TEST_EFFORT["easy"])] if warmup else []),
+                (round(first * pace), TEST_EFFORT["test"]),
                 (round(swim.easy_minutes_between * 60), TEST_EFFORT["easy"]),
-                (round(second * self.pool_pace_s), TEST_EFFORT["test"]),
+                (round(second * pace), TEST_EFFORT["test"]),
             ]
             if (pool := self.rules.pool_pace) is not None:
                 content["test_values"]["pool_pace_over"] = pool.values.seconds_per_100yd_over_threshold
@@ -709,7 +758,10 @@ def add_templates(session: Session, result: Season, today: date) -> None:
     for version, planned in versions:
         # The values only fit the library they were chosen from.
         if version.library_version_id == newest.library_version_id:
-            last |= {row.workout: row for row in planned if row.local_date <= today.isoformat()}
+            # A swim in the other unit is made again.
+            fits = is_metric(version) == is_metric(newest)
+            done = [row for row in planned if row.local_date <= today.isoformat()]
+            last |= {row.workout: row for row in done if fits or row.sport != "swim"}
     goal = goal_of(newest.inputs_json)
     week_1 = shape(library.rules.rules, goal, date.fromisoformat(newest.a_race_date)).week_1
     week = max(0, (today - week_1).days // 7 + 1)
@@ -717,10 +769,12 @@ def add_templates(session: Session, result: Season, today: date) -> None:
     fitness = _fitness(session, today, versions[-1][1])
     for item in library.items():
         if not isinstance(item, Brick):
-            result.templates += _templates(library, item, last.get(item.id), fitness, pace, week)
+            result.templates += _templates(library, item, last.get(item.id), fitness, pace, week, is_metric(newest))
     wanted = {one for template in result.templates for one in template.drills}
+    rule = library.rules.rules.metric
+    metric = rule.values if rule is not None and is_metric(newest) else None
     for file in (library.drills.swim, library.drills.run):
-        result.drills |= {drill.id: _drill(drill) for drill in file.drills if drill.id in wanted}
+        result.drills |= {drill.id: _drill(drill, metric) for drill in file.drills if drill.id in wanted}
 
 
 def _fitness(session: Session, today: date, planned: list[PlannedWorkout]) -> dict[str, _Fitness]:
@@ -752,6 +806,7 @@ def _templates(
     fitness: dict[str, _Fitness],
     pool_pace_s: float,
     week: int,
+    metric: bool,
 ) -> Iterator[Workout]:
     """One, or two for a ride that also exists outdoors."""
     sport = item.id.partition("-")[0]
@@ -762,7 +817,8 @@ def _templates(
         steps, minutes = last.steps_json, last.minutes
     else:
         now = fitness[sport]
-        chosen, minutes = _filled(Filler(library, pool_pace_s), item, now.longest if item.id in LONG else now.average)
+        length = now.longest if item.id in LONG else now.average
+        chosen, minutes = _filled(Filler(library, pool_pace_s, metric), item, length)
         steps = json.dumps(chosen)
     places: tuple[str | None, ...] = (None,)
     if isinstance(item, BikeWorkout):
@@ -788,7 +844,7 @@ def _templates(
             steps_json=steps,
         )
         # Its own turns, so the drills of the plan stay as they are.
-        (written,) = _Writer(library, pool_pace_s / 100, {"swim": 0, "run": 0}).write(row, "")
+        (written,) = _Writer(library, pool_pace_s / 100, {"swim": 0, "run": 0}, metric).write(row, "")
         if not written.minutes:
             written.minutes = ceil(sum(seconds for seconds, _ in written.blocks) / 60)
         yield written.model_copy(update={"id": item.id})

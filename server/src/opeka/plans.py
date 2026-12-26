@@ -17,10 +17,10 @@ from opeka.database import current_revision, newest_revision, open_engine
 from opeka.errors import Refused
 from opeka.ids import uuid7
 from opeka.library import ActiveLibrary, read_stored
-from opeka.planner import ENDURANCE, SPORTS, Adjustment, CannotPlan, Inputs, Plan, Planned, Race, Week, plan
+from opeka.planner import ENDURANCE, SPORTS, Adjustment, After, CannotPlan, Inputs, Plan, Planned, Race, Week, plan
 from opeka.records import COMPLETED_WORKOUT, EXERCISE, RACE, USER_STAT
 from opeka.rules import Rules
-from opeka.shape import FirstWeek, Goal, distance_of, first_week, goal_of, last_day, last_week_from
+from opeka.shape import Distance, FirstWeek, Goal, distance_of, first_week, goal_of, last_day, last_week_from, shape
 from opeka.storage import check_markers, server_lock
 from opeka.tables import (
     CompletedWorkout,
@@ -45,7 +45,7 @@ AVAILABLE = {
     "available_weekend_evening_s": (True, "evening"),
 }
 YARD_M = 0.9144
-PLANNER = 3
+PLANNER = 4
 """Raise it when the planner would make another plan from the same input. Then the server makes a new one."""
 
 
@@ -86,9 +86,16 @@ def _logged(session: Session, monday: date) -> Week:
 
 
 def _goal(
-    rules: Rules | None, stats: dict[str, UserStat], races: list[RaceRow], today: date, started: date, carried: bool
+    rules: Rules | None,
+    stats: dict[str, UserStat],
+    races: list[RaceRow],
+    today: date,
+    started: date,
+    carried: bool,
+    after: After | None,
 ) -> Goal | None:
-    """An A race to come counts before what I said I train for. Null if there is neither."""
+    """An A race to come counts before what I said I train for. Without either, there is only a plan after an A race,
+    which keeps me fit for the next one (CAL-17)."""
 
     def chosen(name: str) -> str | None:
         return stats[name].text if name in stats else None
@@ -102,18 +109,58 @@ def _goal(
     }
     race = next((one for one in races if one.priority == "a" and one.local_date >= today.isoformat()), None)
     if race is not None:
-        return Goal(distance="half" if rules is None else distance_of(rules, race.bike_m), **common)
+        day = date.fromisoformat(race.local_date)
+        close = None if rules is None or rules.after_race is None else rules.after_race.values.close_race
+        is_close = after is not None and close is not None and (day - after.raced).days <= close.weeks * 7
+        return Goal(
+            distance="half" if rules is None else distance_of(rules, race.bike_m), short_taper=is_close, **common
+        )
     wanted = chosen("training_for")
-    if wanted is None or rules is None or rules.without_date is None:
+    if rules is None or rules.without_date is None or wanted is None and after is None:
         return None
     last = last_week_from(rules, started, max(today, started))
+    if wanted is None:
+        assert after is not None
+        return Goal("between", after.distance, last_week=last, **common)
     if wanted == "none":
         return Goal("none", rules.without_date.values.no_race.distance, last_week=last, **common)
     return Goal("distance", wanted, last_week=last, **common)  # type: ignore[arg-type]
 
 
+@dataclass(frozen=True)
+class Follows:
+    """The A race that a plan came after, from the plan before it (CAL-17)."""
+
+    distance: Distance
+    raced: date
+    full_week: date
+    since: date
+    """The start of that plan."""
+
+    @classmethod
+    def race_of(cls, plan: PlanVersion, rules: Rules) -> "Follows":
+        goal, race = goal_of(plan.inputs_json), date.fromisoformat(plan.a_race_date)
+        made = shape(rules, goal, race)
+        since = date.fromisoformat(plan.started)
+        return cls(goal.distance, race, made.week_1 + timedelta(weeks=made.first_taper - 2), since)
+
+    @classmethod
+    def of(cls, plan: PlanVersion) -> "Follows | None":
+        """As that plan remembers it."""
+        saved = json.loads(plan.inputs_json).get("after")
+        if saved is None:
+            return None
+        raced, full_week = date.fromisoformat(saved["raced"]), date.fromisoformat(saved["full_week"])
+        return cls(saved["distance"], raced, full_week, full_week)
+
+
 def read_inputs(
-    session: Session, today: date, rules: Rules | None, started: date | None = None, carried: bool | None = None
+    session: Session,
+    today: date,
+    rules: Rules | None,
+    started: date | None = None,
+    carried: bool | None = None,
+    follows: Follows | None = None,
 ) -> Inputs:
     """[started] is the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null is
     what the plan already says. Without [rules], only to see what is missing."""
@@ -129,7 +176,9 @@ def read_inputs(
     if carried is None:
         current = newest(session, "approved")
         carried = current is not None and goal_of(current.inputs_json).carried
-    goal = _goal(rules, stats, entered_races, today, started or next_monday(today), carried)
+        follows = None if current is None else Follows.of(current)
+    after = None if follows is None else _after(session, follows, entered_races)
+    goal = _goal(rules, stats, entered_races, today, started or next_monday(today), carried, after)
     if goal is None:
         missing.append("your A race, or what you train for")
     if not AVAILABLE.keys() <= stats.keys():
@@ -137,6 +186,11 @@ def read_inputs(
 
     started = started or next_monday(today)
     before = _logged(session, started - timedelta(weeks=1))
+    if after is not None and rules is not None and rules.after_race is not None:
+        full = after.week
+        if goal is not None and not any(full.sessions[sport] for sport in ENDURANCE):
+            full = _at_least(full, first_week(rules, goal.level))
+        before = _share_of(full, rules.after_race.values.start_percent / 100)
     # Said in the week before the start, or it says nothing about that week. A later answer changes no plan.
     answers = fitness.history(session, "first_week", started)
     said = answers[-1] if answers and answers[-1].local_date >= (started - timedelta(weeks=1)).isoformat() else None
@@ -163,10 +217,43 @@ def read_inputs(
         strength_minutes=_strength_minutes(session),
         adjustments=_adjustments(session, started),
         rises=fitness.rises(session, started, today),
-        health=absence.health(session, started, today),
-        aways=absence.aways(session, started, today),
+        # What hurt in the taper or the race still counts.
+        health=absence.health(session, started if after is None else after.full_week, today),
+        # Rest after a race is no break.
+        aways=absence.aways(session, _back_to_normal(started, after, rules), today),
         goal=goal,
+        after=after,
+        metric_pool="pool" in stats and stats["pool"].text != "25yd",
     )
+
+
+def _after(session: Session, follows: Follows, races: list[RaceRow]) -> After:
+    """The last full week, or an earlier one if I logged nothing in it."""
+    monday = follows.full_week
+    week = _logged(session, monday)
+    while monday > follows.since and not any(week.sessions[sport] for sport in ENDURANCE):
+        monday -= timedelta(weeks=1)
+        week = _logged(session, monday)
+    skipped = any(
+        race.not_started for race in races if race.priority == "a" and race.local_date == follows.raced.isoformat()
+    )
+    paces = fitness.history(session, fitness.THRESHOLD_PACE, follows.raced)
+    return After(follows.distance, follows.raced, monday, week, skipped, bool(paces))
+
+
+def _share_of(week: Week, share: float) -> Week:
+    """The time of the sports. Strength is not lighter."""
+    return Week(
+        week.sessions,
+        {sport: one if sport == "strength" else one * share for sport, one in week.minutes.items()},
+        {sport: one * share for sport, one in week.longest.items()},
+    )
+
+
+def _back_to_normal(started: date, after: After | None, rules: Rules | None) -> date:
+    if after is None or after.skipped or rules is None or rules.after_race is None:
+        return started
+    return started + timedelta(weeks=len(getattr(rules.after_race.values, after.distance).percent))
 
 
 def _at_least(logged: Week, first: FirstWeek | None) -> Week:
@@ -251,6 +338,11 @@ def _fingerprint(inputs: Inputs) -> str:
     # A plan from before there were goals doesn't change because of them.
     if inputs.goal == Goal():
         del values["goal"]
+    elif not inputs.goal.short_taper:
+        del values["goal"]["short_taper"]
+    for name in ("after", "metric_pool"):
+        if not values[name]:
+            del values[name]
     values["available"] = sorted([*key, minutes] for key, minutes in values["available"].items())
     return json.dumps(values, default=str, sort_keys=True)
 
@@ -298,9 +390,18 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
     started = None if current is None else date.fromisoformat(current.started)
     before = None if current is None else goal_of(current.inputs_json)
     is_race = current is not None and before is not None and before.kind == "race"
-    if current is not None and is_race and date.fromisoformat(current.a_race_date) < today:
-        raise CannotPlan("The rules for the season after an A race are not approved yet (CAL-17, CAL-18).")
     rules = active.content.rules.rules
+    if current is not None and is_race and date.fromisoformat(current.a_race_date) < today:
+        # CAL-16 to CAL-18: the next season, on the Monday after the race.
+        raced = date.fromisoformat(current.a_race_date)
+        made_with = read_stored(session, current.library_version_id) or active.content
+        follows = Follows.race_of(current, made_with.rules.rules)
+        inputs = read_inputs(
+            session, today, rules, next_monday(raced + timedelta(days=1)), carried=True, follows=follows
+        )
+        _drop_proposals(session)
+        _save(session, active, inputs, "approved")
+        return
     inputs = read_inputs(session, today, rules, started)
     if current is None or started is None or before is None:
         _save(session, active, inputs, "approved")
@@ -308,7 +409,12 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
     if inputs.goal.key != before.key:
         # CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. One that hasn't
         # begun yet just changes.
-        if started < today:
+        # In the weeks after a race it changes too, because what I train then says little about what I can do.
+        after = inputs.after
+        changes = after is not None and (
+            inputs.goal.kind == "between" or today < _back_to_normal(started, after, rules) + timedelta(weeks=1)
+        )
+        if started < today and not changes:
             started = next_monday(today)
             inputs = read_inputs(session, today, rules, started, carried=True)
         _drop_proposals(session)

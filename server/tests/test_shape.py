@@ -130,8 +130,10 @@ def test_beginners_build_up_slowly(goal: Goal, weeks: int, made: Callable[..., P
     for number, found in result.items():
         if number < first + 8:
             assert not [one for one in found if one.hard], number
-        # A brick is a ride and a run.
-        count = len(found) + sum(one.sport == "brick" for one in found)
+        # A brick is a ride and a run. For the short distances its run is a part of one that was there (P57).
+        count = len(found)
+        if goal.distance not in ("sprint", "olympic"):
+            count += sum(one.sport == "brick" for one in found)
         if count > most and calendar.grows(monday + (number - first) * WEEK):
             assert count == most + 1 and number - added >= 4, number
             most, added = count, number

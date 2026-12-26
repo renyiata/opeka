@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.19.0
+version: 1.20.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -356,7 +356,7 @@ rules:
     evidence: E-CONVENTION
     # The usual steps, unless an exercise has its own. All values are from the requirements.
     values:
-      step: {weight_lb: 5, hold_s: 5, reps_percent: 5}
+      step: {weight_lb: 5, weight_kg: 2.5, light_weight_kg: 1, light_below_kg: 25, hold_s: 5, reps_percent: 5}
       max_reps: 50
       near_miss_reps: 3
       near_miss_hold_s: 5
@@ -552,3 +552,38 @@ rules:
       standard_test: {start_watts: 100, add_watts: 20, most_watts: 400}
       by_feel: {start_watts: 50, step_watts: 5, most_watts: 150}
       beginner_first_test_after_weeks: 4
+  - id: P56-AFTER-RACE
+    status: decided
+    requirements: [CAL-17, CAL-18, WT-6]
+    evidence: E-AFTER-RACE
+    # Percent of the time of my last full week before the taper, one for each week after the race, all of it easy.
+    # The days count from the day after the race. Strength: the first week, then the second. Later weeks are normal.
+    # The next build-up, and the time without a coming race, start from start_percent. Until there is a race or week 1 is
+    # reached, that time stays, with these hard workouts and the recovery weeks of CAL-6. The long run gives the hard one its time.
+    values:
+      sprint: {no_training_days: 1, no_run_days: 2, percent: [50]}
+      olympic: {no_training_days: 2, no_run_days: 3, percent: [50, 75]}
+      half: {no_training_days: 2, no_run_days: 5, percent: [25, 50, 75]}
+      full: {no_training_days: 3, no_run_days: 7, percent: [20, 35, 50, 75]}
+      strength: [none, half_sets]
+      start_percent: 75
+      ftp_test: first_normal_week
+      between: {bike_hard: bike-vo2-4x4, run_hard: run-tempo-steady, recovery_every_weeks: 4}
+      close_race: {weeks: 12, taper_weeks: 2}
+  - id: P57-SHORT-BRICKS
+    status: decided
+    requirements: [CAL-9]
+    evidence: E-BRICKS
+    # In the weeks of P23, always easy. The run after the ride is taken from the shorter run of the week, which keeps at least run_keeps minutes.
+    values:
+      workout: brick-easy
+      sprint: [10, 15]
+      olympic: [10, 20]
+      run_keeps: 15
+  - id: P58-METRIC
+    status: decided
+    requirements: [UI-15, TEST-3, TIME-7]
+    evidence: E-CONVENTION
+    # Swims in meters take the same time as in yards, in whole there-and-backs of a 25 m pool. A drill is one length.
+    # The test is 400 and 200 m.
+    values: {swim_round_m: 50, drill_m: 25}
