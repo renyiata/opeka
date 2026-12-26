@@ -109,7 +109,7 @@ Every target passes through these checks, in order:
 
 If the trainer's range can't be read, use 0-1,000 W†. Round to the nearest supported step, but never up past the cap.
 
-Ramps: calculate a new target every second and send it when the whole-watt value changes. Steps between intervals change immediately. After a pause, release or reconnect, ramp up over 10 s†.
+Ramps: calculate a new target every second and send it when the whole-watt value changes. Steps between intervals change immediately. After a release, ramp up over 10 s†. After a pause, a reconnect or a restart of the app, ramp up over 1.5 s†: with one target a second, all of it is sent within 2.25 s.
 
 Intensity adjustment: 5%† per tap, from 50% to 120%† of the planned target. It affects the rest of the ride and is recorded each time. Choosing a value over 100% never bypasses the 150% cap. In a workout confirmed above the cap, it can't take a target above the confirmed percentage.
 
@@ -132,9 +132,10 @@ In ERG mode, slower pedaling raises resistance until the pedals can lock up. The
 | Normal | | Send the planned target |
 | Released | Cadence below 50 rpm for 3 s†, or a drop of 25 rpm within 3 s† to below 60 rpm | Set target to 50% of the current target or 50 W, whichever is lower†. Show "Spin up to continue" |
 | Recovering | Cadence 65 rpm or more for 3 s† | Ramp back to target over 10 s† |
-| Paused | Cadence 0 or power 0 for 5 s† | Pause the workout clock and hold the released target. Resume at 65 rpm or more for 3 s†, or when Resume is tapped |
+| Paused | Cadence 0 or power 0 for 5 s† | Pause the workout clock and hold the released target. Resume at 65 rpm or more for 3 s† |
 
-- Do not release or pause automatically in the first 10 s† after start, resume or reconnect. Low or zero cadence during that time still counts, so a release or pause can follow as soon as it ends.
+- Do not release or pause automatically in the first 10 s† after the start, or 3 s† after a resume or reconnect, because full resistance is back so soon. Low or zero cadence during that time still counts, so a release or pause can follow as soon as it ends.
+- A trainer that sends no cadence can't show the spin-up, so its pause has a Resume button.
 - **Coasting.** When the planned target (after intensity) is below 100 W†, a hard or fast effort can leave the flywheel spinning faster than the rider, so the trainer briefly reports 0 W or 0 rpm. Then:
   - 0 rpm does not trigger a release, and the target stays the same.
   - The ride pauses only after power **and** cadence have both been 0 for 7 s†, instead of either one for 5 s.
@@ -147,10 +148,9 @@ In ERG mode, slower pedaling raises resistance until the pedals can lock up. The
 
 ### Ramp test (TEST-1)
 
-The ramp is a row of 1-minute steps with the role `test`. In it, the only choices are **Stop test** and **End ride**.
+The ramp is a row of 1-minute steps with the role `test`. It has no buttons: to end it, stop pedaling.
 
 - A release or an automatic pause ends the ramp: the released target is sent first, then the clock jumps to the cool-down. The ramp never comes back.
-- Stop test does the same at any cadence. Pause and Skip in the ramp count as Stop test, because a rest would make the result too high.
 - After 200% of FTP the cool-down follows by itself.
 - The cool-down target returns as after any release: at 65 rpm for 3 s, over 10 s.
 - Intensity can't be changed in a test.
@@ -163,7 +163,7 @@ The ramp is a row of 1-minute steps with the role `test`. In it, the only choice
 3. Reconnect directly to the saved device after 0, 1, 2, 5 and 10 s†, then every 10 s†. Each wait starts when the previous attempt fails. Close the old connection object each time.
    If the link still looks connected but sends no data for 5 s†, close it and reconnect. This applies only once a ride has started. The CORE 2 keeps sending data while nobody pedals, so stopping does not trigger this (checked 2026-12-22).
 4. After connecting, repeat all of section 2. Notifications and control do not survive a disconnect.
-5. When data returns, hold the released target. Once the rider is pedaling, count down 5 s† and ramp to the target over 10 s†. If the ride was paused before the drop, it stays paused.
+5. When data returns, hold the released target. Once the rider is pedaling, count down 3 s† and ramp to the target over 1.5 s†. If the ride was paused before the drop, it stays paused.
 6. After 2 minutes†, offer **Keep trying**, **Continue without trainer** or **Finish and save**. Continuing without the trainer runs the clock, sends no targets, stores null readings and records an event.
 
 When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and the ride reconnects by itself once power is back (checked 2026-12-22). So tell the rider to shift to an easier gear or stop pedaling if resistance stays high.
@@ -172,7 +172,7 @@ When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and th
 
 | State | Clock | Trainer target | Next |
 |---|---|---|---|
-| Ready | Stopped | None | Riding when pedaling starts or Start is tapped |
+| Ready | Stopped | None | Riding when pedaling starts |
 | Riding | Runs | Planned | Any |
 | Released | Runs | Released | Riding, Paused, Reconnecting |
 | Paused | Stopped | Released | Riding, Finished |
@@ -180,9 +180,8 @@ When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and th
 | Finished | Stopped | Stop sent | |
 
 - "Pedaling" means a fresh cadence above 0, or power above 0 if the trainer sends no cadence.
-- **Pause** releases resistance at once. **Resume** ramps back. A pause the rider tapped ends only when Resume is tapped.
-- **Skip** moves to the next step. **Extend** adds 1 minute† to the current step. On a ramp, the rest of the ramp is spread over the remaining time plus that minute, so the target never jumps.
-- **End ride** needs a second tap. An unfinished ride asks why (LOG-6); the answer can be left blank. A ride that reaches its end counts as finished even if steps were skipped.
+- There are no buttons to pause, skip or extend (RIDE-4). The engine can still do all three, because older rides contain them.
+- **End workout early** is in the popup while the workout stands still, and needs a second tap. An unfinished ride asks why (LOG-6); the answer can be left blank. A ride that reaches its end counts as finished even if steps were skipped.
 - Control lost (`FF` in Machine Status): request control once. If refused, pause and explain. That pause ends only when Resume is tapped.
 - A ride resumed after the app stopped returns as after a lost connection (section 7, step 5): released target, countdown, then the ramp.
 - Finish: save the end of the ride, set the released target at once, send Stop, disconnect. Saving comes first so a Bluetooth failure cannot block it, and a failed save does not hold up the release.
@@ -195,9 +194,9 @@ Update the trainer's firmware in the Wahoo app first, then close other training 
 - [ ] In the debug build, record the raw values (Settings) of `2ACC`, `2AD8` and 20 bike-data packets. Tests keep their layout and flags but use invented readings
 - [ ] Holds 80 W, then 100 W; the shown power settles near the target
 - [ ] A ramp from 70 to 105 W feels smooth
-- [ ] Pause makes pedaling easy; Resume ramps back
 - [ ] Slowing to 45 rpm triggers the release before the pedals lock
-- [ ] Stopping pedaling pauses the ride
+- [ ] Stopping pedaling pauses the ride and shows the popup; pedaling again resumes it, and the target is back in under 3 s
+- [ ] Resuming slowly in a hard step (below 50 rpm) releases the resistance again after about 3 s
 - [ ] Unplugging the trainer mid-interval: note the resistance behavior; the ride recovers when power returns
 - [ ] Turning Bluetooth off and on recovers the ride
 - [ ] Force-closing the app mid-ride offers Resume with all earlier samples present
@@ -207,7 +206,7 @@ Update the trainer's firmware in the Wahoo app first, then close other training 
 Ramp test. Try it once with little effort before the first real one, and don't accept its FTP:
 
 - [ ] The target rises once a minute and feels like small steps
-- [ ] "Stop test" makes pedaling easy at once, and the cool-down returns gradually to 50% of FTP
+- [ ] Stopping makes pedaling easy at once, and the cool-down returns gradually to 50% of FTP
 - [ ] In a second try, slowing to 45 rpm ends the ramp before the pedals lock, and the ramp doesn't come back
 - [ ] The page after the ride shows the old and new FTP, and nothing changes until "Use" is tapped
 
@@ -216,4 +215,4 @@ Without an FTP (RIDE-12, TEST-8). Use a device or debug app without an FTP, and 
 - [ ] A ride by feel starts at 50 W; each tap on + or − changes it by 5 W, and it stops at 150 W
 - [ ] Slowing to 45 rpm in it makes pedaling easy, and the target comes back gradually
 - [ ] The gentle test starts at 50 W and rises 10 W a minute; the standard one starts at 100 W and rises 20 W
-- [ ] "Stop test" makes pedaling easy at once, and the cool-down follows at the first watts of the test
+- [ ] Stopping makes pedaling easy at once, and the cool-down follows at the first watts of the test

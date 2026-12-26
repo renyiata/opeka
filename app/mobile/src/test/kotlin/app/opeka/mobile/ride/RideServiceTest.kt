@@ -220,13 +220,11 @@ class RideServiceTest {
     // VIEW-1, VIEW-12
     @Test
     @Config(qualifiers = "sw800dp")
-    fun `3D is off at first, and the world and its time of day can be chosen until the start`() {
+    fun `3D is on for a new ride, and the world and its time of day can be chosen until the start`() {
         val world = newWorld()
         launch(startIntent("endurance-45"))
         waitFor("there is a world") { world.ui.value.world != null }
-        assertFalse(world.ui.value.isOn)
-        world.turn(true)
-        assertTrue(world.ui.value.isOn)
+        waitFor("3D is on by itself") { world.ui.value.isOn }
         waitFor("the trainer is ready") { state?.status == RideStatus.READY }
         WorldTheme.entries.forEach { theme ->
             theme.times.forEach {
@@ -294,6 +292,23 @@ class RideServiceTest {
         assertTrue(world.ui.value.wanted)
         assertFalse(world.ui.value.failed)
         assertFalse("a normal end is no crash", runBlocking { Settings(context).turnWorldOffAfterCrash() })
+    }
+
+    // VIEW-1
+    @Test
+    @Config(qualifiers = "sw800dp")
+    fun `my switch to the standard view counts for one ride`() {
+        val world = newWorld()
+        startRide()
+        waitFor("3D is on") { world.ui.value.isOn }
+        world.turn(false)
+        val again = newWorld()
+        waitFor("the ride is there") { again.ui.value.world != null }
+        assertFalse("reopening the screen keeps it", again.ui.value.isOn)
+        RideService.active.value!!.engine.end()
+        waitFor("the ride is over") { RideService.active.value == null && world.ui.value.world == null }
+        launch(startIntent("endurance-60"))
+        waitFor("the next one is in 3D") { world.ui.value.isOn }
     }
 
     // VIEW-4: only the screen was closed

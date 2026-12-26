@@ -149,6 +149,8 @@ data class CustomWorkout(
     @SerialName("template_json") val templateJson: String? = null,
     /** The [PlannedWorkout] it takes the place of that day (CUST-1). */
     @SerialName("replaces_id") val replacesId: String? = null,
+    /** Of a swim or run that I entered by distance. [durationS] is then calculated with my pace, or entered too. */
+    @SerialName("distance_m") val distanceM: Double? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
     override val type get() = RecordType.CUSTOM

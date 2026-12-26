@@ -123,4 +123,14 @@ class ViewFeedTest {
     fun `nothing is sent about a ride that has no steps yet`() {
         assertEquals(listOf("world"), types(send(RideState("Invented"))))
     }
+
+    // VIEW-10
+    @Test
+    fun `a view that comes back is on target at once`() {
+        val shared = OnTarget()
+        // Watched without a view.
+        for (second in 0L..5) shared.isOn(ride(), second * 1000)
+        assertTrue(ViewFeed(7, look, shared).messages(ride(), 5_250).last().endsWith("\"onTarget\":true}"))
+        assertTrue(ViewFeed(7, look).messages(ride(), 5_250).last().endsWith("\"onTarget\":false}"))
+    }
 }

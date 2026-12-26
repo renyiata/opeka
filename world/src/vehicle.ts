@@ -234,6 +234,10 @@ export class Vehicle {
     return both;
   }
 
+  glowAtOnce() {
+    this.glowing = 1;
+  }
+
   /** What the paint and the glass reflect. */
   setSky(picture: THREE.Texture, strength: number) {
     for (const material of [this.paint, this.glass, this.dark, this.trim, this.rim]) {

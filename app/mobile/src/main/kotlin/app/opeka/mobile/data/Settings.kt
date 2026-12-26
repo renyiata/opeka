@@ -57,7 +57,7 @@ class Settings(context: Context) {
         store.edit { it[DISMISSED] = it[DISMISSED].orEmpty() + key }
     }
 
-    /** My last choice between the 3D view and the standard ride screen (VIEW-1). */
+    /** Whether this ride is shown in 3D. Every new ride turns it on (VIEW-1). */
     val wantsWorld: Flow<Boolean> = store.data.map { it[WORLD] == true }
 
     suspend fun setWantsWorld(wanted: Boolean) {

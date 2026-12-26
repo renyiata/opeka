@@ -2,19 +2,20 @@ package app.opeka.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -26,11 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +59,7 @@ import kotlin.math.roundToInt
 
 /**
  * The ride, laid out as in docs/screens/ride.html (RIDE-3). The shape of the window decides the layout, not
- * the device, so every orientation works (RIDE-11). The controls stay in the same place in every state.
+ * the device, so every orientation works (RIDE-11).
  */
 @Composable
 fun RideScreen(
@@ -79,23 +82,26 @@ fun RideScreen(
             LocalDensity provides Density(density.density, fontScale = 1f),
             LocalTextStyle provides TextStyle(lineHeight = LINE.em),
         ) {
-            val (notice, choices) = messageFor(ride, ending, { ending = it }, onRide)
+            val message = messageFor(ride, ending, { ending = it }, onRide)
+            // The question goes once I pedal on.
+            LaunchedEffect(message.canEnd) { if (!message.canEnd) ending = false }
             if (isIn3D) {
-                RideOverlay(ride, trace, look, world, notice, choices, { ending = true }, onRide)
-                return@CompositionLocalProvider
+                RideOverlay(ride, trace, look, world, message, onRide)
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = look.dp(20), vertical = look.dp(12)),
+                    verticalArrangement = Arrangement.spacedBy(look.dp(10)),
+                ) {
+                    TopLine(ride, look, world)
+                    Warnings(ride.warnings() + listOfNotNull(world?.notice), look)
+                    if (message.notice != null && !message.isPopup) MessageBar(message, look)
+                    Numbers(ride, look, Modifier.weight(1f).fillMaxWidth())
+                    val graph = if (look.short) 48.dp else look.dp(if (look.wide) 100 else 96)
+                    Progress(ride, trace, graph.takeIf { message.choices.isEmpty() || message.isPopup || (look.wide && !look.short) }, look)
+                    ByFeelControls(ride, onRide, look)
+                }
             }
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = look.dp(20), vertical = look.dp(12)),
-                verticalArrangement = Arrangement.spacedBy(look.dp(10)),
-            ) {
-                TopLine(ride, look, world)
-                Warnings(ride.warnings() + listOfNotNull(world?.notice), look)
-                if (notice != null) MessageBar(notice, choices, look)
-                Numbers(ride, look, Modifier.weight(1f).fillMaxWidth())
-                val graph = if (look.short) 48.dp else look.dp(if (look.wide) 100 else 96)
-                Progress(ride, trace, graph.takeIf { choices.isEmpty() || (look.wide && !look.short) }, look)
-                Controls(ride, { ending = true }, onRide, look)
-            }
+            if (message.isPopup) Popup(message, look, isIn3D)
         }
     }
 }
@@ -162,7 +168,7 @@ internal fun Warnings(warnings: List<String>, look: Look) = warnings.forEach {
 }
 
 @Composable
-internal fun TopLine(ride: RideState, look: Look, world: RideWorld?) {
+internal fun TopLine(ride: RideState, look: Look, world: RideWorld?, modifier: Modifier = Modifier.fillMaxWidth()) {
     val (text, color) = when {
         ride.withoutTrainer -> "Without trainer" to Brick.dim
         else -> when (ride.status) {
@@ -174,7 +180,7 @@ internal fun TopLine(ride: RideState, look: Look, world: RideWorld?) {
             else -> "Trainer connected" to Brick.ok
         }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(
             ride.workoutName,
             Modifier.weight(1f),
@@ -186,12 +192,19 @@ internal fun TopLine(ride: RideState, look: Look, world: RideWorld?) {
         )
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Text(text, color = Brick.dim, fontSize = look.small, maxLines = 1)
-        if (world != null) {
-            OutlinedButton({ world.turn(!world.isOn) }, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp)) {
-                Text(if (world.isOn) "Standard view" else "3D view", color = Brick.text, fontSize = look.small, maxLines = 1)
-            }
-        }
+        if (world != null) ViewSwitch(world, look)
     }
+}
+
+/** VIEW-1 */
+@Composable
+internal fun ViewSwitch(world: RideWorld, look: Look, background: Color = Color.Transparent) = OutlinedButton(
+    { world.turn(!world.isOn) },
+    Modifier.heightIn(min = 48.dp),
+    colors = ButtonDefaults.outlinedButtonColors(containerColor = background),
+    contentPadding = PaddingValues(horizontal = 14.dp),
+) {
+    Text(if (world.isOn) "Standard view" else "3D view", color = Brick.text, fontSize = look.small, maxLines = 1)
 }
 
 /** RIDE-12: by feel, a tap changes watts. */
@@ -199,49 +212,61 @@ private fun RideState.stepText() = if (byFeel) "${ByFeel.STEP_WATTS} W" else "5%
 
 internal class Choice(val text: String, val onClick: () -> Unit)
 
-/** The most urgent message, with the choices that go with it. */
+/** [isPopup]: the workout stands still, so it is in the middle of the screen (RIDE-4). */
+internal class Message(val notice: Notice?, val choices: List<Choice> = emptyList(), val isPopup: Boolean = false, val canEnd: Boolean = false)
+
+/** The most urgent message, with the choices that go with it. There are no other controls, except by feel (RIDE-4). */
 private fun messageFor(
     ride: RideState,
     ending: Boolean,
     setEnding: (Boolean) -> Unit,
     onRide: (RideEngine.() -> Unit) -> Unit,
-): Pair<Notice?, List<Choice>> {
-    val over = ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED
-    val lower = Choice("Lower ${ride.stepText()}") { onRide { lowerIntensity() } }
-    val keep = Choice("Keep") { onRide { keepIntensity() } }
+): Message {
+    val end = Choice("End workout early") { setEnding(true) }
+    val again = Choice("Try again") { onRide { connect() } }
+    val isRefused = ride.status == RideStatus.CONTROL_REFUSED
+    val lower = listOf(Choice("Lower ${ride.stepText()}") { onRide { lowerIntensity() } }, Choice("Keep") { onRide { keepIntensity() } })
     return when {
-        ending && !over -> Notice("End the ride?", "Everything so far is saved.") to listOf(
-            Choice("End and save") { onRide { end() } },
-            Choice("Keep riding") { setEnding(false) },
+        ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED -> Message(ride.notice())
+        // Nothing to save yet, so one tap is enough.
+        !ride.started -> Message(ride.notice(), listOfNotNull(again.takeIf { isRefused }, Choice("Cancel") { onRide { end() } }))
+        ending && ride.canEnd -> Message(
+            Notice("End the workout?", "Everything so far is saved."),
+            listOf(Choice("End and save") { onRide { end() } }, Choice("Go back") { setEnding(false) }),
+            isPopup = true, canEnd = true,
         )
-        ride.offerTrainerChoices -> ride.notice() to listOf(
-            Choice("Keep trying") { onRide { keepTrying() } },
-            Choice("Continue without trainer") { onRide { continueWithoutTrainer() } },
-            Choice("Finish and save") { onRide { end() } },
+        ride.offerTrainerChoices -> Message(
+            ride.notice(),
+            listOf(
+                Choice("Keep trying") { onRide { keepTrying() } },
+                Choice("Continue without trainer") { onRide { continueWithoutTrainer() } },
+                Choice("Finish and save") { onRide { end() } },
+            ),
+            isPopup = true,
         )
-        ride.status == RideStatus.CONTROL_REFUSED ->
-            ride.notice() to listOf(Choice("Try again") { onRide { connect() } })
-        ride.offerLowerIntensity && !over -> {
+        isRefused -> Message(ride.notice(), listOf(again, end), isPopup = true, canEnd = true)
+        ride.canEnd -> Message(
+            ride.notice() ?: Notice("Riding without the trainer"),
+            listOfNotNull(Choice("Resume") { onRide { resume() } }.takeIf { ride.needsResume }, end),
+            isPopup = !ride.clockRuns, canEnd = true,
+        )
+        ride.offerLowerIntensity -> {
             val ask = if (ride.byFeel) "Lower the target by ${ride.stepText()}?" else "Lower the intensity by 5%?"
-            val title = ride.notice()?.title
-            if (title == null) {
-                Notice(ask) to listOf(lower, keep)
-            } else {
-                Notice(title, ask) to listOf(lower, keep)
-            }
+            Message(ride.notice()?.title?.let { Notice(it, ask) } ?: Notice(ask), lower)
         }
-        else -> ride.notice() to emptyList()
+        else -> Message(ride.notice())
     }
 }
 
 @Composable
-internal fun MessageBar(notice: Notice, choices: List<Choice>, look: Look) =
+internal fun MessageBar(message: Message, look: Look, alpha: Float = 1f) =
     Column(
         Modifier.fillMaxWidth()
-            .background(Brick.warn, RoundedCornerShape(8.dp))
+            .background(Brick.warn.copy(alpha = alpha), RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val notice = message.notice ?: return@Column
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontSize = look.medium, fontWeight = FontWeight.SemiBold)) { append(notice.title) }
@@ -253,9 +278,9 @@ internal fun MessageBar(notice: Notice, choices: List<Choice>, look: Look) =
             color = Brick.onWarn,
             fontSize = look.small,
         )
-        if (choices.isNotEmpty()) {
+        if (message.choices.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                choices.forEachIndexed { index, choice ->
+                message.choices.forEachIndexed { index, choice ->
                     ControlButton(
                         choice.text, choice.onClick, look, Modifier.weight(1f),
                         background = if (index == 0) Brick.onWarn else Brick.warn,
@@ -266,6 +291,28 @@ internal fun MessageBar(notice: Notice, choices: List<Choice>, look: Look) =
             }
         }
     }
+
+/** In the middle of the screen while the workout stands still. Not a window of its own, so warnings and the view switch stay in reach. */
+@Composable
+private fun Popup(message: Message, look: Look, isIn3D: Boolean) = Box(
+    Modifier.fillMaxSize().padding(look.dp(20)),
+    // In 3D there is room above the panels.
+    if (isIn3D) BiasAlignment(0f, -0.6f) else Alignment.Center,
+) {
+    val notice = message.notice ?: return@Box
+    Column(
+        Modifier.widthIn(max = look.dp(if (look.wide) 520 else 320))
+            .background(Brick.panel.copy(alpha = if (isIn3D) 0.9f else 1f), RoundedCornerShape(look.dp(14)))
+            .border(2.dp, Brick.warn, RoundedCornerShape(look.dp(14)))
+            .padding(look.dp(20)),
+        Arrangement.spacedBy(look.dp(12)),
+        Alignment.CenterHorizontally,
+    ) {
+        Text(notice.title, color = Brick.text, fontSize = look.number(30, 24), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        notice.detail?.let { Text(it, color = Brick.text, fontSize = look.medium, textAlign = TextAlign.Center) }
+        message.choices.forEach { ControlButton(it.text, it.onClick, look, Modifier.fillMaxWidth()) }
+    }
+}
 
 @Composable
 internal fun Cadence(ride: RideState, look: Look, size: Int? = null) {
@@ -385,61 +432,13 @@ internal fun Progress(ride: RideState, trace: List<TracePoint>, graph: Dp?, look
     }
 }
 
+/** Without an FTP there is no planned target, so I have to set it myself (RIDE-12). All other rides have no controls. */
 @Composable
-internal fun Controls(ride: RideState, askToEnd: () -> Unit, onRide: (RideEngine.() -> Unit) -> Unit, look: Look) {
-    val over = ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED
-    val riding = ride.started && !over
-    val main: @Composable (Modifier) -> Unit = { place ->
-        ControlButton(
-            when {
-                !ride.started -> "Start"
-                ride.inRamp -> "Stop test"
-                ride.paused -> "Resume"
-                else -> "Pause"
-            },
-            {
-                onRide {
-                    when {
-                        !ride.started -> start()
-                        ride.inRamp -> stopTest()
-                        ride.paused -> resume()
-                        else -> pause()
-                    }
-                }
-            },
-            look,
-            place,
-            enabled = when {
-                ride.started -> !over && ride.status != RideStatus.CONTROL_REFUSED
-                else -> ride.status == RideStatus.READY
-            },
-            background = Brick.brick,
-            content = Brick.onBrick,
-        )
-    }
-    val others: List<@Composable RowScope.() -> Unit> = listOf(
-        { ControlButton("−${ride.stepText()}", { onRide { lowerIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
-        { ControlButton("+${ride.stepText()}", { onRide { raiseIntensity() } }, look, Modifier.weight(1f), riding && !ride.isTest) },
-        { ControlButton("+1 min", { onRide { extend() } }, look, Modifier.weight(1f), riding && !ride.inRamp) },
-        { ControlButton("Skip step", { onRide { skip() } }, look, Modifier.weight(1f), riding && !ride.inRamp) },
-        {
-            // Before the start there is nothing to save, so one tap is enough.
-            val end = if (ride.started) askToEnd else ({ onRide { end() } })
-            ControlButton(if (ride.started) "End ride" else "Cancel", end, look, Modifier.weight(1f), !over)
-        },
-    )
-    val gap = Arrangement.spacedBy(look.dp(10))
-    if (look.wide) {
-        Row(Modifier.fillMaxWidth(), gap) {
-            main(Modifier.weight(1.6f))
-            others.forEach { it() }
-        }
-    } else {
-        Column(verticalArrangement = gap) {
-            main(Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), gap) { others.take(2).forEach { it() } }
-            Row(Modifier.fillMaxWidth(), gap) { others.drop(2).forEach { it() } }
-        }
+internal fun ByFeelControls(ride: RideState, onRide: (RideEngine.() -> Unit) -> Unit, look: Look) {
+    if (!ride.byFeel || !ride.started || ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED) return
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(10))) {
+        ControlButton("−${ride.stepText()}", { onRide { lowerIntensity() } }, look, Modifier.weight(1f))
+        ControlButton("+${ride.stepText()}", { onRide { raiseIntensity() } }, look, Modifier.weight(1f))
     }
 }
 

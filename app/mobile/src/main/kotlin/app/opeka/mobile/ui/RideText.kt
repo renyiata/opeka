@@ -55,8 +55,9 @@ fun RideState.notice(): Notice? = when (status) {
     RideStatus.CONNECTING -> Notice("Connecting to the trainer", "Pedal to wake it up.")
     RideStatus.CONTROL_REFUSED ->
         Notice("Another app controls the trainer", "Close TrainerRoad, the Wahoo app and similar apps.")
-    RideStatus.READY -> Notice("Ready", "Start pedaling or tap Start.")
-    RideStatus.RIDING -> null
+    RideStatus.READY -> Notice("Ready", "Start pedaling.")
+    // There is no button for it, and stopping is how a ramp ends (TEST-1).
+    RideStatus.RIDING -> if (step?.role == Role.TEST) Notice("Ramp test", "When you can't go on, stop pedaling. The resistance goes at once.") else null
     RideStatus.RELEASED -> if (isTest && step?.role == Role.COOLDOWN) {
         Notice("The ramp is over", "Resistance released. The easy cool-down starts above 65 rpm.")
     } else {
@@ -64,19 +65,34 @@ fun RideState.notice(): Notice? = when (status) {
     }
     RideStatus.RECOVERING -> Notice("Resistance is returning")
     RideStatus.PAUSED_BY_RIDER ->
-        Notice("Paused", if (withoutTrainer) null else "Resistance is off. Resume ramps back over 10 seconds.")
+        Notice("Paused", if (withoutTrainer) null else "Resistance is off until you tap Resume.")
     RideStatus.PAUSED ->
-        if (withoutTrainer) Notice("Paused") else Notice("Paused", "Resistance is off. Pedal at 65 rpm or tap Resume.")
+        when {
+            withoutTrainer -> Notice("Paused")
+            needsResume -> Notice("Paused", "Resistance is off until you tap Resume.")
+            else -> Notice("Paused", "Keep pedaling to resume. Resistance returns after 3 seconds at 65 rpm.")
+        }
     RideStatus.SIGNAL_LOST -> Notice("Trainer signal lost")
     RideStatus.RECONNECTING -> Notice(
         "Trainer signal lost. Reconnecting…",
         "Clock paused, ride saved so far. If resistance stays high, shift to an easier gear or stop.",
     )
     RideStatus.WAITING_FOR_PEDALING -> Notice("Reconnected", "Start pedaling to continue.")
-    RideStatus.COUNTDOWN -> Notice("Resuming in ${countdownSeconds ?: 0}", "Resistance returns gradually.")
+    RideStatus.COUNTDOWN -> Notice("Resuming in ${countdownSeconds ?: 0}", "Resistance returns quickly.")
     RideStatus.FINISHING -> Notice("Saving the ride")
     RideStatus.FINISHED -> Notice("Ride saved")
 }
+
+/** A trainer without cadence can't tell that I spin up again, and a pause of another kind ends only by a tap. */
+val RideState.needsResume get() = status == RideStatus.PAUSED_BY_RIDER ||
+    (status == RideStatus.PAUSED && (withoutTrainer || readings?.trainerSendsCadence == false))
+
+/** The workout stands still, or there is no trainer that could tell that I stopped (RIDE-4). */
+val RideState.canEnd get() = started && (withoutTrainer || status in STILL)
+
+private val STILL = setOf(
+    RideStatus.PAUSED, RideStatus.PAUSED_BY_RIDER, RideStatus.RECONNECTING, RideStatus.WAITING_FOR_PEDALING, RideStatus.CONTROL_REFUSED,
+)
 
 /** Things that are wrong but do not stop the ride. The most serious comes first. */
 fun RideState.warnings(): List<String> = listOfNotNull(

@@ -25,7 +25,9 @@ class CadenceRelease(startedAtMs: Long) {
     val shouldOfferLowerIntensity: Boolean get() = releasesInStep >= RELEASES_BEFORE_OFFER
 
     private var graceFromMs = startedAtMs
+    private var graceMs = GRACE_MS
     private var recoveringFromMs = startedAtMs
+    private var rampMs = RAMP_BACK_MS
     private val lowCadence = HeldFor()
     private val spinning = HeldFor()
     private val stopped = HeldFor()
@@ -50,7 +52,7 @@ class CadenceRelease(startedAtMs: Long) {
         val stoppedMs = if (canCoast) COASTING_STOPPED_MS else STOPPED_MS
         val dropped = cadenceRpm != null && !mayBeCoasting && isSuddenDrop(cadenceRpm, nowMs)
 
-        val inGrace = nowMs - graceFromMs < GRACE_MS
+        val inGrace = nowMs - graceFromMs < graceMs
         when (state) {
             State.NORMAL, State.RECOVERING -> when {
                 !inGrace && stopped.atLeast(stoppedMs, nowMs) -> enterPause(byRider = false)
@@ -59,11 +61,11 @@ class CadenceRelease(startedAtMs: Long) {
                     releasesInStep++
                     spinning.reset()
                 }
-                state == State.RECOVERING && nowMs - recoveringFromMs >= RAMP_BACK_MS -> state = State.NORMAL
+                state == State.RECOVERING && nowMs - recoveringFromMs >= rampMs -> state = State.NORMAL
             }
             State.RELEASED -> when {
                 stopped.atLeast(stoppedMs, nowMs) -> enterPause(byRider = false)
-                spinning.atLeast(SPIN_UP_MS, nowMs) -> startRecovering(nowMs)
+                spinning.atLeast(SPIN_UP_MS, nowMs) -> startRecovering(nowMs, RAMP_BACK_MS)
             }
             State.PAUSED ->
                 if (!pausedByRider && spinning.atLeast(SPIN_UP_MS, nowMs)) resume(nowMs)
@@ -103,7 +105,7 @@ class CadenceRelease(startedAtMs: Long) {
     /** How far the ramp back has come, from 0 to 1. It is 1 in the normal state and 0 while released or paused. */
     fun rampBackFraction(nowMs: Long): Double = when (state) {
         State.NORMAL -> 1.0
-        State.RECOVERING -> ((nowMs - recoveringFromMs) / RAMP_BACK_MS.toDouble()).coerceIn(0.0, 1.0)
+        State.RECOVERING -> ((nowMs - recoveringFromMs) / rampMs.toDouble()).coerceIn(0.0, 1.0)
         State.RELEASED, State.PAUSED -> 0.0
     }
 
@@ -119,11 +121,14 @@ class CadenceRelease(startedAtMs: Long) {
         stopped.reset()
         recentCadence.clear()
         graceFromMs = nowMs
-        startRecovering(nowMs)
+        // Full resistance is back soon, so a rider who can't turn it must be released soon too.
+        graceMs = RESUME_GRACE_MS
+        startRecovering(nowMs, RESUME_RAMP_MS)
     }
 
-    private fun startRecovering(nowMs: Long) {
+    private fun startRecovering(nowMs: Long, overMs: Long) {
         state = State.RECOVERING
+        rampMs = overMs
         recoveringFromMs = nowMs
     }
 
@@ -147,7 +152,16 @@ class CadenceRelease(startedAtMs: Long) {
         const val COASTING_BELOW_WATTS = 100.0
         const val COASTING_STOPPED_MS = 7_000L
         const val GRACE_MS = 10_000L
+
+        /** After a release, because the rider has just struggled with this target. */
         const val RAMP_BACK_MS = 10_000L
+
+        /**
+         * After a pause, a lost connection or a restart of the app. The target is sent at most once a second, so all of
+         * it is there after 2.25 s at the latest.
+         */
+        const val RESUME_RAMP_MS = 1_500L
+        const val RESUME_GRACE_MS = 3_000L
         const val RELEASES_BEFORE_OFFER = 2
 
         private const val RELEASED_WATTS = 50.0

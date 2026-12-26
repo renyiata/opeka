@@ -166,15 +166,15 @@ class RideEngineTest {
         assertEquals("pedaling does not end it", RideStatus.PAUSED_BY_RIDER, engine.now.status)
         assertEquals(left, engine.now.stepLeftMs)
         engine.resume()
-        pedal(5)
+        pedal(1)
         assertEquals(RideStatus.RECOVERING, engine.now.status)
         assertTrue(targets.last().watts in 51..159)
-        pedal(7)
+        pedal(2)
         assertEquals(RideStatus.RIDING, engine.now.status)
         assertEquals(160, targets.last().watts)
         assertEquals(listOf(Type.PAUSE, Type.RESUME), eventTypes())
         assertEquals(mapOf("by" to "rider"), log.events.first().data)
-        assertEquals("73 s with both ends, pause included", 74, log.samples.size)
+        assertEquals("64 s with both ends, pause included", 65, log.samples.size)
     }
 
     // RIDE-4
@@ -317,9 +317,11 @@ class RideEngineTest {
         pedal(12, rpm = 0.0, watts = 0)
         assertEquals(listOf(Command.Start, Command.Target(50, isRelease = true)), trainer.received)
         assertEquals(RideStatus.WAITING_FOR_PEDALING, engine.now.status)
-        pedal(3)
+        pedal(2)
         assertEquals(RideStatus.COUNTDOWN, engine.now.status)
-        pedal(15)
+        pedal(5)
+        assertEquals("all of it is back within 3 s after the countdown", 160, targets.last().watts)
+        pedal(10)
         assertEquals(RideStatus.RIDING, engine.now.status)
         assertEquals(160, targets.last().watts)
         assertEquals(listOf(Type.DISCONNECT, Type.RECONNECT), eventTypes())
@@ -373,7 +375,7 @@ class RideEngineTest {
     fun `a second drop during the countdown returns to the target`() = dropAt {
         trainer.dropLink()
         pass(1)
-        pedal(3)
+        pedal(2)
         assertEquals(RideStatus.COUNTDOWN, it.now.status)
     }
 

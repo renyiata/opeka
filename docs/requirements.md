@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.39 · 2026-12-25 · Owner: [name]
+Version 0.40 · 2026-12-26 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -214,7 +214,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | CUST-4 | Show the workout on its day in the calendar and among today's workouts, with "CUSTOM - " before its name | M |
 | CUST-5 | Custom workouts are for today or a later day, never for a past day | M |
 | CUST-6 | If nothing was logged by midnight of its day, remove the custom workout everywhere, as if it never existed. A ride that was started has recorded data and is always kept | M |
-| CUST-7 | Every custom workout has a duration and an effort, so its stress can be estimated: from the template, or entered by me. A custom indoor ride starts with one empty step, and I can add more, each up to 150% of FTP. An easier first step counts as warm-up, an easier last step as cool-down, and an easier step between harder ones as recovery. A custom strength workout is built one exercise at a time: name, with weight, bodyweight or for time, per side, sets, reps or seconds, weight, and a "Lower body" switch for work that counts double (STR-20). It has no weekly increase. A new exercise in it never changes my regular weights, strength score or list of exercises. Its duration and effort follow STR-17 | M |
+| CUST-7 | Every custom workout has a duration and an effort, so its stress can be estimated: from the template, or entered by me. A custom swim asks for its distance; my pool pace turns it into time, as in P55. A custom run asks for its distance or its time, distance first; my easy run pace gives the time, and without one I enter it too. A custom indoor ride starts with one empty step, and I can add more, each up to 150% of FTP. An easier first step counts as warm-up, an easier last step as cool-down, and an easier step between harder ones as recovery. A custom strength workout is built one exercise at a time: name, with weight, bodyweight or for time, per side, sets, reps or seconds, weight, and a "Lower body" switch for work that counts double (STR-20). It has no weekly increase. A new exercise in it never changes my regular weights, strength score or list of exercises. Its duration and effort follow STR-17 | M |
 
 ### Strength
 
@@ -278,9 +278,9 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | RIDE-1 | Connect to the trainer over Bluetooth (FTMS) and reconnect automatically | M |
 | RIDE-2 | Run steady, interval and ramp steps in ERG mode | M |
 | RIDE-3 | Show target/actual watts, cadence, time left and next step. A graph shows the planned steps with my power and cadence drawn over them; a tap switches between the whole workout and the current step. The graph of a finished ride also has a cadence line | M |
-| RIDE-4 | Pause, resume, skip or extend a step | M |
-| RIDE-5 | Adjust intensity mid-ride and record the change | M |
-| RIDE-6 | Release resistance if cadence collapses, then ramp back | M |
+| RIDE-4 | The ride screen has no buttons, except the choices of a message. The ride pauses by itself when I stop pedaling and goes on when I pedal again. While it stands still, a popup says so and offers to end the workout early, which asks once more. Without a trainer nothing can tell that I stopped, so ending is always offered. A trainer that sends no cadence gets a Resume button. Steps can't be skipped or extended | M |
+| RIDE-5 | Lower the intensity by 5% when I accept the offer after two releases in one step (RIDE-6), and record the change. By feel, I change the watts myself (RIDE-12) | M |
+| RIDE-6 | Release resistance if cadence collapses, then ramp back over 10 seconds†. After a pause, a lost connection or a restart of the app, all of it is back in under 3 seconds† | M |
 | RIDE-7 | Save locally and survive an app crash | M |
 | RIDE-8 | Run fully offline from downloaded workouts | M |
 | RIDE-9 | Import .zwo workouts; export rides as FIT | S |
@@ -294,16 +294,16 @@ An optional 3D view on the tablet. A vehicle drives a generated road whose hills
 
 | ID | Requirement | Priority |
 |---|---|---|
-| VIEW-1 | Offer the 3D view on tablets only (smallest width 600 dp† or more). Switch between it and the standard ride screen before or during a ride, and remember the last choice. The Pixel keeps the standard screen, which still meets RIDE-11 | M |
+| VIEW-1 | Offer the 3D view on tablets only (smallest width 600 dp† or more). Every ride starts in 3D. Switch between it and the standard ride screen before or during a ride; the choice counts until its end. The Pixel keeps the standard screen, which still meets RIDE-11 | M |
 | VIEW-2 | The view never affects the workout, the trainer or the recording. It only receives state and can send back only "ready", "error" and performance data. ERG alone sets the resistance; never use the trainer's slope or simulation mode | M |
 | VIEW-3 | Work fully offline. The view has no network or file access and gets no personal data: whether I am on target is sent as yes or no, never as watts, FTP, heart rate or a name | M |
-| VIEW-4 | If the view fails to load, crashes or loses its graphics, show the standard screen without interrupting the ride. If the whole app closes during 3D, Resume opens on the standard screen and lets me turn 3D back on (RIDE-7) | M |
+| VIEW-4 | If the view fails to load, crashes or loses its graphics, show the standard screen without interrupting the ride. If the whole app closes during 3D, Resume opens on the standard screen and lets me turn 3D back on (RIDE-7). The first ride after that starts on the standard screen too | M |
 | VIEW-5 | Each expanded workout step is one stretch of road, as long as its duration times the theme's fixed visual speed. The vehicle's position comes only from workout progress, never from measured speed or power | M |
 | VIEW-6 | Slope % = (% FTP after my intensity adjustment - 60) × 0.2, limited to -3 to 15†, the same in every theme. So 55% gives -1, 75% gives 3, 95% gives 7 and 120% gives 12. Ramps change the slope gradually and joins are smooth. Never add a hill that the workout doesn't call for. The land and the sea far from the road rise and fall slowly with it, so a coast stays a coast on a long climb | M |
 | VIEW-7 | The start line is at the end of the opening warmup steps, or at the start of the ride without a warmup. The finish line is at the end of the last "work" step, else of the last "steady" step, else of the ride. The drive goes on through recovery and cooldown. Skipping the rest of the warmup moves the start line to the new step. A skip or an extension recalculates the finish. A test without a fixed end shows no finish line in advance | M |
-| VIEW-8 | Keep every control, number and warning of the ride screen, with the same actions, as native elements over the view. Panels are dark and mostly opaque, readable over snow and midday sun. Warnings are always above everything else | M |
-| VIEW-9 | Follow the ride. Pause, or a stopped workout clock: ease to a stop. Resume: pull away and return to the correct position. -5% and +5%: reshape the road ahead. +1 min: lengthen the stretch without a visible jump. Skip: a short transition. End ride: stop after the second tap. Cadence release: keep moving while the clock runs | M |
-| VIEW-10 | When the 3-second average power is within 5% of the target†, show a small positive cue, and fade it out otherwise. Never show a negative cue. Missing power means no cue. Speed and position never change with it | S |
+| VIEW-8 | Keep every choice, number and warning of the ride screen, with the same actions, as native elements over the view. Panels are dark and mostly opaque (78%†), readable over snow and midday sun. The power, the step and the graph are at the bottom. The name of the workout and the state of the trainer fade out 5 seconds† into the workout and come back when something is wrong with the trainer. The switch to the standard view always stays. Warnings are always above everything else | M |
+| VIEW-9 | Follow the ride. Pause, or a stopped workout clock: ease to a stop. Resume: pull away and return to the correct position. A lower intensity: reshape the road ahead. End ride: stop after the second tap. Cadence release: keep moving while the clock runs | M |
+| VIEW-10 | When the 3-second average power is within 5% of the target†, show a small positive cue, and fade it out otherwise. Never show a negative cue. Missing power means no cue. Switching to the standard view and back doesn't interrupt it. Speed and position never change with it | S |
 | VIEW-11 | Offer the 8 themes below. Pick one at random before each ride, never the same twice in a row, and let me change it. Long steady rides pass through different scenery, at random every 10 to 20 minutes† | M |
 | VIEW-12 | Pick the time of day (dawn, midday, sunset, night) and weather (clear, cloudy, fog, rain, snow) at random from what the theme allows, and let me change them. They may change slowly during a ride but never signal effort | S |
 | VIEW-13 | Save the theme, time, weather, random seed and generator version with the ride, on the device only, so that Resume rebuilds the same world. The same seed and workout always give the same road | M |
@@ -423,7 +423,7 @@ Any abnormal pain that makes me skip or cut short a workout counts as an injury.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| TEST-1 | Bike: guided indoor ramp test or manual FTP. The ramp ends when I tap Stop or my cadence collapses: resistance is released at once, then the cool-down starts. No target goes above 200% of FTP. The new FTP applies only after I accept it, and the app asks right after the ride. A ride-only device shows the result, and I accept it on the Pixel | M |
+| TEST-1 | Bike: guided indoor ramp test or manual FTP. The ramp ends when I stop pedaling or my cadence collapses: resistance is released at once, then the cool-down starts. No target goes above 200% of FTP. The new FTP applies only after I accept it, and the app asks right after the ride. A ride-only device shows the result, and I accept it on the Pixel | M |
 | TEST-2 | Run: 30-minute test or recent race; only after 4 weeks† of running with any injury at 2/10 or less. I enter the distance and the average HR of the last 20 minutes, which I get from the Laps feature of my watch. Once I accept the result, each effort of a run shows its pace range | M |
 | TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test (the same numbers in meters for a pool in meters), to follow progress and estimate race time, never to set a target. I take the times from the laps of my watch. The result also gives my easy pool pace (P30) | M |
 | TEST-4 | Test about every 8-12 weeks, after a recovery week, never two in one week. A test counts as a hard workout. The run test never follows a day that is hard on the legs | M |
@@ -724,6 +724,14 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 
 ## 14. Changes
 
+### 0.40
+
+**Decided by me**
+- The ride screen has no buttons any more. A pause shows a popup that can end the workout early (RIDE-4, RIDE-5, VIEW-8, TEST-1).
+- Resistance is back in under 3 seconds after a pause, a lost connection or a restart (RIDE-6). After a release it still takes 10.
+- Every ride starts in 3D, with clearer panels and a top line that fades out. The on-target glow survives a switch of the view (VIEW-1, VIEW-8, VIEW-10).
+- Custom swims go by distance, custom runs by distance or time (CUST-7).
+
 ### 0.39
 
 **Decided by me**
@@ -886,7 +894,7 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 
 **Decided by me**
 - I can move, swap, change or remove a planned workout from today on, and add one to a later day (CAL-4, CUST-1, CUST-5). Skip and delete are one button, "Remove", and a removed workout can be put back. The app warns me if a change breaks a rule, but lets me do it. A missed workout can't be moved (CAL-5). A brick always moves as one.
-- The ramp test ends when I tap Stop or my cadence collapses, and never goes above 200% of FTP (TEST-1).
+- The ramp test ends when I stop pedaling or my cadence collapses, and never goes above 200% of FTP (TEST-1).
 - The results of a test apply only after I accept them. The run and swim tests say how to use the Laps feature of the watch (TEST-2, TEST-3).
 
 ### 0.18

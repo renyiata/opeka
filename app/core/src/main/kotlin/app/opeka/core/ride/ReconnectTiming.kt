@@ -80,7 +80,7 @@ class ReconnectTiming(startedAtMs: Long, connected: Boolean = true) {
     companion object {
         const val SIGNAL_LOST_MS = 3_000L
         const val RECONNECT_MS = 5_000L
-        const val COUNTDOWN_MS = 5_000L
+        const val COUNTDOWN_MS = 3_000L
         const val OFFER_CHOICES_MS = 120_000L
 
         private val RETRY_DELAYS_MS = listOf(0L, 1_000L, 2_000L, 5_000L, 10_000L)

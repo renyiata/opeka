@@ -241,6 +241,8 @@ class CustomFields(Fields):
     workout_json: Text | None = None
     template_json: Text | None = None
     replaces_id: Id | None = None
+    # Of a swim or run entered by distance (CUST-7). The duration is there too.
+    distance_m: Length | None = None
 
 
 class WholeCustom(CustomFields):

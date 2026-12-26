@@ -59,3 +59,6 @@ object ByFeel {
         referenceWatts = REFERENCE_WATTS,
     )
 }
+
+/** Per 100 yd, until I enter a pool pace or log a pool swim with a distance (P55). It only turns a distance into time. */
+const val USUAL_POOL_PACE_S = 180

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Every value is invented. */
@@ -101,10 +102,39 @@ class LogInputTest {
     // CUST-7
     @Test
     fun `a custom workout needs a duration and an effort`() {
-        val run = CustomInput(LoggedSport.RUN, minutes = "30")
+        val run = CustomInput(LoggedSport.RUN, minutes = "30", byTime = true)
         assertNull(run.toCustom(today))
         assertNull(run.copy(minutes = "0", effort = 4).toCustom(today))
         assertEquals(CustomWorkout(LoggedSport.RUN, "Run", "2027-01-05", 1800, 4.0), run.copy(effort = 4).toCustom(today))
+    }
+
+    // CUST-7
+    @Test
+    fun `a custom swim and run go by distance, and my pace gives the time`() {
+        val swim = CustomInput(LoggedSport.SWIM, effort = 3)
+        assertNull("no time without a distance", swim.copy(minutes = "30").toCustom(today, 1.0))
+        val made = swim.copy(distance = "1500").toCustom(today, 120 / 91.44)!!
+        assertEquals(1800, made.durationS)
+        assertEquals(1371.6, made.distanceM!!, 1e-6)
+        assertEquals("1500", CustomInput.of(made, 1.0).distance)
+
+        val run = CustomInput(LoggedSport.RUN, distance = "5", effort = 4)
+        assertNull("without a pace the time is needed", run.toCustom(today))
+        assertEquals(2700, run.copy(minutes = "45").toCustom(today)!!.durationS)
+        val byPace = run.copy(minutes = "45").toCustom(today, 600 / 1609.344)!!
+        assertEquals(3000, byPace.durationS)
+        assertEquals("5", CustomInput.of(byPace).distance)
+        val byTime = run.copy(byTime = true, minutes = "45").toCustom(today, 600 / 1609.344)!!
+        assertEquals(2700, byTime.durationS)
+        assertNull(byTime.distanceM)
+        assertTrue(CustomInput.of(byTime).byTime)
+    }
+
+    // CUST-1
+    @Test
+    fun `a planned swim is changed from about its distance`() {
+        val planned = CustomWorkout(LoggedSport.SWIM, "Swim", "2027-01-05", 1790, 3.0)
+        assertEquals("1500", CustomInput.of(planned, 120 / 91.44).distance)
     }
 
     @Test

@@ -24,6 +24,7 @@ class WithoutFtpTest {
         fun line(name: String) = Regex("$name: \\{(.*)\\}").find(rule)!!.groupValues[1].split(", ").map { it.substringAfter(": ").toInt() }
         FirstTest.entries.forEach { assertEquals(listOf(it.startWatts, it.stepWatts, it.mostWatts), line(it.name.lowercase() + "_test")) }
         assertEquals(listOf(ByFeel.START_WATTS, ByFeel.STEP_WATTS, ByFeel.MOST_WATTS), line("by_feel"))
+        assertTrue("pool_pace_s_per_100yd: $USUAL_POOL_PACE_S\n" in rule)
     }
 
     @Test
