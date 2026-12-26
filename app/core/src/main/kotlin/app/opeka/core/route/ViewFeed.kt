@@ -96,8 +96,12 @@ sealed interface FromView {
 }
 
 /** Turns the state of a ride into messages for the 3D view. It only reads: nothing here can reach the engine (VIEW-2). */
-class ViewFeed(private val seed: Int, private var look: WorldLook, private val generator: RouteGenerator = RouteGenerator()) {
-    private val onTarget = OnTarget()
+class ViewFeed(
+    private val seed: Int,
+    private var look: WorldLook,
+    private val onTarget: OnTarget = OnTarget(),
+    private val generator: RouteGenerator = RouteGenerator(),
+) {
     private var sentLook: WorldLook? = null
     private var sentRoute: Route? = null
 
@@ -119,12 +123,16 @@ class ViewFeed(private val seed: Int, private var look: WorldLook, private val g
     }.map { Json.encodeToString<ToView>(it) }
 }
 
-/** VIEW-10: the average power of the last seconds is close to the target. Missing power means no. */
-internal class OnTarget(private val config: ViewConfig.OnTarget = ViewConfig.DEFAULT.onTarget) {
+/**
+ * VIEW-10: the average power of the last seconds is close to the target. Missing power means no. It belongs to the ride and
+ * not to the view, so it goes on while the standard screen is shown.
+ */
+class OnTarget(private val config: ViewConfig.OnTarget = ViewConfig.DEFAULT.onTarget) {
     private class Reading(val atMs: Long, val watts: Int)
 
     private val readings = ArrayDeque<Reading>()
 
+    /** Call it for every state of the ride. */
     fun isOn(ride: RideState, nowMs: Long): Boolean {
         val watts = ride.readings?.powerWatts
         val target = ride.plannedWatts

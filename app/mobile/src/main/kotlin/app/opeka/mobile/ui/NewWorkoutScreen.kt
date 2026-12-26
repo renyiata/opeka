@@ -50,6 +50,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 
 /** Everything typed on the page. Text, so a half-typed number survives a rotation. */
@@ -59,6 +60,10 @@ data class CustomInput(
     val hours: String = "",
     val minutes: String = "",
     val effort: Int? = null,
+    /** Of a swim or run, in the unit I read it in. */
+    val distance: String = "",
+    /** A run by time instead of distance. */
+    val byTime: Boolean = false,
     /** Minutes and % of FTP of each step. A new ride starts with one empty step (CUST-7). */
     val steps: List<Pair<String, String>> = listOf("" to ""),
     /** What to do in a strength workout, in this order. */
@@ -68,8 +73,16 @@ data class CustomInput(
 ) {
     val strength: StrengthSets? get() = StrengthSets.of(exercises)
 
-    /** Null if something is missing. */
-    fun toCustom(day: LocalDate): CustomWorkout? {
+    /** A swim is planned by its distance, a run by either (CUST-7). */
+    val asksDistance get() = sport == LoggedSport.SWIM || (sport == LoggedSport.RUN && !byTime)
+
+    fun meters(): Double? = distance.toDoubleOrNull()?.takeIf { it > 0 && asksDistance }?.let { distanceUnit(sport).toStored(it) }
+
+    /** How long the distance takes. Null without a pace: then I enter the time too. */
+    fun paceSeconds(secondsPerMeter: Double?): Long? = secondsPerMeter?.let { pace -> meters()?.let { (it * pace).roundToLong().coerceAtLeast(1) } }
+
+    /** Null if something is missing. [secondsPerMeter] is my pace in this sport. */
+    fun toCustom(day: LocalDate, secondsPerMeter: Double? = null): CustomWorkout? {
         val name = name.trim().ifEmpty { sport.kind.text }
         val blank = CustomWorkout(sport, name, day.toString(), durationS = 0)
         return when (sport) {
@@ -83,8 +96,10 @@ data class CustomInput(
             }
             LoggedSport.STRENGTH -> customOf(name, exercises, day).takeIf { open == null }
             else -> {
-                val seconds = mapOf(Field.HOURS to hours, Field.MINUTES to minutes).enteredSeconds() ?: return null
-                blank.copy(durationS = seconds, targetRpe = effort?.toDouble() ?: return null)
+                val meters = meters()
+                if (asksDistance && meters == null) return null
+                val seconds = paceSeconds(secondsPerMeter) ?: mapOf(Field.HOURS to hours, Field.MINUTES to minutes).enteredSeconds() ?: return null
+                blank.copy(durationS = seconds, targetRpe = effort?.toDouble() ?: return null, distanceM = meters)
             }
         }
     }
@@ -92,21 +107,27 @@ data class CustomInput(
     companion object {
         val Saver = listSaver<CustomInput, Any?>(
             save = {
-                listOf(it.sport.name, it.name, it.hours, it.minutes, it.effort, Json.encodeToString(it.exercises), Json.encodeToString(it.open)) +
+                listOf(
+                    it.sport.name, it.name, it.hours, it.minutes, it.effort, Json.encodeToString(it.exercises), Json.encodeToString(it.open),
+                    it.distance, it.byTime,
+                ) +
                     it.steps.flatMap { (minutes, percent) -> listOf(minutes, percent) }
             },
             restore = { saved ->
-                val steps = saved.drop(7).chunked(2) { (minutes, percent) -> (minutes as String) to (percent as String) }
+                val steps = saved.drop(9).chunked(2) { (minutes, percent) -> (minutes as String) to (percent as String) }
                 CustomInput(
                     LoggedSport.valueOf(saved[0] as String), saved[1] as String, saved[2] as String, saved[3] as String,
-                    saved[4] as Int?, steps, Json.decodeFromString(saved[5] as String),
+                    saved[4] as Int?, saved[7] as String, saved[8] as Boolean, steps, Json.decodeFromString(saved[5] as String),
                     Json.decodeFromString(saved[6] as String),
                 )
             },
         )
 
         /** To change a workout. A ramp becomes a step at its middle, because a custom step has one target. */
-        fun of(custom: CustomWorkout): CustomInput {
+        fun of(custom: CustomWorkout, secondsPerMeter: Double? = null): CustomInput {
+            // A planned swim has only its time here, so this is about how far it is.
+            val meters = custom.distanceM
+                ?: secondsPerMeter?.takeIf { custom.sport == LoggedSport.SWIM }?.let { roundedSwim(custom.durationS / it) }
             val minutes = wholeMinutes(custom.durationS)
             // The ramp of a test is no ride to change.
             val steps = custom.rideOrNull()?.expand()?.takeIf { it.none { step -> step.role == Role.TEST } }?.map {
@@ -118,12 +139,17 @@ data class CustomInput(
                 hours = (minutes / 60).takeIf { it > 0 }?.toString().orEmpty(),
                 minutes = (minutes % 60).toString(),
                 effort = custom.targetRpe?.roundToInt(),
+                distance = meters?.let { distanceText(it, custom.sport) }.orEmpty(),
+                byTime = custom.sport == LoggedSport.RUN && custom.distanceM == null,
                 steps = steps ?: listOf("" to ""),
                 exercises = custom.strengthOrNull()?.exercises.orEmpty(),
             )
         }
     }
 }
+
+/** To a multiple of 50 yd or m, as in every pool. */
+private fun roundedSwim(meters: Double): Double = Shown.units.swim.let { it.toStored((it.fromStored(meters) / 50).roundToInt().coerceAtLeast(1) * 50.0) }
 
 fun customOf(ride: Workout, day: LocalDate) = CustomWorkout(
     sport = LoggedSport.INDOOR_BIKE,
@@ -185,7 +211,7 @@ fun NewWorkoutScreen(
     val day = instead?.day ?: log.today.plusDays(ahead.toLong())
     if (current == null) DayStepper(day, log.today) { ahead = it }
     WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, save) { check ->
-    var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let(CustomInput::of) ?: CustomInput()) }
+    var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
     // To change one, I start from its values.
     var custom by rememberSaveable { mutableStateOf(current != null) }
     var incomplete by rememberSaveable { mutableStateOf(false) }
@@ -200,7 +226,8 @@ fun NewWorkoutScreen(
     }
     val list = @Composable { Templates(input.sport, log, day, openExercises, check) }
     val form = @Composable {
-        CustomForm(input) {
+        val pace = log.secondsPerMeter(input.sport)
+        CustomForm(input, pace) {
             input = it
             incomplete = false
         }
@@ -209,13 +236,13 @@ fun NewWorkoutScreen(
                 when (input.sport) {
                     LoggedSport.INDOOR_BIKE -> "Enter minutes and % of FTP, up to ${CustomStep.MAX_PERCENT}."
                     LoggedSport.STRENGTH -> if (input.open == null) "Add at least one exercise." else "Add or cancel the open exercise first."
-                    else -> "Enter a duration and how hard it should be."
+                    else -> "Enter ${if (!input.asksDistance) "a duration" else if (pace == null) "a distance, a duration" else "a distance"} and how hard it should be."
                 },
             )
         }
         val whenText = if (day == log.today) "today" else day.format(BUTTON_DAY)
         WideButton(if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
-            val made = input.toCustom(day)
+            val made = input.toCustom(day, pace)
             if (made == null) incomplete = true else check(made)
         }
     }
@@ -308,7 +335,7 @@ private fun SportPicker(chosen: SportKind, choose: (SportKind) -> Unit) = Row(ho
 }
 
 @Composable
-private fun CustomForm(input: CustomInput, change: (CustomInput) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun CustomForm(input: CustomInput, pace: Double?, change: (CustomInput) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     OutlinedTextField(
         input.name,
         { change(input.copy(name = it.take(MAX_NAME))) },
@@ -324,8 +351,21 @@ private fun CustomForm(input: CustomInput, change: (CustomInput) -> Unit) = Colu
             input.strength?.let { Dim("About ${durationText(it.seconds)}") }
         }
         else -> {
-            SideBySide({ NumberField("Hours", input.hours, 2) { change(input.copy(hours = it)) } }) {
-                NumberField("Minutes", input.minutes, 3) { change(input.copy(minutes = it)) }
+            if (input.sport == LoggedSport.RUN) {
+                Choice(listOf("distance" to "Distance", "time" to "Time"), if (input.byTime) "time" else "distance") {
+                    if (it != null) change(input.copy(byTime = it == "time"))
+                }
+            }
+            if (input.asksDistance) {
+                NumberField("Distance (${distanceUnit(input.sport).label})", input.distance, 5, input.sport == LoggedSport.RUN) { change(input.copy(distance = it)) }
+                val seconds = input.paceSeconds(pace)
+                if (pace == null) Dim("You have no easy run pace yet, so enter about how long it takes too.")
+                if (seconds != null) Dim("About ${durationText(seconds)} at your ${if (input.sport == LoggedSport.SWIM) "pool" else "easy run"} pace")
+            }
+            if (!input.asksDistance || pace == null) {
+                SideBySide({ NumberField("Hours", input.hours, 2) { change(input.copy(hours = it)) } }) {
+                    NumberField("Minutes", input.minutes, 3) { change(input.copy(minutes = it)) }
+                }
             }
             RatingSlider(
                 "How hard should it be?", input.effort, RideAnswers.RPE_RANGE, { change(input.copy(effort = it)) }, unset = "Not chosen",

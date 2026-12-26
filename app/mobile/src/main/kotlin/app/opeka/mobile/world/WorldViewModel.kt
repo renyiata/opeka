@@ -2,7 +2,9 @@ package app.opeka.mobile.world
 
 import android.app.Application
 import android.database.SQLException
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
+import app.opeka.core.route.OnTarget
 import app.opeka.core.route.RouteGenerator
 import app.opeka.core.route.TimeOfDay
 import app.opeka.core.route.WorldLook
@@ -27,11 +29,13 @@ import kotlinx.coroutines.launch
 data class WorldUi(
     /** Null without a ride, and until the settings and the saved world are read. */
     val world: RideWorldRow? = null,
-    /** My choice, kept for the next ride. */
+    /** On for every new ride, then my choice until its end (VIEW-1). */
     val wanted: Boolean = false,
     /** It stopped during this ride. */
     val failed: Boolean = false,
     val notice: String? = null,
+    /** Goes on in both views, so the glow is there at once when 3D comes back (VIEW-10). */
+    val onTarget: OnTarget = OnTarget(),
 ) {
     val isOn get() = world != null && wanted && !failed
     val look: WorldLook
@@ -58,7 +62,9 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
         if (RideService.active.value == null) WebViewStart.begin(getApplication())
         scope.launch {
             // While a ride goes on, only the screen was closed, not the app.
+            var isAfterCrash = false
             if (RideService.active.value == null && settings.turnWorldOffAfterCrash()) {
+                isAfterCrash = true
                 mutableUi.update { it.copy(notice = "The app closed during the 3D view, so this is the standard view.") }
             }
             launch { settings.wantsWorld.collect { wanted -> mutableUi.update { it.copy(wanted = wanted) } } }
@@ -70,7 +76,15 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val rideId = active.engine.rideId
                 val saved = saved(rideId)
-                mutableUi.update { it.copy(world = saved ?: newWorld(rideId), failed = false) }
+                // After a crash the first ride stays on the standard screen, or a broken 3D view could prevent every ride.
+                // Once per ride: reopening the screen before the world is saved must not undo my choice.
+                val isNew = saved == null && rideId != lastRideId
+                lastRideId = rideId
+                if (isNew && !isAfterCrash) settings.setWantsWorld(true)
+                isAfterCrash = false
+                val onTarget = OnTarget()
+                launch { active.engine.state.collect { onTarget.isOn(it, SystemClock.elapsedRealtime()) } }
+                mutableUi.update { it.copy(world = saved ?: newWorld(rideId), failed = false, onTarget = onTarget) }
                 active.engine.state.first { it.started }
                 if (saved == null) {
                     mutableUi.value.world?.let {
@@ -145,5 +159,8 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
          */
         val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
         var rideEnd: Job? = null
+
+        /** The last ride that a screen of this process has seen. Only for the main thread. */
+        var lastRideId: String? = null
     }
 }

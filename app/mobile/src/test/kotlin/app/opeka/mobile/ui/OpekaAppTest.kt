@@ -526,12 +526,32 @@ class OpekaAppTest {
         compose.onNodeWithContentDescription("Run").performClick()
         compose.onNodeWithText("The templates come with your plan.", substring = true).assertExists()
         tap("Custom")
+        type("Distance (mi)", "3")
+        tap("Add to today")
+        compose.onNodeWithText("Enter a distance, a duration and how hard it should be.", substring = true).assertExists()
+        tap("Time")
+        compose.onNode(hasSetTextAction() and hasText("Distance (mi)")).assertDoesNotExist()
         type("Minutes", "30")
         tap("Add to today")
         compose.onNodeWithText("Enter a duration and how hard it should be.", substring = true).assertExists()
         rate("How hard should it be?", 4)
         tap("Add to today")
         assertEquals(listOf(CustomWorkout(LoggedSport.RUN, "Run", "2027-01-05", 1800, targetRpe = 4.0)), added)
+    }
+
+    // CUST-7
+    @Test
+    fun `a custom swim asks for its distance`() {
+        show(TestRides.home)
+        tap("+ New Workout")
+        compose.onNodeWithContentDescription("Swim").performClick()
+        tap("Custom")
+        compose.onNode(hasSetTextAction() and hasText("Minutes")).assertDoesNotExist()
+        type("Distance (yd)", "1000")
+        rate("How hard should it be?", 3)
+        tap("Add to today")
+        // At the usual 3:00 per 100 yd, until there is a pace (P55).
+        assertEquals(listOf(CustomWorkout(LoggedSport.SWIM, "Swim", "2027-01-05", 1800, targetRpe = 3.0, distanceM = 914.4)), added)
     }
 
     // RIDE-8
@@ -1919,6 +1939,7 @@ class OpekaAppTest {
         compose.onNodeWithText("Thursday, January 7").assertIsDisplayed()
         compose.onNodeWithContentDescription("Run").performClick()
         tap("Custom")
+        tap("Time")
         compose.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextReplacement("20")
         rate("How hard should it be?", 3)
         tap("Add to January 7")

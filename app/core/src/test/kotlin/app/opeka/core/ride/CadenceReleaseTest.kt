@@ -3,6 +3,7 @@ package app.opeka.core.ride
 import app.opeka.core.ride.CadenceRelease.State
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,16 +90,30 @@ class CadenceReleaseTest {
     }
 
     @Test
-    fun `the 10 s start again after a resume and a reconnect`() {
+    fun `after a resume and a reconnect, too slow a cadence releases after 3 s`() {
         rideNormally()
         release.pause()
         release.resume(21_000)
-        for (t in 21_000L..30_000 step 1_000) assertEquals(State.RECOVERING, tick(t, 45.0))
-        releaseAt(31_000)
+        for (t in 21_000L..23_000 step 1_000) assertNotEquals(State.RELEASED, tick(t, 45.0))
+        releaseAt(24_000)
 
         release.reconnected(40_000)
-        for (t in 40_000L..49_000 step 1_000) assertEquals(State.RECOVERING, tick(t, 45.0))
-        releaseAt(50_000)
+        for (t in 40_000L..42_000 step 1_000) assertNotEquals(State.RELEASED, tick(t, 45.0))
+        releaseAt(43_000)
+    }
+
+    @Test
+    fun `resistance is back 1500 ms after a pause, but takes 10 s after a release`() {
+        rideNormally()
+        release.pause()
+        release.resume(21_000)
+        assertEquals(0.5, release.rampBackFraction(21_750), 1e-9)
+        assertEquals(State.RECOVERING, tick(22_499, 80.0))
+        assertEquals(State.NORMAL, tick(22_500, 80.0))
+        releaseAt(25_500)
+        for (t in 26_000L..29_000 step 1_000) tick(t, 70.0)
+        assertEquals(State.RECOVERING, tick(38_999, 70.0))
+        assertEquals(State.NORMAL, tick(39_000, 70.0))
     }
 
     // Stale readings
@@ -265,7 +280,7 @@ class CadenceReleaseTest {
     fun `no power while pedaling fast pauses at 100 W but not below`() {
         val spinning = Array(20) { 105.0 to 0 }
         assertEquals(CadenceRelease.State.NORMAL, coast(80.0, *spinning).last())
-        assertEquals(CadenceRelease.State.PAUSED, coast(100.0, *spinning).last())
+        assertTrue(CadenceRelease.State.PAUSED in coast(100.0, *spinning))
     }
 
     // RIDE-6

@@ -56,7 +56,8 @@ class WorkoutPageActions(
 fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions) =
     Page(workout.name, actions.back) {
         ui.message?.let { Warning(it) }
-        Dim("${workout.day.asLongText()} · ${durationText(workout.seconds)}")
+        val distance = workout.custom?.distanceM?.takeIf { !workout.isDone }?.let { distanceWithUnit(it, workout.sport) }
+        Dim(listOfNotNull(workout.day.asLongText(), distance, durationText(workout.seconds)).joinToString(" · "))
         Marks(workout)
         if (workout.isDone) {
             if (detail != null) FtpResult(detail, log, use = actions.useFtp)

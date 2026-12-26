@@ -123,7 +123,7 @@ As built then. Later screens are in `docs/screens/app.html`.
 5. Settings: FTP, trainer, export
 
 - The app opens on the workout list. The first start is a short guide (UI-14); it is over once `introduced` is set in the settings file or there is an FTP. A ride in progress always takes over the screen, and the finish screen follows it.
-- The shape of the window, not the device, decides the ride layout, so every orientation works. The controls stay in one place in every state. If a message needs room, the power figure shrinks first. The screen stays on only during a ride.
+- The shape of the window, not the device, decides the ride layout, so every orientation works. There are no buttons except the choices of a message, which is a popup while the workout stands still. If a message needs room, the power figure shrinks first. The screen stays on only during a ride.
 - The ride is saved before the finish screen opens. All its questions can be skipped and answered later from the history.
 - Average power and cadence cover the seconds the workout clock ran. Seconds without a reading are left out, not counted as 0.
 - The graph in ride detail breaks at gaps and missing readings.
@@ -199,7 +199,7 @@ Important constraints:
 - Every edit to a log record adds a `record_revision`. Nothing is overwritten without a trace.
 - Recorded ride samples never change, and no workout is ever erased. Answers can be corrected (LOG-3), and every earlier version is kept. When I delete a workout (LOG-9), it is only marked as deleted: devices stop showing and counting it, and the export says so.
 - A workout logged by hand has a local date and a duration, but no time of day. A recorded ride has its times and, from version 3 of the app database, also the local date.
-- `custom_workout` holds what I add for one day (CUST-1 to CUST-7). A log made for it points to it with `plan_id` and has its own copy in `plan_json`. One whose day passed without a log is treated as gone by every device; the server needs no job for that.
+- `custom_workout` holds what I add for one day (CUST-1 to CUST-7). A log made for it points to it with `plan_id` and has its own copy in `plan_json`. `distance_m` is set for a swim or run that I entered by distance. One whose day passed without a log is treated as gone by every device; the server needs no job for that.
 - The sets of a strength workout are one field, `sets_json`, of `completed_workout`, with a copy of each exercise and its target. So a workout never arrives without its sets. The export writes them to `strength_sets.csv`, one row for each set.
 - An `exercise` holds its current target and its place in each of my three workouts. Without a place it is only a substitute, or no longer done.
 - `exercise.step` is how much it changes at a time, in its own unit (STR-10). Null is the default of its kind, and 0 is never.
@@ -663,7 +663,7 @@ The ride service still owns the engine and the recorder. The view is part of the
 ### In the app
 
 - `npm run build` in `world/` writes the page `app.html` to `world/dist/app`, which Gradle bundles. Without it the app builds too, but shows only the standard screen.
-- 3D is off at first. The switch is on the ride screen, and the choice is kept for the next ride. The world and its time of day are picked at random, never the same world as in the last ride, and can be changed until the ride starts.
+- Every ride starts in 3D, except the first one after the app closed during 3D. The switch is on the ride screen, and the choice is kept until the end of the ride. `WorldViewModel` watches whether I am on target in both views. The world and its time of day are picked at random, never the same world as in the last ride, and can be changed until the ride starts.
 - `WorldViewModel` decides whether 3D is shown and in which world. `WorldHost` holds the locked-down web view. Neither can reach the engine.
 - `WebViewStart` loads the web view when the app opens on a tablet, unless a ride is active. Loading it blocks the main thread for a moment, and the ride engine runs there.
 

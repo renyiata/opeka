@@ -51,18 +51,18 @@ class ReconnectTimingTest {
         tick(10_500, lastPacketAtMs = 10_400, linkUp = false)
         assertEquals(lost, tick(11_000, lastPacketAtMs = 10_400))
         assertEquals(lost, tick(11_500, lastPacketAtMs = null))
-        assertEquals(Phase.Countdown(5), tick(12_000))
+        assertEquals(Phase.Countdown(3), tick(12_000))
     }
 
     @Test
-    fun `the countdown waits for pedaling, then runs 5 s`() {
+    fun `the countdown waits for pedaling, then runs 3 s`() {
         tick(10_000, linkUp = false)
         assertEquals(Phase.WaitingForPedaling, tick(12_000, isPedaling = false))
         assertEquals(Phase.WaitingForPedaling, tick(30_000, isPedaling = false))
-        assertEquals(Phase.Countdown(5), tick(31_000))
-        assertEquals(Phase.Countdown(4), tick(32_000))
-        assertEquals(Phase.Countdown(1), tick(35_999))
-        assertEquals(Phase.Connected, tick(36_000))
+        assertEquals(Phase.Countdown(3), tick(31_000))
+        assertEquals(Phase.Countdown(2), tick(32_000))
+        assertEquals(Phase.Countdown(1), tick(33_999))
+        assertEquals(Phase.Connected, tick(34_000))
     }
 
     @Test
@@ -70,7 +70,7 @@ class ReconnectTimingTest {
         tick(10_000, linkUp = false)
         tick(12_000)
         assertEquals(Phase.WaitingForPedaling, tick(14_000, isPedaling = false))
-        assertEquals(Phase.Countdown(5), tick(15_000))
+        assertEquals(Phase.Countdown(3), tick(15_000))
     }
 
     @Test
@@ -91,7 +91,7 @@ class ReconnectTimingTest {
         tick(10_000, linkUp = false)
         assertEquals(lost, tick(129_999, linkUp = false))
         assertEquals(Phase.Reconnecting(offerChoices = true), tick(130_000, linkUp = false))
-        assertEquals(Phase.Countdown(5), tick(140_000))
+        assertEquals(Phase.Countdown(3), tick(140_000))
     }
 
     @Test
@@ -106,6 +106,6 @@ class ReconnectTimingTest {
         val resumed = ReconnectTiming(startedAtMs = 0, connected = false)
         assertEquals(Phase.Reconnecting(false), resumed.tick(0, false, null, isPedaling = false, ridePaused = false))
         assertEquals(Phase.WaitingForPedaling, resumed.tick(2_000, true, 1_900, isPedaling = false, ridePaused = false))
-        assertEquals(Phase.Countdown(5), resumed.tick(3_000, true, 2_900, isPedaling = true, ridePaused = false))
+        assertEquals(Phase.Countdown(3), resumed.tick(3_000, true, 2_900, isPedaling = true, ridePaused = false))
     }
 }

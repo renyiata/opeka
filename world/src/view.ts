@@ -44,6 +44,7 @@ export class View {
   private readonly there = newPlace();
   private onTarget = false;
   private hasSize = false;
+  private hasState = false;
   private theme: ThemeName | null = null;
   private time: TimeOfDay | null = null;
   private shown = -1;
@@ -125,6 +126,9 @@ export class View {
       case "state":
         this.motion.tell(message.m, message.moving, this.road.route?.speedMps ?? config.speedMps);
         this.onTarget = message.onTarget;
+        // A new page doesn't fade in what was on already.
+        if (!this.hasState && message.onTarget) this.vehicle.glowAtOnce();
+        this.hasState = true;
         break;
     }
   }

@@ -1,23 +1,28 @@
 package app.opeka.mobile.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.opeka.core.ride.RideEngine
 import app.opeka.core.ride.RideState
+import app.opeka.core.ride.RideStatus
 import app.opeka.core.route.TimeOfDay
 import app.opeka.core.route.WorldLook
 import app.opeka.core.route.WorldTheme
@@ -33,8 +38,14 @@ class RideWorld(
     val view: @Composable (RideState, Modifier) -> Unit,
 )
 
+/** How long the name of the workout and the trainer's state stay after the start. */
+private const val TOP_LINE_MS = 5_000L
+
+/** See-through enough for the world behind it, and dark enough to read over snow and midday sun (VIEW-8). */
+private const val PANEL_ALPHA = 0.78f
+
 /**
- * The same numbers, warnings and controls as on the standard screen, on dark panels over the 3D view (VIEW-8). Laid out
+ * The same numbers, warnings and choices as on the standard screen, on dark panels over the 3D view (VIEW-8). Laid out
  * as in docs/screens/virtual-ride.html.
  */
 @Composable
@@ -43,16 +54,23 @@ internal fun RideOverlay(
     trace: List<TracePoint>,
     look: Look,
     world: RideWorld,
-    notice: Notice?,
-    choices: List<Choice>,
-    askToEnd: () -> Unit,
+    message: Message,
     onRide: (RideEngine.() -> Unit) -> Unit,
 ) = Column(Modifier.fillMaxSize().padding(look.dp(14)), Arrangement.spacedBy(look.dp(8))) {
-    Panel(look, Modifier.fillMaxWidth()) {
-        TopLine(ride, look, world)
-        Warnings(ride.warnings(), look)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(8)), Alignment.Top) {
+        Box(Modifier.weight(1f)) {
+            // It comes back when something is wrong with the trainer.
+            val isShown = !ride.started || ride.workoutMs < TOP_LINE_MS || ride.withoutTrainer || ride.status in TROUBLE
+            // Named in full, or the one for a column would be used.
+            androidx.compose.animation.AnimatedVisibility(isShown, enter = fadeIn(), exit = fadeOut(tween(durationMillis = 800))) {
+                Panel(look, Modifier.fillMaxWidth()) { TopLine(ride, look, null, Modifier.fillMaxWidth().heightIn(min = 32.dp)) }
+            }
+        }
+        ViewSwitch(world, look, Brick.background.copy(alpha = PANEL_ALPHA))
     }
-    if (notice != null) MessageBar(notice, choices, look)
+    val warnings = ride.warnings()
+    if (warnings.isNotEmpty()) Panel(look, Modifier.fillMaxWidth()) { Warnings(warnings, look) }
+    if (message.notice != null && !message.isPopup) MessageBar(message, look, alpha = 0.9f)
     if (!ride.started) {
         Panel(look, Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(10)), Alignment.CenterVertically) {
@@ -79,14 +97,15 @@ internal fun RideOverlay(
     }
     Panel(look, Modifier.fillMaxWidth()) {
         Progress(ride, trace, look.dp(44), look)
-        Spacer(Modifier.height(look.dp(6)))
-        Controls(ride, askToEnd, onRide, look)
+        ByFeelControls(ride, onRide, look)
     }
 }
 
+private val TROUBLE = setOf(RideStatus.CONTROL_REFUSED, RideStatus.SIGNAL_LOST, RideStatus.RECONNECTING, RideStatus.FINISHING, RideStatus.FINISHED)
+
 @Composable
 private fun Panel(look: Look, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.background(Brick.background.copy(alpha = 0.88f), RoundedCornerShape(look.dp(10))).padding(horizontal = look.dp(14), vertical = look.dp(8)),
+    modifier.background(Brick.background.copy(alpha = PANEL_ALPHA), RoundedCornerShape(look.dp(10))).padding(horizontal = look.dp(14), vertical = look.dp(8)),
     content = content,
 )
 

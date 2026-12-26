@@ -113,6 +113,8 @@ class CustomWorkout(Base):
     """What the chosen template said: instructions, paces, drills and what a test needs (CUST-2)."""
     replaces_id: Mapped[str | None]
     """The planned workout it takes the place of that day."""
+    distance_m: Mapped[float | None]
+    """Of a swim or run that was entered by distance."""
     deleted: Mapped[bool]
 
 

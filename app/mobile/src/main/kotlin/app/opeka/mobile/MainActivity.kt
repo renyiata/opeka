@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(restart, restored) { if (restart || restored) closeForGood() }
             val rideWorld = worldUi.world?.let { row ->
                 RideWorld(worldUi.isOn, worldUi.look, world::turn, world::choose, worldUi.notice) { ride, modifier ->
-                    WorldView(ride, row.seed, worldUi.look, world::mark, world::stopped, modifier)
+                    WorldView(ride, row.seed, worldUi.look, worldUi.onTarget, world::mark, world::stopped, modifier)
                 }
             }
             OpekaTheme {

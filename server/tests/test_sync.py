@@ -300,7 +300,7 @@ def test_a_deleted_workout_does_not_return_after_a_restore(ready: Config, delete
 
 # LOG-1, LOG-4, LOG-7, LOG-8, FUEL-1, CUST-1
 def test_everything_i_can_log_reaches_the_other_device(phone: Phone, tablet: Phone) -> None:
-    custom = put(CUSTOM | {"replaces_id": put(CUSTOM)["record_id"]}, type="custom_workout")
+    custom = put(CUSTOM | {"replaces_id": put(CUSTOM)["record_id"], "distance_m": 4828.03}, type="custom_workout")
     run_fields = SWIM | {
         "sport": "run",
         "max_hr": 180,

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.DisplayUnit
 import app.opeka.core.planning.NewRules
 import app.opeka.core.planning.Refusal
+import app.opeka.core.workout.USUAL_POOL_PACE_S
 import app.opeka.mobile.data.BikeLthr
 import app.opeka.mobile.data.BodyWeight
 import app.opeka.mobile.data.CustomWorkout
@@ -225,6 +226,21 @@ data class LogUi(
 
     /** Every value of one kind, oldest first. */
     fun history(stat: Stat) = stats.filter { it.record.stat == stat }
+
+    /**
+     * To turn a distance into time (CUST-7): my easy run pace, or my pool pace as the plan finds it (P55). Null for a run
+     * without a pace, and for every other sport.
+     */
+    fun secondsPerMeter(sport: LoggedSport): Double? = when (sport) {
+        LoggedSport.RUN -> history(Stat.RUN_PACE).lastOrNull()?.record?.value?.let { it / DisplayUnit.MILES.toStored(1.0) }
+        LoggedSport.SWIM -> {
+            val first = workouts.filter { it.sport == sport && it.log != null && !it.isOpenWater && (it.log.distanceM ?: 0.0) > 0 }.minByOrNull { it.day }?.log
+            history(Stat.POOL_PACE).lastOrNull()?.record?.value?.let { it / DisplayUnit.YARDS.toStored(100.0) }
+                ?: first?.let { it.durationS / checkNotNull(it.distanceM) }
+                ?: (USUAL_POOL_PACE_S / DisplayUnit.YARDS.toStored(100.0))
+        }
+        else -> null
+    }
 
     /** P2: my swim target over the distance of the next A race. Only a reference, because RPE decides. Null if either is missing. */
     val raceSwimPace: UserStat? get() {

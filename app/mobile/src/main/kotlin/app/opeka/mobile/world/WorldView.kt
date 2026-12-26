@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.opeka.core.ride.RideState
 import app.opeka.core.route.FromView
+import app.opeka.core.route.OnTarget
 import app.opeka.core.route.ViewConfig
 import app.opeka.core.route.ViewFeed
 import app.opeka.core.route.WorldLook
@@ -32,7 +33,15 @@ import kotlinx.coroutines.delay
  * start or stop working (VIEW-4). [mark] notes on the device that 3D is on, before anything is drawn.
  */
 @Composable
-fun WorldView(ride: RideState, seed: Int, look: WorldLook, mark: suspend () -> Unit, onFail: () -> Unit, modifier: Modifier = Modifier) {
+fun WorldView(
+    ride: RideState,
+    seed: Int,
+    look: WorldLook,
+    onTarget: OnTarget,
+    mark: suspend () -> Unit,
+    onFail: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val fail by rememberUpdatedState(onFail)
@@ -89,7 +98,7 @@ fun WorldView(ride: RideState, seed: Int, look: WorldLook, mark: suspend () -> U
     }
     LaunchedEffect(shown, isReady) {
         if (!isReady) return@LaunchedEffect
-        val feed = ViewFeed(seed, lookNow)
+        val feed = ViewFeed(seed, lookNow, onTarget)
         snapshotFlow { now to lookNow }.collect { (state, chosen) ->
             feed.change(chosen)
             feed.messages(state, SystemClock.elapsedRealtime()).forEach(shown::send)

@@ -10,8 +10,10 @@ Done in v0.5.0: planning and reviews without a server (SYS-24).
 
 Done in v0.6.0: the season after an A race (CAL-17, CAL-18), bricks for Sprint and Olympic (CAL-9), metric units (UI-15), and the first two worlds of the 3D view in full quality.
 
+Done in v0.7.0: a ride screen without buttons (RIDE-4), a quick return of the resistance (RIDE-6), 3D from the start (VIEW-1), and custom swims and runs by distance (CUST-7).
+
 ## Open
 
-- **The other worlds of the 3D view,** after a 90-minute ride without problems.
+- **The other worlds of the 3D view.** The 90-minute ride went well.
 
 Other trainers are not planned: they can't be tested.
