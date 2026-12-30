@@ -175,7 +175,7 @@ fun PictureCard(title: String, text: String, isChosen: Boolean, modifier: Modifi
         Box {
             if (LocalIsTablet.current) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                    Box(Modifier.heightIn(min = 72.dp), Alignment.Center) { picture() }
+                    picture()
                     CardText(title, text, TextAlign.Center)
                 }
             } else {
@@ -228,7 +228,7 @@ private fun Modifier.popUp(delayMs: Long): Modifier {
 
 /** Bars like the difficulty of a workout. */
 @Composable
-fun LevelBars(filled: Int, of: Int = 3) = Row(Modifier.height(64.dp), Arrangement.spacedBy((24 / of).dp), Alignment.Bottom) {
+fun LevelBars(filled: Int, of: Int = 3) = Row(Modifier.height(48.dp), Arrangement.spacedBy((24 / of).dp), Alignment.Bottom) {
     repeat(of) { at -> Box(Modifier.width((48 / of).dp).fillMaxHeight((at + 1f) / of).background(if (at < filled) Brick.brick else Brick.line, RoundedCornerShape(6.dp))) }
 }
 

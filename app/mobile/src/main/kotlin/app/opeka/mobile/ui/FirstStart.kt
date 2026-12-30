@@ -154,7 +154,7 @@ fun FirstStartScreen(
                 }
                 IntroNote("Your answer is not saved. Opeka is not medical advice.")
             }
-            Step.LEVEL -> IntroPage("Your experience", "It sets your first weeks. You can change it later.", back, progress) {
+            Step.LEVEL -> IntroPage("Your experience", back = back, progress = progress) {
                 PictureCards(LEVELS) { one, modifier ->
                     PictureCard(one.title, one.week, level == one.wire, modifier, { level = one.wire }) { LevelBars(LEVELS.indexOf(one) + 1) }
                 }
@@ -169,6 +169,7 @@ fun FirstStartScreen(
                     ShortAnswers(Stat.FIRST_WEEK.choices, trained) { trained = it }
                 }
                 BigButton("Next", level != null && (!asks || trained != null), next)
+                IntroNote("You can change your level later, in Settings.")
             }
             Step.GOAL -> IntroPage("Your goal", "Are you training for a main race?", back, progress) {
                 PictureCards(GOALS) { (wire, title, text), modifier ->
@@ -292,12 +293,12 @@ internal class LevelCard(
 
 internal val LEVELS = listOf(
     LevelCard(
-        BEGINNER, "Beginner", "Starts with 3 workouts a week, about 1.5 hours in total",
+        BEGINNER, "Beginner", "Starts with 3 workouts\nin about 1.5 hours a week",
         mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.SUNDAY to listOf(LoggedSport.SWIM)),
         "After that, your weekly training time grows very slowly. You always have at least 2 rest days a week.",
     ),
     LevelCard(
-        "intermediate", "Intermediate", "Starts with 5 workouts a week, about 3.25 hours in total",
+        "intermediate", "Intermediate", "Starts with 5 workouts\nin about 3.25 hours a week",
         mapOf(
             DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
             DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
@@ -309,7 +310,7 @@ internal val LEVELS = listOf(
         ),
     ),
     LevelCard(
-        "advanced", "Advanced", "Starts with 7 workouts a week, about 5.5 hours in total",
+        "advanced", "Advanced", "Starts with 7 workouts\nin about 5.5 hours a week",
         mapOf(
             DayOfWeek.TUESDAY to listOf(LoggedSport.RUN, LoggedSport.SWIM), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH),
             DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM), DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
