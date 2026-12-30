@@ -188,6 +188,7 @@ rules:
     evidence: E-CONVENTION
     values:
       week: {2: strength_1, 5: swim_2, 6: strength_2, 9: bike_3, 10: run_3, 13: strength_3}
+      # Only for plans made with a library from before STRENGTH-DAYS (P51), which has a whole-body workout instead.
       single_strength_rotation: [lower, upper_a, lower, upper_b]
       strength_volume: all_exercises_sets_and_reps
   - id: P15-OUTDOORS
@@ -259,7 +260,7 @@ rules:
     status: decided
     requirements: [CAL-8, ADJ-4]
     evidence: E-TAPER
-    # Replaces the 80% of P9 for the C race. The two sharpening sessions may exceed the 1 hard session of a recovery week.
+    # The two sharpening sessions may exceed the 1 hard session of a recovery week.
     values: {race_replaces: long_run, day_after: rest, other_sessions: recovery_length_and_easy, hard_sessions: 2}
   - id: P25-RACE-WEEK
     status: decided
