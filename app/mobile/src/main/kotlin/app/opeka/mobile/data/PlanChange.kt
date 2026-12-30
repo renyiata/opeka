@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +23,8 @@ data class PlanChange(
     @SerialName("local_date") val newDay: String? = null,
     val part: String? = null,
     val removed: Boolean = false,
+    /** Its place in the order of its day, from 0 (CAL-4). Null if I never changed that order. */
+    val place: Int? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
     override val type get() = RecordType.CHANGE
@@ -30,6 +33,11 @@ data class PlanChange(
 
 /** What a [PlanChange] of this workout has as its ID. */
 val PlannedWorkout.changeId get() = brick?.id ?: id
+
+/** The same for a workout I added, whose own ID is that of its own record. */
+fun customChangeId(id: String): String = UUID.nameUUIDFromBytes("place/$id".toByteArray()).toString()
+
+val DayWorkout.changeId get() = planned?.changeId ?: customChangeId(id)
 
 fun planChanges(entries: List<LogEntry>): Map<String, PlanChange> =
     entries.mapNotNull { entry -> (entry.record as? PlanChange)?.let { entry.id to it } }.toMap()

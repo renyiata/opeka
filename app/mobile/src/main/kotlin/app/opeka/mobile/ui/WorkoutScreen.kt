@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.opeka.core.load.StrengthSets
 import app.opeka.core.load.durationText
 import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.data.DayWorkout
@@ -40,7 +41,6 @@ class WorkoutPageActions(
     val ride: (FirstTest?) -> Unit,
     val chooseTrainer: () -> Unit,
     val change: () -> Unit,
-    val newWorkout: () -> Unit,
     val openInjury: () -> Unit,
     val save: (LoggedWorkout) -> Unit,
     /** Also saves the values I accepted (TEST-2, TEST-3). */
@@ -48,26 +48,54 @@ class WorkoutPageActions(
     val useFtp: (Int) -> Unit,
     val edit: () -> Unit,
     val delete: () -> Unit,
+    /** The trash can of a workout that isn't done. */
+    val remove: @Composable () -> Unit = {},
 )
 
 /** A workout to do, or one that is done (UI-7). [detail] is only for a recorded ride, and null while loading. */
 @Composable
-fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions) =
-    Page(workout.name, actions.back, sports = listOf(workout.sport)) {
+fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions, startsOnLog: Boolean = false) =
+    Page(workout.name, actions.back, { Corner(workout, log, actions) }, listOf(workout.sport)) {
         ui.message?.let { Warning(it) }
         val distance = workout.custom?.distanceM?.takeIf { !workout.isDone }?.let { distanceWithUnit(it, workout.sport) }
         Dim(listOfNotNull(workout.day.asLongText(), distance, durationText(workout.seconds)).joinToString(" · "))
         Marks(workout)
         if (workout.isDone) {
+            ExpectedEffort(workout.blocks)
             if (detail != null) FtpResult(detail, log, use = actions.useFtp)
             CleanBikeReminder(workout, log)
-            Done(workout, detail, actions)
-        } else {
-            if (workout.day >= log.today) OutlinedButton(actions.change) { Text("Edit workout") }
+            Done(workout, detail)
+        } else if (workout.day > log.today) {
+            // A future workout can never be logged (LOG-3).
             ToDo(workout, ui, log, actions)
+        } else {
+            WorkoutTabs(workout.id, startsOnLog, { ToDo(workout, ui, log, actions) }) { ToLog(workout, log, actions) }
         }
-        if (workout.day == log.today) NewWorkoutButton(actions.newWorkout)
     }
+
+/** At the top right (UI-7): what I can do with this workout. */
+@Composable
+private fun Corner(workout: DayWorkout, log: LogUi, actions: WorkoutPageActions) {
+    var deleting by rememberSaveable(workout.id) { mutableStateOf(false) }
+    if (workout.isDone) {
+        CornerButton(BrickIcons.pencil, "Edit", actions.edit)
+        CornerButton(BrickIcons.trash, "Delete") { deleting = true }
+    } else if (workout.day >= log.today) {
+        CornerButton(BrickIcons.pencil, "Edit workout", actions.change)
+        actions.remove()
+    }
+    if (deleting) {
+        // LOG-9
+        DeleteDialog(
+            "Delete this workout?",
+            "What you logged is removed from both devices and all totals. Opeka can't bring it back.",
+            cancel = { deleting = false },
+        ) {
+            deleting = false
+            actions.delete()
+        }
+    }
+}
 
 @Composable
 private fun Marks(workout: DayWorkout) = FlowRow(
@@ -101,19 +129,22 @@ fun DayWorkout.isRidden(today: LocalDate) = sport == LoggedSport.INDOOR_BIKE && 
 
 @Composable
 private fun ColumnScope.ToDo(workout: DayWorkout, ui: RideUi, log: LogUi, actions: WorkoutPageActions) {
+    ExpectedEffort(workout.blocks)
     val content = workout.content
     content?.purpose?.let { Text(it) }
     content?.how?.let { Text(it) }
-    SectionTitle("What to do")
     Steps(workout, ui.ftpWatts, log)
     Drills(workout, log)
     if (workout.needsFuel) FuelReminder()
     CleanBikeReminder(workout, log)
-    ExpectedEffort(workout.blocks)
-    // A future workout can never be logged (LOG-3).
-    if (workout.day > log.today) return
+    if (workout.isRidden(log.today)) StartRide(workout, ui, log, actions.chooseTrainer, actions.ride)
+}
+
+@Composable
+private fun ColumnScope.ToLog(workout: DayWorkout, log: LogUi, actions: WorkoutPageActions) {
+    val content = workout.content
+    if (workout.isRidden(log.today)) Dim("A ride with Opeka makes its own log. Use this only for one without it.")
     when {
-        workout.isRidden(log.today) -> StartRide(workout, ui, log, actions.chooseTrainer, actions.ride)
         content?.testValues?.isNotEmpty() == true && workout.sport != LoggedSport.INDOOR_BIKE ->
             LogTest(workout, content, log, actions.openInjury, actions.saveTest)
         else -> LogTogether(listOf(workout), log, actions.openInjury) { it.forEach(actions.save) }
@@ -150,42 +181,34 @@ fun FirstTest.shownText() = when (this) {
     FirstTest.STANDARD -> "Standard, if you ride regularly: "
 } + "starts at $startWatts W and adds $stepWatts W each minute, up to $mostWatts W. Stop when you can't hold it. Your FTP is 75% of the best minute."
 
-/** LOG-2: only the duration is filled in, marked as estimated until I change it, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
+/** LOG-2: the time and distance as planned, which count as real once I save them, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
 fun DayWorkout.newLog() = LoggedWorkout(
     sport = sport,
     day = day.toString(),
     durationS = seconds,
-    durationEstimated = true,
+    distanceM = custom?.distanceM,
     water = (if (isOpenWater) "open_water" else "pool").takeIf { sport == LoggedSport.SWIM },
     planId = planId,
     planJson = planJson,
     setsJson = exercises.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
 )
 
+/** LOG-6: what it was compared with, also once it is logged. */
+val DayWorkout.plannedForLog: LogForm.Planned? get() = when {
+    log == null -> LogForm.Planned(seconds, custom?.distanceM)
+    custom != null -> LogForm.Planned(custom.durationS, custom.distanceM)
+    planned != null -> LogForm.Planned(StrengthSets.of(log.exercises())?.seconds ?: (planned.minutes * 60L))
+    else -> null
+}
+
 @Composable
-private fun Done(workout: DayWorkout, detail: RideDetail?, actions: WorkoutPageActions) {
-    var deleting by rememberSaveable(workout.id) { mutableStateOf(false) }
+private fun Done(workout: DayWorkout, detail: RideDetail?) {
     if (workout.ride != null) {
         if (detail != null) RideFacts(detail)
     } else if (workout.log != null) {
         LogFacts(workout.log)
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(actions.edit) { Text("Edit") }
-        OutlinedButton({ deleting = true }) { Text("Delete") }
-    }
     if (detail != null) RideRecording(detail)
-    if (deleting) {
-        // LOG-9
-        DeleteDialog(
-            "Delete this workout?",
-            "What you logged is removed from both devices and all totals. Opeka can't bring it back.",
-            cancel = { deleting = false },
-        ) {
-            deleting = false
-            actions.delete()
-        }
-    }
 }
 
 @Composable

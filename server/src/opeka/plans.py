@@ -17,10 +17,21 @@ from opeka.database import current_revision, newest_revision, open_engine
 from opeka.errors import Refused
 from opeka.ids import uuid7
 from opeka.library import ActiveLibrary, read_stored
-from opeka.planner import ENDURANCE, SPORTS, Adjustment, After, CannotPlan, Inputs, Plan, Planned, Race, Week, plan
+from opeka.planner import ENDURANCE, SPORTS, Adjustment, After, CannotPlan, Inputs, Planned, Race, Week
 from opeka.records import COMPLETED_WORKOUT, EXERCISE, RACE, USER_STAT
 from opeka.rules import Rules
-from opeka.shape import Distance, FirstWeek, Goal, distance_of, first_week, goal_of, last_day, last_week_from, shape
+from opeka.shape import (
+    Distance,
+    FirstWeek,
+    Goal,
+    distance_of,
+    first_week,
+    goal_of,
+    is_close,
+    last_week_from,
+    shape,
+    until,
+)
 from opeka.storage import check_markers, server_lock
 from opeka.tables import (
     CompletedWorkout,
@@ -33,6 +44,7 @@ from opeka.tables import (
     WeeklyReview,
 )
 from opeka.tables import Race as RaceRow
+from opeka.year import Part, Year, plan_year
 
 log = logging.getLogger("opeka")
 
@@ -45,7 +57,7 @@ AVAILABLE = {
     "available_weekend_evening_s": (True, "evening"),
 }
 YARD_M = 0.9144
-PLANNER = 4
+PLANNER = 5
 """Raise it when the planner would make another plan from the same input. Then the server makes a new one."""
 
 
@@ -101,26 +113,33 @@ def _goal(
         return stats[name].text if name in stats else None
 
     winter = chosen("winter")
+    level_up = stats.get("level_up")
     common: dict[str, Any] = {
         "level": chosen("level") or "intermediate",
         "winter": None if winter is None else winter == "on",
         "south": is_southern(chosen("time_zone") or ""),
         "carried": carried,
+        # CAL-30: since then I have said nothing else about my level.
+        "moved_up": carried
+        and level_up is not None
+        and stats["level"].text == level_up.text
+        and stats["level"].local_date <= level_up.local_date
+        and level_up.local_date > (started - timedelta(weeks=1)).isoformat(),
     }
     race = next((one for one in races if one.priority == "a" and one.local_date >= today.isoformat()), None)
     if race is not None:
         day = date.fromisoformat(race.local_date)
-        close = None if rules is None or rules.after_race is None else rules.after_race.values.close_race
-        is_close = after is not None and close is not None and (day - after.raced).days <= close.weeks * 7
-        return Goal(
-            distance="half" if rules is None else distance_of(rules, race.bike_m), short_taper=is_close, **common
-        )
+        close = after is not None and is_close(rules, after.raced, day)
+        return Goal(distance="half" if rules is None else distance_of(rules, race.bike_m), short_taper=close, **common)
     wanted = chosen("training_for")
     if rules is None or rules.without_date is None or wanted is None and after is None:
         return None
     last = last_week_from(rules, started, max(today, started))
     if wanted is None:
         assert after is not None
+        if rules.year_ahead is not None:
+            # CAL-28: the same distance again, as long as I say nothing else.
+            return Goal("distance", after.distance, last_week=last, **common)
         return Goal("between", after.distance, last_week=last, **common)
     if wanted == "none":
         return Goal("none", rules.without_date.values.no_race.distance, last_week=last, **common)
@@ -172,7 +191,15 @@ def read_inputs(
     entered_races = list(
         session.scalars(select(RaceRow).where(RaceRow.deleted.is_(False)).order_by(RaceRow.local_date, RaceRow.id))
     )
-    races = tuple(Race(row.name, date.fromisoformat(row.local_date), row.priority) for row in entered_races)
+    races = tuple(
+        Race(
+            row.name,
+            date.fromisoformat(row.local_date),
+            row.priority,
+            distance_of(rules, row.bike_m) if rules is not None and row.priority == "a" else "half",
+        )
+        for row in entered_races
+    )
     if carried is None:
         current = newest(session, "approved")
         carried = current is not None and goal_of(current.inputs_json).carried
@@ -186,6 +213,10 @@ def read_inputs(
 
     started = started or next_monday(today)
     before = _logged(session, started - timedelta(weeks=1))
+    if goal is not None and goal.moved_up:
+        # CAL-30: the last week may have been a recovery week.
+        weeks = [_logged(session, started - timedelta(weeks=back)) for back in range(1, 5)]
+        before = max(weeks, key=lambda week: sum(week.minutes[sport] for sport in ENDURANCE))
     if after is not None and rules is not None and rules.after_race is not None:
         full = after.week
         if goal is not None and not any(full.sessions[sport] for sport in ENDURANCE):
@@ -208,6 +239,15 @@ def read_inputs(
     # It reads logged workouts, whose modules need the server, which needs this one.
     from opeka.settling import newcomer
 
+    end, trained = None if rules is None else until(rules, today), None
+    if rules is not None and end is not None and goal.kind == "race":
+        raced = min(race.day for race in races if race.priority == "a" and race.day >= today)
+        made = shape(rules, goal, raced, before)
+        full_week = made.week_1 + timedelta(weeks=made.first_taper - 2)
+        if full_week + timedelta(weeks=1) <= today and full_week >= started:
+            trained = _after(session, Follows(goal.distance, raced, full_week, started), entered_races)
+            if not any(trained.week.sessions[sport] for sport in ENDURANCE):
+                trained = None
     new = None if rules is None else newcomer(session, rules, started, goal.carried)
     opening = None if new is None else new.opening
     return Inputs(
@@ -220,6 +260,7 @@ def read_inputs(
         pool_pace_s=_pool_pace(session, stats, rules),
         ftp_tested=_ftp_tested(session, today),
         strength_minutes=_strength_minutes(session),
+        strength_sets={} if rules is None or rules.one_of_each is None else _strength_sets(session),
         adjustments=_adjustments(session, started),
         rises=fitness.rises(session, started, today),
         # What hurt in the taper or the race still counts.
@@ -231,6 +272,9 @@ def read_inputs(
         metric_pool="pool" in stats and stats["pool"].text != "25yd",
         opening=opening,
         settling=None if new is None else new.settling,
+        until=end,
+        wanted=stats["training_for"].text if goal.kind == "race" and "training_for" in stats else None,
+        trained=trained,
     )
 
 
@@ -327,12 +371,18 @@ def _adjustments(session: Session, started: date) -> tuple[Adjustment, ...]:
 
 def _strength_minutes(session: Session) -> dict[str, float]:
     """STR-17: 30 seconds per set, 2 minutes of rest between sets, and 1 more minute between exercises."""
+    found = _strength_sets(session).items()
+    return {name: sum(sets) * 0.5 + (sum(sets) - 1) * 2 + (len(sets) - 1) for name, sets in found}
+
+
+def _strength_sets(session: Session) -> dict[str, tuple[int, ...]]:
     result = {}
-    exercises = session.scalars(select(Exercise).where(Exercise.deleted.is_(False))).all()
+    query = select(Exercise).where(Exercise.deleted.is_(False)).order_by(Exercise.id)
+    exercises = session.scalars(query).all()
     for name in ("lower", "upper_a", "upper_b"):
-        sets = [one.sets for one in exercises if getattr(one, f"{name}_position") is not None]
+        sets = tuple(one.sets for one in exercises if getattr(one, f"{name}_position") is not None)
         if sets:
-            result[name] = sum(sets) * 0.5 + (sum(sets) - 1) * 2 + (len(sets) - 1)
+            result[name] = sets
     return result
 
 
@@ -346,9 +396,11 @@ def _fingerprint(inputs: Inputs) -> str:
     # A plan from before there were goals doesn't change because of them.
     if inputs.goal == Goal():
         del values["goal"]
-    elif not inputs.goal.short_taper:
-        del values["goal"]["short_taper"]
-    for name in ("after", "metric_pool", "opening", "settling"):
+    else:
+        for name in ("short_taper", "moved_up"):
+            if not values["goal"][name]:
+                del values["goal"][name]
+    for name in ("after", "metric_pool", "opening", "settling", "strength_sets", "until", "wanted", "trained"):
         if not values[name]:
             del values[name]
     values["available"] = sorted([*key, minutes] for key, minutes in values["available"].items())
@@ -438,8 +490,8 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
         return
 
     # LIB-7: new files change the plan only after I approved it.
-    new = plan(active.content, inputs)
-    if _same(new.workouts, _from(saved(session, current).workouts, inputs.today)):
+    new = plan_year(active.content, inputs)
+    if _same(new.plan.workouts, _from(saved(session, current).workouts, inputs.today)):
         _drop_proposals(session)
         _save(session, active, inputs, "approved", new)
         return
@@ -455,34 +507,37 @@ def _drop_proposals(session: Session) -> None:
 
 
 def _save(
-    session: Session, library: ActiveLibrary, inputs: Inputs, status: str, made: Plan | None = None
+    session: Session, library: ActiveLibrary, inputs: Inputs, status: str, made: Year | None = None
 ) -> PlanVersion:
-    made = made or plan(library.content, inputs)
+    made = made or plan_year(library.content, inputs)
     started = inputs.started or inputs.today
-    if inputs.goal.kind == "race":
-        end = next(race.day for race in inputs.races if race.priority == "a" and race.day >= inputs.today)
-    else:
-        end = last_day(inputs.goal, started)
     version = PlanVersion(
         id=uuid7(),
         created_at=now(),
         status=status,
         first_day=inputs.today.isoformat(),
         started=started.isoformat(),
-        a_race_date=end.isoformat(),
+        a_race_date=made.parts[0].end.isoformat(),
         library_version_id=library.id,
         inputs_json=_fingerprint(inputs),
-        notes_json=json.dumps(made.notes),
+        notes_json=json.dumps(made.plan.notes),
+        later_json=json.dumps([_later(one) for one in made.parts[1:]]) if len(made.parts) > 1 else None,
     )
     session.add(version)
     session.flush()
     session.add_all(
         PlannedWorkout(id=uuid7(), plan_version_id=version.id, position=position, **_row(one))
-        for position, one in enumerate(made.workouts)
+        for position, one in enumerate(made.plan.workouts)
     )
     session.flush()
     log.info("A new plan was made: %s", status)
     return version
+
+
+def _later(part: Part) -> dict[str, str]:
+    """A season after the one I am in, as a version of its own would remember it."""
+    started = part.inputs.started or part.inputs.today
+    return {"started": started.isoformat(), "end": part.end.isoformat(), "inputs": _fingerprint(part.inputs)}
 
 
 def _row(one: Planned) -> dict[str, Any]:
@@ -568,9 +623,14 @@ def _line(one: PlannedWorkout) -> str:
 
 
 def _show_weeks(workouts: list[PlannedWorkout], say: Callable[[str], None]) -> None:
-    for week in sorted({one.week for one in workouts}):
-        here = [one for one in workouts if one.week == week]
-        say(f"\nWeek {week}: {sum(one.minutes for one in here) / 60:.1f} hours")
+    def monday(one: PlannedWorkout) -> date:
+        day = date.fromisoformat(one.local_date)
+        return day - timedelta(days=day.weekday())
+
+    # Each season counts its own weeks.
+    for first in sorted({monday(one) for one in workouts}):
+        here = [one for one in workouts if monday(one) == first]
+        say(f"\nWeek {here[0].week}: {sum(one.minutes for one in here) / 60:.1f} hours")
         for one in here:
             say(f"  {date.fromisoformat(one.local_date):%a} {_line(one)}")
 

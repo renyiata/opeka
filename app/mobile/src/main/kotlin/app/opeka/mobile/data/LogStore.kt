@@ -38,6 +38,14 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
         if (shown == null) dao.addAndQueue(LogRow.of(id, change)) else correct(id, change, shown)
     }
 
+    /** CAL-31: all of them or none, so a stop in between leaves no half of a series. */
+    suspend fun saveAll(work: List<RecordWork>) {
+        if (work.isNotEmpty()) dao.saveAll(work)
+    }
+
+    /** What a series must not make again. */
+    suspend fun deletedIds(): Set<String> = dao.deletedLogIds().toSet()
+
     /** A permanent change to an exercise, or a new one, on a device without a server (STR-2, SYS-24). */
     suspend fun saveExercise(id: String, exercise: Exercise) =
         if (dao.logRecord(id) == null) dao.addAndQueue(LogRow.of(id, exercise)) else dao.correctAndQueue(id, RecordType.write(exercise))
@@ -88,6 +96,7 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
                     is WeightPhase -> record.copy(deleted = true)
                     is Race -> record.copy(deleted = true)
                     is PlanChange -> record.copy(deleted = true)
+                    is WeeklySeries -> record.copy(deleted = true)
                     is Equipment -> record.discarded()
                 },
             ),
@@ -104,7 +113,7 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
         is BodyWeight, is SleepScore, is TrainingReadiness, is InjuryCheck -> require(day(record) <= today()) { "A future day has no reading" }
         is UserStat -> require(day(record) <= today()) { "A value can't start in the future" }
         is WeightPhase -> require(record.problem(emptyList(), aRaceDays()) == null) { "This phase is not possible" } // WT-6
-        is InjuryIllness, is Exercise, is Race, is PlanChange, is Equipment -> Unit
+        is InjuryIllness, is Exercise, is Race, is PlanChange, is WeeklySeries, is Equipment -> Unit
     }
 
     private fun LogRow.record() = checkNotNull(RecordType.of(type)).read(Json.parseToJsonElement(fieldsJson))

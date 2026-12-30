@@ -46,13 +46,15 @@ import app.opeka.core.ride.RideEngine
 import app.opeka.core.workout.FirstTest
 import app.opeka.mobile.ble.SavedTrainer
 import app.opeka.mobile.data.CustomWorkout
+import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.Equipment
 import app.opeka.mobile.data.LogRecord
-import app.opeka.mobile.data.DayWorkout
-import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.LoggedWorkout
 import app.opeka.mobile.data.RideAnswers
 import app.opeka.mobile.data.RideDetail
+import app.opeka.mobile.data.RideRow
 import app.opeka.mobile.data.Stat
+import app.opeka.mobile.data.UserStat
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -69,7 +71,8 @@ class RideActions(
     val resumeUnfinished: () -> Unit = {},
     val finishUnfinished: () -> Unit = {},
     val leaveFinish: () -> Unit = {},
-    val leaveFirstStart: () -> Unit = {},
+    /** With whether I want the tour (UI-18). */
+    val leaveFirstStart: (Boolean) -> Unit = {},
     /** UI-18: whether the tour should be shown on Home. */
     val wantTour: (Boolean) -> Unit = {},
     val onRide: (RideEngine.() -> Unit) -> Unit = {},
@@ -89,7 +92,16 @@ private enum class Place {
 
     /** The argument is the ID of a workout. */
     OPENED, EDIT, CHANGE,
-    NEW, ADD, INJURY,
+
+    /** The same as [OPENED], on its log (UI-7). */
+    LOG,
+
+    /** Changes all of its kind (CAL-31). */
+    CHANGE_ALL,
+    ADD,
+
+    /** The argument is the day I tapped in the calendar, or blank. */
+    NEW, INJURY,
 
     /** The argument is the ID of an entry. */
     EDIT_MARK,
@@ -183,6 +195,8 @@ fun OpekaApp(
     var settingUpRideOnly by rememberSaveable { mutableStateOf(false) }
     var statsFirst by rememberSaveable { mutableStateOf(false) }
     var injuryAfterRide by rememberSaveable { mutableStateOf(false) }
+    // What Home says goodbye to (UI-2).
+    var logged by rememberSaveable { mutableStateOf<String?>(null) }
     val finished = ui.finished
     val maxHr = MaxHrOffer(log.maxHr) { logActions.add(UserStat(Stat.MAX_HR.wire, log.today.toString(), it.toDouble())) }
     CompositionLocalProvider(LocalIsTablet provides isTablet, LocalMaxHrOffer provides maxHr) {
@@ -198,14 +212,18 @@ fun OpekaApp(
                         BackHandler(onBack = back)
                         InjuryScreen(null, log.today, { logActions.add(it); back() }, back)
                     } else {
-                        BackHandler(onBack = actions.leaveFinish)
+                        val leave = {
+                            logged = finished.id
+                            actions.leaveFinish()
+                        }
+                        BackHandler(onBack = leave)
                         val detail = rideDetail(history, finished.id)
                         FinishScreen(
                             detail,
                             finished.problem,
                             openInjury = { injuryAfterRide = true },
                             save = { history.answer(finished.id, it, checkNotNull(detail).summary.answers) },
-                            leave = actions.leaveFinish,
+                            leave = leave,
                         ) {
                             // Not over a warning that the pedals may still be heavy.
                             FtpResult(it, log, ask = finished.problem == null, actions.saveFtp)
@@ -219,17 +237,17 @@ fun OpekaApp(
                 BackHandler(onBack = back)
                 BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back)
             }
-            ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats ->
+            ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats, wantsTour ->
                 // The usual ones need no entry.
                 ((if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()) + records).forEach(logActions.add)
                 statsFirst = openStats
-                actions.leaveFirstStart()
+                actions.leaveFirstStart(wantsTour)
             }
             // Asked until answered. An interrupted ride comes first.
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look, reminders)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look, reminders, logged) { logged = it }
         }
     }
 }
@@ -254,6 +272,8 @@ private fun Places(
     view: ViewChoice?,
     look: LookChoice,
     reminders: ReminderChoice,
+    logged: String?,
+    setLogged: (String?) -> Unit,
 ) {
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
@@ -274,29 +294,37 @@ private fun Places(
     val done = { leaveFor(listOf(Route(if (stack.first().place == Place.CALENDAR) Place.CALENDAR else Place.HOME))) }
     BackHandler(enabled = route.place != Place.HOME) { if (stack.size > 1) back() else leaveFor(listOf(Route(Place.HOME))) }
 
+    var celebrating by rememberSaveable { mutableStateOf(false) }
+
+    /** After a log is saved. An injury or illness that stopped me also changes the plan, so I enter it next (LOG-6). */
+    fun saved(entry: LoggedWorkout, session: String) {
+        setLogged(session)
+        leaveFor(listOf(Route(Place.HOME)))
+        if (entry.status == RideRow.PARTIAL && entry.endReason in listOf("injury", "illness")) open(Place.INJURY, entry.day)
+    }
+
     val newWorkout = { open(Place.NEW, "") }
     val openInjury = { open(Place.INJURY, "") }
     val openExercises = { open(Place.EXERCISES, "") }
     val opened = { id: String -> open(Place.OPENED, id) }
 
     @Composable
-    fun Workout(workout: DayWorkout) = WorkoutScreen(
+    fun Workout(workout: DayWorkout, onLog: Boolean) = WorkoutScreen(
         workout, ui, log, workout.ride?.let { rideDetail(history, it.id) },
         WorkoutPageActions(
             back = back,
             ride = { actions.startWorkout(workout.id, it) },
             chooseTrainer = { leaveFor(listOf(Route(Place.SETTINGS))) },
             change = { open(Place.CHANGE, workout.id) },
-            newWorkout = newWorkout,
             openInjury = openInjury,
             save = {
                 logActions.add(it)
-                done()
+                saved(it, workout.id)
             },
             saveTest = { entry, values ->
                 logActions.add(entry)
                 values.forEach(logActions.add)
-                done()
+                saved(entry, workout.id)
             },
             useFtp = actions.saveFtp,
             edit = { open(Place.EDIT, workout.id) },
@@ -304,36 +332,51 @@ private fun Places(
                 if (workout.ride != null) history.delete(workout.id) else logActions.delete(workout.id)
                 done()
             },
+            remove = { if (workout.brick == null) RemoveButton(listOf(workout), log, logActions, done) },
         ),
+        onLog,
     )
+
+    // The first time that day it says what to do, and later it asks how it went (UI-7).
+    val openedFromHome = { id: String ->
+        val rides = log.workouts.find { it.id == id }?.isRidden(log.today) == true
+        val key = "opened-$id"
+        if (key in log.dismissed && !rides) open(Place.LOG, id) else opened(id)
+        if (key !in log.dismissed) logActions.dismiss(key)
+    }
 
     @Composable
     fun Shown() {
         val workout = log.workouts.find { it.id == route.argument }
         when (route.place) {
             Place.HOME -> HomeScreen(
-                ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
+                ui, log, actions, sync, openedFromHome, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
                 { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") }, reminders,
+                logged, { celebrating = log.left.isEmpty(); setLogged(null) },
             )
             Place.NEW_RULES -> NewRulesScreen(log.newRules, answering, logActions.useNewRules, back)
-            Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
+            Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }, { open(Place.ADD, "") },
+                { open(Place.NEW, it.toString()) }, { open(Place.INJURY, it.toString()) }, { id, all -> open(if (all) Place.CHANGE_ALL else Place.CHANGE, id) })
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
                 SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look, reminders) { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }
-            Place.OPENED -> {
+            Place.OPENED, Place.LOG -> {
+                val onLog = route.place == Place.LOG
                 val brick = log.workouts.filter { it.brick?.id == route.argument }
                 val removed = log.removed.filter { it.id == route.argument || it.brick?.id == route.argument }
                 when {
-                    workout != null -> Workout(workout)
+                    workout != null -> Workout(workout, onLog)
                     brick.size == 2 -> BrickScreen(
                         brick, ui, log, { ride -> StartRide(ride, ui, log, { leaveFor(listOf(Route(Place.SETTINGS))) }) { actions.startWorkout(ride.id, it) } },
-                        opened, { open(Place.CHANGE, it) }, openInjury, { it.forEach(logActions.add); done() }, back,
+                        opened, { open(Place.CHANGE, it) }, openInjury,
+                        { it.forEach(logActions.add); saved(it.find { one -> one.endReason in listOf("injury", "illness") } ?: it.first(), route.argument) }, back,
+                        startsOnLog = onLog, logPart = { open(Place.LOG, it) },
                     ) { RemoveButton(brick, log, logActions, done) }
                     // One part was changed to something else, so only the other is left.
-                    brick.size == 1 -> Workout(brick.single())
+                    brick.size == 1 -> Workout(brick.single(), onLog)
                     removed.isNotEmpty() -> RemovedScreen(removed, log, logActions.changePlan, back)
                     else -> Gone(log, back)
                 }
@@ -348,7 +391,18 @@ private fun Places(
                 workout?.log != null -> EditLogScreen(workout, log.exercises, log.equipment, { logActions.correct(workout.id, it, workout.log); back() }, back)
                 else -> Gone(log, back)
             }
-            Place.NEW -> NewWorkoutScreen(null, log, openExercises, { logActions.add(it); done() }, back)
+            Place.NEW -> NewWorkoutScreen(
+                null, log, openExercises, { logActions.add(it); done() }, back,
+                firstDay = route.argument.ifEmpty { null }?.let(LocalDate::parse), saveAll = { logActions.saveAll(it); done() },
+            )
+            Place.CHANGE_ALL -> {
+                val one = workout?.takeIf { it.id == route.argument && it.canChangeAlone(log.today) }
+                if (one != null) {
+                    NewWorkoutScreen(one.custom ?: one.asCustom(), log, openExercises, {}, back, instead = one, all = true, saveAll = { logActions.saveAll(it); done() })
+                } else {
+                    Gone(log, back)
+                }
+            }
             Place.CHANGE -> {
                 val open = workout?.takeIf { !it.isDone && it.day >= log.today }
                 val custom: CustomWorkout? = open?.custom
@@ -365,7 +419,7 @@ private fun Places(
                 }
             }
             Place.ADD -> Page("Add", back) {
-                NewWorkoutButton(newWorkout)
+                NewWorkoutButton { open(Place.NEW, log.today.toString()) }
                 WideButton(LOG_INJURY, onClick = openInjury)
                 RemovedList(log, opened)
             }
@@ -378,6 +432,7 @@ private fun Places(
                     if (stack.any { route -> route.place == Place.ADD }) done() else back()
                 },
                 back,
+                first = route.argument.ifEmpty { null }?.let(LocalDate::parse) ?: log.today,
             )
             Place.EDIT_MARK -> {
                 val mark = log.marks.find { it.id == route.argument }
@@ -457,13 +512,14 @@ private fun Places(
     val content = @Composable { states.SaveableStateProvider(route.toString()) { Shown() } }
     val isTablet = LocalIsTablet.current
     val choose = { tab: Tab ->
-        tour.tapped(tab.spot, isTablet)
         monthlyReviews = false
         leaveFor(listOf(Route(tab.place)))
     }
     val needMe = setOfNotNull(Tab.SETTINGS.takeIf { log.racesNeedMe }, Tab.REPORTS.takeIf { log.reviewNeedsMe })
     // UI-18: once I am on Home, so after User stats if I went there first.
     LaunchedEffect(ui.wantsTour, route.place) { tour.follow(ui.wantsTour, route.place == Place.HOME) }
+    // Opeka taps the buttons of the tour itself.
+    LaunchedEffect(tour.stop) { tour.stop?.let { stop -> Tab.entries.find { it.spot == stop.page }?.let(choose) } }
     CompositionLocalProvider(LocalTour provides tour) {
         Box {
             if (isTablet) {
@@ -475,6 +531,7 @@ private fun Places(
                     if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) PhoneBar(stack.first().place, needMe, choose)
                 }
             }
+            if (celebrating) Confetti { celebrating = false }
             TourOverlay(tour) {
                 tour.end()
                 actions.wantTour(false)
@@ -516,7 +573,7 @@ private fun TabletMenu(current: Place, needMe: Set<Tab>, tour: Tour, choose: (Ta
     val stop = tour.stop
     var wasInTour by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(stop, drawer.targetValue) {
-        if (stop != null && stop != TourStop.HOME) drawer.open() else if (stop == null && wasInTour) drawer.close()
+        if (stop != null && stop >= TourStop.MENU && stop != TourStop.LAST) drawer.open() else if (wasInTour) drawer.close()
         wasInTour = stop != null
     }
     ModalNavigationDrawer(
@@ -542,7 +599,7 @@ private fun TabletMenu(current: Place, needMe: Set<Tab>, tour: Tour, choose: (Ta
             }
         },
     ) {
-        CompositionLocalProvider(LocalOpenMenu provides { tour.tapped(TourSpot.MENU, true); scope.launch { drawer.open() } }, LocalMenuBadge provides needMe.isNotEmpty(), content = content)
+        CompositionLocalProvider(LocalOpenMenu provides { scope.launch { drawer.open() } }, LocalMenuBadge provides needMe.isNotEmpty(), content = content)
     }
 }
 

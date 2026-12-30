@@ -163,7 +163,9 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
     // An A race in the past ended its own season.
     val second = race != null && Race.comingARaces(listOf(race), log.today).isNotEmpty() && Race.comingARaces(others, log.today).isNotEmpty()
     if (second) Warning("This season already has an A race. Enter the next one once it is over.")
-    WideButton("Save", enabled = race != null && !zero && !second && !wrongTime) {
+    val advice = race?.takeIf { it.priority == Race.A && !isOver && !zero }?.let { PlanAdvice.of(log, it) }.orEmpty()
+    AdviceCard(advice)
+    WideButton(if (advice.isEmpty()) "Save" else "Save anyway", enabled = race != null && !zero && !second && !wrongTime) {
         if (current == null) actions.add(checkNotNull(race)) else actions.correct(current.id, checkNotNull(race), current.record)
         back()
     }

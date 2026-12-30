@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,12 +31,13 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -49,13 +51,13 @@ fun RatingSlider(
     value: Int?,
     range: IntRange,
     onChange: (Int?) -> Unit,
+    /** What a screen reader says without a value. */
     unset: String = "Not rated",
     /** The color of each value, such as [effortColor] for an effort (UI-11). Without it, the line is plain. */
     color: ((Double) -> Color)? = null,
 ) = Column {
-    SectionTitle(title)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(value?.toString() ?: unset, style = MaterialTheme.typography.headlineSmall)
+        Box(Modifier.weight(1f)) { SectionTitle(title) }
         if (value != null) TextButton({ onChange(null) }) { Text("Clear", color = Brick.dim) }
     }
     val change by rememberUpdatedState(onChange)
@@ -118,7 +120,12 @@ fun RatingSlider(
         }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        range.forEach { Text("$it", Modifier.width(INSET * 2), color = Brick.dim, textAlign = TextAlign.Center) }
+        range.forEach { at ->
+            // A screen reader already has the line above.
+            Box(Modifier.width(INSET * 2).height(48.dp).pointerInput(at) { detectTapGestures { change(at) } }.clearAndSetSemantics { }, Alignment.TopCenter) {
+                Text("$at", color = if (at == value) Brick.text else Brick.dim, fontWeight = FontWeight.Bold.takeIf { at == value })
+            }
+        }
     }
 }
 

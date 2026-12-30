@@ -114,6 +114,8 @@ data class WeekLimits(
     @SerialName("no_test") val noTest: String? = null,
     /** The rest days (CAL-21). Null from an older server, whose plans rest on Mondays. */
     val rest: List<String>? = null,
+    /** How long a workout of every week is here, in percent of a normal week (CAL-31). Null is normal, 0 is none. */
+    val share: Double? = null,
 )
 
 @Serializable

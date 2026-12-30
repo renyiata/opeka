@@ -122,6 +122,8 @@ data class MonthReview(
     /** The Monday it was made for. Null in one from before server 0.26, which was about a calendar month. */
     val until: String? = null,
     val findings: List<Fact> = emptyList(),
+    /** CAL-30: what my time to train holds back, if anything. It asks nothing. */
+    @SerialName("time_note") val timeNote: String? = null,
     val metrics: List<Metric> = emptyList(),
     val training: List<Window> = emptyList(),
     val race: Outlook? = null,

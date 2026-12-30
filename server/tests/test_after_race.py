@@ -177,7 +177,8 @@ def test_the_next_season_starts_after_the_race(raced: Any, monkeypatch: pytest.M
     phone.get("/plan")
     phone.apply(stat("max_hr", 181, MONDAY.isoformat()))
     first = newest(config)
-    assert goal_of(first.inputs_json).kind == "between" and first.started == MONDAY.isoformat()
+    # CAL-28: the same distance goes on, and begins with the recovery.
+    assert goal_of(first.inputs_json).kind == "distance" and first.started == MONDAY.isoformat()
     week = planned(phone, MONDAY)
     assert week and sum(one["minutes"] for one in week) < 9 * 60 * 0.3
     limits = phone.get("/plan").json()["weeks"]
@@ -208,7 +209,7 @@ def test_a_race_entered_later_starts_a_season(raced: Any, monkeypatch: pytest.Mo
     phone.apply(stat("max_hr", 181, MONDAY.isoformat()))
     go(monkeypatch, later + timedelta(days=1))
     phone.apply(stat("max_hr", 182, later.isoformat()))
-    assert goal_of(newest(config).inputs_json).kind == "between"
+    assert goal_of(newest(config).inputs_json).kind == "distance"
     phone.apply(put(RACE | {"local_date": "2028-06-04"}, type="race"))
     found = newest(config)
     assert found.started == (later + WEEK).isoformat()

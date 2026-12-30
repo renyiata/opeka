@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.22.0
+version: 1.23.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -602,3 +602,39 @@ rules:
       much_harder: {difference: 4, shorter_percent: 20}
       easier: {difference: 1, in_a_row: 2}
       ftp_from_percent: 75
+
+  # --- One of each, a year ahead and levels that grow, approved on 2026-12-30 ---
+  - id: P60-ONE-OF-EACH
+    status: decided
+    requirements: [CAL-27, STR-11, STR-21]
+    evidence: E-ONE-OF-EACH
+    # Every normal and easier week has this many of each sport before any has more, as far as my time allows.
+    # A workout without room goes to another day. Strength loses sets until it fits, down to least_sets of each exercise.
+    # Not in the week of the A race, or in the recovery after it.
+    values: {at_least: 1, least_sets: 1}
+  - id: P61-YEAR-AHEAD
+    status: decided
+    requirements: [CAL-1, CAL-16, CAL-18, CAL-28]
+    evidence: E-CONVENTION
+    # Weeks after the current one. After the A race: P56, then the same distance without a date, from its start_percent.
+    values: {weeks: 52}
+  - id: P62-ADVICE
+    status: decided
+    requirements: [CAL-23, CAL-29]
+    evidence: E-ADVICE
+    # For a beginner instead of least_weeks of P49. The percentage is of the hours and of the longest ride there.
+    # It only says so: I can go on, and the plan stays as careful as before.
+    values:
+      beginner_least_weeks: {sprint: 12, olympic: 18, half: 30, full: 42}
+      least_time_percent: 80
+  - id: P63-LEVEL-UP
+    status: decided
+    requirements: [CAL-30]
+    evidence: E-LEVEL-UP
+    # Good months until the next level. A week counts as trained with this share of its planned workouts done.
+    # More missed weeks than missed_weeks take a month back, a whole missed month takes all. Never a level.
+    values:
+      months: {beginner: 6, intermediate: 12}
+      trained_percent: 50
+      missed_weeks: 2
+      new_session_every_weeks: 2

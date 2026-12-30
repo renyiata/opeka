@@ -145,7 +145,8 @@ def test_the_first_week_builds_on_what_was_logged(season: tuple[Inputs, Plan]) -
     assert all(one.week == (one.day - WEEK_1).days // 7 + 1 for one in result.workouts)
     longest = inputs.before.longest["run"]
     assert max(one.minutes for one in here if one.sport == "run") <= max(longest + min(5, longest / 10), 15)
-    assert len(here) <= sum(inputs.before.sessions.values()) + 1
+    # CAL-27: and a workout of each sport that I didn't do.
+    assert len(here) <= sum(max(1, one) for one in inputs.before.sessions.values()) + 1
 
 
 # CAL-6
@@ -309,7 +310,8 @@ def test_a_normal_season_keeps_up_with_the_milestones(library: Library) -> None:
         goal = library.rules.rules.milestones.values.get(week)
         if goal is None:
             continue
-        assert tuple(level.counts[sport] for sport in SPORTS) == goal.sessions, week
+        # CAL-27: strength from the first week.
+        assert tuple(level.counts[sport] for sport in SPORTS) == (*goal.sessions[:3], max(1, goal.sessions[3])), week
         assert (level.long_ride, level.long_run) == (goal.long_ride, goal.long_run), week
         for sport, minutes in zip(ENDURANCE, goal.minutes[:3], strict=True):
             if level.minutes[sport] < minutes:

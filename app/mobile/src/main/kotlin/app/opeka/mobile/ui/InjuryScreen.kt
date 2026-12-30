@@ -10,11 +10,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,8 +34,8 @@ private val SIDES = listOf("left" to "Left", "right" to "Right", "both" to "Both
 
 /** LOG-4. [current] is the entry to correct, or null for a new one. */
 @Composable
-fun InjuryScreen(current: InjuryIllness?, today: LocalDate, save: (InjuryIllness) -> Unit, back: () -> Unit) =
-    InjuryPage(LOG_INJURY, current, today, save, back)
+fun InjuryScreen(current: InjuryIllness?, today: LocalDate, save: (InjuryIllness) -> Unit, back: () -> Unit, first: LocalDate = today) =
+    InjuryPage(LOG_INJURY, current, today, save, back, first = first)
 
 /** For the injury log (UI-9). With a [note] from before there was one, nobody knows the date yet. */
 @Composable
@@ -49,14 +51,16 @@ private fun InjuryPage(
     back: () -> Unit,
     forLog: Boolean = false,
     note: String? = null,
+    /** Where I tapped the calendar. */
+    first: LocalDate = today,
 ) = Page(title, back) {
     var kind by rememberSaveable { mutableStateOf(current?.kind ?: "injury") }
     var location by rememberSaveable { mutableStateOf(current?.location) }
     var side by rememberSaveable { mutableStateOf(current?.side) }
     var severity by rememberSaveable { mutableStateOf(current?.severity) }
     var notes by rememberSaveable { mutableStateOf(current?.notes ?: note.orEmpty()) }
-    var start by rememberSaveable { mutableStateOf(current?.day ?: today.toString().takeIf { note == null }) }
-    var end by rememberSaveable { mutableStateOf(current?.endDay ?: today.toString()) }
+    var start by rememberSaveable { mutableStateOf(current?.day ?: first.toString().takeIf { note == null }) }
+    var end by rememberSaveable { mutableStateOf(current?.endDay ?: first.toString()) }
 
     var fever by rememberSaveable { mutableStateOf(current?.fever?.let { if (it) "yes" else "no" }) }
 
@@ -98,7 +102,7 @@ private fun InjuryPage(
         save(
             when (kind) {
                 "injury" -> before.copy(day = from, location = location, side = side, severity = severity, notes = text)
-                "illness" -> before.copy(day = current?.day ?: today.toString(), notes = text, fever = fever?.let { it == "yes" })
+                "illness" -> before.copy(day = current?.day ?: minOf(first, today).toString(), notes = text, fever = fever?.let { it == "yes" })
                 else -> before.copy(day = from, endDay = end)
             },
         )
@@ -107,7 +111,15 @@ private fun InjuryPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateField(label: String, day: String?, suggested: LocalDate = LocalDate.now(), minHeight: Dp = 48.dp, change: (String) -> Unit) {
+fun DateField(
+    label: String,
+    day: String?,
+    suggested: LocalDate = LocalDate.now(),
+    minHeight: Dp = 48.dp,
+    /** The days I can choose. Null is any. */
+    range: ClosedRange<LocalDate>? = null,
+    change: (String) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Dim(label)
@@ -115,7 +127,13 @@ fun DateField(label: String, day: String?, suggested: LocalDate = LocalDate.now(
     }
     if (!open) return
     // The picker works in UTC.
-    val picker = rememberDatePickerState((day?.let(LocalDate::parse) ?: suggested).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+    val allowed = remember(range) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = range == null || Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() in range
+            override fun isSelectableYear(year: Int) = range == null || year in range.start.year..range.endInclusive.year
+        }
+    }
+    val picker = rememberDatePickerState((day?.let(LocalDate::parse) ?: suggested).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(), selectableDates = allowed)
     DatePickerDialog(
         onDismissRequest = { open = false },
         confirmButton = {

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from opeka import estimate, fitness, plans
 from opeka.clock import now
 from opeka.health import Injury, healed
+from opeka.levels import time_note
 from opeka.library import read_stored
 from opeka.logged import WEEK, Judge, Rated, average, logged, seconds
 from opeka.planned import by_id, rows
@@ -119,6 +120,8 @@ class Month(BaseModel):
     training: list[Window] = []
     race: Outlook | None = None
     patterns: list[Section] = []
+    time_note: str | None = None
+    """CAL-30: what my time to train holds back."""
 
 
 def update(engine: Engine, today: date) -> None:
@@ -225,6 +228,7 @@ class _Month:
             training=training,
             race=self.outlook(),
             patterns=[one for one in patterns if one.facts or one.notes],
+            time_note=time_note(self.progress.rules, self.progress.inputs.goal, self.progress.inputs.available),
         )
 
     def since(self, weeks: int) -> date:

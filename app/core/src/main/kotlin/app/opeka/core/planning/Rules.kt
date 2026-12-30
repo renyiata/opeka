@@ -660,6 +660,41 @@ data class StrengthSteps(
     val skippedOften: SkippedOften,
 )
 
+/** P60: what every week has of each sport, and the fewest sets of an exercise. */
+@Serializable
+data class OneOfEach(val atLeast: Int, val leastSets: Int)
+
+/** P61: how far the plan reaches after this week. */
+@Serializable
+data class YearAhead(val weeks: Int)
+
+/** P62: when a race or my time doesn't fit. */
+@Serializable
+data class AdviceRule(val beginnerLeastWeeks: LeastWeeks, val leastTimePercent: Double)
+
+@Serializable
+data class LeastWeeks(val sprint: Int, val olympic: Int, val half: Int, val full: Int) {
+    operator fun get(distance: String) = when (distance) {
+        "sprint" -> sprint
+        "olympic" -> olympic
+        "half" -> half
+        else -> full
+    }
+}
+
+/** P63: when my level goes up. */
+@Serializable
+data class LevelUp(val months: LevelMonths, val trainedPercent: Double, val missedWeeks: Int, val newSessionEveryWeeks: Int)
+
+@Serializable
+data class LevelMonths(val beginner: Int, val intermediate: Int) {
+    operator fun get(level: String) = when (level) {
+        "beginner" -> beginner
+        "intermediate" -> intermediate
+        else -> null
+    }
+}
+
 /** Every rule by its ID in the file. */
 @Serializable
 data class Rules(
@@ -731,4 +766,9 @@ data class Rules(
     @SerialName("P58-METRIC") val metric: Rule<Metric>? = null,
     /** Null before version 1.22.0. */
     @SerialName("P59-SETTLING-IN") val settlingIn: Rule<SettlingInRule>? = null,
+    /** Null before version 1.23.0, like the next three. */
+    @SerialName("P60-ONE-OF-EACH") val oneOfEach: Rule<OneOfEach>? = null,
+    @SerialName("P61-YEAR-AHEAD") val yearAhead: Rule<YearAhead>? = null,
+    @SerialName("P62-ADVICE") val advice: Rule<AdviceRule>? = null,
+    @SerialName("P63-LEVEL-UP") val levelUp: Rule<LevelUp>? = null,
 )

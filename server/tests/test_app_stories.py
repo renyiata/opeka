@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import test_equipment
 import test_first_days
+import test_levels
 import test_progress
 import test_reviews
 from conftest import EXERCISE, INJURY, RIDE, SWIM, Phone, edit, log_in, put
@@ -168,7 +169,7 @@ def test_a_short_story(recorded: Season, test: Callable[..., None], values: dict
 
 
 # SYS-24, CAL-25, CAL-26
-@pytest.mark.parametrize(("test", "values"), list(_cases(test_first_days)))
+@pytest.mark.parametrize(("test", "values"), list(_cases(test_first_days, test_levels)))
 def test_a_first_story(recorded: Season, test: Callable[..., None], values: dict[str, Any], request: Any) -> None:
     test(recorded, **values)
     save(recorded, request.node.callspec.id.removeprefix("test_"))

@@ -89,7 +89,17 @@ data class PaceOut(val effort: String, val fast: Double, val slow: Double? = nul
 data class HeartRateOut(val effort: String, val low: Double, val high: Double)
 
 @Serializable
-data class WeekOut(val monday: String, val hard: Int? = null, val rest: List<String> = emptyList(), val noTest: String? = null)
+data class WeekOut(
+    val monday: String,
+    val hard: Int? = null,
+    val rest: List<String> = emptyList(),
+    val noTest: String? = null,
+    /**
+     * In % of the usual time, for a workout that repeats (CAL-31): 0 in the week of the A race and the recovery after it.
+     * Null in a usual week.
+     */
+    val share: Double? = null,
+)
 
 @Serializable
 data class StageOut(val first: String, val last: String, val percent: Double, val easy: Boolean)
@@ -445,19 +455,22 @@ internal fun JsonObject.inMeters(metric: Metric?): JsonObject {
 }
 
 /** For the warnings when I move something. The planner keeps to the same limits. */
-internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
-    val inputs = version.inputs
-    val shape = Shape.of(library, inputs.goal, version.end, null)
+internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> =
+    limitsOf(library, version.inputs, version.started, version.firstDay, version.end) + version.later.flatMap { limitsOf(library, it.inputs, it.started, it.started, it.end) }
+
+/** Of one season. */
+private fun limitsOf(library: Rules, inputs: PlanInputs, started: LocalDate, firstDay: LocalDate, end: LocalDate): List<WeekOut> {
+    val shape = Shape.of(library, inputs.goal, end, null)
     val rules = shape.rules
     fun weekOf(day: LocalDate) = daysBetween(shape.week1, day).floorDiv(7) + 1
     fun dayOf(week: Int, day: Int = 0) = shape.week1.plusDays((week - 1) * 7L + day).toString()
 
     val level = rules.levels.values[inputs.goal.level]
-    val easyUntil = if (level == null) 9 else max(9, weekOf(version.started) + level.easyWeeksAtStart)
+    val easyUntil = if (level == null) 9 else max(9, weekOf(started) + level.easyWeeksAtStart)
     val calendar = rules.calendar.values
     val hard = rules.hardSessions.values.maxPerWeek
     // Recovery weeks I approved in a weekly review.
-    val easier = Shape.easierWeeks(rules, inputs.goal, weekOf(version.started), inputs.after?.distance, recovers = inputs.after?.skipped != true)
+    val easier = Shape.easierWeeks(rules, inputs.goal, weekOf(started), inputs.after?.distance, recovers = inputs.after?.skipped != true)
     val recovery = easier.scheduled + easier.afterRace.keys + inputs.adjustments.filter { it.change == "recovery" }.map { weekOf(it.monday) }
     // Those of this season (CAL-16).
     val races = inputs.races.map { weekOf(it.day) to it.priority }.filter { (week, _) -> week in 1..shape.lastWeek }
@@ -476,11 +489,22 @@ internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> {
         else -> hard.buildAndPeak
     }
 
-    val isBefore = inputs.after != null || Shape.isBetween(rules, inputs.goal, weekOf(version.started))
-    return ((if (isBefore) weekOf(version.firstDay) else max(1, weekOf(version.firstDay)))..shape.lastWeek).map { week ->
+    /** CAL-31: null in a usual week. */
+    fun share(week: Int): Double? = when {
+        week in easier.afterRace || inputs.goal.kind == "race" && week == shape.lastWeek -> 0.0
+        week in rules.taper.values.percent -> rules.taper.values.percent.getValue(week)
+        week in recovery || races.any { (race, priority) -> race == week && priority != "a" } -> {
+            val name = calendar.phases.all.first { (_, weeks) -> week <= weeks[1] }.first
+            100 - rules.recoveryWeek.values[if (name == "base" || name == "peak" || name == "taper") name else "build"]
+        }
+        else -> null
+    }
+
+    val isBefore = inputs.after != null || Shape.isBetween(rules, inputs.goal, weekOf(started))
+    return ((if (isBefore) weekOf(firstDay) else max(1, weekOf(firstDay)))..shape.lastWeek).map { week ->
         val layout = Shape.layoutOf(rules, shorter && week !in raceWeeks && week - 1 !in raceWeeks)
         val isBeforeRace = races.any { (race, priority) -> race - week in 0..calendar.noTestWeeksBefore[priority] }
-        WeekOut(dayOf(week), most(week), Shape.restDays(layout).map { dayOf(week, it) }, if (isBeforeRace) "race" else if (week in recovery) "recovery" else null)
+        WeekOut(dayOf(week), most(week), Shape.restDays(layout).map { dayOf(week, it) }, if (isBeforeRace) "race" else if (week in recovery) "recovery" else null, share(week))
     }
 }
 

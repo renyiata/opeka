@@ -24,6 +24,13 @@
         android:name="android.hardware.bluetooth_le"
         android:required="true" />
 
+    <!-- UI-18: lets the tour use Android's voice. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- SYS-15: keep all data out of cloud backups and device transfers. -->
     <application
         android:allowBackup="false"

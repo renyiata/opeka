@@ -49,6 +49,8 @@ import java.io.IOException
         // Earlier versions skipped the equipment.
         AutoMigration(from = 16, to = 17, spec = PullAgain::class),
         AutoMigration(from = 17, to = 18),
+        // CAL-4, CAL-31: version 18 skipped the changes for every week, and my order in a day.
+        AutoMigration(from = 18, to = 19, spec = PullAgain::class),
     ],
 )
 abstract class RideDatabase : RoomDatabase() {
@@ -63,7 +65,7 @@ abstract class RideDatabase : RoomDatabase() {
     abstract fun rideOnly(): RideOnlyDao
 
     companion object {
-        const val VERSION = 18
+        const val VERSION = 19
 
         const val FILE_NAME = "opeka.db"
 

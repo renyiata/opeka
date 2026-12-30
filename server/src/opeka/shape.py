@@ -41,6 +41,8 @@ class Goal:
     """Of the calendar. Without a race day it moves on by itself."""
     short_taper: bool = False
     """The A race before this one was so close that the taper is short (P56)."""
+    moved_up: bool = False
+    """My level went up by itself, so workouts are added slowly (CAL-30)."""
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -85,12 +87,27 @@ def distance_of(rules: Rules, bike_m: float | None) -> Distance:
     return min(DISTANCES, key=apart)
 
 
+def until(rules: Rules, today: date) -> date | None:
+    """CAL-28: the Monday after the last week that the plan should have. Null in older libraries."""
+    if rules.year_ahead is None:
+        return None
+    return today - timedelta(days=today.weekday()) + (rules.year_ahead.values.weeks + 1) * WEEK
+
+
+def is_close(rules: Rules | None, raced: date, following: date) -> bool:
+    """P56: too soon after an A race for a whole taper."""
+    if rules is None or rules.after_race is None:
+        return False
+    return (following - raced).days <= rules.after_race.values.close_race.weeks * 7
+
+
 def last_week_from(rules: Rules, started: date, today: date) -> int:
     """Whole rounds of the repeated weeks, until far enough ahead."""
     assert rules.without_date is not None
+    end = until(rules, today)
     first, last = rules.without_date.values.repeat_weeks
     weeks = last + (last - first + 1)
-    while started + weeks * WEEK < today + AHEAD:
+    while started + weeks * WEEK < (today + AHEAD if end is None else end):
         weeks += last - first + 1
     return weeks
 

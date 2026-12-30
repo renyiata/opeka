@@ -721,6 +721,7 @@ def test_time_moves_only_with_my_answer(season: Season) -> None:
 # "Normal gaps between planned sessions, recovery weeks and taper are not breaks"
 def test_normal_training_is_never_a_break(season: Season) -> None:
     season.train(START + 5 * WEEK)
+    season.reviews()
     before = season.phone.get("/plan").json()
     assert "breaks" not in before
     # Nothing changes in the middle of a week.
@@ -730,3 +731,17 @@ def test_normal_training_is_never_a_break(season: Season) -> None:
     after = season.phone.get("/plan").json()
     assert "breaks" not in after
     assert after["workouts"] == before["workouts"]
+
+
+# CAL-28: what comes after the race is there from the start
+def test_the_plan_goes_on_after_the_race(season: Season) -> None:
+    season.reviews()
+    plan = season.phone.get("/plan").json()
+    days = [one["local_date"] for one in plan["workouts"]]
+    assert max(days) >= (season.today + 52 * WEEK).isoformat()
+    # 27-11-07 is the race. No training right after it, then easy weeks.
+    limits = {one["monday"]: one for one in plan["weeks"]}
+    assert limits["2027-11-01"]["share"] == limits["2027-11-08"]["share"] == 0
+    assert limits["2027-10-18"]["share"]
+    assert len(limits) == len(plan["weeks"]), "no week twice"
+    assert "2027-11-08" not in days

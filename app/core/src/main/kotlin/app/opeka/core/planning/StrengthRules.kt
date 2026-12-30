@@ -19,6 +19,8 @@ internal class StrengthWeek(
     val workouts: List<Pair<LocalDate, List<WorkoutExercise>>>,
     /** STR-21: its one workout had the whole body with half the sets, and still counts in full. */
     val halfSets: Boolean = false,
+    /** P60: and this many fewer, because the time was short. */
+    val fewerSets: Int = 0,
 )
 
 /** Of one week. The lowest one of its workouts counts (STR-7). */
@@ -66,7 +68,7 @@ private fun failedInARow(weeks: List<StrengthWeek>, results: List<LiftResult?>, 
 
 /** One I swapped has the ID of its substitute, so it is not here and changes nothing (STR-6). */
 private fun resultOf(target: ExerciseEntry, week: StrengthWeek, rule: StrengthSteps): LiftResult? {
-    val sized = if (week.halfSets) target.copy(sets = (target.sets + 1) / 2) else target
+    val sized = if (week.halfSets) target.copy(sets = max(1, halved(target.sets) - week.fewerSets)) else target
     return week.workouts.flatMap { it.second }.filter { it.exerciseId == target.id }.minOfOrNull { resultOf(sized, it, rule) }
 }
 
@@ -130,9 +132,10 @@ internal fun ExerciseEntry.withAmount(value: Double?) = when {
 internal fun Book.strengthWeeks(monday: LocalDate, grows: (LocalDate) -> Boolean): List<StrengthWeek> {
     val byWeek = records.workouts.filter { it.setsJson != null && it.localDate != null && it.localDate < monday.toString() }
         .groupBy({ it.day.monday }, { it.day to it.exercises })
-    val wholeBody = planned.filter { it.sport == "strength" && it.halfSets && "+" in it.workout }.map { it.day.monday }.toSet()
+    // P60: also one that had only a part of the body because the time was short. It says how many sets fewer.
+    val wholeBody = planned.filter { it.sport == "strength" && it.halfSets && ("+" in it.workout || it.fewerSets != null) }.associate { it.day.monday to (it.fewerSets ?: 0) }
     return generateSequence(byWeek.keys.minOrNull()) { it.plusWeeks(1) }.takeWhile { it < monday }
-        .map { StrengthWeek(it, grows(it), byWeek[it].orEmpty(), it in wholeBody) }.toList()
+        .map { StrengthWeek(it, grows(it), byWeek[it].orEmpty(), it in wholeBody, wholeBody[it] ?: 0) }.toList()
 }
 
 /** STR-18: the score after each week that counts, by its Monday. The app's charts have the same in StrengthScore. */

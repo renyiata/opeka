@@ -38,16 +38,21 @@ import app.opeka.mobile.data.CustomWorkout
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.PlannedWorkout
+import app.opeka.mobile.data.RecordWork
 import app.opeka.mobile.data.RideAnswers
+import app.opeka.mobile.data.SeriesPlanner
 import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.StrengthWorkout
+import app.opeka.mobile.data.WeeklySeries
 import app.opeka.mobile.data.customDay
 import app.opeka.mobile.data.isRampTest
+import app.opeka.mobile.data.plain
 import app.opeka.mobile.data.rideOrNull
 import app.opeka.mobile.data.strengthOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
@@ -147,6 +152,13 @@ data class CustomInput(
     }
 }
 
+/** A shorter distance as I would enter it, in my unit (CAL-31). */
+fun enteredDistance(meters: Double, sport: LoggedSport): Double = if (sport == LoggedSport.SWIM) {
+    roundedSwim(meters)
+} else {
+    distanceUnit(sport).let { it.toStored((it.fromStored(meters) * 10).roundToInt().coerceAtLeast(1) / 10.0) }
+}
+
 /** To a multiple of 50 yd or m, as in every pool. */
 private fun roundedSwim(meters: Double): Double = Shown.units.swim.let { it.toStored((it.fromStored(meters) / 50).roundToInt().coerceAtLeast(1) * 50.0) }
 
@@ -205,13 +217,42 @@ fun NewWorkoutScreen(
     /** The one it takes the place of. */
     instead: DayWorkout? = null,
     corner: @Composable () -> Unit = {},
+    /** Where I tapped the calendar, which also offers a workout for every week. Null on Home. */
+    firstDay: LocalDate? = null,
+    /** Changes all of its kind (CAL-31). */
+    all: Boolean = false,
+    saveAll: (List<RecordWork>) -> Unit = {},
 ) {
     var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
-    Page(if (current == null) "New workout" else "Edit workout", back, corner, listOf(input.sport)) {
-    var ahead by rememberSaveable { mutableIntStateOf(0) }
-    val day = instead?.day ?: log.today.plusDays(ahead.toLong())
-    if (current == null) DayStepper(day, log.today) { ahead = it }
-    WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, save) { check ->
+    var chosen by rememberSaveable { mutableStateOf((instead?.day ?: firstDay ?: log.today).toString()) }
+    var weekly by rememberSaveable { mutableStateOf(false) }
+    var clash by remember { mutableStateOf<CustomWorkout?>(null) }
+    var testWeekly by remember { mutableStateOf(false) }
+    val title = if (all && instead != null) "Edit all ${instead.kindText}" else if (current == null) "New workout" else "Edit workout"
+    Page(title, back, corner, listOf(input.sport)) {
+    val day = maxOf(LocalDate.parse(chosen), log.today)
+    fun addWeekly(made: CustomWorkout, conflicts: WeeklySeries.Conflicts?) = saveAll(
+        listOf(RecordWork(uuidV7().toString(), WeeklySeries(WeeklySeries.Kind.ADD, made.sport.plain(), made.day, SeriesPlanner.write(made), conflicts))),
+    )
+    fun finish(made: CustomWorkout) {
+        testWeekly = (weekly || all) && customDay("new", made).content?.test == true
+        when {
+            testWeekly -> Unit
+            all && instead != null -> saveAll(log.series.changeAll(instead, made, uuidV7().toString()))
+            !weekly -> save(made)
+            log.series.conflictsOf(made).isNotEmpty() -> clash = made
+            else -> addWeekly(made, null)
+        }
+    }
+    clash?.let { made -> ConflictDialog(made, log, { clash = null }) { addWeekly(made, it) } }
+    // The parts of a brick stay together.
+    if (instead?.brick == null) DateField("Day", day.toString(), range = log.today..log.today.plusDays(DAYS_AHEAD)) { chosen = it }
+    if (current == null && firstDay != null) {
+        Choice(listOf("once" to "Once", "weekly" to "Every ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"), if (weekly) "weekly" else "once") { weekly = (it ?: if (weekly) "weekly" else "once") == "weekly" }
+    }
+    if (weekly || all) Dim("Shorter in recovery and taper weeks, and none in the week of an A race or the recovery after it.")
+    if (testWeekly) Warning("A test can't repeat every week. Choose another workout, or only once.")
+    WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, ::finish) { check ->
     // To change one, I start from its values.
     var custom by rememberSaveable { mutableStateOf(current != null) }
     var incomplete by rememberSaveable { mutableStateOf(false) }
@@ -241,7 +282,7 @@ fun NewWorkoutScreen(
             )
         }
         val whenText = if (day == log.today) "today" else day.format(BUTTON_DAY)
-        WideButton(if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
+        WideButton(if (weekly) "Add every week" else if (all) "Change all" else if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
             val made = input.toCustom(day, pace)
             if (made == null) incomplete = true else check(made)
         }
@@ -268,20 +309,8 @@ fun NewWorkoutScreen(
     }
 }
 
-/** One day earlier or later, from today on (CAL-4). */
-@Composable
-private fun DayStepper(day: LocalDate, today: LocalDate, choose: (daysAhead: Int) -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val ahead = ChronoUnit.DAYS.between(today, day).toInt()
-        IconButton({ choose(ahead - 1) }, enabled = ahead > 0) { BrickIcon(BrickIcons.back, "Earlier day") }
-        Text(if (ahead == 0) "Today, ${day.format(BUTTON_DAY)}" else day.asLongText())
-        IconButton({ choose(ahead + 1) }, enabled = ahead < DAYS_AHEAD) {
-            Box(Modifier.rotate(180f)) { BrickIcon(BrickIcons.back, "Later day") }
-        }
-    }
-
 /** SYS-2: a year. */
-private const val DAYS_AHEAD = 365
+private const val DAYS_AHEAD = 365L
 val BUTTON_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d")
 
 /** The workouts of the library, and my own strength workouts (CUST-2, CUST-3). One tap chooses one. */

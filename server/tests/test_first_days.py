@@ -73,7 +73,7 @@ def do(season: Season, one: dict[str, Any], off: float | None, **more: Any) -> s
         "duration_s": one["minutes"] * 60,
     }
     values |= {
-        "rpe": None if off is None else max(1, min(10, round(one["rpe"] + off))),
+        "rpe": None if off is None else max(1, min(10, round((one.get("rpe") or 5) + off))),
         "local_date": one["local_date"],
     }
     record = put(SWIM | values | more)
@@ -85,7 +85,7 @@ def ride(phone: Phone, one: dict[str, Any], watts: int, off: float) -> None:
     """By feel (RIDE-12), with a constant power."""
     content = {"schema": 1, "id": one["id"], "name": one["name"], "reference_watts": 100, "steps": one["ride"]["steps"]}
     done = RIDE | {"plan_id": one["id"], "plan_json": json.dumps(one), "local_date": one["local_date"]}
-    done |= {"workout_json": json.dumps(content), "rpe": round(one["rpe"] + off), "ftp_used": 100}
+    done |= {"workout_json": json.dumps(content), "rpe": round((one.get("rpe") or 5) + off), "ftp_used": 100}
     done |= {"sample_count": 60, "workout_ms": 60_000, "status": "completed"}
     record = put(done)
     phone.apply(record)
@@ -107,7 +107,9 @@ def test_there_is_a_workout_on_the_first_day(newcomer: Season, days: int) -> Non
     # No more than what the first week has, and what is left of its days.
     assert len(week_0) <= 1 + sum(date.fromisoformat(one["local_date"]).weekday() >= days for one in week_1)
     assert sum(one["minutes"] for one in week_0) <= sum(one["minutes"] for one in week_1)
-    assert len({one["local_date"] for one in week_0}) == len(week_0)
+    # Strength is in the evening of a day with another workout.
+    sports = [one for one in week_0 if one["sport"] != "strength"]
+    assert len({one["local_date"] for one in sports}) == len(sports)
 
 
 # CAL-25: the rest day of the usual week comes later then.

@@ -115,11 +115,12 @@ class Settings(context: Context) {
     val introduced: Flow<Boolean> = store.data.map { it[INTRODUCED] == true }
 
     /** [withTour]: the tour of the app comes next (UI-18), and Home asks about the morning. Not after a restored backup, whose owner knows the app. */
-    suspend fun setIntroduced(withTour: Boolean) {
+    /** [isNew]: after the first start, so Home asks what to enter in the morning (WT-1). */
+    suspend fun setIntroduced(withTour: Boolean, isNew: Boolean = withTour) {
         store.edit {
             it[INTRODUCED] = true
             it[TOUR] = withTour
-            if (withTour) it[MORNING_ASK] = true
+            if (isNew) it[MORNING_ASK] = true
         }
     }
 

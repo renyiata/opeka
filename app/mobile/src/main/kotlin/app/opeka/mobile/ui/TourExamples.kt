@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,30 +40,59 @@ import app.opeka.core.load.EffortBlock
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.Review
+import app.opeka.mobile.data.RideAnswers
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
-/** UI-18: something to try on each page. It is made of the app's own cards, but nothing of it is saved or belongs to a plan. */
+/** UI-18: what the tour shows on each page. It plays by itself, and nothing of it is saved or belongs to a plan. */
 @Composable
 fun TourExample(stop: TourStop) = when (stop) {
-    TourStop.HOME -> TodayExample()
-    TourStop.MENU -> Unit
-    TourStop.CALENDAR -> MoveExample()
+    TourStop.HOME -> CardGraph(RIDE.blocks)
+    TourStop.WORKOUT -> WorkoutExample()
+    TourStop.LOG -> LogExample()
+    TourStop.MENU, TourStop.CALENDAR -> Unit
+    TourStop.CHANGE -> MoveExample()
     TourStop.ANALYTICS -> ChartExample()
     TourStop.REPORTS -> ReviewExample()
     TourStop.SETTINGS -> SettingsExample()
     TourStop.LAST -> MorningExample()
 }
 
-/** [todo], or what it did once I [tried] it. */
+/** False at first, and true after a while. */
 @Composable
-private fun Example(todo: String, tried: String?, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text("Try this example: $todo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
-    content()
-    tried?.let { Text("✓ $it", color = Brick.ok, style = MaterialTheme.typography.bodyLarge) }
+private fun after(ms: Long): Boolean {
+    var isOver by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(ms)
+        isOver = true
+    }
+    return isOver
+}
+
+@Composable
+private fun WorkoutExample() = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(RIDE.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+        CompositionLocalProvider(LocalContentColor provides Brick.brick) {
+            BrickIcon(BrickIcons.pencil, null)
+            BrickIcon(BrickIcons.trash, null)
+        }
+    }
+    EffortGraph(RIDE.blocks, Modifier.height(90.dp), axes = true)
+    Text("1. Warm up for 10 minutes.\n2. Ride 30 seconds hard and 2:30 easy, 6 times.")
+}
+
+@Composable
+private fun LogExample() {
+    val isRated = after(3_500)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("43 min", style = MaterialTheme.typography.titleLarge)
+        RatingSlider("How hard was the session?", if (isRated) 4 else null, RideAnswers.RPE_RANGE, {}, color = ::effortColor)
+    }
 }
 
 private val MONDAY = LocalDate.parse("2027-01-04")
@@ -74,55 +106,17 @@ private val RIDE = DayWorkout(
 private fun percent(seconds: Int, from: Double, to: Double = from) = EffortBlock(seconds, from, to, percent = true)
 
 @Composable
-private fun TodayExample() {
-    var isOpen by rememberSaveable { mutableStateOf(false) }
-    Example("tap the workout.", "Taller and warmer colors mean harder. A real workout also explains each part, and has a button to start or log it.".takeIf { isOpen }) {
-        if (isOpen) {
-            Text(RIDE.name, fontWeight = FontWeight.Bold)
-            EffortGraph(RIDE.blocks, Modifier.height(110.dp), axes = true)
-        } else {
-            WorkoutCard(RIDE) { isOpen = true }
-        }
-    }
-}
-
-@Composable
 private fun MoveExample() {
-    val board = remember { DragBoard() }
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    // By sport and its first day.
-    var days by remember { mutableStateOf(EXAMPLE_WEEK) }
-    var moved by remember { mutableStateOf<String?>(null) }
-    val move = { id: String, to: LocalDate ->
-        if (days[id]?.second != to.dayOfWeek) {
-            days = days + (id to (days.getValue(id).first to to.dayOfWeek))
-            moved = "${days.getValue(id).first.kind.text} is now on ${to.dayOfWeek.long()}. The real calendar asks you first, and warns you if the week gets too hard."
-        }
-    }
+    val isMoved = after(3_000)
     val size = if (LocalIsTablet.current) 44.dp else 32.dp
-    Example("hold a workout for a second, then drag it to another day.", moved) {
-        Box(Modifier.onGloballyPositioned { origin = it.boundsInRoot().topLeft }.dragsCards(board, move)) {
-            WeekColumns(
-                dayModifier = { day ->
-                    val date = MONDAY.with(day)
-                    val cell = Modifier.isDay(board, date).heightIn(min = size * 2 + 32.dp)
-                    if (board.over == date) cell.border(2.dp, Brick.brick, RoundedCornerShape(8.dp)) else cell
-                },
-            ) { day ->
-                days.filterValues { it.second == day }.forEach { (id, planned) ->
-                    NamedMedal(
-                        planned.first, size,
-                        Modifier.alpha(if (board.held == id) 0.4f else 1f).isMovable(board, id).semantics(mergeDescendants = true) {
-                            // Dragging needs eyes.
-                            customActions = DayOfWeek.entries.filter { it != day }.map { to -> CustomAccessibilityAction("Move to ${to.long()}") { move(id, MONDAY.with(to)); true } }
-                        },
-                    )
-                }
-            }
-            board.held?.let { id ->
-                Box(Modifier.offset { (board.corner - origin).round() }.clearAndSetSemantics { }) { NamedMedal(days.getValue(id).first, size * 1.15f) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WeekColumns(dayModifier = { Modifier.heightIn(min = size * 2 + 32.dp) }) { day ->
+            EXAMPLE_WEEK.values.forEach { (sport, first) ->
+                val isIt = sport == LoggedSport.SWIM
+                if (day == if (isIt && isMoved) DayOfWeek.WEDNESDAY else first) NamedMedal(sport, size)
             }
         }
+        Text(if (isMoved) "✓ The swim is now on Wednesday." else "The swim is on Friday.", color = if (isMoved) Brick.ok else Brick.dim)
     }
 }
 
@@ -131,32 +125,20 @@ private val EXAMPLE_WEEK = mapOf(
     "d" to (LoggedSport.RUN to DayOfWeek.SATURDAY), "e" to (LoggedSport.INDOOR_BIKE to DayOfWeek.SUNDAY),
 )
 
-private fun DayOfWeek.long() = getDisplayName(TextStyle.FULL, Locale.US)
-
 @Composable
 private fun ChartExample() {
     val chart = remember {
         val fitness = listOf(18.0, 19.0, 21.0, 22.0, 21.5, 24.0, 26.0, 28.0).mapIndexed { week, value -> MONDAY.plusWeeks(week.toLong()) to value }
         LineChart("Fitness", "", listOf(Series("Fitness", ChartColors.BLUE, fitness)), { "${it.roundToInt()}" }, leastRange = 4.0)
     }
-    Example("slide your finger along the line to read a week.", null) {
-        LineChartBody(chart, MONDAY, MONDAY.plusWeeks(7))
-        Text("A rising line means that your training adds up.", style = MaterialTheme.typography.bodyLarge)
-    }
+    LineChartBody(chart, MONDAY, MONDAY.plusWeeks(7))
 }
 
 @Composable
 private fun ReviewExample() {
-    var status by rememberSaveable { mutableStateOf("waiting") }
-    val item = Review.Item("example", "more", status, "Run, weekly time", "60 min", "66 min", "Last week felt easier than expected.")
-    val done = when (status) {
-        "approved" -> "The next week now uses the new time."
-        "rejected" -> "Your plan goes on without this change."
-        else -> null
-    }
-    Example("answer this suggestion.", done) {
-        if (status == "waiting") ItemCard(item, true) { answer, _ -> status = if (answer == "approve") "approved" else "rejected" } else AnsweredCard(item, true) { status = "waiting" }
-    }
+    val isApproved = after(4_000)
+    val item = Review.Item("example", "more", if (isApproved) "approved" else "waiting", "Run, weekly time", "60 min", "66 min", "Last week felt easier than expected.")
+    if (isApproved) AnsweredCard(item, true) {} else ItemCard(item, true) { _, _ -> }
 }
 
 @Composable
@@ -171,7 +153,6 @@ private fun SettingsExample() = Column(verticalArrangement = Arrangement.spacedB
 private fun MorningExample() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Find(BrickIcons.target, "Weight", "Improves the estimate of your race times. On Mondays, your waist can go with it.")
     Find(BrickIcons.rest, "Sleep score and Training Readiness", "If your watch shows them. They help the weekly review tell a tired week from a hard one.")
-    Text("None of them is required. You choose what to track, on Home or in Settings.", style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable

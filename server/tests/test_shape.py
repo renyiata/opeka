@@ -58,6 +58,12 @@ def made(library: Library) -> Callable[..., Plan]:
     return make
 
 
+def without(library: Library, *names: str) -> Library:
+    """As before these rules."""
+    rules = library.rules.model_copy(update={"rules": library.rules.rules.model_copy(update=dict.fromkeys(names))})
+    return library.model_copy(update={"rules": rules})
+
+
 def by_week(result: Plan) -> dict[int, list[Planned]]:
     found: dict[int, list[Planned]] = {}
     for one in result.workouts:
@@ -72,7 +78,8 @@ def name(goal: Goal) -> str:
 
 # CAL-19: my own plan stays the same, but for STR-21
 def test_the_usual_plan_only_changes_where_there_is_one_strength_workout(library: Library) -> None:
-    older = ("distances", "levels", "strength_days", "rest_days", "winter", "without_date")
+    older = ("distances", "levels", "strength_days", "rest_days", "winter", "without_date", "one_of_each", "year_ahead")
+    library = without(library, "one_of_each", "year_ahead")
     rules = library.rules.model_copy(update={"rules": library.rules.rules.model_copy(update=dict.fromkeys(older))})
     before = plan(library.model_copy(update={"rules": rules}), NORMAL).workouts
     after = plan(library, NORMAL).workouts
@@ -87,7 +94,8 @@ def test_the_usual_plan_only_changes_where_there_is_one_strength_workout(library
 @pytest.mark.parametrize("goal", RACES, ids=name)
 def test_each_level_starts_as_approved(goal: Goal, made: Callable[..., Plan]) -> None:
     first = by_week(made(goal))[1]
-    counts = {"beginner": 3, "intermediate": 5, "advanced": 7}
+    # CAL-27: with a strength workout from the first week.
+    counts = {"beginner": 4, "intermediate": 6, "advanced": 7}
     assert len(first) == counts[goal.level]
 
 
@@ -126,7 +134,7 @@ def test_beginners_build_up_slowly(goal: Goal, weeks: int, made: Callable[..., P
     calendar = SeasonWeeks(library, inputs_of(goal, weeks))
     monday = inputs_of(goal, weeks).today
     first = min(result)
-    most, added = 3, first - 100
+    most, added = 4, first - 100
     for number, found in result.items():
         if number < first + 8:
             assert not [one for one in found if one.hard], number
@@ -222,7 +230,7 @@ def test_a_plan_without_a_race_day_goes_on(goal: Goal, library: Library, made: C
     shorter = made(goal).workouts
     keep = max(one.week for one in shorter) - 3
     assert [one for one in longer if one.week <= keep] == [one for one in shorter if one.week <= keep]
-    rules, started = library.rules.rules, date(2027, 2, 8)
+    rules, started = without(library, "year_ahead").rules.rules, date(2027, 2, 8)
     ends = [last_week_from(rules, started, started + n * WEEK) for n in range(80)]
     assert all(end - n >= 26 for n, end in enumerate(ends)) and ends[0] == 47 and set(ends) == {47, 59, 71, 83, 95, 107}
 
@@ -232,7 +240,7 @@ def test_a_lower_start_grows_from_there(library: Library) -> None:
     goal = Goal(level="beginner", distance="sprint")
     low = replace(inputs_of(goal), before=week((0, 0, 1, 0), (0, 0, 15, 0), 0, 15))
     weeks = by_week(plan(library, low))
-    assert sum(one.minutes for one in weeks[1]) < 85
+    assert sum(one.minutes for one in weeks[1] if one.sport != "strength") < 85
     assert max(one.minutes for one in weeks[19] if one.sport == "run") > 20
 
 

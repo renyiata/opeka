@@ -109,14 +109,19 @@ fun dayWorkouts(
     // By the ID, which a workout keeps in every version of the plan. So one that is done stays done (SYS-5).
     val taken = doneFor + (done + open).mapNotNull { it.custom?.replacesId }
     val lifts = lifts(entries)
-    val mine = plan?.changedBy(planChanges(entries))
+    val changes = planChanges(entries)
+    val mine = plan?.changedBy(changes)
     val place = plan?.workouts.orEmpty().withIndex().associate { (index, it) -> it.id to index }
     val planned = mine?.workouts.orEmpty().filter { it.id !in taken }.map { plannedDay(it, lifts) }
     val parts = mine?.workouts.orEmpty().associate { it.id to it.part }
     fun isEvening(it: DayWorkout) = (parts[it.planId] ?: it.planned?.part ?: parts[it.custom?.replacesId]) != MORNING
-    // The plan has its own order (CAL-11). The IDs of the others grow with time.
+    val ofPlan = plan?.workouts.orEmpty().associate { it.id to it.changeId }
+    // The one I changed takes over the place of the planned one.
+    fun placeOf(it: DayWorkout) = listOf(it.planId?.let(::customChangeId), ofPlan[it.planId], ofPlan[it.custom?.replacesId])
+        .firstNotNullOfOrNull { id -> changes[id]?.place } ?: Int.MAX_VALUE
+    // My own order first (CAL-4), then that of the plan (CAL-11). The IDs of the others grow with time.
     return (done + open + planned).sortedWith(
-        compareBy({ it.day }, ::isEvening, { place[it.planId] ?: place[it.custom?.replacesId] ?: Int.MAX_VALUE }, { it.id }),
+        compareBy({ it.day }, ::placeOf, ::isEvening, { place[it.planId] ?: place[it.custom?.replacesId] ?: Int.MAX_VALUE }, { it.id }),
     )
 }
 
@@ -158,7 +163,7 @@ private fun plannedDay(planned: PlannedWorkout, lifts: List<Pair<String, Exercis
 private fun PlannedWorkout.effort(): List<EffortBlock> =
     rideOrNull()?.let { EffortBlock.ofSteps(it.expand()) } ?: blocks.map { (seconds, rpe) -> EffortBlock.ofEffort(seconds.toInt(), rpe) }
 
-private fun PlannedWorkout.setsNow(usual: Int) = if (halfSets) (usual + 1) / 2 else (usual - (fewerSets ?: 0)).coerceAtLeast(1)
+private fun PlannedWorkout.setsNow(usual: Int) = ((if (halfSets) (usual + 1) / 2 else usual) - (fewerSets ?: 0)).coerceAtLeast(1)
 
 /** My exercises as they are now. In easier weeks, half the sets, rounded up (STR-8, STR-12). */
 private fun PlannedWorkout.exercises(lifts: List<Pair<String, Exercise>>): List<WorkoutExercise> = strength.flatMap { wire ->

@@ -1,7 +1,7 @@
 {
  "rules": {
   "schema": 1,
-  "version": "1.22.0",
+  "version": "1.23.0",
   "rules": {
    "ZONES-BIKE": {
     "status": "decided",
@@ -1794,6 +1794,69 @@
       "in_a_row": 2
      },
      "ftp_from_percent": 75.0
+    }
+   },
+   "P60-ONE-OF-EACH": {
+    "status": "decided",
+    "requirements": [
+     "CAL-27",
+     "STR-11",
+     "STR-21"
+    ],
+    "evidence": "E-ONE-OF-EACH",
+    "unit": null,
+    "values": {
+     "at_least": 1,
+     "least_sets": 1
+    }
+   },
+   "P61-YEAR-AHEAD": {
+    "status": "decided",
+    "requirements": [
+     "CAL-1",
+     "CAL-16",
+     "CAL-18",
+     "CAL-28"
+    ],
+    "evidence": "E-CONVENTION",
+    "unit": null,
+    "values": {
+     "weeks": 52
+    }
+   },
+   "P62-ADVICE": {
+    "status": "decided",
+    "requirements": [
+     "CAL-23",
+     "CAL-29"
+    ],
+    "evidence": "E-ADVICE",
+    "unit": null,
+    "values": {
+     "beginner_least_weeks": {
+      "sprint": 12,
+      "olympic": 18,
+      "half": 30,
+      "full": 42
+     },
+     "least_time_percent": 80.0
+    }
+   },
+   "P63-LEVEL-UP": {
+    "status": "decided",
+    "requirements": [
+     "CAL-30"
+    ],
+    "evidence": "E-LEVEL-UP",
+    "unit": null,
+    "values": {
+     "months": {
+      "beginner": 6,
+      "intermediate": 12
+     },
+     "trained_percent": 50.0,
+     "missed_weeks": 2,
+     "new_session_every_weeks": 2
     }
    }
   }

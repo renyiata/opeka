@@ -29,13 +29,26 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
 /** How long I hold a card to pick it up (CAL-4). */
-const val HOLD_MS = 1_000L
+const val HOLD_MS = 300L
+
+/** Where I let go of a card. */
+data class Drop(
+    val session: String,
+    val day: LocalDate,
+    /** The card of that day that is now below it. Null at the end. */
+    val before: String?,
+)
 
 /** Where the days and the cards of the calendar are, and which card I hold. All places are in the whole window. */
 class DragBoard {
     private val days = mutableMapOf<LocalDate, Rect>()
     private val cards = mutableMapOf<String, Rect>()
     private var grabbedAt = Offset.Zero
+    private var pickedUpAt = Offset.Zero
+
+    /** Whether I took it anywhere. If not, I only held it. */
+    var isMoved = false
+        private set
 
     var held by mutableStateOf<String?>(null)
         private set
@@ -61,12 +74,15 @@ class DragBoard {
     fun pickUp(session: String, at: Offset) {
         size = cards[session] ?: return
         grabbedAt = at - size.topLeft
+        pickedUpAt = at
+        isMoved = false
         held = session
         moveTo(at)
     }
 
-    fun moveTo(at: Offset) {
+    fun moveTo(at: Offset, slop: Float = 0f) {
         pointer = at
+        if ((at - pickedUpAt).getDistance() > slop) isMoved = true
         findDay()
     }
 
@@ -75,8 +91,14 @@ class DragBoard {
         over = days.entries.find { pointer in it.value }?.key
     }
 
-    fun letGo(): Pair<String, LocalDate>? {
-        val result = held?.let { session -> over?.let { session to it } }
+    fun letGo(): Drop? {
+        val result = held?.let { session ->
+            val day = over ?: return@let null
+            val area = days.getValue(day)
+            val middle = corner.y + size.height / 2
+            val below = cards.filter { (id, at) -> id != session && at.center in area && at.center.y > middle }.minByOrNull { it.value.center.y }
+            Drop(session, day, below?.key)
+        }
         held = null
         over = null
         return result
@@ -98,12 +120,13 @@ fun Modifier.isMovable(board: DragBoard, session: String): Modifier {
 }
 
 /**
- * Picks up a card after [HOLD_MS]. This is on the whole calendar and not on the card, because the card leaves the screen
+ * Picks up a card after [HOLD_MS]. If I let it go where it was, I only held it. This is on the whole calendar and not on the card, because the card leaves the screen
  * when I drag it to another week. A tap still opens a card, and a swipe still scrolls.
  */
-fun Modifier.dragsCards(board: DragBoard, drop: (session: String, day: LocalDate) -> Unit): Modifier = composed {
+fun Modifier.dragsCards(board: DragBoard, hold: (session: String) -> Unit = {}, drop: (Drop) -> Unit): Modifier = composed {
     val haptics = LocalHapticFeedback.current
     val dropped by rememberUpdatedState(drop)
+    val onlyHeld by rememberUpdatedState(hold)
     var origin by remember { mutableStateOf(Offset.Zero) }
     onGloballyPositioned { origin = it.boundsInRoot().topLeft }.pointerInput(board) {
         awaitEachGesture {
@@ -121,12 +144,12 @@ fun Modifier.dragsCards(board: DragBoard, drop: (session: String, day: LocalDate
             if (gaveUp != null) return@awaitEachGesture
             board.pickUp(session, origin + down.position)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            var result: Pair<String, LocalDate>? = null
+            var result: Drop? = null
             try {
                 while (true) {
                     val finger = awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id } ?: break
                     finger.consume()
-                    board.moveTo(origin + finger.position)
+                    board.moveTo(origin + finger.position, viewConfiguration.touchSlop)
                     if (!finger.pressed) {
                         result = board.letGo()
                         break
@@ -136,7 +159,7 @@ fun Modifier.dragsCards(board: DragBoard, drop: (session: String, day: LocalDate
                 // Also if something else took the finger away: then the card stays where it was.
                 board.letGo()
             }
-            result?.let { (id, day) -> dropped(id, day) }
+            result?.let { if (board.isMoved) dropped(it) else onlyHeld(it.session) }
         }
     }
 }

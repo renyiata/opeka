@@ -890,6 +890,41 @@ class StrengthSteps(Strict):
     skipped_often: SkippedOften
 
 
+class OneOfEach(Strict):
+    at_least: Literal[1]
+    least_sets: Annotated[int, Field(ge=1)]
+    """Of each exercise, when strength has to fit into a short time."""
+
+
+class YearAhead(Strict):
+    weeks: Annotated[int, Field(ge=1, le=104)]
+
+
+class LeastWeeks(Strict):
+    sprint: Annotated[int, Field(ge=1)]
+    olympic: Annotated[int, Field(ge=1)]
+    half: Annotated[int, Field(ge=1)]
+    full: Annotated[int, Field(ge=1)]
+
+
+class Advice(Strict):
+    beginner_least_weeks: LeastWeeks
+    least_time_percent: Percent
+
+
+class LevelMonths(Strict):
+    beginner: Annotated[int, Field(ge=1)]
+    intermediate: Annotated[int, Field(ge=1)]
+
+
+class LevelUp(Strict):
+    months: LevelMonths
+    """By the level I have."""
+    trained_percent: Percent
+    missed_weeks: Annotated[int, Field(ge=0, le=4)]
+    new_session_every_weeks: Annotated[int, Field(ge=1)]
+
+
 class Rule[Values](Strict):
     status: Literal["decided"]
     """A rule still marked `proposed` makes the whole file invalid, because it may not be used."""
@@ -981,3 +1016,8 @@ class Rules(Strict):
     metric: Annotated[Rule[Metric] | None, Field(alias="P58-METRIC")] = None
     settling_in: Annotated[Rule[SettlingIn] | None, Field(alias="P59-SETTLING-IN")] = None
     """Null before version 1.22.0."""
+    one_of_each: Annotated[Rule[OneOfEach] | None, Field(alias="P60-ONE-OF-EACH")] = None
+    """Null before version 1.23.0, like the next three."""
+    year_ahead: Annotated[Rule[YearAhead] | None, Field(alias="P61-YEAR-AHEAD")] = None
+    advice: Annotated[Rule[Advice] | None, Field(alias="P62-ADVICE")] = None
+    level_up: Annotated[Rule[LevelUp] | None, Field(alias="P63-LEVEL-UP")] = None

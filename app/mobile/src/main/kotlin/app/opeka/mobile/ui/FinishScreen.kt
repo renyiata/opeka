@@ -78,6 +78,6 @@ fun EditLogScreen(
     back: () -> Unit,
 ) = Page(workout.name, back, sports = listOf(workout.sport)) {
     val log = checkNotNull(workout.log)
-    val form = LogForm(workout.id, log.sport, recorded = false, log.toInput(), check = workout::checkRpe, exercises = exercises, asksMaxHr = workout.asksMaxHr, equipment = equipment)
+    val form = LogForm(workout.id, log.sport, recorded = false, log.toInput(), check = workout::checkRpe, exercises = exercises, asksMaxHr = workout.asksMaxHr, equipment = equipment, planned = workout.plannedForLog)
     LogFields(form, openInjury = null) { input -> input.toLog(log)?.let(save) }
 }

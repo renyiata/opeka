@@ -20,6 +20,7 @@ from opeka.tables import (
     PlanChange,
     Race,
     RecordRevision,
+    Series,
     SleepScore,
     TrainingReadiness,
     TrainingWeek,
@@ -37,6 +38,7 @@ type Record = (
     | SleepScore
     | TrainingReadiness
     | PlanChange
+    | Series
     | UserStat
     | WeightPhase
     | Race

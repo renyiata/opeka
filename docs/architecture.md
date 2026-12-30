@@ -175,6 +175,8 @@ Version 17 adds `equipment_json` to `sync_state`: the miles of each part, as the
 
 Version 18 adds `own_part` and `own_shown`, for a device without a server (section 7, "Planning in the app").
 
+Version 19 changes no table: `log_record` also holds `series`, and changes to the plan have a `place`. The pull cursor is reset again, because earlier versions skipped both.
+
 `workout_json` of a custom workout holds the steps of an indoor ride, or the exercises of a strength workout with their targets. Every version of the steps gets a new workout ID, so a ride always keeps the steps it was ridden with.
 
 `template_json` of a custom workout is a copy of the template it was made from (CUST-2), in the format of a planned workout without a day. It gives the instructions, paces, drills and test values. For an indoor ride the steps are only in `workout_json`.
@@ -188,7 +190,7 @@ This is the full list. Create a table only in the phase that first uses it: the 
 | Group | Tables |
 |---|---|
 | Profile | `user_stat`, `race`, `training_week`, `goal`, `test_result` |
-| Plan | `plan_version`, `planned_workout`, `plan_change`, `library_version` |
+| Plan | `plan_version`, `planned_workout`, `plan_change`, `series`, `library_version` |
 | Log | `completed_workout`, `custom_workout`, `ride_sample_blob`, `workout_event`, `exercise`, `body_weight`, `sleep_score`, `training_readiness`, `weight_phase`, `injury_illness`, `injury_check`, `equipment` |
 | Review | `strength_break`, `weekly_adjustment`, `weekly_review`, `monthly_review` |
 | System | `server_state`, `device`, `applied_mutation`, `change_log`, `record_revision`, `conflict` |
@@ -312,6 +314,10 @@ Deletes are markers, not removals.
 - The app applies the changes when it shows the plan. The planner doesn't know them. If a new plan has another workout in that place (same day, sport and number), the change applies to it. If it has none, the change does nothing.
 - The warnings are made in the app (`PlanChange.kt`), so they work offline. `hard` and `long_run` come from the server, and so does `weeks`: for each week of the newest plan the most hard workouts, and why a test doesn't belong there.
 - Adding to a later day and editing use `custom_workout`.
+- `place` in a `plan_change` is my own order in a day (CAL-4). A workout I added has no planned one, so its place is in a record whose ID follows from its own.
+- A `series` is a change for every week (CAL-31): `add` a workout, or `change` or `remove` all of one sport on one weekday. `local_date` is the first day, `custom_json` the workout, and `conflicts` what happens on days that have one (`add`, `replace` or `skip`). The server only stores it.
+- The app turns a series into ordinary `custom_workout` and `plan_change` records (`WeeklySeries.kt`), and does so again whenever the plan gets a new week. Their IDs follow from the series and the day, so two devices make the same record. One that I deleted or changed myself stays that way. Never while a ride is open.
+- `share` in `weeks` says how long such a workout is in that week, in percent: null is a normal week, and 0 is none, as in the week of an A race. The values are in `library/rules.yaml`.
 
 ### Tests
 
@@ -473,7 +479,9 @@ The server plans at every start, soon after midnight, and after each sync that c
 - If new library files would change a workout, the new plan is `proposed` and the old one stays in use, with its old library, until `plan --approve` (LIB-7). If they change no workout, they apply at once.
 - If planning fails, sync and logging go on, and the last plan stays.
 - The planner has a number, `PLANNER` in `plans.py`. Raise it when a change to the code would plan otherwise: the next start then makes a new plan for today and later.
-- After the A race no plan is made until the rules for the next season are approved (CAL-17, CAL-18).
+- The plan always reaches 52 weeks ahead, and each finished week adds one (CAL-28). After an A race come the recovery (CAL-17, CAL-18) and the next season (`year.py`): to the next A race, or for the same distance without a date.
+- The level can go up by itself (CAL-30, `levels.py` and `LevelPath.kt`). That is the user stat `level_up` beside a new `level`, both dated that Monday. Undo writes the level before, and the months count from then on.
+- These rules only hold for a library that has them, so a plan stays as it was until I approve the new one (LIB-7).
 - My level, what I train for without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the approved rules to match, and the planner stays the same. The goal is saved with the plan's input, but left out if it is the first one there was (a 70.3 at the intermediate level), so those plans don't change.
 - Another level, distance or kind of goal starts a new plan on the next Monday, once a workout is logged that week. It uses the newest library without asking, because I asked for the change. A plan without a race day has its last day in `a_race_date`.
 - The phone sends its time zone as the user stat `time_zone` when it changes (CAL-22), only to a server of version 0.28 or newer. It decides when a day begins, also for backups. `OPEKA_TIMEZONE` counts until then.
@@ -528,6 +536,7 @@ Without a server the app does the same (SYS-24). `core/planning` is the planner 
 | `Coach.kt` with its `Book`, `Plans.kt`, `SeasonText.kt` | `plans.py`, `planned.py`, `season.py` |
 | `Judge.kt`, `StrengthRules.kt`, `Reviews.kt`, `Fitness.kt`, `Absence.kt` | `reviews.py`, `review_api.py`, `strength.py`, `fitness.py`, `absence.py` |
 | `Progress.kt`, `Monthly.kt`, `Estimate.kt`, `Garage.kt` | `progress.py`, `monthly.py`, `estimate.py`, `equipment.py` |
+| `LevelPath.kt` | `levels.py` |
 
 - **The values** exist once, in `library/`. `library.json` in the app is a copy of it that `test_app_copy.py` writes and checks.
 - **The same answers:** the server's tests write what it plans for many athletes (`test_app_copy.py`) and record whole seasons with every request and answer (`test_app_stories.py`). `PlannerTest` and `CoachTest` in the app have to reach the same. If the server changes, write them again with `OPEKA_WRITE_APP_COPY=1`, then change the Kotlin code until its tests pass.

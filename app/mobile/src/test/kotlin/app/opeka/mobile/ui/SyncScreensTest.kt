@@ -122,7 +122,7 @@ class SyncScreensTest {
         compose.onNodeWithText("Keep only on this device").performClick()
         assertEquals(listOf("upload false"), done)
         sync = connected
-        compose.onNodeWithText("Nothing planned today.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Today is a rest day.").performScrollTo().assertIsDisplayed()
     }
 
     // SYS-6

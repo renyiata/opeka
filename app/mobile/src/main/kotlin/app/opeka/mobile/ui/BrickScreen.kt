@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -21,10 +25,10 @@ import app.opeka.core.load.durationText
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.LoggedWorkout
-import app.opeka.mobile.data.checkRpe
-import app.opeka.mobile.data.isRampTest
 import app.opeka.mobile.data.asksMaxHr
+import app.opeka.mobile.data.checkRpe
 import app.opeka.mobile.data.difficulty
+import app.opeka.mobile.data.isRampTest
 
 /** The ride and the run of one brick, green above red (UI-3, CAL-9). */
 @Composable
@@ -69,44 +73,59 @@ fun BrickScreen(
     openInjury: () -> Unit,
     save: (List<LoggedWorkout>) -> Unit,
     back: () -> Unit,
-    corner: @Composable () -> Unit = {},
+    startsOnLog: Boolean = false,
+    /** Opens the log of one part. */
+    logPart: (String) -> Unit = openPart,
+    /** The trash can. */
+    remove: @Composable () -> Unit = {},
 ) {
     val (ride, run) = parts
     val brick = checkNotNull(ride.brick)
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val open = parts.filter { !it.isDone && it.day >= log.today }
+    val corner = @Composable {
+        if (open.isNotEmpty()) CornerButton(BrickIcons.pencil, "Edit workout") { if (open.size > 1) editing = true else editPart(open.single().id) }
+        remove()
+    }
+    if (editing) EditPartDialog(parts, { editing = false }) { editing = false; editPart(it) }
     Page(brick.name, back, corner, parts.map { it.sport }) {
         ui.message?.let { Warning(it) }
         Dim("${ride.day.asLongText()} · ${durationText(parts.sumOf { it.seconds })}")
+        ExpectedEffort(ride.blocks + run.blocks)
         Text(brick.purpose)
         Text(brick.how)
-        parts.forEach { part ->
-            val name = if (part == ride) "Ride" else "Run"
-            SectionTitle("$name, ${durationText(part.seconds)}")
-            if (part.isDone) {
-                Text("Done.")
-            } else {
-                Steps(part, ui.ftpWatts, log)
+        val left = parts.filter { !it.isDone }
+        val canLog = left.isNotEmpty() && ride.day <= log.today
+        val whatToDo = @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                parts.forEach { part ->
+                    val name = if (part == ride) "Ride" else "Run"
+                    SectionTitle("$name, ${durationText(part.seconds)}")
+                    if (part.isDone) {
+                        Text("Done.")
+                        OutlinedButton({ openPart(part.id) }) { Text("See the ${name.lowercase()}") }
+                    } else {
+                        Steps(part, ui.ftpWatts, log)
+                    }
+                }
+                CleanBikeReminder(ride, log)
+                if (left.isNotEmpty() && ride.needsFuel) FuelReminder()
             }
-            if (part.isDone) {
-                OutlinedButton({ openPart(part.id) }) { Text("See the ${name.lowercase()}") }
-            } else if (part.day >= log.today) {
-                OutlinedButton({ editPart(part.id) }) { Text("Edit ${name.lowercase()}") }
+            if (canLog && left.first().isRidden(log.today)) {
+                Text("After the ride, open this again to log the run.")
+                trainer(left.first())
             }
         }
-        CleanBikeReminder(ride, log)
-        if (parts.all { it.isDone }) return@Page
-        if (ride.needsFuel) FuelReminder()
-        ExpectedEffort(ride.blocks + run.blocks)
-        if (ride.day > log.today) return@Page
-        val left = parts.filter { !it.isDone }
-        if (left.first().isRidden(log.today)) {
-            Text("After the ride, open this again to log the run.")
-            trainer(left.first())
-        } else {
+        if (!canLog) {
+            whatToDo()
+            return@Page
+        }
+        WorkoutTabs(brick.id, startsOnLog, { whatToDo() }) {
             if (left.size > 1) {
                 // If I did only one of them.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton({ openPart(ride.id) }) { Text("Log only the ride") }
-                    TextButton({ openPart(run.id) }) { Text("Log only the run") }
+                    TextButton({ logPart(ride.id) }) { Text("Log only the ride") }
+                    TextButton({ logPart(run.id) }) { Text("Log only the run") }
                 }
             }
             LogTogether(left, log, openInjury, save)
@@ -117,7 +136,6 @@ fun BrickScreen(
 /** One form after the other, with one Save. */
 @Composable
 fun ColumnScope.LogTogether(left: List<DayWorkout>, log: LogUi, openInjury: () -> Unit, save: (List<LoggedWorkout>) -> Unit) {
-    SectionTitle("Log it")
     val blanks = left.map { it.newLog() }
     val forms = left.zip(blanks) { part, blank ->
         LogForm(
@@ -128,6 +146,7 @@ fun ColumnScope.LogTogether(left: List<DayWorkout>, log: LogUi, openInjury: () -
             asksMaxHr = part.asksMaxHr,
             isRampTest = part.isRampTest,
             equipment = log.equipment,
+            planned = part.plannedForLog,
         )
     }
     LogFields(forms, openInjury) { inputs ->

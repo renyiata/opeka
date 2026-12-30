@@ -72,7 +72,24 @@ class LogForm(
     val asksAnyway: Boolean = false,
     /** GEAR-2, GEAR-3 */
     val equipment: List<Saved<Equipment>> = emptyList(),
-)
+    /** What was planned (LOG-6). Null if nobody knows, and then nothing asks whether it was finished. */
+    val planned: Planned? = null,
+) {
+    /** By its distance if it was planned by one, or else by its time. */
+    class Planned(val seconds: Long, val meters: Double? = null)
+
+    /** LOG-6: more than 10% less than planned. Null if there is nothing to compare. */
+    fun isCutShort(input: LogInput): Boolean? {
+        if (recorded || planned == null) return null
+        val meters = input[Field.DISTANCE]?.toDoubleOrNull()?.let { distanceUnit(sport).toStored(it) }
+        if (planned.meters != null && meters != null) return meters < planned.meters * FINISHED_FROM
+        return input.enteredSeconds()?.let { it < planned.seconds * FINISHED_FROM }
+    }
+
+    private companion object {
+        const val FINISHED_FROM = 0.9
+    }
+}
 
 /** Offers a higher max HR when a log is saved (TEST-6). */
 class MaxHrOffer(val now: MaxHr, val use: (Int) -> Unit)
@@ -94,6 +111,8 @@ fun ColumnScope.LogFields(forms: List<LogForm>, openInjury: (() -> Unit)?, ready
     // Which form has an unusual rating to ask about.
     var asking by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
     var newMax by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
+    // Which one wasn't finished, so that I ask why (LOG-6).
+    var stopped by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
     val maxHr = LocalMaxHrOffer.current
 
     /** The highest I entered now, if it beats the max HR I have. */
@@ -103,6 +122,24 @@ fun ColumnScope.LogFields(forms: List<LogForm>, openInjury: (() -> Unit)?, ready
             val isNew = input[Field.MAX_HR] != forms[index].initial[Field.MAX_HR]
             input.positive(Field.MAX_HR)?.takeIf { isNew && offer.now.isBeatenBy(it, forms[index].isRampTest) }
         }.maxOrNull()
+    }
+
+    /** Whether it was finished follows from what I entered. A new reason is asked for once. */
+    fun settle(first: Int) {
+        (first..forms.lastIndex).forEach { index ->
+            val input = inputs[index].value
+            val short = forms[index].isCutShort(input) ?: return@forEach
+            if (!short) {
+                inputs[index].value = input.with(Field.STATUS, RideRow.COMPLETED).with(Field.END_REASON, null)
+            } else {
+                inputs[index].value = input.with(Field.STATUS, RideRow.PARTIAL)
+                if (Field.END_REASON !in input) {
+                    stopped = index
+                    return
+                }
+            }
+        }
+        stopped = null
     }
 
     fun saveFrom(first: Int) {
@@ -118,7 +155,18 @@ fun ColumnScope.LogFields(forms: List<LogForm>, openInjury: (() -> Unit)?, ready
             OneForm(form, inputs[index].value, openInjury.takeIf { index == forms.lastIndex }) { inputs[index].value = it }
         }
     }
-    WideButton("Save", enabled = ready && forms.indices.all { forms[it].recorded || inputs[it].value.enteredSeconds() != null }) { saveFrom(0) }
+    WideButton("Save", enabled = ready && forms.indices.all { forms[it].recorded || inputs[it].value.enteredSeconds() != null }) {
+        settle(0)
+        if (stopped == null) saveFrom(0)
+    }
+    stopped?.let { index ->
+        StoppedDialog(forms[index].title, { stopped = null }) { reason ->
+            inputs[index].value = inputs[index].value.with(Field.END_REASON, reason)
+            stopped = null
+            settle(index + 1)
+            if (stopped == null) saveFrom(0)
+        }
+    }
     asking?.let { index ->
         val input = inputs[index].value
         Question(forms[index].unusual(input), input[Field.RPE], { asking = null }) { field, value ->
@@ -179,7 +227,6 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
                 SideBySide({ NumberField("Hours", input[Field.HOURS], 2) { update(input.withTime(Field.HOURS, it)) } }) {
                     NumberField("Minutes", input[Field.MINUTES], 3) { update(input.withTime(Field.MINUTES, it)) }
                 }
-                if (Field.TIME_ESTIMATED in input) Dim("Estimated from the plan. Type your real time, even if it is the same.")
             }
             if (sport != LoggedSport.STRENGTH) {
                 SideBySide({ NumberField("Average HR (bpm)", input[Field.HR], 3) { change(Field.HR, it) } }) {
@@ -208,34 +255,22 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
                 onChange = { update(input.withRpe(it)) },
                 color = ::effortColor,
             )
-            if (!form.recorded) {
-                SectionTitle("Did you finish it?")
-                val status = input[Field.STATUS]
-                Choice(listOf(RideRow.COMPLETED to "Yes", RideRow.PARTIAL to "Cut short"), status) {
-                    change(Field.STATUS, it ?: status)
-                }
-            }
-            if (form.cutShort || input[Field.STATUS] == RideRow.PARTIAL) {
+            if (form.cutShort) {
                 SectionTitle("Why did you stop early?")
                 Choice(EndReason.entries.map { it.name.lowercase() to it.text() }, input[Field.END_REASON]) { change(Field.END_REASON, it) }
             }
-            NotesField("Notes", input[Field.NOTES]) { change(Field.NOTES, it) }
             if (openInjury != null) OutlinedButton(openInjury, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(LOG_INJURY) }
         },
     )
 }
 
-/** GEAR-2, GEAR-3: the shoes of a run, and what doesn't count without a distance. */
+/** GEAR-2: the shoes of a run. */
 @Composable
 private fun Worn(form: LogForm, input: LogInput, change: (Field, String?) -> Unit) {
     val shoes = form.equipment.filter { it.record.kind == Equipment.SHOE }
     if (form.sport == LoggedSport.RUN && shoes.isNotEmpty()) {
         SectionTitle("Shoes")
         Choice(shoes.map { it.id to it.record.name }, input[Field.SHOE]) { change(Field.SHOE, it) }
-        Dim(if (shoes.any { it.id == input[Field.SHOE] }) "Without a distance, this run doesn't count for them." else "None chosen: you wore others.")
-    }
-    if (form.sport == LoggedSport.OUTDOOR_BIKE && form.equipment.any { it.record.kind == Equipment.CHAIN || it.record.kind == Equipment.TIRES }) {
-        Dim("Without a distance, this ride doesn't count for your chain and tires.")
     }
 }
 
@@ -249,6 +284,22 @@ private fun Question(check: RpeCheck?, rpe: String?, back: () -> Unit, answer: (
         dismissButton = { TextButton(back) { Text("Change the rating") } },
     )
     else -> Unit
+}
+
+/** LOG-6. [answer] gets null if I skip it. */
+@Composable
+private fun StoppedDialog(part: String?, back: () -> Unit, answer: (String?) -> Unit) {
+    var reason by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = back,
+        title = { Text("${part?.let { "$it: that" } ?: "That"} is less than planned. Why did you stop early?") },
+        text = { Choice(EndReason.entries.map { it.name.lowercase() to it.text() }, reason) { reason = it } },
+        confirmButton = { Button({ answer(reason) }, enabled = reason != null) { Text("Save reason") } },
+        dismissButton = {
+            TextButton(back) { Text("Change the entry") }
+            TextButton({ answer(null) }) { Text("Skip") }
+        },
+    )
 }
 
 /** LOG-7. [answer] gets null if I skip it. */
