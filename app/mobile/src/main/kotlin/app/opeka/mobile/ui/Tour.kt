@@ -1,6 +1,9 @@
 package app.opeka.mobile.ui
 
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,11 +25,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -34,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,6 +59,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -58,30 +67,55 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.opeka.mobile.data.LoggedSport
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** A button that the tour can point at. */
 enum class TourSpot { MENU, HOME, CALENDAR, ANALYTICS, REPORTS, SETTINGS }
 
-/** What the tour says on a page, and the button that leads on. The last stop has none. */
-enum class TourStop(val icon: ImageVector, val title: String, val text: String, val next: TourSpot?, val tap: String) {
-    HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts.", TourSpot.CALENDAR, "Tap the calendar."),
+/** What the tour says about a page (UI-18). [text] is read aloud. */
+enum class TourStop(
+    val icon: ImageVector,
+    val title: String,
+    val text: String,
+    /** The page that is open. */
+    val page: TourSpot,
+    /** The button that Opeka taps to get here. Null if this is on the page before. */
+    val tap: TourSpot? = null,
+) {
+    HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts. The bars show how hard each part should feel: taller and warmer means harder.", TourSpot.HOME),
+    WORKOUT(BrickIcons.of(LoggedSport.INDOOR_BIKE), "A workout", "Tap a workout to see what to do, step by step. The pencil changes it, and the trash can removes it.", TourSpot.HOME),
+    LOG(BrickIcons.check, "Its log", "Afterwards, open the Log tab. The planned time is filled in. Correct it if you like, and rate how hard the session was.", TourSpot.HOME),
 
     /** Only on the tablet, where the menu is hidden. */
-    MENU(BrickIcons.menu, "The menu", "It takes you to every part of the app.", TourSpot.CALENDAR, "Tap Calendar."),
-    CALENDAR(BrickIcons.calendar, "Your calendar", "Your whole plan, and everything you did. If a day doesn't suit you, move the workout.", TourSpot.ANALYTICS, "Now tap Analytics."),
-    ANALYTICS(BrickIcons.analytics, "Your progress", "Charts of your training, fitness and paces. They fill up as you train.", TourSpot.REPORTS, "Now tap Reports."),
-    REPORTS(BrickIcons.report, "Your reviews", "Every Monday, Opeka looks at your last week and may suggest a change. You decide.", TourSpot.SETTINGS, "Now tap Settings."),
-    SETTINGS(BrickIcons.settings, "Your settings", "The things you may need here:", TourSpot.HOME, "Now tap Home."),
+    MENU(BrickIcons.menu, "The menu", "The menu takes you to every page.", TourSpot.HOME, TourSpot.MENU),
+    CALENDAR(BrickIcons.calendar, "Your calendar", "Your whole plan for a year ahead, and everything you did.", TourSpot.CALENDAR, TourSpot.CALENDAR),
+    CHANGE(BrickIcons.swap, "Change your plan", "Hold a workout and drag it to another day. Hold it without moving to edit or delete it. Tap a free spot to add one, once or every week.", TourSpot.CALENDAR),
+    ANALYTICS(BrickIcons.analytics, "Your progress", "Charts of your training, fitness and paces. They fill up as you train.", TourSpot.ANALYTICS, TourSpot.ANALYTICS),
+    REPORTS(BrickIcons.report, "Your reviews", "Every Monday, Opeka looks at your last week and may suggest a change. You decide.", TourSpot.REPORTS, TourSpot.REPORTS),
+    SETTINGS(BrickIcons.settings, "Your settings", "Here you change your time to train and your races, connect a bike trainer, and save a backup.", TourSpot.SETTINGS, TourSpot.SETTINGS),
 
     /** Home again, where the first workout waits. */
-    LAST(BrickIcons.home, "You're all set", "Your next workout waits here on Home. In the morning, Opeka can also ask for a few numbers:", null, ""),
+    LAST(BrickIcons.home, "You're all set", "Your next workout waits here on Home. In the morning, Opeka can also ask for a few numbers. None of them is required.", TourSpot.HOME, TourSpot.HOME),
+    ;
+
+    companion object {
+        fun all(isTablet: Boolean) = if (isTablet) entries else entries - MENU
+    }
 }
 
-/** UI-18: where the tour is. Null while there is none. */
-class Tour(stop: TourStop? = null) {
+/** UI-18: where the tour is. Null while there is none. It runs by itself. */
+class Tour(stop: TourStop? = null, paused: Boolean = false, muted: Boolean = false) {
     var stop by mutableStateOf(stop)
         private set
+    var isPaused by mutableStateOf(paused)
+    var isMuted by mutableStateOf(muted)
+
+    /** The page is explained. Now the ring closes in on the next button. */
+    var isTapping by mutableStateOf(false)
     val spots = mutableStateMapOf<TourSpot, Rect>()
 
     /** I ended it, but the settings may still say that it is wanted, because saving takes a moment. */
@@ -89,28 +123,34 @@ class Tour(stop: TourStop? = null) {
 
     /** [wanted]: as the settings say. It starts once for each time it was asked for. */
     fun follow(wanted: Boolean, isHome: Boolean) {
-        if (!wanted) isOver = false else if (isHome && !isOver && stop == null) stop = TourStop.HOME
+        if (!wanted) {
+            isOver = false
+        } else if (isHome && !isOver && stop == null) {
+            isPaused = false
+            stop = TourStop.HOME
+        }
     }
 
     fun end() {
         isOver = true
+        isTapping = false
         stop = null
     }
 
-    fun target(isTablet: Boolean) = if (isTablet && stop == TourStop.HOME) TourSpot.MENU else stop?.next
+    fun after(isTablet: Boolean): TourStop? = TourStop.all(isTablet).let { all -> all.getOrNull(all.indexOf(stop) + 1) }
 
-    /** I tapped the button that it pointed at. */
-    fun tapped(spot: TourSpot, isTablet: Boolean) {
-        if (spot != target(isTablet)) return
-        stop = when (spot) {
-            TourSpot.MENU -> TourStop.MENU
-            TourSpot.HOME -> TourStop.LAST
-            else -> TourStop.valueOf(spot.name)
-        }
+    /** Null at the first one. */
+    fun before(isTablet: Boolean): TourStop? = TourStop.all(isTablet).let { all -> all.getOrNull(all.indexOf(stop) - 1) }
+
+    fun goTo(next: TourStop?) {
+        isTapping = false
+        if (next != null) stop = next
     }
 
     companion object {
-        val SAVER = Saver<Tour, String>({ it.stop?.name.orEmpty() }, { saved -> Tour(TourStop.entries.find { it.name == saved }) })
+        val SAVER = Saver<Tour, List<Any>>({ listOf(it.stop?.name.orEmpty(), it.isPaused, it.isMuted) }, { (stop, paused, muted) ->
+            Tour(TourStop.entries.find { it.name == stop }, paused as Boolean, muted as Boolean)
+        })
     }
 }
 
@@ -125,109 +165,119 @@ fun Modifier.tourSpot(spot: TourSpot): Modifier {
 }
 
 /**
- * Dims the app apart from one button, and says what the page is for. The button stays the real one: touches reach it
- * through the gap, and nothing else.
+ * Explains the open page, then shows which button leads on, and taps it. Touches don't reach the app meanwhile. With a
+ * screen reader, which reads the texts itself, every step waits for me.
  */
 @Composable
 fun TourOverlay(tour: Tour, end: () -> Unit) {
     val stop = tour.stop ?: return
     val isTablet = LocalIsTablet.current
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    val target = tour.target(isTablet)
-    val hole = target?.let { tour.spots[it] }?.translate(-origin)?.takeIf { it.width > 0 && it.left >= 0 }
-    BackHandler(onBack = end)
-    val pulse by rememberInfiniteTransition("tour").animateFloat(0f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), "ring")
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        val dim = if (Brick.isLight) Color(0x73000000) else Color(0x99000000)
-        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-            drawRect(dim)
-            if (hole == null) return@Canvas
-            val round = CornerRadius(20.dp.toPx())
-            val around = hole.inflate(4.dp.toPx())
-            drawRoundRect(Color.Black, around.topLeft, around.size, round, blendMode = BlendMode.Clear)
-            // Whole, also around a button at the edge of the screen.
-            val ring = hole.inflate((6 + 5 * pulse).dp.toPx()).intersect(Rect(Offset.Zero, size).deflate(2.dp.toPx()))
-            drawRoundRect(Brick.brick, ring.topLeft, ring.size, round, Stroke(4.dp.toPx()))
+    val context = LocalContext.current
+    val make = LocalTourVoice.current
+    val voice = remember { make(context) }
+    DisposableEffect(Unit) { onDispose { voice.close() } }
+    val waits = remember { context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled }
+    val next = tour.after(isTablet)
+    val ring = remember(stop) { Animatable(1f) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { tour.isPaused = true }
+    LaunchedEffect(stop, tour.isPaused, tour.isMuted) {
+        if (waits || tour.isPaused) return@LaunchedEffect
+        try {
+            val spoken = "${stop.title}. ${stop.text}"
+            tour.isTapping = false
+            val began = withFrameMillis { it }
+            val isSaid = !tour.isMuted && voice.say(spoken)
+            // Without a voice, as long as it takes to read.
+            if (!isSaid) delay(readingMs(spoken))
+            // The example needs its time too.
+            delay((LEAST_MS - (withFrameMillis { it } - began)).coerceAtLeast(PAUSE_MS))
+            if (next?.tap != null) {
+                tour.isTapping = true
+                ring.snapTo(1f)
+                ring.animateTo(0f, tween(RING_MS, easing = FastOutSlowInEasing))
+                delay(TAP_MS)
+            }
+            // At the end it waits for me.
+            tour.goTo(next)
+        } finally {
+            voice.hush()
         }
-        Blockers(hole)
-        Bubble(hole) { TourText(tour, stop, isTablet, end) }
+    }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val target = next?.tap?.takeIf { tour.isTapping }?.let { tour.spots[it] }?.translate(-origin)?.takeIf { it.width > 0 && it.left >= 0 }
+    BackHandler(onBack = end)
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.blocked()) {
+        // Light while I look at the page, and darker around the button.
+        val shade = Color.Black.copy(alpha = if (target == null) 0.3f else if (Brick.isLight) 0.45f else 0.6f)
+        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+            drawRect(shade)
+            if (target == null) return@Canvas
+            val round = CornerRadius(20.dp.toPx())
+            val around = target.inflate(4.dp.toPx())
+            drawRoundRect(Color.Black, around.topLeft, around.size, round, blendMode = BlendMode.Clear)
+            // It closes in, and is whole also around a button at the edge of the screen.
+            val now = target.inflate((6 + 150 * ring.value).dp.toPx()).intersect(Rect(Offset.Zero, size).deflate(2.dp.toPx()))
+            drawRoundRect(Brick.brick, now.topLeft, now.size, round, Stroke(4.dp.toPx()))
+            // The tap.
+            if (ring.value == 0f) drawRoundRect(Brick.brick, around.topLeft, around.size, round, alpha = 0.35f)
+        }
+        val isWide = maxWidth > maxHeight
+        Box(
+            // Above the bar of the phone, and beside the menu of the tablet.
+            Modifier.align(if (isWide) Alignment.BottomEnd else Alignment.BottomCenter).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (isTablet) 16.dp else 76.dp)
+                .widthIn(max = if (isWide) minOf(560.dp, maxWidth * 0.55f) else 560.dp).heightIn(max = maxHeight * if (isWide) 0.92f else 0.62f),
+        ) { TourText(tour, stop, isTablet, waits, end) }
     }
 }
 
-/** Four boxes around the gap take every touch. */
-@Composable
-private fun Blockers(hole: Rect?) = Layout({ repeat(4) { Box(Modifier.blocked()) } }, Modifier.fillMaxSize()) { parts, limits ->
-    val width = limits.maxWidth
-    val height = limits.maxHeight
-    val gap = hole ?: Rect(0f, 0f, 0f, 0f)
-    val left = gap.left.roundToInt().coerceIn(0, width)
-    val right = gap.right.roundToInt().coerceIn(left, width)
-    val top = gap.top.roundToInt().coerceIn(0, height)
-    val bottom = gap.bottom.roundToInt().coerceIn(top, height)
-    val sizes = listOf(width to top, width to height - bottom, left to bottom - top, width - right to bottom - top)
-    val at = listOf(0 to 0, 0 to bottom, 0 to top, right to top)
-    val placed = parts.mapIndexed { index, part -> part.measure(Constraints.fixed(sizes[index].first, sizes[index].second)) }
-    layout(width, height) { placed.forEachIndexed { index, part -> part.place(at[index].first, at[index].second) } }
-}
+/** About 170 words a minute, and a moment to begin. */
+private fun readingMs(text: String) = 1_200L + text.split(" ").size * 350L
+
+private const val LEAST_MS = 6_000L
+private const val PAUSE_MS = 700L
+private const val SCROLL_AFTER_MS = 2_500L
+private const val SCROLL_MS = 1_200
+private const val RING_MS = 1_300
+private const val TAP_MS = 350L
 
 private fun Modifier.blocked() = pointerInput(Unit) {
-    awaitEachGesture { awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
-}
-
-/** Beside the button if there is room, or else above or below it. In the middle without one. */
-@Composable
-private fun Bubble(hole: Rect?, content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxSize().padding(16.dp)) { parts, limits ->
-    val edge = 16.dp.roundToPx()
-    val space = 24.dp.roundToPx()
-    val width = minOf(limits.maxWidth, 560.dp.roundToPx())
-    // Above or below the button, it may only be as high as the room there.
-    val room = if (hole == null || hole.right.roundToInt() - edge + space + width <= limits.maxWidth) {
-        limits.maxHeight
-    } else {
-        maxOf(hole.top.roundToInt() - edge - space, limits.maxHeight - (hole.bottom.roundToInt() - edge + space)).coerceIn(0, limits.maxHeight)
-    }
-    val card = parts.single().measure(Constraints(maxWidth = width, maxHeight = room))
-    val mostX = limits.maxWidth - card.width
-    val mostY = limits.maxHeight - card.height
-    layout(limits.maxWidth, limits.maxHeight) {
-        if (hole == null) {
-            card.place(mostX / 2, mostY / 2)
-            return@layout
-        }
-        // From here on inside the padding.
-        val beside = hole.right.roundToInt() - edge + space
-        val above = hole.top.roundToInt() - edge - space - card.height
-        when {
-            beside <= mostX -> card.place(beside, (hole.center.y.roundToInt() - edge - card.height / 4).coerceIn(0, mostY))
-            above >= 0 -> card.place((hole.center.x.roundToInt() - edge - card.width / 2).coerceIn(0, mostX), above)
-            else -> card.place((hole.center.x.roundToInt() - edge - card.width / 2).coerceIn(0, mostX), (hole.bottom.roundToInt() - edge + space).coerceIn(0, mostY))
-        }
-    }
+    // Only what the buttons of the tour didn't take.
+    awaitEachGesture { awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() } }
 }
 
 @Composable
-private fun TourText(tour: Tour, stop: TourStop, isTablet: Boolean, end: () -> Unit) =
+private fun TourText(tour: Tour, stop: TourStop, isTablet: Boolean, waits: Boolean, end: () -> Unit) =
     Surface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(28.dp), Brick.panel, Brick.text, shadowElevation = 8.dp) {
-        Column(Modifier.widthIn(max = 560.dp).padding(24.dp), Arrangement.spacedBy(14.dp)) {
-            // What leads on stays in view, also on a small phone.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
+            // The buttons stay in view, also on a small phone.
             key(stop) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+                val scroll = rememberScrollState()
+                // Where there is little height, the example comes into view by itself.
+                LaunchedEffect(waits, scroll.maxValue) {
+                    if (waits || scroll.maxValue == 0 || scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
+                    delay(SCROLL_AFTER_MS)
+                    scroll.animateScrollTo(scroll.maxValue, tween(SCROLL_MS))
+                }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BrickIcon(stop.icon, null, 32.dp)
+                        BrickIcon(stop.icon, null, 30.dp)
                         Text(stop.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Text(stop.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
                     TourExample(stop)
                 }
             }
-            if (stop.next == null) {
-                Button(end, Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = RoundedCornerShape(22.dp)) { Text("Done", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val tap = if (tour.target(isTablet) == TourSpot.MENU) "Tap the menu." else stop.tap
-                    Text(tap, Modifier.weight(1f), Brick.brick, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    TextButton(end, Modifier.heightIn(min = 48.dp)) { Text("Skip the tour", color = Brick.dim) }
+            val next = tour.after(isTablet)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val before = tour.before(isTablet)
+                IconButton({ tour.goTo(before) }, enabled = before != null) { BrickIcon(BrickIcons.back, "Previous step") }
+                if (!waits && next != null) {
+                    IconButton({ tour.isPaused = !tour.isPaused }) { if (tour.isPaused) BrickIcon(BrickIcons.play, "Go on") else BrickIcon(BrickIcons.pause, "Pause") }
                 }
+                if (next != null) IconButton({ tour.goTo(next) }) { BrickIcon(BrickIcons.forward, "Next step") }
+                if (!waits) IconButton({ tour.isMuted = !tour.isMuted }) { if (tour.isMuted) BrickIcon(BrickIcons.mute, "Sound on") else BrickIcon(BrickIcons.sound, "Sound off") }
+                Box(Modifier.weight(1f))
+                if (next == null) Button(end, Modifier.heightIn(min = 48.dp)) { Text("Done") } else TextButton(end, Modifier.heightIn(min = 48.dp)) { Text("Skip the tour", color = Brick.dim) }
             }
         }
     }

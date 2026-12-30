@@ -39,6 +39,7 @@ enum class RecordType(val wire: String, private val serializer: KSerializer<out 
     PHASE("weight_phase", WeightPhase.serializer()),
     RACE("race", Race.serializer()),
     CHANGE("plan_change", PlanChange.serializer()),
+    SERIES("series", WeeklySeries.serializer()),
     EQUIPMENT("equipment", Equipment.serializer()),
     ;
 
@@ -62,6 +63,7 @@ enum class RecordType(val wire: String, private val serializer: KSerializer<out 
             is WeightPhase -> JSON.encodeToJsonElement(WeightPhase.serializer(), record)
             is Race -> JSON.encodeToJsonElement(Race.serializer(), record)
             is PlanChange -> JSON.encodeToJsonElement(PlanChange.serializer(), record)
+            is WeeklySeries -> JSON.encodeToJsonElement(WeeklySeries.serializer(), record)
             is Equipment -> JSON.encodeToJsonElement(Equipment.serializer(), record)
         }.jsonObject
 

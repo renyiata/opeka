@@ -135,10 +135,4 @@ private fun StageLine(time: String, share: String) = Row(Modifier.fillMaxWidth()
 
 private val DOING = mapOf("swim" to "swimming", "bike" to "cycling", "run" to "running", "strength" to "strength training")
 
-/** As the server names a sport. */
-fun LoggedSport.plain() = when (this) {
-    LoggedSport.INDOOR_BIKE, LoggedSport.OUTDOOR_BIKE -> "bike"
-    else -> name.lowercase()
-}
-
 private val MONTH_AND_DAY = DateTimeFormatter.ofPattern("MMMM d")

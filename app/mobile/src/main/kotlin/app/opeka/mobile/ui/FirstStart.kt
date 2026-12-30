@@ -49,7 +49,7 @@ import app.opeka.mobile.data.UserStat
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, TIMES, KNOWN, PLACE, SERVER, READY }
+private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, TIMES, KNOWN, PLACE, SERVER, READY, TOUR }
 
 private const val BEGINNER = "beginner"
 private const val DATED = "dated"
@@ -61,7 +61,7 @@ private const val AT_HOME = "server"
 /** The pages after Start, in order. Some depend on the answers. */
 private fun steps(goal: String?, place: String?) = listOfNotNull(
     Step.PRIVATE, Step.HEALTH, Step.LEVEL, Step.GOAL, Step.DISTANCE.takeIf { goal != NO_RACE }, Step.RACE.takeIf { goal == DATED },
-    Step.TIMES, Step.KNOWN, Step.PLACE, Step.SERVER.takeIf { place == AT_HOME }, Step.READY,
+    Step.TIMES, Step.KNOWN, Step.PLACE, Step.SERVER.takeIf { place == AT_HOME }, Step.READY, Step.TOUR,
 )
 
 /**
@@ -76,8 +76,8 @@ fun FirstStartScreen(
     becomeRideOnly: () -> Unit,
     backup: BackupUi,
     restore: (Uri, String) -> Unit,
-    /** With what to save, and whether to open User stats. */
-    finish: (List<LogRecord>, Boolean) -> Unit,
+    /** With what to save, whether to open User stats, and whether I want the tour (UI-18). */
+    finish: (List<LogRecord>, Boolean, Boolean) -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var level by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,6 +98,7 @@ fun FirstStartScreen(
     var knows by rememberSaveable { mutableStateOf(List<String?>(KNOWN_VALUES.size) { null }) }
     var typed by rememberSaveable { mutableStateOf(List(KNOWN_VALUES.size * BOXES) { "" }) }
     var comparing by rememberSaveable { mutableStateOf(false) }
+    var statsFirst by rememberSaveable { mutableStateOf(false) }
 
     val steps = steps(goal, place)
     val next = { step = steps[steps.indexOf(step) + 1] }
@@ -138,7 +139,7 @@ fun FirstStartScreen(
                     ServerSection(sync, syncActions)
                     if (sync.address != null && !sync.busy) Dim("If the app doesn't open by itself, the server has no FTP yet.")
                 }
-                if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true) }
+                if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true, false) }
             }
             Step.RESTORE -> IntroPage("Restore from a backup file", back = back) { Form { RestoreSection(backup, restore) } }
             Step.PRIVATE -> IntroPage(
@@ -231,7 +232,9 @@ fun FirstStartScreen(
                     DateField("Date", day, minHeight = 64.dp) { day = it }
                     if (isPast) Warning("This date is over.")
                 }
-                BigButton("Next", name.isNotBlank() && day != null && !isPast, next)
+                val advice = day?.takeIf { !isPast }?.let { PlanAdvice.of(level, "race", PlanAdvice.distanceOf(course(swim, bike, run)?.second), today, LocalDate.parse(it)) }.orEmpty()
+                AdviceCard(advice)
+                BigButton(if (advice.isEmpty()) "Next" else "Continue anyway", name.isNotBlank() && day != null && !isPast, next)
             }
             Step.TIMES -> IntroPage("Your time to train", "How long can a workout be at most?", back, progress) {
                 Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
@@ -239,7 +242,11 @@ fun FirstStartScreen(
                         TIMES_TO_TRAIN.forEachIndexed { at, stat -> TimeStepper(stat.title, times[at]) { now -> times = times.toMutableList().also { it[at] = now } } }
                     }
                 }
-                BigButton("Next", times.any { it > 0 }, next)
+                val wanted = if (goal == DATED) PlanAdvice.distanceOf(course(swim, bike, run)?.second) else distance ?: RaceDistance.HALF.wire
+                val given = TIMES_TO_TRAIN.zip(times) { stat, seconds -> stat to seconds.toDouble() }.toMap()
+                val advice = if (times.any { it > 0 }) PlanAdvice.of(level, if (goal == NO_RACE) NO_RACE else "distance", wanted, today, seconds = given) else emptyList()
+                AdviceCard(advice)
+                BigButton(if (advice.isEmpty()) "Next" else "Continue anyway", times.any { it > 0 }, next)
                 IntroNote("The plan never goes above these times. You can change them later, in Settings.")
             }
             Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts easy and finds them out with you in your first two weeks.", back, progress) {
@@ -296,12 +303,26 @@ fun FirstStartScreen(
                         Point(BrickIcons.heart, "Optional: injuries and strength exercises. They make the plan safer and more complete.")
                     }
                 }
+                BigButton("Next") {
+                    statsFirst = false
+                    next()
+                }
+                QuietButton("Add injuries or exercises first") {
+                    statsFirst = true
+                    next()
+                }
+            }
+            Step.TOUR -> IntroPage(
+                "Would you like a visual tour?", "It shows you the app in about two minutes, and speaks. You can pause or skip it.", back, progress,
+                { Medal(BrickIcons.play, Brick.medalOf(LoggedSport.INDOOR_BIKE), 128.dp, 70) },
+            ) {
                 val made = {
                     val values = KNOWN_VALUES.mapIndexed { at, value -> value.takeIf { knows[at] == YES }?.parsed(at, typed) }
                     answers(today, level, trained, goal, distance, name, day, course(swim, bike, run), times, values)
                 }
-                BigButton("Show my plan") { finish(made(), false) }
-                QuietButton("Add injuries or exercises first") { finish(made(), true) }
+                BigButton("Show me around") { finish(made(), statsFirst, true) }
+                BigOutlinedButton("Not now") { finish(made(), statsFirst, false) }
+                IntroNote("You can watch it any time in Settings.")
             }
         }
     }
@@ -390,19 +411,19 @@ internal class LevelCard(
 
 internal val LEVELS = listOf(
     LevelCard(
-        BEGINNER, "Beginner", "Starts with 3 workouts\nin about 1.5 hours a week",
-        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.SUNDAY to listOf(LoggedSport.SWIM)),
+        BEGINNER, "Beginner", "Starts with 4 workouts\nin about 2 hours a week",
+        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH), DayOfWeek.SUNDAY to listOf(LoggedSport.SWIM)),
         "After that, your weekly training time grows very slowly. You always have at least 2 rest days a week.",
     ),
     LevelCard(
-        "intermediate", "Intermediate", "Starts with 5 workouts\nin about 3.25 hours a week",
+        "intermediate", "Intermediate", "Starts with 6 workouts\nin about 3.75 hours a week",
         mapOf(
-            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
+            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
             DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
         ),
         "After that, your weekly training time grows at a moderate pace.",
         mapOf(
-            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
+            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
             DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
         ),
     ),
@@ -413,7 +434,7 @@ internal val LEVELS = listOf(
             DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM), DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
         ),
         "After that, your weekly training time grows at a moderate pace.",
-        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN, LoggedSport.SWIM), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM)),
+        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN, LoggedSport.SWIM), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM)),
     ),
 )
 

@@ -22,19 +22,21 @@ import app.opeka.mobile.data.LogRecord
 import app.opeka.mobile.data.LogStore
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.MaxHr
+import app.opeka.mobile.data.MonthReview
 import app.opeka.mobile.data.OwnShownRow
 import app.opeka.mobile.data.PlanChange
 import app.opeka.mobile.data.PlanNeeds
 import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceEstimate
-import app.opeka.mobile.data.RideDatabase
-import app.opeka.mobile.data.MonthReview
+import app.opeka.mobile.data.RecordWork
 import app.opeka.mobile.data.Review
 import app.opeka.mobile.data.ReviewAnswer
+import app.opeka.mobile.data.RideDatabase
 import app.opeka.mobile.data.RideMetricRow
 import app.opeka.mobile.data.RideStore
 import app.opeka.mobile.data.RideSummary
 import app.opeka.mobile.data.SeasonPlan
+import app.opeka.mobile.data.SeriesPlanner
 import app.opeka.mobile.data.Settings
 import app.opeka.mobile.data.SleepScore
 import app.opeka.mobile.data.Stat
@@ -46,9 +48,10 @@ import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.Wear
 import app.opeka.mobile.data.WeightPhase
 import app.opeka.mobile.data.dayWorkouts
-import app.opeka.mobile.data.newWarnings
 import app.opeka.mobile.data.isHard
 import app.opeka.mobile.data.isRampTest
+import app.opeka.mobile.data.newWarnings
+import app.opeka.mobile.data.plain
 import app.opeka.mobile.data.planChanges
 import app.opeka.mobile.data.plannedIn
 import app.opeka.mobile.data.removedWorkouts
@@ -70,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -131,6 +135,7 @@ data class LogUi(
     val dismissed: Set<String> = emptySet(),
     /** Until a new user chose what to enter in the morning. */
     val asksMorning: Boolean = false,
+    val series: SeriesPlanner = SeriesPlanner(emptyList(), workouts, plan, today),
     val morningOff: Set<Reading> = emptySet(),
     /** What was calculated from the samples of each ride. */
     val metrics: Map<String, RideMetricRow> = emptyMap(),
@@ -154,6 +159,11 @@ data class LogUi(
     val settled: List<SeasonPlan.Settled> get() {
         val kept = stats.filter { it.record.name == SETTLING_KEPT }.map { it.record.text }.toSet()
         return plan?.settled.orEmpty().filter { it.until >= today.toString() && it.id !in kept && settledKey(it.id) !in dismissed }
+    }
+
+    /** CAL-30: my level went up by itself in the last weeks, until I read it or took it back. */
+    val levelUp: Saved<UserStat>? get() = stats.lastOrNull { it.record.name == LEVEL_UP }?.takeIf {
+        LocalDate.parse(it.record.day) > today.minusWeeks(LEVEL_SHOWN_WEEKS) && history(Stat.LEVEL).lastOrNull()?.record?.text == it.record.text && levelKey(it.id) !in dismissed
     }
 
     /** CAL-25: the plan begins on the day of the first start, not on a Monday. */
@@ -273,10 +283,14 @@ data class LogUi(
 
         /** P55 */
         private const val BEGINNER_FIRST_TEST_WEEKS = 4L
+        private const val LEVEL_SHOWN_WEEKS = 4L
 
-        fun of(entries: List<LogEntry>, rides: List<RideSummary>, metrics: Map<String, RideMetricRow>, today: LocalDate, zone: ZoneId, plan: SeasonPlan? = null) = LogUi(
+        fun of(entries: List<LogEntry>, rides: List<RideSummary>, metrics: Map<String, RideMetricRow>, today: LocalDate, zone: ZoneId, plan: SeasonPlan? = null) =
+            of(entries, dayWorkouts(entries, rides, metrics.mapNotNull { (id, it) -> it.stress?.let { stress -> id to stress } }.toMap(), today, zone, plan), metrics, today, plan)
+
+        private fun of(entries: List<LogEntry>, workouts: List<DayWorkout>, metrics: Map<String, RideMetricRow>, today: LocalDate, plan: SeasonPlan?) = LogUi(
             today = today,
-            workouts = dayWorkouts(entries, rides, metrics.mapNotNull { (id, it) -> it.stress?.let { stress -> id to stress } }.toMap(), today, zone, plan),
+            workouts = workouts,
             plan = plan,
             removed = removedWorkouts(entries, today, plan),
             changes = planChanges(entries),
@@ -289,6 +303,7 @@ data class LogUi(
             stats = entries.only(),
             phases = entries.only(),
             races = entries.only(),
+            series = SeriesPlanner(entries, workouts, plan, today, ::enteredDistance),
             equipment = entries.only<Equipment>().sortedBy { it.id },
             metrics = metrics,
             loaded = true,
@@ -310,6 +325,8 @@ class LogActions(
     val delete: (String) -> Unit = {},
     /** With the ID of a planned workout or a whole brick. */
     val changePlan: (id: String, change: PlanChange) -> Unit = { _, _ -> },
+    /** Several records at once (CAL-31). */
+    val saveAll: (List<RecordWork>) -> Unit = {},
     /** Saves a new record and removes the one with this ID. */
     val replace: (id: String, record: LogRecord) -> Unit = { _, _ -> },
     /** Permanent, so only with the server. Calls back once it is saved there. */
@@ -333,6 +350,11 @@ const val PLAN_NEEDS = "plan-needs"
 
 /** The same for a note about a workout of the first weeks. */
 fun settledKey(id: String) = "settled-$id"
+
+fun levelKey(id: String) = "level-$id"
+
+/** The user stat with the level that I reached by training (CAL-30). */
+const val LEVEL_UP = "level_up"
 
 /** Everything logged and everything to do today. */
 class LogViewModel(app: Application) : AndroidViewModel(app) {
@@ -375,6 +397,15 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 .combine(planFailed) { all, failed -> all.copy(planFailed = failed) }
                 .combine(made({ null }, { it.newRulesJson })) { all, found -> all.copy(newRules = readNewRules(found)) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
         }
+        // CAL-31: what a workout of every week still lacks, for example after the plan got a week more. Not during a ride.
+        scope.launch(Dispatchers.Default) {
+            combine(ui, RideService.active.map { it == null }.distinctUntilChanged()) { shown, isFree -> shown.series.takeIf { isFree && shown.loaded && it.isNeeded } }
+                .filterNotNull().distinctUntilChanged().conflate().collect { series ->
+                    val work = series.due(log.deletedIds())
+                    if (work.isNotEmpty()) saveAll(work)
+                }
+        }
+        scope.launch(Dispatchers.Default) { PlanAdvice.prepare() }
         // Again after every change, because samples from the other device can arrive later.
         scope.launch(Dispatchers.Default) { rides.history.collect(rides::calculateMetrics) }
         // SYS-24: at the start, after every change, on a new day and after a ride. With a server it does nothing.
@@ -405,6 +436,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     fun replace(id: String, record: LogRecord) = change { log.replace(id, record) }
 
     fun changePlan(id: String, planChange: PlanChange) = change { log.changePlan(id, planChange) }
+
+    fun saveAll(work: List<RecordWork>) = change { log.saveAll(work) }
 
     fun dismiss(key: String) {
         scope.launch { settings.dismiss(key) }

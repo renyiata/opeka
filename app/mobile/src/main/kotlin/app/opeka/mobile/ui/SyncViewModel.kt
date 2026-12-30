@@ -26,6 +26,7 @@ import app.opeka.mobile.data.Settings
 import app.opeka.mobile.data.SleepScore
 import app.opeka.mobile.data.TrainingReadiness
 import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.WeeklySeries
 import app.opeka.mobile.data.WeightPhase
 import app.opeka.mobile.data.text
 import app.opeka.mobile.sync.ChosenServer
@@ -249,12 +250,14 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
                 is WeightPhase -> "Weight phase"
                 is Race -> record.name
                 is PlanChange -> record.name
+                is WeeklySeries -> record.custom()?.name ?: record.sport.replaceFirstChar { it.uppercase() }
                 is Equipment -> record.name
             },
             time = when (record) {
                 is Exercise -> "Strength exercise"
                 is Equipment -> "Equipment"
                 is PlanChange -> "Your change to the plan"
+                is WeeklySeries -> "Every week"
                 else -> LocalDate.parse(record.day).asLongText()
             },
             field = field,

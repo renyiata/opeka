@@ -31,6 +31,7 @@ fun MonthPage(month: MonthReview, log: LogUi) {
     } else {
         Plain { month.findings.forEach { Finding(it) } }
     }
+    month.timeNote?.let { Dim(it) }
     if (month.metrics.isNotEmpty()) SectionTitle("Performance")
     month.metrics.forEach { MetricCard("$id-${it.name}", it) }
     if (month.training.isNotEmpty()) SectionTitle("Training")

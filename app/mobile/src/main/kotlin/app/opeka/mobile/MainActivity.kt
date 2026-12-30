@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
             answer = history::answer,
             delete = history::delete,
         )
-        val logActions = LogActions(log::add, log::correct, log::delete, log::changePlan, log::replace, log::saveExercises, log::answerReview, log::dismiss, log::explainStall, log::answerCheck, log::useNewRules, log::chooseMorning)
+        val logActions = LogActions(log::add, log::correct, log::delete, log::changePlan, log::saveAll, log::replace, log::saveExercises, log::answerReview, log::dismiss, log::explainStall, log::answerCheck, log::useNewRules, log::chooseMorning)
         val syncActions = SyncActions(sync::connect, sync::trust, sync::keepServer, sync::login, sync::syncNow, sync::uploadEarlier, sync::settle)
         val settings = Settings(this)
         val deviceActions = DeviceActions(device::newCode, device::forgetCode, device::check, device::uploadDeclined, device::enroll)

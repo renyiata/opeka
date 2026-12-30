@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import app.opeka.core.load.durationText
 import app.opeka.mobile.data.DayWorkout
+import app.opeka.mobile.data.PlanChange
+import app.opeka.mobile.data.RecordWork
+import app.opeka.mobile.data.changeId
 import app.opeka.mobile.data.difficulty
 import app.opeka.mobile.data.sessions
 import java.time.DayOfWeek
@@ -82,6 +85,9 @@ fun CalendarScreen(
     openRace: (String) -> Unit,
     openDay: (LocalDate) -> Unit,
     add: () -> Unit,
+    addOn: (LocalDate) -> Unit = {},
+    logOn: (LocalDate) -> Unit = {},
+    edit: (id: String, all: Boolean) -> Unit = { _, _ -> },
 ) = Column(Modifier.fillMaxSize()) {
     val thisWeek = log.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val list = rememberLazyListState(WEEKS_EACH_WAY)
@@ -95,10 +101,20 @@ fun CalendarScreen(
     var area by remember { mutableStateOf(Rect.Zero) }
     // The workout I dropped, and the day.
     var moving by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var held by rememberSaveable { mutableStateOf<String?>(null) }
+    var tapped by rememberSaveable { mutableStateOf<String?>(null) }
     val move = { session: String, day: LocalDate ->
         val from = log.workouts.find { it.sessionId == session }?.day
         // CAL-5: never to a day that is over.
         if (from != null && day != from && day >= log.today) moving = session to day.toString()
+    }
+    var ordering by remember { mutableStateOf<Pair<List<RecordWork>, List<String>>?>(null) }
+    fun reorder(drop: Drop) {
+        val work = log.reordered(drop.session, drop.before) ?: return
+        val session = log.workouts.filter { it.sessionId == drop.session }
+        val part = work.firstNotNullOfOrNull { (id, record) -> (record as PlanChange).part.takeIf { id == session.first().changeId } }
+        val found = log.warnings(session.on(drop.day, part), session)
+        if (found.isEmpty()) actions.saveAll(work) else ordering = work to found
     }
     ScrollAtEdges(board, list, WEEKS_EACH_WAY) { area }
 
@@ -117,12 +133,15 @@ fun CalendarScreen(
         }
     }
     HorizontalDivider()
-    Box(Modifier.weight(1f).clipToBounds().onGloballyPositioned { area = it.boundsInRoot() }.dragsCards(board, move)) {
+    Box(Modifier.weight(1f).clipToBounds().onGloballyPositioned { area = it.boundsInRoot() }.dragsCards(board, { held = it }) { drop ->
+        val from = log.workouts.find { it.sessionId == drop.session }?.day
+        if (from == drop.day) reorder(drop) else move(drop.session, drop.day)
+    }) {
     LazyColumn(Modifier.fillMaxSize(), list) {
         items(2 * WEEKS_EACH_WAY + 1) { index ->
             val days = (0L..6L).map { monday(index).plusDays(it) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(IntrinsicSize.Min)) {
-                days.forEach { day -> Day(day, log, byDay[day].orEmpty(), board, move, open, openRace, openDay) }
+                days.forEach { day -> Day(day, log, byDay[day].orEmpty(), board, move, { held = it }, open, openRace) { tapped = it.toString() } }
             }
             val all = days.flatMap { byDay[it].orEmpty() }
             // A coming week shows what is planned. After that, only what I did counts.
@@ -132,14 +151,17 @@ fun CalendarScreen(
     }
     HeldCard(board, log, area.topLeft)
     }
+    ordering?.let { (work, found) -> AreYouSure(found, { ordering = null }) { ordering = null; actions.saveAll(work) } }
+    held?.let { id ->
+        val session = log.workouts.filter { it.sessionId == id }
+        if (session.isEmpty() || !session.canChange(log.today)) held = null else SessionDialog(session, log, actions, edit) { held = null }
+    }
+    tapped?.let(LocalDate::parse)?.let { day -> DayDialog(day, log, { addOn(day) }, { logOn(day) }, { openDay(day) }) { tapped = null } }
     moving?.let { (id, day) ->
         val session = log.workouts.filter { it.sessionId == id }
         if (session.isEmpty() || !session.canChange(log.today)) moving = null else MoveDialog(session, LocalDate.parse(day), log, actions) { moving = null }
     }
 }
-
-/** What opens it and moves with it: the whole brick, or the workout. */
-private val DayWorkout.sessionId get() = brick?.id ?: id
 
 /** The card under my finger. */
 @Composable
@@ -159,9 +181,10 @@ private fun RowScope.Day(
     workouts: List<DayWorkout>,
     board: DragBoard,
     move: (session: String, day: LocalDate) -> Unit,
+    hold: (session: String) -> Unit,
     open: (String) -> Unit,
     openRace: (String) -> Unit,
-    openDay: (LocalDate) -> Unit,
+    tap: (LocalDate) -> Unit,
 ) {
     val marks = log.marks.filter { it.covers(day) }
     val unwell = marks.any { !it.isTravel }
@@ -175,11 +198,9 @@ private fun RowScope.Day(
     val tablet = LocalIsTablet.current
     var cell = Modifier.weight(1f).fillMaxHeight().heightIn(min = if (tablet) 120.dp else 92.dp).background(background).isDay(board, day)
     if (board.over == day && day >= log.today) cell = cell.border(2.dp, Brick.brick, RoundedCornerShape(7.dp))
-    if (marks.isNotEmpty()) {
-        val names = marks.map { it.record.kind }.distinct().joinToString(", ")
-        cell = cell.clickable(onClickLabel = "Open $names") { openDay(day) }
-            .semantics { contentDescription = "${day.asLongText()}: $names" }
-    }
+    val names = marks.map { it.record.kind }.distinct().joinToString(", ")
+    cell = cell.clickable(onClickLabel = if (day >= log.today) "Add or log" else "Log") { tap(day) }
+        .semantics { contentDescription = listOf(day.asLongText(), names).filter { it.isNotEmpty() }.joinToString(": ") }
     Column(cell.padding(horizontal = 2.dp, vertical = 5.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         val isToday = day == log.today
         Text(
@@ -202,7 +223,8 @@ private fun RowScope.Day(
                 show = show.isMovable(board, id).semantics {
                     // Dragging needs eyes. A screen reader offers these instead.
                     customActions = listOf(-1L, 1L).map { day.plusDays(it) }.filter { it >= log.today }
-                        .map { to -> CustomAccessibilityAction("Move to ${to.asLongText()}") { move(id, to); true } }
+                        .map { to -> CustomAccessibilityAction("Move to ${to.asLongText()}") { move(id, to); true } } +
+                        CustomAccessibilityAction("Edit or delete") { hold(id); true }
                 }
             }
             SessionEvent(session, tablet, missed, show) { open(session.sessionId()) }

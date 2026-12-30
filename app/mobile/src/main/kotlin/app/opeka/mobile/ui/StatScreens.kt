@@ -132,6 +132,7 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
     if (stat.group == Stat.Group.TARGETS && stat != Stat.GOAL_TIME) {
         Dim("Your realistic estimate for the day of the A race, not for today: the time for ${stat.raceText()}, not a pace.")
     }
+    if (stat == Stat.LEVEL || stat == Stat.TRAINING_FOR || stat.type == Stat.Type.LIMIT) AdviceCard(PlanAdvice.of(log))
     // The form starts over after each new entry.
     StatForm("new-${history.size}", stat, null, log.today, "Save") { actions.add(it) }
     if (history.isNotEmpty()) SectionTitle("History")

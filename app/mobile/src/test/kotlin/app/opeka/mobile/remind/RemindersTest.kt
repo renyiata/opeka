@@ -73,19 +73,19 @@ class RemindersTest {
     fun `it says what the workout is and what it is for`() {
         val left = left(plan = TestPlans.of(TestPlans.run("a", today.toString())))
         val planned = checkNotNull(left.single().single().planned)
-        val one = checkNotNull(Reminders.of(left, today, isEvening = false))
+        val one = checkNotNull(Reminders.of(left, isEvening = false))
         assertTrue(one.title, one.title.startsWith("Today: ${planned.name}, "))
-        assertTrue(one.text, one.text.startsWith(checkNotNull(planned.purpose)))
-        assertNull(Reminders.of(emptyList(), today, isEvening = false))
+        assertEquals("nothing else", planned.purpose, one.text)
+        assertNull(Reminders.of(emptyList(), isEvening = false))
     }
 
     @Test
     fun `two workouts are named together, and nothing is ever called unfinished`() {
         val both = left(run, run.copy(sport = LoggedSport.SWIM, name = "Long swim"))
-        val evening = checkNotNull(Reminders.of(both, today, isEvening = true))
+        val evening = checkNotNull(Reminders.of(both, isEvening = true))
         assertEquals("This evening: run, then swim", evening.title)
-        for (day in 0L..20L) for (isEvening in listOf(false, true)) {
-            val text = checkNotNull(Reminders.of(both, today.plusDays(day), isEvening)).let { it.title + it.text }.lowercase()
+        for (isEvening in listOf(false, true)) {
+            val text = checkNotNull(Reminders.of(both, isEvening)).let { it.title + it.text }.lowercase()
             for (word in listOf("still", "yet", "miss", "finish", "forg", "late", "should", "only")) assertTrue("$word in $text", word !in text)
         }
     }

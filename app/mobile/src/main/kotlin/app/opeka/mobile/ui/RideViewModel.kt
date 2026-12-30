@@ -142,8 +142,8 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun leaveFirstStart() {
-        scope.launch { settings.setIntroduced(withTour = true) }
+    fun leaveFirstStart(withTour: Boolean) {
+        scope.launch { settings.setIntroduced(withTour, isNew = true) }
     }
 
     fun wantTour(wants: Boolean) {

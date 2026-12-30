@@ -1,41 +1,35 @@
 package app.opeka.mobile.ui
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.geometry.Offset
-import app.opeka.core.planning.DayChange
-import app.opeka.core.planning.NewRules
-import app.opeka.core.workout.FirstTest
-import app.opeka.core.workout.WorkoutJson
-import app.opeka.mobile.data.Equipment
-import app.opeka.mobile.data.Wear
-import java.util.Locale
-import java.time.format.DateTimeFormatter
-import java.time.DayOfWeek
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -43,14 +37,22 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.DisplayUnit
+import app.opeka.core.planning.DayChange
+import app.opeka.core.planning.NewRules
 import app.opeka.core.ride.EndReason
 import app.opeka.core.ride.TrainerProblem
 import app.opeka.core.strength.ExerciseKind
 import app.opeka.core.strength.WeightUnit
+import app.opeka.core.workout.FirstTest
+import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.BodyWeight
 import app.opeka.mobile.data.CustomWorkout
+import app.opeka.mobile.data.Equipment
 import app.opeka.mobile.data.Exercise
 import app.opeka.mobile.data.InjuryCheck
 import app.opeka.mobile.data.InjuryIllness
@@ -58,12 +60,13 @@ import app.opeka.mobile.data.LogEntry
 import app.opeka.mobile.data.LogRecord
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.LoggedWorkout
+import app.opeka.mobile.data.MonthReview
+import app.opeka.mobile.data.Note
 import app.opeka.mobile.data.PlanChange
 import app.opeka.mobile.data.PlannedWorkout
 import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceEstimate
-import app.opeka.mobile.data.MonthReview
-import app.opeka.mobile.data.Note
+import app.opeka.mobile.data.RecordWork
 import app.opeka.mobile.data.Review
 import app.opeka.mobile.data.ReviewAnswer
 import app.opeka.mobile.data.RideAnswers
@@ -76,21 +79,26 @@ import app.opeka.mobile.data.TestPlans
 import app.opeka.mobile.data.TrainingReadiness
 import app.opeka.mobile.data.UnfinishedRide
 import app.opeka.mobile.data.UserStat
+import app.opeka.mobile.data.Wear
+import app.opeka.mobile.data.WeeklySeries
 import app.opeka.mobile.data.WeightPhase
 import app.opeka.mobile.data.rideOrNull
 import app.opeka.mobile.data.strengthOrNull
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
-import androidx.compose.ui.test.assertTextContains
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -108,6 +116,8 @@ class OpekaAppTest {
     private val replaced = mutableListOf<Pair<String, LogRecord>>()
     private var corrected: LogRecord? = null
     private val changes = mutableListOf<Pair<String, PlanChange>>()
+    private val savedAll = mutableListOf<RecordWork>()
+    private val said = mutableListOf<String>()
     private val newFtp = mutableListOf<Int>()
     private val savedExercises = mutableListOf<List<ExerciseChange>>()
     private val answers = mutableListOf<Pair<String, List<ReviewAnswer>>>()
@@ -137,7 +147,7 @@ class OpekaAppTest {
             useOtherFtp = { tookOther = true },
             startWorkout = { id, test -> started += id; firstTest = test },
             leaveFinish = { ui = ui.copy(finished = null) },
-            leaveFirstStart = { ui = ui.copy(introduced = true) },
+            leaveFirstStart = { ui = ui.copy(introduced = true, wantsTour = it) },
             wantTour = { if (it || !savesTourLater) ui = ui.copy(wantsTour = it) },
         )
         val history = HistoryActions(
@@ -146,7 +156,7 @@ class OpekaAppTest {
             delete = deleted::add,
         )
         val logActions = LogActions(
-            added::add, { _, record, _ -> corrected = record }, deleted::add, { id, it -> changes += id to it }, { id, it -> replaced += id to it },
+            added::add, { _, record, _ -> corrected = record }, deleted::add, { id, it -> changes += id to it }, { savedAll += it }, { id, it -> replaced += id to it },
             { changes, saved ->
                 savedExercises += changes
                 saved()
@@ -158,11 +168,29 @@ class OpekaAppTest {
             { approvedRules += it; log = log.copy(newRules = null) },
             { log = log.copy(asksMorning = false, morningOff = it) },
         )
-        compose.setContent { OpekaApp(ui, actions, log, logActions, history, answering = answering, reminders = reminders) }
+        val voice = object : TourVoice {
+            override suspend fun say(text: String): Boolean {
+                said += text
+                return true
+            }
+            override fun hush() = Unit
+            override fun close() = Unit
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalTourVoice provides { voice }) { OpekaApp(ui, actions, log, logActions, history, answering = answering, reminders = reminders) }
+        }
     }
 
     /** UI-1: a workout of today is opened from Home. */
     private fun openToday(name: String) = compose.onNode(hasText(name, substring = true) and hasClickAction()).performScrollTo().performClick()
+
+    /** UI-7: the log is on its own tab. */
+    private fun openLogOf(name: String) {
+        openToday(name)
+        compose.onNode(hasText("Log") and isSelectable()).performScrollTo().performClick()
+    }
+
+    private fun corner(name: String) = compose.onNodeWithContentDescription(name).performClick()
 
     private fun tab(name: String) = compose.onNodeWithContentDescription(name).performClick()
 
@@ -180,11 +208,19 @@ class OpekaAppTest {
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     /** The pages about my time and values, with 45 minutes on weekday evenings. */
-    private fun timesAndValues() {
+    private fun timesAndValues(isShort: Boolean = false) {
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         repeat(3) { compose.onNodeWithContentDescription("More, Weekday evening").performScrollTo().performClick() }
-        press("Next")
+        // CAL-29: too little time is worth a word, but stops nothing.
+        if (isShort) compose.onNodeWithText("Good to know").performScrollTo().assertIsDisplayed()
+        press(if (isShort) "Continue anyway" else "Next")
         press("I don't know any of them")
+    }
+
+    /** UI-14, UI-18: the last two pages of the first start. */
+    private fun endFirstStart(tour: Boolean = false, statsFirst: Boolean = false) {
+        press(if (statsFirst) "Add injuries or exercises first" else "Next")
+        press(if (tour) "Show me around" else "Not now")
     }
 
     private val timesSaved = listOf("available_weekday_morning_s" to 0.0, "available_weekday_evening_s" to 2700.0, "available_weekend_morning_s" to 0.0, "available_weekend_evening_s" to 0.0)
@@ -211,7 +247,7 @@ class OpekaAppTest {
         timesAndValues()
         press("This device")
         press("Next")
-        press("Show my plan")
+        endFirstStart()
         assertEquals(
             listOf("units" to "metric", "pool" to "25m", "settling_in" to "swim bike run", "level" to "beginner", "training_for" to "none"),
             added.dropLast(4).map { (it as UserStat).name to it.text },
@@ -272,13 +308,16 @@ class OpekaAppTest {
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("Sprint")
         press("Next")
-        timesAndValues()
+        timesAndValues(isShort = true)
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("This device")
         press("Next")
         compose.onNodeWithText("Your first full week begins on Monday.", substring = true).assertExists()
         assertTrue("nothing is saved before the end", added.isEmpty())
         press("Add injuries or exercises first")
+        assertTrue("nor before the last answer", added.isEmpty())
+        press("Not now")
+        assertEquals(false, ui.wantsTour)
         // The times come last: with them, the plan is made.
         assertEquals(
             listOf(UserStat("settling_in", "2027-01-05", text = "swim bike run"), UserStat("level", "2027-01-05", text = "beginner"), UserStat("training_for", "2027-01-05", text = "sprint")) + timesSaved,
@@ -303,11 +342,11 @@ class OpekaAppTest {
         press("Next")
         press("No race")
         press("Next")
-        timesAndValues()
+        timesAndValues(isShort = true)
         press("My own server")
         press("Next")
         press("Do this later")
-        press("Show my plan")
+        endFirstStart()
         assertEquals(listOf("swim bike run", "advanced", "beginner", "none"), added.dropLast(4).map { (it as UserStat).text })
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
     }
@@ -326,7 +365,7 @@ class OpekaAppTest {
         compose.onNodeWithContentDescription("Less, Weekend morning").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithContentDescription("More, Weekend morning").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Weekend morning: 15 min").assertExists()
-        press("Next")
+        press("Continue anyway")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         fun answers(text: String, at: Int) = compose.onAllNodesWithText(text)[at].performScrollTo().performClick()
         answers("I don't know", 0)
@@ -340,7 +379,7 @@ class OpekaAppTest {
         press("Next")
         press("This device")
         press("Next")
-        press("Show my plan")
+        endFirstStart()
         val saved = added.map { it as UserStat }
         assertEquals("swim", saved.first().text)
         assertEquals(listOf("ftp" to 100.0, "easy_run_pace_s_per_mi" to 750.0), saved.filter { it.name in listOf("ftp", "easy_run_pace_s_per_mi", "pool_pace_s_per_100yd") }.map { it.name to it.value })
@@ -383,51 +422,80 @@ class OpekaAppTest {
         compose.onNodeWithText("Before you start").assertIsDisplayed()
     }
 
+    /** Until the tour, which runs by itself, says [title]. */
+    private fun waitForStop(title: String) {
+        repeat(120) {
+            if (compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()) return
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText(title).assertIsDisplayed()
+    }
+
+    private val stops = listOf("This is Home", "A workout", "Its log", "Your calendar", "Change your plan", "Your progress", "Your reviews", "Your settings", "You're all set")
+
     // UI-18
     @Test
-    fun `the tour leads through the app by its real buttons`() {
+    fun `the tour runs and speaks by itself, and changes nothing of mine`() {
         show(TestRides.home.copy(wantsTour = true), logOf())
-        compose.onNodeWithText("This is Home").assertIsDisplayed()
-        // Anything else does nothing.
-        compose.onNodeWithContentDescription("Reports").performClick()
-        compose.onNodeWithText("This is Home").assertIsDisplayed()
-        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings")) {
-            compose.onNodeWithContentDescription(tab).performClick()
-            compose.onNodeWithText(title).assertIsDisplayed()
-        }
-        // It ends where it began, and says why Home asks for my weight and sleep (WT-1).
-        tab("Home")
-        compose.onNodeWithText("You're all set").assertIsDisplayed()
-        compose.onNodeWithText("None of them is required.", substring = true).assertExists()
+        stops.forEach(::waitForStop)
+        // It waits at the end, where it began.
+        compose.mainClock.advanceTimeBy(60_000)
+        compose.onNodeWithText("You're all set").assertExists()
+        assertEquals("each page once, and in order", stops, said.map { it.substringBefore(".") }.distinct())
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("You're all set").assertDoesNotExist()
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
         assertEquals(false, ui.wantsTour)
+        assertTrue(added.isEmpty() && changes.isEmpty() && answers.isEmpty() && replaced.isEmpty() && savedAll.isEmpty())
     }
 
-    // UI-18: something to try on each page, which changes nothing of mine
+    // UI-18
     @Test
-    fun `each page of the tour has an example to try`() {
+    fun `the tour opens the page it speaks about, and touches do nothing meanwhile`() {
         show(TestRides.home.copy(wantsTour = true), logOf())
-        compose.onNodeWithText("Endurance ride with pickups").performScrollTo().performClick()
-        compose.onNodeWithText("✓ Taller and warmer", substring = true).assertExists()
-        tab("Calendar")
-        val swim = compose.onNode(hasText("Swim") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
-        val moves = swim.performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        compose.runOnUiThread { moves.first { it.label == "Move to Wednesday" }.action() }
-        compose.onNodeWithText("✓ Swim is now on Wednesday.", substring = true).assertExists()
-        tab("Analytics")
+        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.onNodeWithContentDescription("Reports").performClick()
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        repeat(5) { compose.onNodeWithContentDescription("Next step").performClick() }
+        compose.onNodeWithText("Your progress").assertIsDisplayed()
         compose.onNodeWithContentDescription("Fitness, from 18 to 28").assertExists()
-        tab("Reports")
-        tap("Approve")
-        compose.onNodeWithText("✓ The next week now uses the new time.").assertExists()
-        tap("✓ Run, weekly time")
-        tap("Undo")
-        tap("Reject")
-        compose.onNodeWithText("✓ Your plan goes on without this change.").assertExists()
-        tab("Settings")
-        compose.onNodeWithText("Backup or server").assertExists()
-        assertTrue(added.isEmpty() && changes.isEmpty() && answers.isEmpty() && replaced.isEmpty())
+        compose.onNodeWithContentDescription("Next step").performClick()
+        compose.onNodeWithText("Your first weekly review appears here", substring = true).assertExists()
+    }
+
+    // UI-18
+    @Test
+    fun `the tour can be paused, muted and turned back`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.mainClock.advanceTimeBy(60_000)
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Previous step").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Next step").performClick()
+        compose.onNodeWithText("A workout").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Previous step").performClick()
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sound off").performClick()
+        val before = said.size
+        compose.onNodeWithContentDescription("Go on").performClick()
+        // Without a voice it goes on after the time it takes to read.
+        waitForStop("Your calendar")
+        assertEquals(before, said.size)
+    }
+
+    // UI-18, UI-10: a screen reader reads by itself, so nothing may move on or speak over it
+    @Test
+    fun `with a screen reader the tour waits at each step`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.mainClock.advanceTimeBy(60_000)
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        assertEquals(emptyList<String>(), said)
+        repeat(stops.size - 1) { compose.onNodeWithContentDescription("Next step").performClick() }
+        compose.onNodeWithText("You're all set").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(false, ui.wantsTour)
     }
 
     // UI-18, UI-1: the tablet's menu is hidden, and stays open during the tour
@@ -435,12 +503,7 @@ class OpekaAppTest {
     @Config(qualifiers = "w1280dp-h800dp-land")
     fun `the tour opens the menu of the tablet`() {
         show(TestRides.home.copy(wantsTour = true), logOf())
-        compose.onNodeWithText("Tap the menu.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Menu").performClick()
-        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings", "Home" to "You're all set")) {
-            compose.onNode(hasText(tab) and isSelectable()).performClick()
-            compose.onNodeWithText(title).assertIsDisplayed()
-        }
+        (stops.take(3) + "The menu" + stops.drop(3)).forEach(::waitForStop)
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
         compose.onNode(hasText("Calendar") and isSelectable()).assertIsNotDisplayed()
@@ -463,8 +526,7 @@ class OpekaAppTest {
     fun `the tour does not start over while its end is saved`() {
         savesTourLater = true
         show(TestRides.home.copy(wantsTour = true), logOf())
-        listOf("Calendar", "Analytics", "Reports", "Settings", "Home").forEach { compose.onNodeWithContentDescription(it).performClick() }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Skip the tour").performClick()
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
         compose.onNodeWithText("This is Home").assertDoesNotExist()
         ui = ui.copy(wantsTour = false)
@@ -488,9 +550,8 @@ class OpekaAppTest {
         timesAndValues()
         press("This device")
         press("Next")
-        press("Add injuries or exercises first")
-        ui = ui.copy(wantsTour = true)
-        compose.waitForIdle()
+        endFirstStart(tour = true, statsFirst = true)
+        assertEquals(true, ui.wantsTour)
         compose.onNodeWithText("This is Home").assertDoesNotExist()
         compose.onNodeWithText("User stats").assertIsDisplayed()
         tab("Home")
@@ -615,7 +676,7 @@ class OpekaAppTest {
     @Test
     fun `a template from the library is added to today with one tap`() {
         show(TestRides.home, logOf(UserStat("ftp", "2027-01-05", 140.0), plan = TestPlans.withTemplates(TestPlans.ride("bike-tempo", ""), TestPlans.run("run-easy", ""))))
-        compose.onNodeWithText("Nothing planned today.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Today is a rest day.").performScrollTo().assertIsDisplayed()
         tap("+ New Workout")
         compose.onNodeWithText("Easy run with drills").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expected effort over", substring = true).assertExists()
@@ -669,7 +730,7 @@ class OpekaAppTest {
         tap("30-minute test")
         log = logOf(added.single(), plan = log.plan)
         added.clear()
-        openToday("CUSTOM - 30-minute test")
+        openLogOf("CUSTOM - 30-minute test")
         type("Miles in 30 min", "3")
         tap("Save")
         compose.onNodeWithText("Use them").performClick()
@@ -773,12 +834,12 @@ class OpekaAppTest {
     @Test
     fun `a workout is logged with what I enter and nothing more`() {
         show(TestRides.home, logOf(run))
-        openToday(run.name)
+        openLogOf(run.name)
         type("Distance (mi)", "3")
         tap("Save")
         val logged = added.single() as LoggedWorkout
         assertEquals(1800, logged.durationS)
-        assertEquals("nobody typed it", true, logged.durationEstimated)
+        assertNull("saved is real", logged.durationEstimated)
         assertEquals(4828.032, logged.distanceM!!, 1e-9)
         assertEquals("log-0", logged.planId)
         assertEquals(null, logged.rpe)
@@ -788,7 +849,7 @@ class OpekaAppTest {
     @Test
     fun `a rating far above the plan asks for a reason`() {
         show(TestRides.home, logOf(run))
-        openToday(run.name)
+        openLogOf(run.name)
         rate("How hard was the session?", 9)
         tap("Save")
         assertEquals(emptyList<LogRecord>(), added)
@@ -801,7 +862,7 @@ class OpekaAppTest {
     @Test
     fun `a rating far below the plan has to be confirmed`() {
         show(TestRides.home, logOf(run.copy(targetRpe = 8.0)))
-        openToday(run.name)
+        openLogOf(run.name)
         rate("How hard was the session?", 2)
         tap("Save")
         compose.onNodeWithText("Did this really feel like 2/10?").assertIsDisplayed()
@@ -813,7 +874,7 @@ class OpekaAppTest {
     @Test
     fun `logging an injury from the form does not lose the form`() {
         show(TestRides.home, logOf(run))
-        openToday(run.name)
+        openLogOf(run.name)
         type("Distance (mi)", "3")
         tap(LOG_INJURY)
         tap("Knee")
@@ -829,7 +890,7 @@ class OpekaAppTest {
         show(TestRides.home, logOf(LoggedWorkout(LoggedSport.SWIM, "2027-01-05", 1800, rpe = 4)))
         tab("Calendar")
         compose.onNodeWithContentDescription("Swim, 30 min, done").performClick()
-        tap("Edit")
+        corner("Edit")
         type("Average HR (bpm)", "120")
         tap("Save")
         assertEquals(LoggedWorkout(LoggedSport.SWIM, "2027-01-05", 1800, rpe = 4, avgHr = 120), corrected)
@@ -841,10 +902,10 @@ class OpekaAppTest {
         show(TestRides.home, logOf(LoggedWorkout(LoggedSport.SWIM, "2027-01-05", 1800)))
         tab("Calendar")
         compose.onNodeWithContentDescription("Swim, 30 min, done").performClick()
-        tap("Delete")
+        corner("Delete")
         compose.onNodeWithText("Keep it").performClick()
         assertEquals(emptyList<String>(), deleted)
-        tap("Delete")
+        corner("Delete")
         compose.onNodeWithText("Delete it").performClick()
         assertEquals(listOf("log-0"), deleted)
     }
@@ -855,6 +916,7 @@ class OpekaAppTest {
         show(TestRides.home, logOf(InjuryIllness("injury", "2027-01-05", location = "knee", severity = 3)))
         tab("Calendar")
         compose.onNodeWithContentDescription("Tuesday, January 5: injury").performClick()
+        compose.onNodeWithText("See injury").performClick()
         compose.onNodeWithText("Severity: 3/10").assertIsDisplayed()
         tap("Delete")
         compose.onNodeWithText("Delete it").performClick()
@@ -954,6 +1016,7 @@ class OpekaAppTest {
         show(TestRides.home, logOf(ill))
         tab("Calendar")
         compose.onNodeWithContentDescription("Tuesday, January 5: illness").performClick()
+        compose.onNodeWithText("See illness").performClick()
         tap("Edit")
         tap("Save")
         assertEquals(ill, corrected)
@@ -1483,15 +1546,13 @@ class OpekaAppTest {
     @Test
     fun `the log of a run offers my shoes, and a swim or strength doesn't`() {
         show(TestRides.home, logOf(run, shoe, shoe.copy(name = "Other shoe")))
-        openToday(run.name)
-        compose.onNodeWithText("None chosen: you wore others.").assertExists()
+        openLogOf(run.name)
         tap("Other shoe")
-        compose.onNodeWithText("Without a distance, this run doesn't count for them.").assertExists()
         type("Distance (mi)", "3")
         tap("Save")
         assertEquals("log-2", (added.single() as LoggedWorkout).shoeId)
         log = logOf(run.copy(sport = LoggedSport.SWIM), shoe)
-        openToday(run.name)
+        openLogOf(run.name)
         compose.onNodeWithText("Invented shoe").assertDoesNotExist()
     }
 
@@ -1710,6 +1771,7 @@ class OpekaAppTest {
         added.clear()
         openToday("Upper body A")
         compose.onNodeWithText("1. Invented lift, 2 × 8 at 100 lb").assertExists()
+        compose.onNode(hasText("Log") and isSelectable()).performScrollTo().performClick()
         compose.onNodeWithContentDescription("Invented lift, set 1 done").performScrollTo().performClick()
         tap("Save")
         val done = (added.single() as LoggedWorkout).exercises()
@@ -1721,7 +1783,7 @@ class OpekaAppTest {
     fun `an exercise can be skipped or swapped for a new one today`() {
         val workout = customOf("Upper body A", listOf(TestRides.lift.toDo("lift"), TestRides.hold.toDo("hold")), today)!!
         show(TestRides.home, logOf(workout))
-        openToday("Upper body A")
+        openLogOf("Upper body A")
         compose.onAllNodesWithText("Swap or skip")[1].performScrollTo().performClick()
         tap("Skip it today")
         compose.onNodeWithText("Skipped today").assertExists()
@@ -1906,6 +1968,7 @@ class OpekaAppTest {
         compose.onNodeWithText("• You lean back: lift it less").assertDoesNotExist()
         tap("March")
         compose.onNodeWithText("• You lean back: lift it less").assertExists()
+        compose.onNode(hasText("Log") and isSelectable()).performScrollTo().performClick()
         tap("Save")
         val logged = added.single() as LoggedWorkout
         assertEquals("a" to "Easy run with drills", logged.planId to PlannedWorkout.read(logged.planJson!!)!!.name)
@@ -1922,9 +1985,11 @@ class OpekaAppTest {
         compose.onNodeWithContentDescription("Race: Invented race").assertExists()
         compose.onNodeWithContentDescription("Easy run with drills, Easy, 27 min").performClick()
         compose.onNodeWithText("Save").assertDoesNotExist()
-        compose.onNodeWithText("Edit workout").assertExists()
+        compose.onNode(hasText("Log") and isSelectable()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit workout").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Open-water practice, Easy, 40 min, open water, missed").performClick()
+        compose.onNode(hasText("Log") and isSelectable()).performClick()
         tap("Save")
         val logged = added.single() as LoggedWorkout
         assertEquals(listOf("2027-01-04", "open_water", "a"), listOf(logged.day, logged.water, logged.planId))
@@ -1935,7 +2000,7 @@ class OpekaAppTest {
     fun `changing a planned workout replaces it for today`() {
         show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-05"))))
         openToday("Easy run with drills")
-        tap("Edit workout")
+        corner("Edit workout")
         compose.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextReplacement("20")
         tap("Use this today")
         val made = added.single() as CustomWorkout
@@ -1946,7 +2011,7 @@ class OpekaAppTest {
     @Test
     fun `an outdoor brick is logged with one save, each part with its own rating`() {
         show(TestRides.home, logOf(plan = TestPlans.of(*TestPlans.brick("2027-01-05", "outdoor_bike").toTypedArray())))
-        openToday("Brick, easy run")
+        openLogOf("Brick, easy run")
         val sliders = compose.onAllNodesWithContentDescription("How hard was the session?")
         sliders.assertCountEquals(2)
         sliders[0].performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(4f)) }
@@ -1975,6 +2040,7 @@ class OpekaAppTest {
         val ridden = TestRides.detail.summary.copy(id = "ridden", localDate = today, planId = "bike", planJson = copy)
         log = logOf(rides = listOf(ridden), plan = plan)
         compose.onNodeWithText("Done.").assertExists()
+        compose.onNode(hasText("Log") and isSelectable()).performScrollTo().performClick()
         tap("Save")
         assertEquals("run", (added.single() as LoggedWorkout).planId)
     }
@@ -1984,13 +2050,22 @@ class OpekaAppTest {
     fun `a planned bike test can be logged but not ridden`() {
         val test = TestPlans.workout("a", "2027-01-05", "indoor_bike", """"name":"Ramp test","minutes":34,"test":true,"lines":["10 min warm-up at 50% of FTP."]""")
         show(TestRides.home, logOf(plan = TestPlans.of(test)))
-        openToday("Ramp test")
+        openLogOf("Ramp test")
         compose.onNodeWithText("Ride").assertDoesNotExist()
         compose.onNodeWithText("Save").assertExists()
     }
 
     private fun test(sport: String, name: String, values: String, more: String = "") =
         TestPlans.workout("t", "2027-01-05", sport, """"name":"$name","minutes":45,"test":true,"test_values":$values,"lines":["Invented step."]$more""")
+
+    /** Holds the first of these cards and lets it go where it is. */
+    private fun hold(card: String) {
+        val at = compose.onAllNodesWithContentDescription(card)[0].getUnclippedBoundsInRoot()
+        compose.onRoot().performTouchInput { down(Offset((at.left + 6.dp).toPx(), (at.top + 6.dp).toPx())) }
+        compose.mainClock.advanceTimeBy(HOLD_MS + 100)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+    }
 
     /** Holds a card and drags it to the middle of a day. The calendar starts at this week. */
     private fun drag(card: String, column: Int, holdMs: Long = HOLD_MS + 100) {
@@ -2030,12 +2105,12 @@ class OpekaAppTest {
     fun `a short press or a day that is over moves nothing`() {
         show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.swim("s", "2027-01-05"), TestPlans.run("old", "2027-01-04"))))
         tab("Calendar")
-        drag(swim, column = 5, holdMs = 600)
+        drag(swim, column = 5, holdMs = 100)
         drag(swim, column = 0)
         drag("Easy run with drills, Easy, 27 min, missed", column = 3)
         compose.onNodeWithText("→", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription(swim).performClick()
-        compose.onNodeWithText("Edit workout").assertExists()
+        compose.onNodeWithContentDescription("Edit workout").assertExists()
     }
 
     // CAL-4
@@ -2082,24 +2157,22 @@ class OpekaAppTest {
         assertEquals(listOf("brick" to PlanChange("Brick, easy run", "2027-01-06", "morning")), changes)
     }
 
-    // CAL-4
+    // CAL-4, UI-7
     @Test
     fun `a workout is removed from its edit page and can be put back`() {
         val plan = TestPlans.of(TestPlans.run("a", "2027-01-05"))
         show(TestRides.home, logOf(plan = plan))
         openToday("Easy run with drills")
-        for (gone in listOf("Move", "Remove", "Change this workout")) compose.onNodeWithText(gone).assertDoesNotExist()
-        tap("Edit workout")
-        compose.onNodeWithText("Edit workout").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Remove workout").performClick()
+        corner("Delete workout")
+        compose.onNodeWithText("Delete Easy run with drills?").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(emptyList<Any>(), changes)
-        compose.onNodeWithContentDescription("Remove workout").performClick()
-        compose.onNodeWithText("Remove").performClick()
+        corner("Delete workout")
+        compose.onNodeWithText("Delete").performClick()
         val (id, change) = changes.single()
         assertEquals("a" to true, id to change.removed)
         log = LogUi.of(listOf(LogEntry(id, change)), emptyList(), emptyMap(), today, ZoneId.of("UTC"), plan)
-        compose.onNodeWithText("Nothing planned today.").assertExists()
+        compose.onNodeWithText("Today is a rest day.").assertExists()
         tab("Calendar")
         compose.onNodeWithContentDescription("Add").performClick()
         tap("Easy run with drills, Tuesday, January 5")
@@ -2113,14 +2186,12 @@ class OpekaAppTest {
         val mine = CustomWorkout(LoggedSport.RUN, "Mine", "2027-01-05", 1200, targetRpe = 3.0, replacesId = "a")
         show(TestRides.home, logOf(mine, plan = TestPlans.of(TestPlans.run("a", "2027-01-05"))))
         openToday("CUSTOM - Mine")
-        tap("Edit workout")
-        compose.onNodeWithContentDescription("Remove workout").performClick()
+        corner("Delete workout")
         compose.onNodeWithText("Back to the planned workout").performClick()
         assertEquals(listOf("log-0") to emptyList<Any>(), deleted to changes)
         openToday("CUSTOM - Mine")
-        tap("Edit workout")
-        compose.onNodeWithContentDescription("Remove workout").performClick()
-        compose.onNodeWithText("Remove").performClick()
+        corner("Delete workout")
+        compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("log-0", "log-0") to listOf("a" to true), deleted to changes.map { (id, it) -> id to it.removed })
     }
 
@@ -2129,14 +2200,13 @@ class OpekaAppTest {
     fun `the parts of a brick are edited alone and removed together`() {
         show(TestRides.home, logOf(plan = TestPlans.of(*TestPlans.brick("2027-01-05", "outdoor_bike").toTypedArray())))
         openToday("Brick, easy run")
-        tap("Edit run")
+        corner("Edit workout")
+        compose.onNodeWithText("The run").performClick()
         compose.onNodeWithText("Edit workout").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Remove workout").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Delete workout").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Edit ride").assertExists()
-        compose.onNodeWithText("Move").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Remove workout").performScrollTo().performClick()
-        compose.onNodeWithText("Remove").performClick()
+        corner("Delete workout")
+        compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("brick" to true), changes.map { (id, it) -> id to it.removed })
     }
 
@@ -2180,7 +2250,8 @@ class OpekaAppTest {
         compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithText("Calendar").performClick()
         compose.onNodeWithContentDescription("Easy run with drills, Easy, 27 min, missed").performClick()
-        for (button in listOf("Move", "Remove", "Edit workout")) compose.onNodeWithText(button).assertDoesNotExist()
+        for (button in listOf("Delete workout", "Edit workout")) compose.onNodeWithContentDescription(button).assertDoesNotExist()
+        compose.onNode(hasText("Log") and isSelectable()).performClick()
         compose.onNodeWithText("Save").assertExists()
     }
 
@@ -2189,9 +2260,12 @@ class OpekaAppTest {
     fun `a workout can be added to a later day`() {
         show(TestRides.home, logOf())
         tap("+ New Workout")
-        compose.onNodeWithContentDescription("Earlier day").assertIsNotEnabled()
-        repeat(2) { compose.onNodeWithContentDescription("Later day").performClick() }
-        compose.onNodeWithText("Thursday, January 7").assertIsDisplayed()
+        tap("Jan 5, 2027")
+        // The calendar of January, with nothing before today.
+        compose.onNode(hasText("Monday, January 4, 2027", substring = true)).assertIsNotEnabled()
+        compose.onNode(hasText("Thursday, January 7, 2027", substring = true)).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Every Thursday").assertDoesNotExist()
         compose.onNodeWithContentDescription("Run").performClick()
         tap("Custom")
         tap("Time")
@@ -2206,7 +2280,7 @@ class OpekaAppTest {
     fun `a run test asks before it uses the new values`() {
         val old = UserStat(Stat.RUN_HR.wire, "2027-01-01", 160.0)
         show(TestRides.home, logOf(old, plan = TestPlans.of(test("run", "30-minute test", """{"minutes":30,"hr_minutes":20}"""))))
-        openToday("30-minute test")
+        openLogOf("30-minute test")
         compose.onNode(hasSetTextAction() and hasText("Miles in 30 min")).performScrollTo().performTextReplacement("3")
         compose.onNode(hasSetTextAction() and hasText("HR, last 20 min")).performScrollTo().performTextReplacement("150")
         tap("Save")
@@ -2226,7 +2300,7 @@ class OpekaAppTest {
     @Test
     fun `a swim test can be logged without using its result`() {
         show(TestRides.home, logOf(plan = TestPlans.of(test("swim", "400 and 200 yd test", """{"first_yards":400,"second_yards":200}"""))))
-        openToday("400 and 200 yd test")
+        openLogOf("400 and 200 yd test")
         val typed = listOf("8", "10", "4", "0")
         val fields = compose.onAllNodes(hasSetTextAction() and (hasText("Minutes") or hasText("Seconds")))
         typed.forEachIndexed { index, it -> fields[index].performScrollTo().performTextReplacement(it) }
@@ -2300,7 +2374,7 @@ class OpekaAppTest {
     @Test
     fun `a higher max HR is offered when an intense workout is logged`() {
         show(TestRides.home, logOf(UserStat(Stat.MAX_HR.wire, "2027-01-01", 180.0), plan = TestPlans.of(hills)))
-        openToday("Hill repeats")
+        openLogOf("Hill repeats")
         type("Highest HR (bpm)", "185")
         tap("Save")
         compose.onNodeWithText("180 bpm → 185 bpm").assertIsDisplayed()
@@ -2315,13 +2389,13 @@ class OpekaAppTest {
     @Test
     fun `a max HR that is kept or not beaten changes no stat, and the workout is saved`() {
         show(TestRides.home, logOf(UserStat(Stat.MAX_HR.wire, "2027-01-01", 180.0), plan = TestPlans.of(hills)))
-        openToday("Hill repeats")
+        openLogOf("Hill repeats")
         type("Highest HR (bpm)", "185")
         tap("Save")
         compose.onNodeWithText("Keep the old one").performClick()
         assertEquals(185, (added.single() as LoggedWorkout).maxHr)
         added.clear()
-        openToday("Hill repeats")
+        openLogOf("Hill repeats")
         type("Highest HR (bpm)", "170")
         tap("Save")
         assertEquals(170, (added.single() as LoggedWorkout).maxHr)
@@ -2331,7 +2405,7 @@ class OpekaAppTest {
     @Test
     fun `an easy workout asks for its highest HR only if it felt hard`() {
         show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-05"))))
-        openToday("Easy run with drills")
+        openLogOf("Easy run with drills")
         compose.onNodeWithText("Highest HR (bpm)").assertDoesNotExist()
         rate("How hard was the session?", 8)
         compose.onNodeWithText("Highest HR (bpm)").assertExists()
@@ -2362,6 +2436,210 @@ class OpekaAppTest {
         log = logOf(born, threshold, UserStat(Stat.MAX_HR.wire, "2027-01-02", 180.0))
         compose.onNodeWithText("180 bpm").assertExists()
         compose.onNodeWithText("An LTHR is as high", substring = true).assertExists()
+    }
+
+    // CAL-4, CAL-31
+    @Test
+    fun `holding a workout without moving it offers to edit or delete it`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-06"), TestPlans.run("b", "2027-01-13"), TestPlans.swim("s", "2027-01-08"))))
+        tab("Calendar")
+        val runs = "Easy run with drills, Easy, 27 min"
+        hold(runs)
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete this one").performClick()
+        assertEquals(listOf("a" to true), changes.map { (id, it) -> id to it.removed })
+        hold(runs)
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete all Wednesday runs").performClick()
+        compose.onNodeWithText("2 workouts from Wednesday, January 6 on", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Delete all").performClick()
+        assertEquals(listOf("a", "b"), savedAll.filter { (it.record as? PlanChange)?.removed == true }.map { it.id })
+        assertEquals("later weeks too", WeeklySeries.Kind.REMOVE, savedAll.firstNotNullOf { it.record as? WeeklySeries }.kind)
+        // There is only one of these, so nothing to ask.
+        hold(swim)
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNodeWithText("Edit workout").assertIsDisplayed()
+    }
+
+    // CAL-31
+    @Test
+    fun `all of a kind are edited at once`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-06"), TestPlans.run("b", "2027-01-13"))))
+        tab("Calendar")
+        hold("Easy run with drills, Easy, 27 min")
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNodeWithText("All Wednesday runs").performClick()
+        compose.onNodeWithText("Edit all Wednesday runs").assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextReplacement("40")
+        tap("Change all")
+        val made = savedAll.mapNotNull { it.record as? CustomWorkout }
+        assertEquals(listOf("a" to 2400L, "b" to 2400L), made.map { it.replacesId to it.durationS })
+        assertTrue(added.isEmpty())
+    }
+
+    // CAL-4, CAL-5, LOG-4
+    @Test
+    fun `the free part of a day adds a workout or logs an injury`() {
+        show(TestRides.home, logOf())
+        tab("Calendar")
+        compose.onNodeWithContentDescription("Monday, January 4").performClick()
+        compose.onNodeWithText("Add workout").assertDoesNotExist()
+        compose.onNodeWithText("Log injury, illness or travel").performClick()
+        tap("Knee")
+        rate("Severity", 3)
+        tap("Save")
+        assertEquals(InjuryIllness("injury", "2027-01-04", location = "knee", severity = 3), added.single())
+        added.clear()
+        compose.onNodeWithContentDescription("Wednesday, January 6").performClick()
+        compose.onNodeWithText("Add workout").performClick()
+        compose.onNodeWithText("Jan 6, 2027").assertExists()
+        compose.onNodeWithContentDescription("Swim").performClick()
+        tap("Custom")
+        type("Distance (yd)", "1000")
+        rate("How hard should it be?", 3)
+        tap("Add to January 6")
+        assertEquals("2027-01-06", (added.single() as CustomWorkout).day)
+    }
+
+    // CAL-31
+    @Test
+    fun `a workout of every week asks what to do with days that have one`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.swim("s", "2027-01-13"))))
+        tab("Calendar")
+        compose.onNodeWithContentDescription("Wednesday, January 6").performClick()
+        compose.onNodeWithText("Add workout").performClick()
+        compose.onNodeWithContentDescription("Swim").performClick()
+        tap("Every Wednesday")
+        tap("Custom")
+        type("Distance (yd)", "1000")
+        rate("How hard should it be?", 3)
+        tap("Add every week")
+        compose.onNodeWithText("One of these days has a workout").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(savedAll.isEmpty())
+        tap("Add every week")
+        compose.onNodeWithText("Replace the planned one").performClick()
+        val series = savedAll.single().record as WeeklySeries
+        assertEquals(listOf(WeeklySeries.Kind.ADD, "swim", "2027-01-06", WeeklySeries.Conflicts.REPLACE), listOf(series.kind, series.sport, series.day, series.conflicts))
+    }
+
+    // CAL-4
+    @Test
+    fun `a workout is dragged to another place in its day`() {
+        val evening = TestPlans.swim("s", "2027-01-05").replace("morning", "evening")
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("r", "2027-01-05"), evening)))
+        tab("Calendar")
+        val run = compose.onNodeWithContentDescription("Easy run with drills, Easy, 27 min").getUnclippedBoundsInRoot()
+        val below = compose.onNodeWithContentDescription(swim).getUnclippedBoundsInRoot()
+        compose.onRoot().performTouchInput { down(Offset((run.left + 6.dp).toPx(), (run.top + 6.dp).toPx())) }
+        compose.mainClock.advanceTimeBy(HOLD_MS + 100)
+        compose.onRoot().performTouchInput {
+            moveTo(Offset((run.left + 6.dp).toPx(), (below.bottom - 2.dp).toPx()))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("s" to 0, "r" to 1), savedAll.map { it.id to (it.record as PlanChange).place })
+        assertEquals("below an evening workout it is one too", "evening", (savedAll.last().record as PlanChange).part)
+        assertTrue(changes.isEmpty())
+    }
+
+    // LOG-6
+    @Test
+    fun `a workout far shorter than planned asks why`() {
+        show(TestRides.home, logOf(run))
+        openLogOf(run.name)
+        compose.onNodeWithText("Did you finish it?").assertDoesNotExist()
+        val minutes = compose.onNode(hasSetTextAction() and hasText("Minutes"))
+        minutes.performScrollTo().performTextReplacement("27")
+        tap("Save")
+        // 10% less is still finished.
+        assertEquals("completed" to null, (added.single() as LoggedWorkout).let { it.status to it.endReason })
+        added.clear()
+        openLogOf(run.name)
+        minutes.performScrollTo().performTextReplacement("26")
+        tap("Save")
+        compose.onNodeWithText("Why did you stop early?", substring = true).assertIsDisplayed()
+        assertTrue(added.isEmpty())
+        compose.onNodeWithText("Time").performClick()
+        compose.onNodeWithText("Save reason").performClick()
+        assertEquals("partial" to "time", (added.single() as LoggedWorkout).let { it.status to it.endReason })
+    }
+
+    // UI-7
+    @Test
+    fun `a workout opens on its log only from Home, and only the second time`() {
+        val plan = TestPlans.of(TestPlans.run("a", "2027-01-05"))
+        show(TestRides.home, logOf(plan = plan))
+        openToday("Easy run with drills")
+        val onLog = compose.onNode(hasText("Log") and isSelectable())
+        onLog.assertIsNotSelected()
+        compose.onNodeWithContentDescription("Back").performClick()
+        openToday("Easy run with drills")
+        onLog.assertIsSelected()
+        compose.onNodeWithContentDescription("Back").performClick()
+        tab("Calendar")
+        compose.onNodeWithContentDescription("Easy run with drills, Easy, 27 min").performClick()
+        onLog.assertIsNotSelected()
+    }
+
+    // UI-2, UI-8
+    @Test
+    fun `a logged workout leaves Home, and the last one of the day is celebrated`() {
+        val swimToday = run.copy(sport = LoggedSport.SWIM, name = "Laps")
+        show(TestRides.home, logOf(run, swimToday))
+        fun save(name: String) {
+            openLogOf(name)
+            tap("Save")
+        }
+        save(run.name)
+        compose.onNodeWithText("+ New Workout").assertExists()
+        log = logOf(run, swimToday, added.last())
+        compose.waitForIdle()
+        compose.onNodeWithText("CUSTOM - Easy").assertDoesNotExist()
+        compose.onNodeWithText("That was the last one", substring = true).assertDoesNotExist()
+        save("Laps")
+        compose.mainClock.autoAdvance = false
+        log = logOf(run, swimToday, added.first(), added.last())
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("That was the last one for today. Well done!").assertExists()
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("That was the last one", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("All of today's workouts are done. Enjoy and get some rest.").assertExists()
+        compose.onNodeWithText("+ New Workout").assertExists()
+    }
+
+    // CAL-30
+    @Test
+    fun `a level that went up is said on Home and can be taken back`() {
+        val beginner = UserStat("level", "2026-06-01", text = "beginner")
+        val up = arrayOf(beginner, UserStat("level", "2027-01-04", text = "intermediate"), UserStat("level_up", "2027-01-04", text = "intermediate"))
+        show(TestRides.home, logOf(*up))
+        compose.onNodeWithText("You reached the intermediate level").performScrollTo().assertIsDisplayed()
+        tap("Undo")
+        assertEquals(UserStat("level", "2027-01-05", text = "beginner"), added.single())
+        log = logOf(*up, added.single())
+        compose.onNodeWithText("You reached", substring = true).assertDoesNotExist()
+        log = logOf(*up)
+        tap("OK")
+        compose.onNodeWithText("You reached", substring = true).assertDoesNotExist()
+        // One that I chose myself is no news.
+        log = logOf(beginner, UserStat("level", "2027-01-04", text = "intermediate"))
+        compose.onNodeWithText("You reached", substring = true).assertDoesNotExist()
+    }
+
+    // CAL-29
+    @Test
+    fun `a race that is too close is said before I save it, and stops nothing`() {
+        show(TestRides.home, logOf(UserStat("level", "2027-01-01", text = "beginner"), Race("Next one", "2027-02-07", Race.A)))
+        tab("Settings")
+        tap("User stats")
+        tap("Next one")
+        tap("140.6")
+        compose.onNodeWithText("Preparing for", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("usually takes at least 42 weeks, and yours is in 4 weeks", substring = true).assertExists()
+        tap("Save anyway")
+        assertEquals("2027-02-07", (corrected as Race).day)
     }
 
     private fun checkCardHeights(run: String) {

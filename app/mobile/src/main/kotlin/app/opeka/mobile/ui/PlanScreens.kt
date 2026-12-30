@@ -35,13 +35,15 @@ val List<DayWorkout>.sessionName get() = first().brick?.name ?: first().name
 /** CAL-4, CAL-5: from today on. Once anything is done, or its day is over, it stays where it is. */
 fun List<DayWorkout>.canChange(today: LocalDate) = none { it.isDone } && first().day >= today
 
+fun DayWorkout.canChangeAlone(today: LocalDate) = listOf(this).canChange(today)
+
 /** The change that puts a planned workout, or a whole brick, on another day. */
 private fun List<DayWorkout>.movedTo(day: LocalDate, part: String, log: LogUi): Pair<String, PlanChange> {
     val id = checkNotNull(first().planned).changeId
-    return id to (log.changes[id] ?: PlanChange(sessionName)).copy(newDay = day.toString(), part = part, removed = false)
+    return id to (log.changes[id] ?: PlanChange(sessionName)).copy(newDay = day.toString(), part = part, removed = false, place = null)
 }
 
-private fun List<DayWorkout>.on(day: LocalDate, part: String?) = map { one ->
+fun List<DayWorkout>.on(day: LocalDate, part: String?) = map { one ->
     one.copy(day = day, planned = one.planned?.let { it.copy(day = day.toString(), part = part ?: it.part) })
 }
 
@@ -50,38 +52,8 @@ private fun List<DayWorkout>.on(day: LocalDate, part: String?) = map { one ->
 fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, done: () -> Unit) {
     if (!session.canChange(log.today)) return
     var asking by rememberSaveable { mutableStateOf(false) }
-    IconButton({ asking = true }) { BrickIcon(BrickIcons.trash, "Remove workout") }
-    if (!asking) return
-
-    fun takeOut(planned: PlannedWorkout, name: String) =
-        actions.changePlan(planned.changeId, (log.changes[planned.changeId] ?: PlanChange(name)).copy(removed = true))
-    val one = session.first()
-    val planned = one.planned
-    val instead = one.custom?.replacesId?.let { id -> log.plan?.workouts?.find { it.id == id } }
-    AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text("Remove ${session.sessionName}?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (planned != null) "You can put it back from + in the calendar." else "Opeka can't bring your version back.")
-                if (instead != null) {
-                    OutlinedButton({ asking = false; actions.delete(one.id); done() }, Modifier.fillMaxWidth()) { Text("Back to the planned workout") }
-                }
-            }
-        },
-        confirmButton = {
-            // The other part of a brick stays, so its planned part can only come back.
-            if (instead?.brick == null) {
-                Button({
-                    asking = false
-                    if (planned != null) takeOut(planned, session.sessionName) else actions.delete(one.id)
-                    if (instead != null) takeOut(instead, instead.name)
-                    done()
-                }) { Text("Remove") }
-            }
-        },
-        dismissButton = { TextButton({ asking = false }) { Text("Cancel") } },
-    )
+    CornerButton(BrickIcons.trash, "Delete workout") { asking = true }
+    if (asking) RemoveDialog(session, log, actions, { asking = false }, done)
 }
 
 /** What opens after Remove, with the way back. */
@@ -145,16 +117,17 @@ fun <T : Any> WithWarnings(find: (T) -> List<String>, act: (T) -> Unit, content:
         val found = find(wanted)
         if (found.isEmpty()) act(wanted) else asking = wanted to found
     }
-    asking?.let { (wanted, found) ->
-        AlertDialog(
-            onDismissRequest = { asking = null },
-            title = { Text("Are you sure?") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { found.forEach { Text(it) } } },
-            confirmButton = { Button({ asking = null; act(wanted) }) { Text("Do it anyway") } },
-            dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
-        )
-    }
+    asking?.let { (wanted, found) -> AreYouSure(found, { asking = null }) { asking = null; act(wanted) } }
 }
+
+@Composable
+fun AreYouSure(found: List<String>, close: () -> Unit, doIt: () -> Unit) = AlertDialog(
+    onDismissRequest = close,
+    title = { Text("Are you sure?") },
+    text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { found.forEach { Text(it) } } },
+    confirmButton = { Button(doIt) { Text("Do it anyway") } },
+    dismissButton = { TextButton(close) { Text("Cancel") } },
+)
 
 /** LIB-7, SYS-24: the plan stays as it is until I say yes. */
 @Composable

@@ -65,7 +65,8 @@ class MainActivityTest {
         press("I don't know any of them")
         press("This device")
         press("Next")
-        press("Show my plan")
+        press("Next")
+        press("Show me around")
         // UI-18
         waitFor("Skip the tour")
         compose.onNodeWithText("Skip the tour").performClick()
@@ -76,7 +77,7 @@ class MainActivityTest {
         val dao = RideDatabase.get(compose.activity).own()
         compose.waitUntil(20_000) { SeasonPlan.read(runBlocking { dao.plan() }?.json)?.workouts.orEmpty().any { it.day == today } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Your plan").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("+ New Workout").assertDoesNotExist()
+        compose.onNodeWithText("+ New Workout").assertExists()
     }
 
     // SYS-24

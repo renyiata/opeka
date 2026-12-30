@@ -74,7 +74,7 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
 /** RIDE-12 */
 private fun byFeelText(seconds: Long) = listOf(
     "Ride ${durationText(seconds)} by feel, because there is no FTP yet.",
-    "The trainer starts at ${ByFeel.START_WATTS} W. Tap + or − to change it by ${ByFeel.STEP_WATTS} W, up to ${ByFeel.MOST_WATTS} W, until it feels like the expected effort below.",
+    "The trainer starts at ${ByFeel.START_WATTS} W. Tap + or − to change it by ${ByFeel.STEP_WATTS} W, up to ${ByFeel.MOST_WATTS} W, until it feels like the expected effort above.",
 )
 
 private fun UserStat.slower(factor: Double) = if (factor == 1.0) this else copy(value = value?.times(factor))
@@ -147,6 +147,5 @@ fun FuelReminder() = Card(Modifier.fillMaxWidth()) {
 @Composable
 fun ExpectedEffort(blocks: List<EffortBlock>) {
     if (blocks.isEmpty()) return
-    SectionTitle("Expected effort")
     EffortGraph(blocks, Modifier.height(if (LocalIsTablet.current) 170.dp else 150.dp), axes = true)
 }

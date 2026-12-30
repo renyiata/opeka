@@ -40,27 +40,21 @@ object Reminders {
     private const val CHANNEL_ID = "workouts"
     private const val NOTIFICATION_ID = 2
 
-    /** Short, and never about what I did or didn't do. */
-    private val MORNING_LINES = listOf("You got this!", "Enjoy it!", "Have a good one!", "One step closer.", "Make it yours.")
-    private val EVENING_LINES = listOf("You got this!", "Ready when you are.", "A good way to end the day.", "Enjoy it!")
-
     fun next(now: ZonedDateTime): ZonedDateTime =
         listOf(now.with(MORNING), now.with(EVENING)).firstOrNull { it > now } ?: now.plusDays(1).with(MORNING)
 
     /** What the workouts that are [left] today are, and what the only one is good for. Null if there are none. */
-    fun of(left: List<List<DayWorkout>>, today: LocalDate, isEvening: Boolean): Reminder? {
+    fun of(left: List<List<DayWorkout>>, isEvening: Boolean): Reminder? {
         if (left.isEmpty()) return null
-        val lines = if (isEvening) EVENING_LINES else MORNING_LINES
-        val line = lines[(today.toEpochDay() % lines.size).toInt()]
         val names = left.map { session -> session.first().brick?.takeIf { session.size > 1 }?.name ?: session.first().name.removePrefix(CUSTOM_PREFIX) }
         val times = left.map { session -> durationText(session.sumOf { it.seconds }) }
         val whenIsIt = if (isEvening) "This evening" else "Today"
         val only = left.singleOrNull() ?: return Reminder(
             "$whenIsIt: " + left.map { session -> session.map { it.sport.kind.text.lowercase() }.distinct().joinToString(" and ") }.distinct().joinToString(", then "),
-            names.zip(times) { name, time -> "$name, $time." }.joinToString("\n") + "\n$line",
+            names.zip(times) { name, time -> "$name, $time." }.joinToString("\n"),
         )
         val purpose = only.first().brick?.takeIf { only.size > 1 }?.purpose ?: only.first().content?.purpose
-        return Reminder("$whenIsIt: ${names.single()}, ${times.single()}", listOfNotNull(purpose, line).joinToString(" "))
+        return Reminder("$whenIsIt: ${names.single()}, ${times.single()}", purpose.orEmpty())
     }
 
     fun isAllowed(context: Context) = manager(context).areNotificationsEnabled()
@@ -81,7 +75,7 @@ object Reminders {
         val log = LogUi.of(LogStore(dao).entries.first(), RideStore(dao).history.first(), emptyMap(), now.toLocalDate(), now.zone, SeasonPlan.read(dao.plan()?.json))
         // Nobody should train while ill.
         if (log.health.illnesses.isNotEmpty() || log.marks.any { it.record.kind == "illness" && it.covers(log.today) }) return
-        val reminder = of(log.left, log.today, isEvening = now.toLocalTime() >= EVENING) ?: return
+        val reminder = of(log.left, isEvening = now.toLocalTime() >= EVENING) ?: return
         manager(context).createNotificationChannel(NotificationChannel(CHANNEL_ID, "Workout reminders", NotificationManager.IMPORTANCE_DEFAULT))
         manager(context).notify(NOTIFICATION_ID, notification(context, reminder, now))
     }

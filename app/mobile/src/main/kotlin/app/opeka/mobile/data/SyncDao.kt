@@ -76,6 +76,20 @@ interface SyncDao : RideDao {
         queue(OutboxRow(recordId = id, bodyJson = Outbox.edit(before, fields)))
     }
 
+    /** Creates each record, or changes the one that is there. */
+    @Transaction
+    suspend fun saveAll(work: List<RecordWork>) = work.forEach { (id, record) ->
+        val current = logRecord(id)
+        if (current == null) {
+            if (!record.deleted) addAndQueue(LogRow.of(id, record))
+        } else {
+            correctAndQueue(id, JsonObject(Json.parseToJsonElement(current.fieldsJson).jsonObject + RecordType.write(record)))
+        }
+    }
+
+    @Query("SELECT id FROM log_record WHERE deleted = 1")
+    suspend fun deletedLogIds(): List<String>
+
     /** GEAR-6: nothing says what it was, neither here nor, once this is sent, on the server. */
     @Transaction
     suspend fun discard(id: String, part: Equipment) {
