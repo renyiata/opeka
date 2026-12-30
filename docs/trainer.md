@@ -1,8 +1,8 @@
 # Trainer control
 
-Version 0.2 · 2026-12-22 · Wahoo KICKR CORE 2 over Bluetooth FTMS. † = starting default, to be tuned on the real trainer.
+How Opeka controls a Wahoo KICKR CORE 2 over Bluetooth FTMS. † marks a default that may still be tuned on the real trainer.
 
-The protocol values follow the Bluetooth SIG Fitness Machine Service 1.0 specification. Check any change against it. Items marked **Verify** depend on this trainer's firmware and must be tested before relying on them.
+The protocol values follow the Bluetooth SIG Fitness Machine Service 1.0 specification. Check any change against it.
 
 ## 1. Services
 
@@ -29,7 +29,7 @@ Base UUID: `0000xxxx-0000-1000-8000-00805f9b34fb`
 
 Android allows one Bluetooth operation at a time. Put every read, write and descriptor write through a single queue with a 3 s† timeout.
 
-The trainer accepts several Bluetooth connections, but only one app should control it. If control is refused or lost, tell the user to close other training apps, including TrainerRoad and the Wahoo app.
+The trainer accepts several Bluetooth connections, but only one app should control it. If control is refused or lost, the app tells the user to close other training apps, including TrainerRoad and the Wahoo app.
 
 ## 3. Commands
 
@@ -83,9 +83,9 @@ Test example: `44 00 C4 09 AA 00 85 00` = 25.00 km/h, 85 rpm, 133 W.
 - A packet may hold only some fields. Merge packets; do not treat a missing field as 0.
 - A value older than 3 s† is stale: show `--` and store null.
 - Ignore packets that are too short for their flags, and count them.
-- The CORE 2 sends speed, cadence and power in one packet (flags `44 00`), about once per second (checked 2026-12-22). If cadence is missing, disable the cadence release and say so on screen.
+- The CORE 2 sends speed, cadence and power in one packet (flags `44 00`), about once per second (checked on the real trainer). If cadence is missing, the cadence release is off and the screen says so.
 
-Values read from the CORE 2 (2026-12-22):
+Values read from the CORE 2:
 
 | Item | Value | Meaning |
 |---|---|---|
@@ -111,7 +111,7 @@ If the trainer's range can't be read, use 0-1,000 W†. Round to the nearest sup
 
 Ramps: calculate a new target every second and send it when the whole-watt value changes. Steps between intervals change immediately. After a release, ramp up over 10 s†. After a pause, a reconnect or a restart of the app, ramp up over 1.5 s†: with one target a second, all of it is sent within 2.25 s.
 
-Intensity adjustment: 5%† per tap, from 50% to 120%† of the planned target. It affects the rest of the ride and is recorded each time. Choosing a value over 100% never bypasses the 150% cap. In a workout confirmed above the cap, it can't take a target above the confirmed percentage.
+**Intensity.** The engine can change the intensity in steps of 5%†, from 50% to 120%† of the planned target. A change affects the rest of the ride and is recorded each time. A value over 100% never bypasses the 150% cap. In a workout confirmed above the cap, it can't take a target above the confirmed percentage. The ride screen offers less: the rider can accept a reduction of 5% after two releases in one step (section 6), or change the watts of a ride by feel.
 
 **Without an FTP** (RIDE-12, TEST-8) the percentages are of a fixed reference instead, so every check and cap above stays the same:
 
@@ -151,22 +151,22 @@ In ERG mode, slower pedaling raises resistance until the pedals can lock up. The
 The ramp is a row of 1-minute steps with the role `test`. It has no buttons: to end it, stop pedaling.
 
 - A release or an automatic pause ends the ramp: the released target is sent first, then the clock jumps to the cool-down. The ramp never comes back.
-- After 200% of FTP the cool-down follows by itself.
+- After 200% of FTP the cool-down follows automatically.
 - The cool-down target returns as after any release: at 65 rpm for 3 s, over 10 s.
 - Intensity can't be changed in a test.
-- After a lost connection the ramp goes on where it was, as in section 7.
+- After a lost connection the ramp continues where it was, as in section 7.
 
 ## 7. Lost connection (RIDE-1)
 
 1. No data for 3 s†: show "Trainer signal lost". The clock continues.
 2. No data for 5 s†, or Android reports a disconnect: pause the workout clock, record the event, keep recording time with null readings.
 3. Reconnect directly to the saved device after 0, 1, 2, 5 and 10 s†, then every 10 s†. Each wait starts when the previous attempt fails. Close the old connection object each time.
-   If the link still looks connected but sends no data for 5 s†, close it and reconnect. This applies only once a ride has started. The CORE 2 keeps sending data while nobody pedals, so stopping does not trigger this (checked 2026-12-22).
+   If the link still looks connected but sends no data for 5 s†, close it and reconnect. This applies only once a ride has started. The CORE 2 keeps sending data while nobody pedals, so stopping does not trigger this (checked on the real trainer).
 4. After connecting, repeat all of section 2. Notifications and control do not survive a disconnect.
 5. When data returns, hold the released target. Once the rider is pedaling, count down 3 s† and ramp to the target over 1.5 s†. If the ride was paused before the drop, it stays paused.
 6. After 2 minutes†, offer **Keep trying**, **Continue without trainer** or **Finish and save**. Continuing without the trainer runs the clock, sends no targets, stores null readings and records an event.
 
-When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and the ride reconnects by itself once power is back (checked 2026-12-22). So tell the rider to shift to an easier gear or stop pedaling if resistance stays high.
+When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and the ride reconnects automatically once power is back (checked on the real trainer). So the app tells the rider to shift to an easier gear or stop pedaling if resistance stays high.
 
 ## 8. Ride states
 
@@ -184,14 +184,14 @@ When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and th
 - **End workout early** is in the popup while the workout stands still, and needs a second tap. An unfinished ride asks why (LOG-6); the answer can be left blank. A ride that reaches its end counts as finished even if steps were skipped.
 - Control lost (`FF` in Machine Status): request control once. If refused, pause and explain. That pause ends only when Resume is tapped.
 - A ride resumed after the app stopped returns as after a lost connection (section 7, step 5): released target, countdown, then the ramp.
-- Finish: save the end of the ride, set the released target at once, send Stop, disconnect. Saving comes first so a Bluetooth failure cannot block it, and a failed save does not hold up the release.
+- Finish: save the end of the ride, set the released target immediately, send Stop, disconnect. Saving comes first so a Bluetooth failure cannot block it, and a failed save does not hold up the release.
 
 ## 9. Checklist on the real trainer
 
 Update the trainer's firmware in the Wahoo app first, then close other training apps. Start with low targets.
 
 - [ ] Connects within 10 s and shows power and cadence
-- [ ] In the debug build, record the raw values (Settings) of `2ACC`, `2AD8` and 20 bike-data packets. Tests keep their layout and flags but use invented readings
+- [ ] In the debug build, record the raw values (Settings) of `2ACC`, `2AD8` and 20 bike-data packets. Tests keep their layout and flags but use made-up readings
 - [ ] Holds 80 W, then 100 W; the shown power settles near the target
 - [ ] A ramp from 70 to 105 W feels smooth
 - [ ] Slowing to 45 rpm triggers the release before the pedals lock
@@ -201,12 +201,12 @@ Update the trainer's firmware in the Wahoo app first, then close other training 
 - [ ] Turning Bluetooth off and on recovers the ride
 - [ ] Force-closing the app mid-ride offers Resume with all earlier samples present
 - [ ] The screen stays on for 60 minutes with Wi-Fi off
-- [ ] All of the above on both the tablet and the Pixel
+- [ ] All of the above on both the tablet and the phone
 
 Ramp test. Try it once with little effort before the first real one, and don't accept its FTP:
 
 - [ ] The target rises once a minute and feels like small steps
-- [ ] Stopping makes pedaling easy at once, and the cool-down returns gradually to 50% of FTP
+- [ ] Stopping makes pedaling easy immediately, and the cool-down returns gradually to 50% of FTP
 - [ ] In a second try, slowing to 45 rpm ends the ramp before the pedals lock, and the ramp doesn't come back
 - [ ] The page after the ride shows the old and new FTP, and nothing changes until "Use" is tapped
 
@@ -215,4 +215,4 @@ Without an FTP (RIDE-12, TEST-8). Use a device or debug app without an FTP, and 
 - [ ] A ride by feel starts at 50 W; each tap on + or − changes it by 5 W, and it stops at 150 W
 - [ ] Slowing to 45 rpm in it makes pedaling easy, and the target comes back gradually
 - [ ] The gentle test starts at 50 W and rises 10 W a minute; the standard one starts at 100 W and rises 20 W
-- [ ] Stopping makes pedaling easy at once, and the cool-down follows at the first watts of the test
+- [ ] Stopping makes pedaling easy immediately, and the cool-down follows at the first watts of the test
