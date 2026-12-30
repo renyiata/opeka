@@ -587,55 +587,6 @@ app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network 
 app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network name brickyard.home.arpa
 app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideScreenTest.kt: "I": RIDE-12: watts instead of percentages of an FTP that I don't have
 app/mobile/src/test/kotlin/app/opeka/mobile/world/WorldHostTest.kt: Home network name brickyard.home.arpa
-docs/architecture.md: "I": - **A race target** moves in the review after the FTP or pace behind it changed. The new t
-docs/architecture.md: "I": - **Notable workouts and stalls** are part of the facts of a review. What I said about a s
-docs/architecture.md: "I": - A `race` has a priority, and its distances and bike climb stay blank until I know them. 
-docs/architecture.md: "I": - A `user_stat` is one value from one day on (UI-9), with `name` saying which. Its name al
-docs/architecture.md: "I": - A `weekly_review` is one Monday, with the facts it was decided from in `facts_json`. Its
-docs/architecture.md: "I": - A deletion (LOG-9) can't be undone by a device: `deleted: false` in a push is only an ol
-docs/architecture.md: "I": - Accepted results are user stats: `ftp`, `threshold_run_pace_s_per_mi`, `threshold_hr_run
-docs/architecture.md: "I": - An `equipment` is a shoe, a chain, tires or brakes (GEAR-1). `start_m` is its wear when 
-docs/architecture.md: "I": - An approved FTP or pace is saved as a normal user stat dated that Monday, and Undo marks
-docs/architecture.md: "I": - An exercise I changed myself after the review keeps my value.
-docs/architecture.md: "I": - An open break counts as if I train today, so the plan always shows the way back. A singl
-docs/architecture.md: "I": - Another level, distance or kind of goal starts a new plan on the next Monday, once a wor
-docs/architecture.md: "I": - Every 4 weeks and after a test, it compares what an hour of each sport saves and can off
-docs/architecture.md: "I": - Every ride starts in 3D, except the first one after the app closed during 3D. The switch
-docs/architecture.md: "I": - I enter the server's address at login or enrollment (SYS-22). The app accepts only HTTPS
-docs/architecture.md: "I": - It runs at the start of the app, after every change, on a new day and after a ride. `Pla
-docs/architecture.md: "I": - Only what I approved, or what applied without my answer, becomes an `Adjustment` of the 
-docs/architecture.md: "I": - Recorded ride samples never change, and no workout is ever erased. Answers can be correc
-docs/architecture.md: "I": - The app turns a series into ordinary `custom_workout` and `plan_change` records (`Weekly
-docs/architecture.md: "I": - The first start saves the stat `settling_in`: the sports whose value I don't know (`none
-docs/architecture.md: "I": - These rules only hold for a library that has them, so a plan stays as it was until I app
-docs/architecture.md: "I": - To settle a conflict, the app sends which value to keep and the revision that was on the
-docs/architecture.md: "I": - Until the A race or what I train for, the four limits for the time to train are entered,
-docs/architecture.md: "I": - `conflict`: conflicts I still have to settle.
-docs/architecture.md: "I": - `custom_workout` holds what I add for one day (CUST-1 to CUST-7). A log made for it poin
-docs/architecture.md: "I": - `earlier_version`: what a record or a ride's answers were before I corrected or deleted 
-docs/architecture.md: "I": - `edit` holds only the fields I changed. Null means blank; a field that is left out is no
-docs/architecture.md: "I": - `injury_illness` also holds travel (LOG-4). `kind` says which it is. The `end_date` of a
-docs/architecture.md: "I": - `plan_change` has one record for each planned workout that I moved or removed. Its ID is
-docs/architecture.md: "I": I check each stage before the next one starts.
-docs/architecture.md: "I": | `cue.ts` | What flies off each vehicle while I am on target (VIEW-10): flames, blue jets
-docs/architecture.md: "My": - My level, what I train for without an A race, and winter are user stats with a fixed set
-docs/architecture.md: "me": - Before the switch (`RideOnlySwitch`) the app syncs, asks the server for every record aga
-docs/architecture.md: "me": - Download and unpack the packs outside the repository, and never run anything found in th
-docs/architecture.md: "me": | Same field, different values | Keep both; create a `conflict` for me to settle; show the
-docs/architecture.md: "me": | `GET /reviews` | Every weekly review, newest first, with only the changes that ask me, n
-docs/architecture.md: "mine": - For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app 
-docs/architecture.md: "my": - **A weight phase** is offered like a new FTP: only my answer starts it. It ends the phas
-docs/architecture.md: "my": - A token has the role `full` or `ride` (SYS-18). Anything else is refused. Tokens from be
-docs/architecture.md: "my": - After each sync the app asks for `/plan` and keeps the last answer in `season_plan`, who
-docs/architecture.md: "my": - An `exercise` holds its current target and its place in each of my three workouts. Witho
-docs/architecture.md: "my": - Daily at 2:00 AM, in the time zone of my phone (CAL-22), or of `OPEKA_TIMEZONE` until it
-docs/architecture.md: "my": - What a review changes in an exercise, a value or a part is an ordinary change of my log:
-docs/architecture.md: "my": - `OwnPlanner` in the app reads my records, lets the `Coach` work outside of any transacti
-docs/architecture.md: "my": - `place` in a `plan_change` is my own order in a day (CAL-4). A workout I added has no pl
-docs/architecture.md: "my": The review of a week is made soon after midnight as Monday begins, and again after each sy
-docs/architecture.md: "my": | `GET /ride/upcoming` | The indoor rides of today and the next 14 days, with my changes a
-docs/architecture.md: "my": | `POST /reviews/{id}/answers` | `approve`, `reject` or `none` (takes an answer back) for 
-docs/architecture.md: Home network name brickyard.home.arpa
 docs/architecture.md: Home network name brickyard.home.arpa
 docs/evidence.md: "My": | E-BIKE-LTHR | P32 | Heart rate at the same effort is usually about 5 bpm lower on the bi
 docs/evidence.md: "My": | E-LOAD-LIMITS | LIMITS | My own limits, meant to be cautious. No study was looked up | L
