@@ -1,14 +1,14 @@
 # Running the Opeka server
 
-How to restore a backup, update the server and recover from problems. The reasons are in `docs/architecture.md` section 7. First installation is in `docs/setup.md` part 7.
+How to restore a backup, update the server and recover from problems. The reasons are in `docs/architecture.md` section 7, and the first installation is in `docs/setup.md`.
 
-Run everything in the **server's virtual machine**, unless a step says otherwise:
+Run everything on the machine that runs Docker, unless a step says otherwise:
 
 ```bash
 cd /opt/opeka
 ```
 
-**Never create, change or copy files in the Opeka folders from the virtual machine host.** The VM caches this storage and may not notice.
+**If that machine is a virtual machine (VM) with a shared folder, never create, change or copy files in the Opeka folders from its host.** The VM caches this storage and may not notice.
 
 ## Check that all is well
 
@@ -28,7 +28,7 @@ The status should be `healthy`, and the last command should show `"database":"ok
 
 ## Restore a backup
 
-Restore only from `/srv/opeka/backups`. **Never use An off-site copy of the `data` folder:** it may have been taken halfway through a write.
+Restore only from `/srv/opeka/backups`. **Never use an off-site copy of the `data` folder:** it may have been taken halfway through a write.
 
 **1. Stop the server and list the backups:**
 
@@ -60,11 +60,11 @@ Afterwards:
 - You may have to settle a few conflicts for answers you corrected since the backup.
 - `before-restore-` folders are never cleaned up automatically. They hold personal data. Delete one only when you are sure you don't need it.
 
-## Recover after losing the NAS
+## Recover after losing the server
 
 You need the encrypted storage, Docker and the off-site copy working again first.
 
-1. Follow `docs/setup.md`, and run `docker compose build --pull`. **Don't run `init`.**
+1. Follow `docs/setup.md` up to the build. **Don't run `init`.**
 2. Get the newest files of the `backups` folder from your off-site copy or offline drive.
 3. Put them in `/srv/opeka/backups` and give them to the server:
 
@@ -74,15 +74,15 @@ You need the encrypted storage, Docker and the off-site copy working again first
 
 4. Restore the newest one as described above.
 
-## After a NAS reboot
+## After a reboot
 
-Unlock and mount the encrypted storage on the virtual machine host **before** starting the VM. Then, in the VM:
+Unlock and mount the encrypted storage first. If it comes from the host of a VM, do it **before** starting the VM. Then:
 
 ```bash
 docker compose up -d
 ```
 
-If the server says "Encrypted storage is not available" although the storage is unlocked, restart the VM. Until the server is back, the app keeps working.
+If the server says "Encrypted storage is not available" although the storage is unlocked in the host of a VM, restart the VM. Until the server is back, the app keeps working.
 
 ## Update the server
 
@@ -93,7 +93,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Update the server first, then release the app. If the update changes the database, the server makes a verified backup before it starts. If it then doesn't start, read the log before doing anything else; nothing was lost.
+Update the server first, then the app. If the update changes the database, the server makes a verified backup before it starts. If it then doesn't start, read the log before doing anything else; nothing was lost.
 
 If only files in `library/` changed, `up -d` doesn't restart the server. Do it yourself:
 
@@ -153,17 +153,17 @@ Devices that are logged in stay logged in. If someone else may know the old pass
 
 ## Devices
 
-To see which devices are logged in, or to lock out a lost one. These commands log in as a device of their own:
+This is how to see which devices are logged in, or to lock out a lost one. Use your server's name instead of `opeka.example.com`. Leave out the first line and `--cacert /tmp/caddy-root.crt` if your server has a public certificate. These commands log in as a device of their own:
 
 ```bash
 docker cp caddy-caddy-1:/data/caddy/pki/authorities/local/root.crt /tmp/caddy-root.crt
-API=https://brickyard.home.arpa/api/v1
-call() { curl -sS --cacert /tmp/caddy-root.crt --resolve brickyard.home.arpa:443:192.0.2.10 "$@"; }
+API=https://opeka.example.com/api/v1
+call() { curl -sS --cacert /tmp/caddy-root.crt "$@"; }
 auth() { call -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") "$@"; }
 login() {
   local password
   read -rsp "Password: " password; echo
-  TOKEN=$(python3 -c 'import json; print(json.dumps({"password": input(), "device_name": "NAS commands"}))' <<<"$password" |
+  TOKEN=$(python3 -c 'import json; print(json.dumps({"password": input(), "device_name": "Server commands"}))' <<<"$password" |
     call -H "Content-Type: application/json" -d @- "$API/login" |
     python3 -c 'import json, sys; answer = json.load(sys.stdin); print(answer.get("detail", "Logged in."), file=sys.stderr); print(answer.get("token", ""))')
 }
@@ -181,7 +181,7 @@ Then list the devices:
 auth "$API/devices" | python3 -m json.tool
 ```
 
-The role is `full` or `ride` (the tablet). Lock out a device with its `id` from the list. No answer means it worked:
+The role is `full` or `ride` (a ride-only tablet). Lock out a device with its `id` from the list. No answer means it worked:
 
 ```bash
 auth -X DELETE "$API/devices/DEVICE_ID"
@@ -195,7 +195,7 @@ Finish by locking out these commands themselves: the one with `"this_device": tr
 server/tests/force-stop.sh
 ```
 
-This starts a **separate** test server with invented rides, kills it at least 15 times during writes, and checks its database each time. If no stop landed inside a write, it goes on until one does, up to 60 times. Its data is in `/srv/opeka-force-stop-test` and is removed if the test passes. It doesn't touch the real server or its data. Don't run it between 1:55 and 3:00 AM, when the backups are made. It doesn't show what a power cut does.
+This starts a **separate** test server with made-up rides, kills it at least 15 times during writes, and checks its database each time. If no stop landed inside a write, it continues until one does, up to 60 times. Its data is in `/srv/opeka-force-stop-test` and is removed if the test passes. It doesn't touch the real server or its data. Don't run it between 1:55 and 3:00 AM, when the backups are made. It doesn't show what a power cut does.
 
 ## Test the alerts
 
@@ -211,7 +211,7 @@ If nothing arrives, check `OPEKA_NTFY_URL` in `.env` and that ntfy is on the `pr
 
 | Message | What to do |
 |---|---|
-| Encrypted storage is not available | See "After a NAS reboot". Don't recreate the `.opeka-storage` files unless you are sure the encrypted storage is mounted |
+| Encrypted storage is not available | See "After a reboot". Don't recreate the `.opeka-storage` files unless you are sure the encrypted storage is mounted |
 | There is no database | A restore was interrupted: run it again. Never run `init` to fix this |
 | Another Opeka process | A command is still running: check `docker ps` |
 | Can't read database version | The code is older than the database. Update the server |
