@@ -25,7 +25,7 @@ base=$(git merge-base origin/main HEAD)
 needed=()
 while IFS= read -r file; do
   case "$file" in
-    docs/*|CLAUDE.md|.gitignore) ;;
+    docs/*|*.md|.gitignore|.github/scripts/check-text*) ;;
     world/*) needed+=(world app device) ;;
     app/core/src/main/*) needed+=(app world device) ;;
     app/*) needed+=(app device) ;;

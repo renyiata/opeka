@@ -299,7 +299,7 @@ def test_many_warning_signs_hold_everything_and_then_offer_a_recovery_week(seaso
     assert all(not one.get("hard") for one in season.planned(season.today))
 
 
-# CLAUDE.md: the plan stays as it is within a week
+# ADJ-7: the plan stays as it is within a week
 def test_what_arrives_after_monday_only_raises_weights(season: Season) -> None:
     lift = put(EXERCISE, type="exercise")
     season.phone.apply(lift)

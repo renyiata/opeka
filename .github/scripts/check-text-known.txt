@@ -1,0 +1,1151 @@
+.github/scripts/check-release.py: "my": Review its diff: everything in it runs with my health data. docs/architecture.md section 6
+.github/scripts/check-release.py: Home network name brickyard.home.arpa
+app/core/src/main/kotlin/app/opeka/core/Season.kt: "I": /** The plan is counted back from the A race I enter. No date of mine belongs in the code 
+app/core/src/main/kotlin/app/opeka/core/Units.kt: "I": /** Stored in meters and milliliters, shown and entered in the units I use. */
+app/core/src/main/kotlin/app/opeka/core/load/ExpectedRpe.kt: Only a rule ID: RPE-1
+app/core/src/main/kotlin/app/opeka/core/load/Zone.kt: Only a rule ID: UI-13
+app/core/src/main/kotlin/app/opeka/core/planning/Absence.kt: "I": /** Every break of the season, by sport. One that isn't over yet is counted as if I train 
+app/core/src/main/kotlin/app/opeka/core/planning/Absence.kt: "I": /** Every planned workout on the day I moved it to, and without those I removed. */
+app/core/src/main/kotlin/app/opeka/core/planning/Absence.kt: "I": /** Reads injuries, illnesses and breaks from what I logged (LOG-4, LOG-6, RPE-7), as the 
+app/core/src/main/kotlin/app/opeka/core/planning/Absence.kt: "I": /** The kind, sport and day of every workout I cut short, or rated far too hard, for an in
+app/core/src/main/kotlin/app/opeka/core/planning/Absence.kt: "I": /** What I removed was not missed, and what I moved was due on its new day. What I replace
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": * An A race to come counts before what I said I train for. Without either, there is only a
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** A single workout that I logged must not make the start easier than what I said (CAL-24
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** CAL-12: what I did in the week from this Monday. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** CAL-28: the last full week before the taper, once it is over. Null if I logged nothing
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** The last full week, or an earlier one if I logged nothing in it. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** The minutes I did in the last days. A sport I didn't do then goes by the current week 
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** What I still have to enter for a plan. Empty if nothing is missing. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** What I still have to enter, in plain words. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": /** [id]: to approve exactly what I saw. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. 
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": CAL-28: the same distance again, as long as I say nothing else.
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": In the weeks after a race it changes too, because what I train then says little about what
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": LIB-7: new rules change the plan only after I approved it.
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "I": Since then I have said nothing else about my level.
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "My": * My own, or that of the first pool swim with a distance, or the careful one of P55. It on
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "My": /** My records and what was decided from them, as every part of the coach reads and change
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "My": /** My yes to the changes of new rules. [id]: of the proposal I saw. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "me": * keeps me fit for the next one (CAL-17).
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "my": /** Every library workout, with the values of my newest planned one of its kind, or else w
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "my": /** STR-9: what a break changed in my weights: before and after, by exercise. */
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "my": /** What applies to the plan from the weekly reviews of this season, with or without my an
+app/core/src/main/kotlin/app/opeka/core/planning/Coach.kt: "my": /** What this device decided so far, besides my records: plans and reviews (SYS-24). It ne
+app/core/src/main/kotlin/app/opeka/core/planning/Estimate.kt: "I": /** Both together: the average of the races that count, or what I entered as a target. */
+app/core/src/main/kotlin/app/opeka/core/planning/Estimate.kt: "I": A short ride doesn't show how well I hold the power for hours, so it corrects less.
+app/core/src/main/kotlin/app/opeka/core/planning/Estimate.kt: "My": --- My races ---
+app/core/src/main/kotlin/app/opeka/core/planning/Estimate.kt: "my": /** RACE-3: how my races went, compared with what the formulas give for my fitness on that
+app/core/src/main/kotlin/app/opeka/core/planning/Estimate.kt: "my": /** [poorS]: with heat, poor fueling and less training. [races]: how many of my races corr
+app/core/src/main/kotlin/app/opeka/core/planning/Filler.kt: "My": /** By distance. My pool pace only turns it into time (P2). */
+app/core/src/main/kotlin/app/opeka/core/planning/Filler.kt: "my": /** How long the ramp test takes if my FTP is still right (P4). */
+app/core/src/main/kotlin/app/opeka/core/planning/Filler.kt: Only a rule ID: TIME-7
+app/core/src/main/kotlin/app/opeka/core/planning/Fitness.kt: "I": * FTP and heart rate from what I did (FTP-1 to FTP-5, P34, P38, P39), as the server's fitn
+app/core/src/main/kotlin/app/opeka/core/planning/Fitness.kt: "I": /** Every increase of the FTP this season, also from a test, with the hard blocks I had fi
+app/core/src/main/kotlin/app/opeka/core/planning/Fitness.kt: "I": A test is no level that I could repeat.
+app/core/src/main/kotlin/app/opeka/core/planning/Garage.kt: "I": /** Follows the logs until Monday is over. What I answered stays. */
+app/core/src/main/kotlin/app/opeka/core/planning/Garage.kt: "I": /** [needsWeight]: indoor rides count for the chain only once I entered a body weight. */
+app/core/src/main/kotlin/app/opeka/core/planning/Garage.kt: "I": /** `good`, `replaced` or `discarded`. Null until I answer. */
+app/core/src/main/kotlin/app/opeka/core/planning/Garage.kt: "my": * How worn my shoes, chain and tires are, and when to check them (GEAR-1 to GEAR-6), as th
+app/core/src/main/kotlin/app/opeka/core/planning/Garage.kt: Only a rule ID: GEAR-5
+app/core/src/main/kotlin/app/opeka/core/planning/Health.kt: "I": /** A break in one sport: from the first missed workout to the day I trained it again, or 
+app/core/src/main/kotlin/app/opeka/core/planning/Health.kt: "I": /** I stopped for an injury or illness that I haven't logged yet. */
+app/core/src/main/kotlin/app/opeka/core/planning/Health.kt: "I": /** Or chest symptoms. Then I have to be cleared too. */
+app/core/src/main/kotlin/app/opeka/core/planning/Health.kt: "I": /** The sports I cut short because of it, and when. */
+app/core/src/main/kotlin/app/opeka/core/planning/Judge.kt: "I": /** Compares what I logged with what it should feel like (RPE-1 to RPE-4), as the server's
+app/core/src/main/kotlin/app/opeka/core/planning/Judge.kt: "my": /** `easy` or a hard zone. Null if a workout of my own doesn't say. */
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "I": * always go on. [weeks]: until the race, null without a date. [available]: null if I didn'
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "I": /** Every whole week from this day on: what was planned, where I moved it, and how much I 
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "I": /** One week that is over: how many workouts it had and how many I did. [away]: I was ill,
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "I": /** Writes down the next level once I reached it. The plan follows on the next Monday (CAL
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "My": * My level goes up by itself after months of steady training (CAL-30, P63), and whether my
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "me": /** The first and last day that this kept me from training. An injury lasts until I rate i
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "my": * CAL-29: what is likely when the race, my level and my time don't fit together, one thing
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "my": * my race (CAL-29, P62). As the server's levels.py. Time is in minutes: is it a weekend, a
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "my": /** For the monthly review: what my time to train holds back. It only says so. */
+app/core/src/main/kotlin/app/opeka/core/planning/LevelPath.kt: "my": /** Whether the first week of this level has room in my time. */
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: "I": /** FUEL-1: only from the workouts for which I entered it. */
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: "I": /** What I chose in Settings, or the values of P47. */
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: "my": /** CAL-30: what my time to train holds back. */
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: "my": /** From my goal time. */
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: "my": FTP already says what W/kg does, apart from my weight.
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: Only a rule ID: FUEL-1
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: Only a rule ID: REV-12
+app/core/src/main/kotlin/app/opeka/core/planning/Monthly.kt: Only a rule ID: WT-7
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": * Builds the season from what I entered and the approved rules (CAL-1), for a device witho
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": * FTP-4 and FTP-5: after an increase, the ride restarts near the watts I finished last in 
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": * whole week becomes a recovery week (P7). `restart`: the time I really trained becomes th
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** CAL-25: the day I started to use the app. From it, there is something to do until the 
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** CAL-3, CAL-11, CAL-13: the mornings first, and never more than I have time for. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** How many weeks nothing is added, because I start with a sport that is new for me. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** I didn't start, so there is nothing to recover from. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** I had a threshold pace by then. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** I swim in a pool of 25 or 50 m (P58). */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** P42: from what I really did, never more than the plan had. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** The evening is still to come, whenever I set up the app. Null without any time on such
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** The last week in which a workout was added to those I started with. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** The length of a second run in the week it is added. The one I already did becomes the 
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** The longest I can train, in minutes: is it a weekend, and the part of the day. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** What I logged in the week before the plan started (CAL-12). */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** What I said I train for besides the A race (CAL-20), for the time after it. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": /** What I trained in that week. The recovery is a share of it. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": Never more sessions, or longer ones, than I am used to by then.
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "I": One I haven't done yet starts at its lowest anyway.
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "My": /** My FTP went up on this day. The hard rides restart near the watts I finished last (FTP
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "My": /** My breaks of this season, by sport. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "My": /** My injuries and illnesses of this season. Null if there are none. */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "My": My longest run stays the long run when another one is added. It must not start again from 
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "My": P42: lower targets after a break, which then grow again in normal steps. My FTP stays.
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "my": /** Of `lower`, `upper_a` and `upper_b`, from my exercises (STR-17). */
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "my": P50: those my level starts with don't wait.
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: "my": Without my exercises there is only a guide.
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: Only a rule ID: BIKE-1, BIKE-4
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: Only a rule ID: CAL-13
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: Only a rule ID: STR-21
+app/core/src/main/kotlin/app/opeka/core/planning/Planner.kt: Only a rule ID: TEST-2
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "I": /** I said no to the same phase in the last weeks. */
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "I": /** On the day I moved them to, and without those I removed. */
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "I": /** The time I did, in % of the planned time. Null if nothing was planned. */
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "I": /** Whether I travelled on one of these days. Without the day [end]. */
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "I": An approved change says how much better I am than the value it replaced, also if that is f
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "my": /** Only when the trend is off the aim of my phase. */
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: "my": A workout of my own can take the place of a planned one (CUST-1).
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: Only a rule ID: PROG-5
+app/core/src/main/kotlin/app/opeka/core/planning/Progress.kt: Only a rule ID: RPE-5, RPE-6
+app/core/src/main/kotlin/app/opeka/core/planning/Records.kt: "I": /** I didn't start, so there is nothing to recover from (CAL-17). */
+app/core/src/main/kotlin/app/opeka/core/planning/Records.kt: "I": /** The same, or the template of a workout I added. */
+app/core/src/main/kotlin/app/opeka/core/planning/Records.kt: "I": /** What I entered, with the names of the server's records.py. Only what planning and the 
+app/core/src/main/kotlin/app/opeka/core/planning/Records.kt: "my": /** All my records. A review can change exercises, user stats, weight phases and equipment
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": * STR-9: lighter weights once a break is long enough, and still lighter if it goes on. The
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": * grow from there. If it turns out that I did train, they return.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": * server's reviews.py. It is made as Monday begins and follows late logs until I answer or
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** By sport: what I did, to restart from, or what moves between sports. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** How I can change a strength decrease before I approve it (ADJ-6). [most]: what it is n
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** Less than planned, unless I was travelling, had no time, or removed the workouts mysel
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** Only if it still is what the review thinks: what I changed myself since then stays. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** PROG-6. Null until I answer. Empty if I said that none applies. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** The exercises I changed myself after this review did. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** The first day after each long break, counted from the first planned strength workout I
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** The item with the ID of what it made. Null if I changed the value myself since. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** The newest first. All of them, because I can read any on any day (REV-9). */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** Whether I can still answer: until the end of Monday. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** Whether I can take back what applied without my answer: during its week. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": /** [answer]: `approve`, `reject`, or `none` to take back an earlier answer. [value]: of a
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": An amount I edited in my answer stays too.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": I entered another value after I approved this one.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": Logged long after. What I lift by now is right.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "I": TIME-5: after a test, whose result I accepted.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "My": /** My answer stays as long as it is about the same change. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "me": /** One change from a weekly review, also those that apply without asking me (REV-4). */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "me": /** Only what asks me. The rest is recorded but not shown (REV-2, STR-14). */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": * `waiting`, `approved` or `rejected`. Without my answer, `automatic` or `not_applied` (AD
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": --- Changes to my records ---
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": /** A new FTP or pace always needs my approval, also a lower one (FTP-3, TEST-6). */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": /** ADJ-7: what makes the week easier applies without my answer, and a larger step doesn't
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": /** Null while it follows my phase (WT-5). */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": /** P35, every 4 weeks and after a test. It only moves time, and never without my answer. 
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": /** WT-8: the phase of today ends the day before. Null if my phases changed since. */
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: "my": As far back as the last change of my FTP, because threshold rides can be weeks apart.
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: Only a rule ID: GOAL-7
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: Only a rule ID: REV-8
+app/core/src/main/kotlin/app/opeka/core/planning/Reviews.kt: Only a rule ID: STR-4, STR-9
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: "I": * library until I approve the new one (LIB-7).
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: "my": /** P62: when a race or my time doesn't fit. */
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: "my": /** P63: when my level goes up. */
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: Only a rule ID: P50
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: Only a rule ID: P55
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: Only a rule ID: P56
+app/core/src/main/kotlin/app/opeka/core/planning/Rules.kt: Only a rule ID: P58
+app/core/src/main/kotlin/app/opeka/core/planning/SavedState.kt: "my": /** Null unless new rules wait for my yes. */
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "I": /** For the warnings when I move something. The planner keeps to the same limits. */
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "I": /** Up to the highest target the app allows. I stop long before that. */
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "I": /** What I can choose for an extra workout (CUST-2). [filler] knows only the library and m
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "I": Recovery weeks I approved in a weekly review.
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "mine": /** UI-4: the same for the parts of a run or swim test. A test still has no expected RPE t
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "my": /** Blocks as in the first one of the plan (P21), the whole as near to my usual length as 
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "my": /** One, or two for a ride that also exists outdoors. [last]: my newest planned one. [now]
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "my": /** These are as long as my longest one now, all others as my average. */
+app/core/src/main/kotlin/app/opeka/core/planning/SeasonText.kt: "my": /** UI-9: the days that say how long my swims, rides and runs are now. */
+app/core/src/main/kotlin/app/opeka/core/planning/Settling.kt: "I": /** The user stat with the logged workout whose change to the plan I took back. */
+app/core/src/main/kotlin/app/opeka/core/planning/Settling.kt: "I": /** The user stat with the sports whose value I didn't know at the first start, on that da
+app/core/src/main/kotlin/app/opeka/core/planning/Settling.kt: "I": A value I entered meanwhile ends it. One that came after it changes nothing about these we
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "I": * until I enter the next one.
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "I": /** A week of training, by sport: what I logged before the plan started (CAL-12), or what 
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "I": /** It follows another plan, so it starts from what I did last, also above the first week 
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "I": /** What I train for, and my level (CAL-19, CAL-20). */
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "I": /** Whether rides stay indoors in winter (BIKE-4). Null if I didn't choose, which keeps th
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "my": * The calendar of a season for my level, race and goal, as in the server's shape.py. The p
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "my": /** CAL-30: my level just went up by itself, so new workouts come slowly. */
+app/core/src/main/kotlin/app/opeka/core/planning/Shape.kt: "my": /** P56: the share of my last full week. */
+app/core/src/main/kotlin/app/opeka/core/planning/StrengthRules.kt: "I": * proposes: increases apply by themselves, and I approve decreases in the weekly review (S
+app/core/src/main/kotlin/app/opeka/core/planning/StrengthRules.kt: "I": /** One I swapped has the ID of its substitute, so it is not here and changes nothing (STR
+app/core/src/main/kotlin/app/opeka/core/planning/StrengthRules.kt: "me": More than the limit, entered by me, stays.
+app/core/src/main/kotlin/app/opeka/core/planning/StrengthRules.kt: "my": /** Every week from my first strength workout to the one before [monday], oldest first. */
+app/core/src/main/kotlin/app/opeka/core/planning/TextUnits.kt: "My": /** My newest choice. Without one, miles and yards. */
+app/core/src/main/kotlin/app/opeka/core/planning/Year.kt: "I": * place, planned from what I really did.
+app/core/src/main/kotlin/app/opeka/core/planning/Year.kt: "I": /** A season after the one I am in, as a version of its own would remember it (CAL-28). */
+app/core/src/main/kotlin/app/opeka/core/planning/Year.kt: "I": /** The season after this one, as if I do what is planned. */
+app/core/src/main/kotlin/app/opeka/core/route/RouteGenerator.kt: "I": The ramp ends when I stop, so its end is known only afterwards.
+app/core/src/main/kotlin/app/opeka/core/route/RouteGenerator.kt: Only a rule ID: VIEW-11
+app/core/src/main/kotlin/app/opeka/core/route/RouteGenerator.kt: Only a rule ID: VIEW-6
+app/core/src/main/kotlin/app/opeka/core/route/RouteGenerator.kt: Only a rule ID: VIEW-7
+app/core/src/main/kotlin/app/opeka/core/route/ViewConfig.kt: Only a rule ID: VIEW-10
+app/core/src/main/kotlin/app/opeka/core/route/ViewConfig.kt: Only a rule ID: VIEW-11
+app/core/src/main/kotlin/app/opeka/core/route/ViewConfig.kt: Only a rule ID: VIEW-6
+app/core/src/main/kotlin/app/opeka/core/route/ViewFeed.kt: "I": /** What I chose for the 3D view in Settings. */
+app/core/src/main/kotlin/app/opeka/core/route/ViewFeed.kt: Only a rule ID: VIEW-12
+app/core/src/main/kotlin/app/opeka/core/route/ViewFeed.kt: Only a rule ID: VIEW-12.
+app/core/src/main/kotlin/app/opeka/core/strength/StrengthScore.kt: Only a rule ID: STR-18
+app/core/src/main/kotlin/app/opeka/core/workout/CustomRide.kt: "I": * I don't say what each step is for, so it follows from the steps around it: easier than t
+app/core/src/main/kotlin/app/opeka/core/workout/CustomRide.kt: "I": /** A step of a ride I put together myself (CUST-7). */
+app/core/src/main/kotlin/app/opeka/core/workout/WithoutFtp.kt: "I": /** Per 100 yd, until I enter a pool pace or log a pool swim with a distance (P55). It onl
+app/core/src/main/kotlin/app/opeka/core/workout/Workout.kt: "I": /** A minute of the ramp test (TEST-1). The ride engine ends the ramp when I stop. */
+app/core/src/test/kotlin/app/opeka/core/planning/CoachTest.kt: "mine": /** The IDs that the server made, by mine. */
+app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "I": LIB-7: a plan from before library version 1.21.0 keeps its rules until I approve the new o
+app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "my": /** LIB-7, SYS-24: an update of the app with other training rules changes my plan only aft
+app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "my": A new day and my logs keep the old rules, and the same question.
+app/mobile/src/androidTest/kotlin/app/opeka/mobile/world/WorldOnDeviceTest.kt: "I": As in real use: the app is open for a moment before I tap Ride.
+app/mobile/src/main/kotlin/app/opeka/mobile/MainActivity.kt: "I": I may come back from Android's settings.
+app/mobile/src/main/kotlin/app/opeka/mobile/MainActivity.kt: "I": Reports the current network at once and again after a change, for example when I come home
+app/mobile/src/main/kotlin/app/opeka/mobile/MainActivity.kt: "me": Nothing is left to remind me of.
+app/mobile/src/main/kotlin/app/opeka/mobile/MainActivity.kt: Only a rule ID: UI-19
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": * All workouts that are done, and every planned one that isn't, where I moved it, also if 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": /** From the copy in a log or ride. Null for a workout I made up myself. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": /** REV-11: every planned workout from [first] until the day [end], where I moved it and a
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": /** What I removed from today on, and can put back (CAL-4). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": Always from what I did. A skipped RPE counts as the one it was designed for.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "I": The one I changed takes over the place of the planned one.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "My": /** My exercises as they are now. In easier weeks, half the sets, rounded up (STR-8, STR-1
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: "My": My own order first (CAL-4), then that of the plan (CAL-11). The IDs of the others grow wit
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: Only a rule ID: CUST-4
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: Only a rule ID: FUEL-1
+app/mobile/src/main/kotlin/app/opeka/mobile/data/DayWorkouts.kt: Only a rule ID: UI-13
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Equipment.kt: "I": /** Rides from this day on count for a chain and tires. Shoes count by the runs I chose th
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Equipment.kt: "I": /** The wear when I entered it. The server adds what the logs say since. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Equipment.kt: "I": /** The wear when I last said that it is still good. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Equipment.kt: "my": /** A shoe, my chain, my tires or my brakes (GEAR-1). A discarded one keeps only its kind.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/FtpStore.kt: "I": /** I chose the one from the other device. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/FtpStore.kt: "I": /** [other] is set while I have to choose: the FTP the other device already saved. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "I": /** The kind, sport and day of each workout that I stopped, or rated far too hard, for one
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "I": /** Whether I stopped a workout for it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "I": /** Whether it affects walking (PAIN-5). Null if I didn't say. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "I": /** `injury` or `illness`, if I stopped for one and there is no entry of it yet. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "me": /** What the plan needs to know from me about injuries and illnesses, for the cards on Hom
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: "me": /** Whether hard workouts wait for me to say that I am cleared. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Health.kt: Only a rule ID: PAIN-5
+app/mobile/src/main/kotlin/app/opeka/mobile/data/HeartRate.kt: "I": /** LOG-10: the highest heart rate says something only if I went hard. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/HeartRate.kt: "I": /** What I entered or accepted. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/HeartRate.kt: "I": /** What I entered. It always wins over the estimate. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/HeartRate.kt: "my": /** From my age (P31). It can easily be 10 bpm off. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": * What I enter by hand, as the server stores it: server/src/opeka/records.py. Null means n
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** A workout I added for one day (CUST-1 to CUST-7). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** Of a swim or run that I entered by distance. [durationS] is then calculated with my pa
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** The last day of travel, or the day I was well again after an illness. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** The planned time, saved as it was filled in (LOG-2). Null once I entered the real one.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** The template it came from, as a [PlannedWorkout] without a day (CUST-2). Null if I mad
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "I": /** When I said that I am cleared to train hard, or not yet. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: "My": /** My three strength workouts. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: Only a rule ID: SLEEP-1
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogRecords.kt: Only a rule ID: WT-1
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: "I": /** An exercise I typed in for one workout gets a record of its own, so it can be tracked 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: "I": /** Null if there is none with this ID, or I deleted it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: "I": /** Only after I confirmed it (LOG-9). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: "I": /** What I log by hand. Works offline: every change is saved with its outbox entry (SYS-4)
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: Only a rule ID: CUST-5
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: Only a rule ID: LOG-3
+app/mobile/src/main/kotlin/app/opeka/mobile/data/LogStore.kt: Only a rule ID: WT-6
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Longest.kt: "My": /** My longest recent workout of one sport, from what I logged. It is never saved, so it i
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanDao.kt: "I": * read, for example because I logged something meanwhile. Then nothing is saved.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanDao.kt: "my": * Saves what was decided and what it changed in my records in one step. False if anything 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanDao.kt: "my": /** Like my own changes: with their history, and queued for a server that I may connect la
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanner.kt: "I": * After a change, and when a new day begins. False if it failed: what I logged is safe alr
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanner.kt: "I": /** LIB-7. [id]: of the changes I saw. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanner.kt: "I": I keep changing things. Each change starts this again.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanner.kt: Only a rule ID: GEAR-6
+app/mobile/src/main/kotlin/app/opeka/mobile/data/OwnPlanner.kt: Only a rule ID: PROG-6
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": * Where I moved a planned workout, or that I removed it (CAL-4). Its record has the ID of 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": /** How long I can train (CAL-3), by weekend and part of the day. Null is not entered. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": /** Its place in the order of its day, from 0 (CAL-4). Null if I never changed that order.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": /** Rules that [after] breaks and [before] didn't, in plain words. I can still do it (CAL-
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": /** The plan with what I moved on its new day. [removed] chooses between what I took out a
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": /** The same for a workout I added, whose own ID is that of its own record. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: "I": A workout I added has no part of the day.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: CAL-13
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: CAL-21
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: CAL-3
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: CAL-6
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: CAL-7
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: P11
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: TEST-4
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanChange.kt: Only a rule ID: TEST-5
+app/mobile/src/main/kotlin/app/opeka/mobile/data/PlanNeeds.kt: "my": /** [trained]: the days of my swims, rides and runs. [answered]: when I said how I trained
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RaceEstimate.kt: "I": /** What I still have to enter. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "I": /** Null until I answer. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "I": /** Only for what I can change before I approve it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "I": /** REV-9: for the badge, until I answered everything or Monday is over. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "I": /** The user stats behind Settings (REV-10, REV-11): their names, what applies without one
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "I": /** `good` or `replaced`. Null until I answer. A discarded shoe is gone. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "My": /** My answer to one [Review.Item]: `approve`, `reject`, or `none` to take an earlier one 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "my": /** A weekly review, as the server made it (REV-1). The app only shows it and sends my ans
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "my": /** CAL-30: what my time to train holds back, if anything. It asks nothing. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: "my": /** Null while my weight follows its phase (WT-5). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: GEAR-5
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: GOAL-7
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: REV-10
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: REV-11
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: REV-12
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Reviews.kt: Only a rule ID: REV-8
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideDao.kt: "I": /** Finished rides that I didn't delete, newest first. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideDatabase.kt: "I": I may have logged something in between. The backup file still exists, but that log would n
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideDatabase.kt: "I": SYS-20: everything in it was compared with the server and backed up, and I agreed, before 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideDatabase.kt: "my": CAL-4, CAL-31: version 18 skipped the changes for every week, and my order in a day.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideHistory.kt: "I": * For what I rode, not for what was planned. The parts I skipped or added on the way are n
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideHistory.kt: "I": /** I chose not to upload it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideHistory.kt: "I": /** The day it was started, where I was. Null for rides from before the app stored it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideOnlyDao.kt: "I": /** The server has all of [sent]. False if I answered something meanwhile, which then stil
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideStore.kt: "I": /** Only after I confirmed it (LOG-9). Samples and events stay, here and on the server. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideStore.kt: "I": I looked at the question, and every answer is optional.
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "I": /** A conflict I still have to settle (SYS-6). No foreign key: it may arrive before its re
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "I": /** I declined, and that is final: such a ride is never offered or sent. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "I": /** I deleted it (LOG-9). It is no longer shown or counted, but its data stays. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "I": /** The day it was started, where I was. Null for rides from before database version 3. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "I": /** What a record or a ride's answers were before I corrected them on this device (LOG-3).
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "mine": * [app.opeka.core.planning.SavedState] writes it. Not a record of mine: those are in [LogR
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "my": * SYS-24: a part of what this device decided for my plan and my reviews while it has no se
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "my": /** LIB-7: what the rules of a new version of the app would change. Null if nothing waits 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/RideTables.kt: "my": /** The [Wear] of my equipment from the server, as it came. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "I": /** The day I trained again. Today while I haven't. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "I": /** Those I am still coming back from (P42). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "I": /** What I can choose for an extra workout (CUST-2). Without a day, and with the ID of the
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "I": /** What is remembered once I have seen it. A longer break is a new one. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "I": /** What the plan allows in a week, for the warnings when I move something (CAL-4). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "my": /** For once a test gave my threshold pace. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "my": /** What workouts of my first weeks changed (CAL-26). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SeasonPlan.kt: "my": /** Which of my strength workouts, as in [StrengthWorkout.wire]. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** After such an end the standard screen comes first, until I turn 3D on again (VIEW-4). 
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** Dark until I choose otherwise (UI-16). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** Home asks whether I want to enter something in the morning. False for whoever used the
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** I finished or left the first start (UI-14). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** Null until I choose one. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** Parts of the 3D view that I turned off to compare. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** UI-19. Null until I chose. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "I": /** What I answered on Home with "Keep the run" or "OK", so it isn't shown again on this d
+app/mobile/src/main/kotlin/app/opeka/mobile/data/Settings.kt: "my": /** The day of my last backup file (SYS-23). */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SetupRecords.kt: "I": /** CAL-17: I was not at the start, so the plan needs no recovery. Null is that I was. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SetupRecords.kt: "I": /** RACE-1: how it went. Blank before the race, and for a part I don't know. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SyncDao.kt: "I": /** Rides I chose to keep only on this device. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SyncDao.kt: "I": /** Rides from before the first connection that I was not asked about yet. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SyncDao.kt: "I": /** SYS-20: only when I say so, because this device is about to become ride-only. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/SyncDao.kt: "My": /** My answer about the rides from before the first connection. It is final. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/TestResults.kt: "I": /** TEST-1. Null if this wasn't a ramp test, or I rode less than a minute of the ramp. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/TestResults.kt: "I": /** What a test gives. It applies only after I agreed to it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: "I": /** As entered, without a sign. Null if I didn't choose one, and always for `hold`. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: BIKE-4
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: CAL-19
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: CAL-24
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: CAL-3
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: UI-15
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: WT-6
+app/mobile/src/main/kotlin/app/opeka/mobile/data/UserStats.kt: Only a rule ID: WT-9
+app/mobile/src/main/kotlin/app/opeka/mobile/data/WeeklySeries.kt: "I": /** After the plan changed, for example for a new race. What I changed myself stays. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/WeeklySeries.kt: "I": /** To a distance that I would enter myself, in my unit. */
+app/mobile/src/main/kotlin/app/opeka/mobile/data/WeeklySeries.kt: "I": /** What is missing, or no longer as long as its week allows. Empty once it is written. Wh
+app/mobile/src/main/kotlin/app/opeka/mobile/data/WeeklySeries.kt: "I": /** Whether I moved it, removed it or put it back. Its place in the day alone says nothing
+app/mobile/src/main/kotlin/app/opeka/mobile/data/WeeklySeries.kt: Only a rule ID: SYS-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ride/RideService.kt: "I": /** RIDE-12, TEST-8: what I ride instead if there is no FTP. Null for a ramp test without 
+app/mobile/src/main/kotlin/app/opeka/mobile/ride/RideService.kt: "me": /** For an indoor ride of today, planned or added by me. */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/ChosenServer.kt: "I": /** What I typed as an address the app can use, or null. Always HTTPS, and only a name or 
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/ChosenServer.kt: "I": /** Where to log in (SYS-22). [certificate] is the root certificate I confirmed, or null i
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/PlanWorker.kt: "I": * SYS-24: reviews a week also if I don't open the app, as the server does after midnight. 
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RideOnlySwitch.kt: "I": * Only after [check] was safe and I agreed. The old data is deleted when the app starts ag
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RideOnlySwitch.kt: "I": * compared with the server, a verified backup was made, and I agreed.
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RideOnlySwitch.kt: "I": /** I changed my mind about rides that I had declined to upload. */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RideOnlySwitch.kt: "I": /** Rides I chose not to upload. */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RootCertificate.kt: "I": /** A server's own root certificate, which I confirm once by its fingerprint (SYS-22). */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/RootCertificate.kt: "mine": * This one connection is not protected, so it carries nothing of mine, and nothing is trus
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/ServerApi.kt: "I": * otherwise the root certificate that I have to confirm (SYS-22). Sends nothing of mine.
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/ServerApi.kt: "I": /** I deleted it on the Pixel. A server from before version 0.26 doesn't say. */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/ServerApi.kt: "my": /** The miles of my equipment as JSON (GEAR-3). Null if the server is too old to know. */
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/SyncEngine.kt: "my": The plan and the exercises follow my answer.
+app/mobile/src/main/kotlin/app/opeka/mobile/sync/TokenCipher.kt: "I": /** Null if it can't be read any more. I then log in again, and nothing else is lost. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Advice.kt: "I": /** What I entered so far, with [race] if I am entering one. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Advice.kt: "my": /** CAL-29: what is likely if my race, level and time to train don't fit together. It neve
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: "My": /** My rating, or the designed effort if I skipped it (LOAD-3). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: "my": /** LOAD-3. By my rating, or by the designed effort if I skipped it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: LOAD-1
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: LOAD-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: LOAD-4
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: LOAD-5
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: SLEEP-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: SLEEP-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: STR-18
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: UI-10
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: UI-9
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: WT-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/AnalyticsData.kt: Only a rule ID: WT-7
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BackgroundScreens.kt: "I": /** UI-9: every injury I logged, and the notes from before there was a log. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BackgroundScreens.kt: "I": /** UI-9: every swim in open water I logged. Each has its own page, where it is corrected 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BackgroundScreens.kt: "me": /** The notes come first, because they wait for me. [add] gets the ID of a note, or a blan
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BackupViewModel.kt: Only a rule ID: SYS-23
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BodyScreens.kt: "I": /** What I read off on waking, before breakfast or any workout: once a day, and the waist 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BrickScreen.kt: "I": * Both parts of a brick. Indoors I ride first and then log the run. Outdoors, and once its
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BrickScreen.kt: "I": If I did only one of them.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/BrickScreen.kt: "I": The parts of a brick are one session, so I note its food once, with the ride.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarDialogs.kt: "I": /** After I held a workout without moving it (CAL-4, CAL-31). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarDialogs.kt: "I": /** After I tapped the free part of a day (CAL-4). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarDialogs.kt: "I": /** What to save after I dropped a workout at another place of its own day (CAL-4). Null i
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarDialogs.kt: "I": Alone on its day, one I added needs no place.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarDialogs.kt: Only a rule ID: CAL-5
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "I": A coming week shows what is planned. After that, only what I did counts.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "I": Below all that I can move, also if something done comes after it.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "I": The workout I dropped, the day, and the card below it: null at the end, empty if nobody sa
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "I": What I dropped stays there until the calendar has it at its new place, so it never jumps b
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "I": While I hold a card, the day under my finger, because the finger hides it.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: "my": /** The card under my finger. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/CalendarScreen.kt: Only a rule ID: UI-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Charts.kt: Only a rule ID: LOAD-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DeviceViewModel.kt: "my": /** Only after a safe check and my agreement. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": * Picks up a card after [HOLD_MS]. If I let it go where it was, I only held it. This is on
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": * when I drag it to another week. A tap still opens a card, and a swipe still scrolls.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** A card makes way once the one I hold covers half of it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** A place between the cards of a day: above the card [before], or below the last one tha
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** How long I hold a card to pick it up (CAL-4). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Opens where the card I hold would land, and pushes the cards below it down (CAL-4). [c
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Scrolls while I hold a card near the top or bottom of the weeks, but not above [first]
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Still set after I let go, until the calendar shows it at its new place. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Tells the [board] where a card is that I can pick up. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** The open gaps, and what is left of the place of the card I hold. Without them, a gap w
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** The place of a card, which closes while I hold it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** The top left corner of the card I hold. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Where I let go of a card. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Where the days and the cards of the calendar are, and which card I hold. All places ar
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/DragToMove.kt: "I": /** Whether I took it anywhere. If not, I only held it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/EquipmentScreens.kt: Only a rule ID: GEAR-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/EstimateCard.kt: Only a rule ID: TIME-1, TIME-2, GOAL-4, GOAL-9, PROG-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/EstimateCard.kt: Only a rule ID: TIME-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/FirstStart.kt: "I": /** The first week if I trained less before (CAL-24). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/FirstStart.kt: "I": /** With what to save, whether to open User stats, and whether I want the tour (UI-18). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/FirstStart.kt: "I": For each of KNOWN_VALUES: whether I know it, and what I typed.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/FirstStart.kt: "my": * half an answer behind. If a server already has my values, the FTP arrives with them and 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/FirstStart.kt: Only a rule ID: CAL-12, CAL-25
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HealthCards.kt: "I": /** What is remembered when I keep a run that an injury offers to replace. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HealthCards.kt: Only a rule ID: PAIN-4, PAIN-5
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HomeScreen.kt: "I": /** CAL-26: the change is made already, so that the next workout fits. I can take it back.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HomeScreen.kt: "I": /** What I just logged: the ID of a ride, a workout or a brick. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HomeScreen.kt: Only a rule ID: CAL-30
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HomeScreen.kt: Only a rule ID: CUST-1
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/HomeScreen.kt: Only a rule ID: UI-8
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/InjuryScreen.kt: "I": /** The days I can choose. Null is any. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/InjuryScreen.kt: "I": /** Where I tapped the calendar. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Instructions.kt: "I": /** What to do, step by step (UI-7). An indoor ride is in watts, from the FTP I have now. 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Instructions.kt: Only a rule ID: BIKE-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Instructions.kt: Only a rule ID: P42
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Instructions.kt: Only a rule ID: RIDE-12
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Leaving.kt: "I": /** UI-2: a card I just logged gets a check mark, fades and is [gone]. With Android's anim
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LiveGraph.kt: "I": The same height in both views. Room above the hardest step shows when I am over it.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LiveGraph.kt: "my": /** The planned steps with my power and cadence over them. A tap switches between the work
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: "I": /** LOG-6. [answer] gets null if I skip it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: "I": /** LOG-7. [answer] gets null if I skip it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: "I": /** The highest I entered now, if it beats the max HR I have. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: "I": /** Whether it was finished follows from what I entered. A new reason is asked for once. *
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: "I": Which one wasn't finished, so that I ask why (LOG-6).
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: Only a rule ID: FUEL-1
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: Only a rule ID: GEAR-2, GEAR-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogForm.kt: Only a rule ID: LOG-10
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogInput.kt: "I": /** Hours or minutes, as I type them. From then on the time is mine, also if it is the pla
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogInput.kt: Only a rule ID: UI-15
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** Cards on Home that I answered. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** From the first day back. During the break the server counts as if I trained today, so 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** LIB-7: the ID of the [NewRules] I saw. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** Only after I confirmed it (LOG-9). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** REV-9: until I answered everything, or Monday is over. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** The user stat with the level that I reached by training (CAL-30). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** UI-14: what is missing before the first plan. Null if there is one, or I hid it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** UI-9: every swim in open water I logged, newest first. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** Until the first sync, what I entered. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** What Home remembers once I hid what the plan needs. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": /** What I took out of the plan from today on, and my changes by the ID they belong to (CA
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "I": What I missed puts no load on a day or a week.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "my": * To turn a distance into time (CUST-7): my easy run pace, or my pool pace as the plan fin
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "my": /** CAL-26: what my last workouts changed, until the changed one is over, or I took it bac
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "my": /** CAL-30: my level went up by itself in the last weeks, until I read it or took it back.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "my": /** LIB-7: what a new version of the app would change in my plan. Only without a server. *
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: "my": /** P2: my swim target over the distance of the next A race. Only a reference, because RPE
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: Only a rule ID: P3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/LogViewModel.kt: Only a rule ID: P55
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** A shorter distance as I would enter it, in my unit (CAL-31). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** How long the distance takes. Null without a pace: then I enter the time too. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** Of a swim or run, in the unit I read it in. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** The one I am typing. The workout can't be saved while it is open, or it would be lost.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** What to start from when I change a planned workout for its day (CUST-1). A test has no
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** Where I tapped the calendar, which also offers a workout for every week. Null on Home.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": /** Whether the one I change can repeat from now on. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "I": To change one, I start from its values.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "my": /** Null if something is missing. [secondsPerMeter] is my pace in this sport. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: "my": /** The workouts of the library, and my own strength workouts (CUST-2, CUST-3). One tap ch
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/NewWorkoutScreen.kt: Only a rule ID: TEST-8
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "I": /** Only after I confirmed it (LOG-9). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "I": /** The argument is the day I tapped in the calendar, or blank. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "I": /** With whether I want the tour (UI-18). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "I": After something was saved: to the calendar if I came from there.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "I": UI-18: once I am on Home, so after User stats if I went there first.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "me": /** After a log is saved. An injury or illness that stopped me also changes the plan, so I
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/OpekaApp.kt: "my": /** What a new version of the app would change in my plan (LIB-7). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Page.kt: "me": /** Whether something behind the tablet's menu needs me. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Page.kt: "me": /** With a (!) on its corner if something there needs me. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/PlanScreens.kt: "I": * After I dropped a workout on another day: only this one or all of its kind, and which ru
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/PlanScreens.kt: "I": /** Asks first if what I am about to do breaks a rule (CAL-4). [content] gets the function
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/PlanScreens.kt: "I": /** LIB-7, SYS-24: the plan stays as it is until I say yes. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/PlanScreens.kt: "I": Morning or evening is what I chose last, so it comes before the place where I dropped it.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RatingSlider.kt: "I": Each number has its part of the line, up to halfway to the next one. What I haven't reache
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReminderScreens.kt: "I": /** I haven't chosen, and Android needs my permission. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReminderScreens.kt: "I": /** I want them, but Android doesn't show them. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReminderScreens.kt: "I": /** UI-19, on Home until I answered. Android asks for its permission only after "Turn on".
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: "I": /** An answered one is only a line, until I open it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: "I": /** PROG-6: what the server calls it, and what I read. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: "my": /** REV-1, REV-2: the overview, what waits for my answer, what I answered, then informatio
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: Only a rule ID: ADJ-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: Only a rule ID: GEAR-5, GEAR-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: Only a rule ID: PROG-4, PROG-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/ReportsScreen.kt: Only a rule ID: REV-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideScreen.kt: "I": /** Without an FTP there is no planned target, so I have to set it myself (RIDE-12). All o
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideScreen.kt: "I": The question goes once I pedal on.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideScreen.kt: Only a rule ID: VIEW-1
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideText.kt: "I": /** A trainer without cadence can't tell that I spin up again, and a pause of another kind
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideText.kt: "I": /** The workout stands still, or there is no trainer that could tell that I stopped (RIDE-
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/RideViewModel.kt: "I": /** The FTP of the other device, while I have to say which one is right. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SettingsScreen.kt: Only a rule ID: UI-16
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SetupScreens.kt: Only a rule ID: CAL-23
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Shown.kt: "I": /** Null if I never chose, so miles and yards apply. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StatInput.kt: "I": /** A swim pace is stored per 100 yards and a run pace per mile. The number of those in wh
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StatScreens.kt: "I": What I entered counts only until I log one.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StatScreens.kt: "my": /** From my workouts, so there is nothing to edit. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StatScreens.kt: "my": Without any, my planned rides would go by feel, and by mistake.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StatScreens.kt: Only a rule ID: WT-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StrengthScreens.kt: "I": /** An exercise of a custom workout while I type it. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StrengthScreens.kt: "I": /** The exercises of a workout in their order. I drag one by its handle to another place. 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/StrengthScreens.kt: "My": /** My three workouts and what else I have done (STR-1). Saved only with the server (STR-2
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncScreens.kt: "I": /** The fields I can enter, by their name in a record. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncScreens.kt: Only a rule ID: SYS-10
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncScreens.kt: Only a rule ID: SYS-6
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** A server I entered, until I log in there. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** Back to the server I use now. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** Looks for a server at the address I typed. Changes nothing yet. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** Rides from before the first connection that I still have to decide about. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** The root certificate of the server I log in to now, if I confirmed one. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": /** Where the next login goes. Null if I have to enter a server first. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "I": Once I am logged in there, it is no longer only chosen.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "My": /** My answer to [SyncUi.question]. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "me": /** [action] returns what to tell me, or null if the screen says enough by itself. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/SyncViewModel.kt: "my": /** Is this my server's certificate? (SYS-22) */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Tabs.kt: "I": /** What a workout is, and the log of it (UI-7). Each keeps what I typed while I look at t
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/TestScreens.kt: "I": /** The FTP from a ramp test. It applies only after I tap the button (TEST-1). With [ask],
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/TestScreens.kt: "I": It follows from the new one for running, unless I entered my own (P32).
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/TestScreens.kt: Only a rule ID: TEST-8
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Theme.kt: "my": /** [light] is my choice in Settings. A ride is always dark, so its screen and the panels 
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Tour.kt: "I": /** I ended it, but the settings may still say that it is wanted, because saving takes a m
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Tour.kt: "I": Light while I look at the page, and darker around the button.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Tour.kt: "me": * screen reader, which reads the texts itself, every step waits for me.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/Tour.kt: "me": At the end it waits for me.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/TourVoice.kt: "mine": /** The voice that comes with Android. It works without a network, and nothing of mine goe
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutCard.kt: "I": /** "Morning" or "Evening". Null for a workout I added. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutCard.kt: "I": /** The four sports as I choose between them. A bike ride is then indoors or outdoors. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutCard.kt: Only a rule ID: UI-3
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: "I": /** Also saves the values I accepted (TEST-2, TEST-3). */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: "I": /** At the top right (UI-7): what I can do with this workout. */
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: "I": /** LOG-2: the time and distance as planned, which count as real once I save them, where I
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: "I": A first test that I added says itself which one it is.
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: Only a rule ID: LOG-9
+app/mobile/src/main/kotlin/app/opeka/mobile/ui/WorkoutScreen.kt: Only a rule ID: TEST-8
+app/mobile/src/main/kotlin/app/opeka/mobile/world/WebViewStart.kt: "I": * on which the ride engine runs. So it must not happen when I turn on the 3D view during a
+app/mobile/src/main/kotlin/app/opeka/mobile/world/WorldViewModel.kt: "my": /** On for every new ride, then my choice until its end (VIEW-1). */
+app/mobile/src/main/kotlin/app/opeka/mobile/world/WorldViewModel.kt: "my": Once per ride: reopening the screen before the world is saved must not undo my choice.
+app/mobile/src/main/res/xml/network_security_config.xml: "I": SYS-22: HTTPS only. For the server I entered, the app trusts Android's public certificate 
+app/mobile/src/main/res/xml/network_security_config.xml: "I": root certificate I confirmed (RootCertificate.kt). It never trusts a certificate installed
+app/mobile/src/main/res/xml/network_security_config.xml: Home network name brickyard.home.arpa
+app/mobile/src/main/res/xml/network_security_config.xml: Home network name brickyard.home.arpa
+app/mobile/src/test/kotlin/app/opeka/mobile/data/BackupFileTest.kt: Home network name opeka.home.arpa
+app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": CUST-2, TEST-1: a ramp test I added is a test like a planned one
+app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": LOAD-1, STR-17: only the sets I did, with my own RPE
+app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": Requirements section 8: the actual minutes, and the designed RPE if I skipped mine
+app/mobile/src/test/kotlin/app/opeka/mobile/data/OwnPlannerTest.kt: "I": STR-14, LOG-3: a review changes an exercise like I would
+app/mobile/src/test/kotlin/app/opeka/mobile/data/OwnPlannerTest.kt: "I": SYS-6: what I log meanwhile is never overwritten
+app/mobile/src/test/kotlin/app/opeka/mobile/data/PlanWarningsTest.kt: "I": CAL-4: what the app says before I break a rule. January 5, 2027 is a Tuesday.
+app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Also one I added myself.
+app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Moved again, they are still the same ones, and one I put elsewhere stays there.
+app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Races stay whatever I choose
+app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": The one I change takes over the place, also once it is done.
+app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "my": CAL-4: my own order in a day comes before that of the plan
+app/mobile/src/test/kotlin/app/opeka/mobile/ride/RideServiceTest.kt: "I": RIDE-12: the plan's targets are percentages of an FTP that I don't have
+app/mobile/src/test/kotlin/app/opeka/mobile/sync/FakeServer.kt: "my": /** What the reviews become with my answer. Null if the server refuses it. */
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": I haven't run again, and there is no run today.
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": One that I chose myself is no news.
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": The run is only in that card, until I keep it.
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": UI-14, CAL-26: the app only finds out what I don't know
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": UI-18, UI-14: User stats come first if I chose them
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "my": /** The pages about my time and values, with 45 minutes on weekday evenings. */
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network name brickyard.home.arpa
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network name brickyard.home.arpa
+app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideScreenTest.kt: "I": RIDE-12: watts instead of percentages of an FTP that I don't have
+app/mobile/src/test/kotlin/app/opeka/mobile/world/WorldHostTest.kt: Home network name brickyard.home.arpa
+docs/architecture.md: "I": - **A race target** moves in the review after the FTP or pace behind it changed. The new t
+docs/architecture.md: "I": - **Notable workouts and stalls** are part of the facts of a review. What I said about a s
+docs/architecture.md: "I": - A `race` has a priority, and its distances and bike climb stay blank until I know them. 
+docs/architecture.md: "I": - A `user_stat` is one value from one day on (UI-9), with `name` saying which. Its name al
+docs/architecture.md: "I": - A `weekly_review` is one Monday, with the facts it was decided from in `facts_json`. Its
+docs/architecture.md: "I": - A deletion (LOG-9) can't be undone by a device: `deleted: false` in a push is only an ol
+docs/architecture.md: "I": - Accepted results are user stats: `ftp`, `threshold_run_pace_s_per_mi`, `threshold_hr_run
+docs/architecture.md: "I": - An `equipment` is a shoe, a chain, tires or brakes (GEAR-1). `start_m` is its wear when 
+docs/architecture.md: "I": - An approved FTP or pace is saved as a normal user stat dated that Monday, and Undo marks
+docs/architecture.md: "I": - An exercise I changed myself after the review keeps my value.
+docs/architecture.md: "I": - An open break counts as if I train today, so the plan always shows the way back. A singl
+docs/architecture.md: "I": - Another level, distance or kind of goal starts a new plan on the next Monday, once a wor
+docs/architecture.md: "I": - Every 4 weeks and after a test, it compares what an hour of each sport saves and can off
+docs/architecture.md: "I": - Every ride starts in 3D, except the first one after the app closed during 3D. The switch
+docs/architecture.md: "I": - I enter the server's address at login or enrollment (SYS-22). The app accepts only HTTPS
+docs/architecture.md: "I": - It runs at the start of the app, after every change, on a new day and after a ride. `Pla
+docs/architecture.md: "I": - Only what I approved, or what applied without my answer, becomes an `Adjustment` of the 
+docs/architecture.md: "I": - Recorded ride samples never change, and no workout is ever erased. Answers can be correc
+docs/architecture.md: "I": - The app turns a series into ordinary `custom_workout` and `plan_change` records (`Weekly
+docs/architecture.md: "I": - The first start saves the stat `settling_in`: the sports whose value I don't know (`none
+docs/architecture.md: "I": - These rules only hold for a library that has them, so a plan stays as it was until I app
+docs/architecture.md: "I": - To settle a conflict, the app sends which value to keep and the revision that was on the
+docs/architecture.md: "I": - Until the A race or what I train for, the four limits for the time to train are entered,
+docs/architecture.md: "I": - `conflict`: conflicts I still have to settle.
+docs/architecture.md: "I": - `custom_workout` holds what I add for one day (CUST-1 to CUST-7). A log made for it poin
+docs/architecture.md: "I": - `earlier_version`: what a record or a ride's answers were before I corrected or deleted 
+docs/architecture.md: "I": - `edit` holds only the fields I changed. Null means blank; a field that is left out is no
+docs/architecture.md: "I": - `injury_illness` also holds travel (LOG-4). `kind` says which it is. The `end_date` of a
+docs/architecture.md: "I": - `plan_change` has one record for each planned workout that I moved or removed. Its ID is
+docs/architecture.md: "I": I check each stage before the next one starts.
+docs/architecture.md: "I": | `cue.ts` | What flies off each vehicle while I am on target (VIEW-10): flames, blue jets
+docs/architecture.md: "My": - My level, what I train for without an A race, and winter are user stats with a fixed set
+docs/architecture.md: "me": - Before the switch (`RideOnlySwitch`) the app syncs, asks the server for every record aga
+docs/architecture.md: "me": - Download and unpack the packs outside the repository, and never run anything found in th
+docs/architecture.md: "me": | Same field, different values | Keep both; create a `conflict` for me to settle; show the
+docs/architecture.md: "me": | `GET /reviews` | Every weekly review, newest first, with only the changes that ask me, n
+docs/architecture.md: "mine": - For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app 
+docs/architecture.md: "my": - **A weight phase** is offered like a new FTP: only my answer starts it. It ends the phas
+docs/architecture.md: "my": - A token has the role `full` or `ride` (SYS-18). Anything else is refused. Tokens from be
+docs/architecture.md: "my": - After each sync the app asks for `/plan` and keeps the last answer in `season_plan`, who
+docs/architecture.md: "my": - An `exercise` holds its current target and its place in each of my three workouts. Witho
+docs/architecture.md: "my": - Daily at 2:00 AM, in the time zone of my phone (CAL-22), or of `OPEKA_TIMEZONE` until it
+docs/architecture.md: "my": - What a review changes in an exercise, a value or a part is an ordinary change of my log:
+docs/architecture.md: "my": - `OwnPlanner` in the app reads my records, lets the `Coach` work outside of any transacti
+docs/architecture.md: "my": - `place` in a `plan_change` is my own order in a day (CAL-4). A workout I added has no pl
+docs/architecture.md: "my": The review of a week is made soon after midnight as Monday begins, and again after each sy
+docs/architecture.md: "my": | `GET /ride/upcoming` | The indoor rides of today and the next 14 days, with my changes a
+docs/architecture.md: "my": | `POST /reviews/{id}/answers` | `approve`, `reject` or `none` (takes an answer back) for 
+docs/architecture.md: Home network name brickyard.home.arpa
+docs/architecture.md: Home network name brickyard.home.arpa
+docs/development.md: CHANGELOG.md doesn't exist
+docs/evidence.md: "My": | E-BIKE-LTHR | P32 | Heart rate at the same effort is usually about 5 bpm lower on the bi
+docs/evidence.md: "My": | E-LOAD-LIMITS | LIMITS | My own limits, meant to be cautious. No study was looked up | L
+docs/evidence.md: "me": | E-PROGRESSION | P21 | No study found that tests a progression like this. A cautious assu
+docs/evidence.md: "mine": | E-EQUIPMENT | P48 | The miles are mine. 0.5% is Park Tool's limit for chains of 11 to 13
+docs/evidence.md: "my": | E-FTP-STEPS | P39 | A coaching platform advises raising the workout intensity by 2-3% wh
+docs/evidence.md: "my": | E-ONE-OF-EACH | P60, P61 | No study was looked up. One workout of each sport before a se
+docs/evidence.md: E-AFTER-RACE is defined twice
+docs/operations.md: Home network name brickyard.home.arpa
+docs/operations.md: Home network name brickyard.home.arpa
+docs/operations.md: docs/setup.md has no section 7
+docs/requirements.md: "I": **The goal time is an aspiration, not a limit.** I enter it for the whole race, and it nev
+docs/requirements.md: "I": - A brick is one card, green above red, with an icon split the same way in the calendar (U
+docs/requirements.md: "I": - A coming week in the calendar shows what is planned, the current and past weeks only wha
+docs/requirements.md: "I": - A prefilled duration is marked as estimated until I change it, and is never used as a pa
+docs/requirements.md: "I": - A set exactly 4 reps short. STR-4 counts it as failed, because only up to 3 short keeps 
+docs/requirements.md: "I": - A workout has the tabs Workout and Log. What I save counts as real, and more than 10% le
+docs/requirements.md: "I": - After an injury, or an illness with fever or chest symptoms, ask whether I am cleared to
+docs/requirements.md: "I": - Always calculate from what I did, not from what was planned. For a workout cut short, us
+docs/requirements.md: "I": - Bike LTHR is an estimate, 5 bpm below Run LTHR, until I enter one (TEST-6, P32). There i
+docs/requirements.md: "I": - Each set of a strength workout counts as RPE 7 (STR-17), also the last one. Its stress c
+docs/requirements.md: "I": - I can delete a logged workout after a confirmation; nothing can be hidden (LOG-9).
+docs/requirements.md: "I": - I can move, swap, change or remove a planned workout from today on, and add one to a lat
+docs/requirements.md: "I": - I move a workout by dragging its card in the calendar, instead of a "Move" page. "Swap" 
+docs/requirements.md: "I": - If I complete under 60% of planned load for 2 normal weeks†, restart from the volume I a
+docs/requirements.md: "I": - Injury history and open-water experience are logs. They fill themselves from what I log,
+docs/requirements.md: "I": - Logging an illness asks about a fever or chest symptoms. Only a yes leads to the questio
+docs/requirements.md: "I": - Opeka says what is likely if race, level and time don't fit, and I can continue anyway (
+docs/requirements.md: "I": - Phase 5 has two parts. The AI text is postponed, because I have no local model (section 
+docs/requirements.md: "I": - The ramp test ends when I stop pedaling or my cadence collapses, and never goes above 20
+docs/requirements.md: "I": - The results of a test apply only after I accept them. The run and swim tests say how to 
+docs/requirements.md: "I": - The season after an A race: how long I recover, where the next build-up starts, what hap
+docs/requirements.md: "I": - The weekly adjustment runs as Monday begins, and I have until the end of Monday to answe
+docs/requirements.md: "I": - Values missing here are proposed in `docs/rules.md`, and used only once I approve them.
+docs/requirements.md: "I": A **break** is counted separately for each sport. It runs from the first missed planned se
+docs/requirements.md: "I": RPE runs from 1 to 10 and covers the whole session. Runs use the same bands, with zones se
+docs/requirements.md: "I": Weeks are counted back from the A race I enter, which is in week 39. A late start shortens
+docs/requirements.md: "I": | ADJ-7 | I have all of Monday to answer. If I don't by midnight at its end: apply propose
+docs/requirements.md: "I": | BIKE-4 | Winter: if I choose indoor rides, every ride from October to March is indoors, 
+docs/requirements.md: "I": | CAL-12 | Begin the full weeks of the plan on a Monday (before that, CAL-25), from the wo
+docs/requirements.md: "I": | CAL-15 | Start a newly added weekly session at 50%† of that sport's average session dura
+docs/requirements.md: "I": | CAL-17 | After the A race, start with active recovery that depends on the days since the
+docs/requirements.md: "I": | CAL-20 | An A race is optional. Without one, I choose a distance or "No race". For a dis
+docs/requirements.md: "I": | CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, 
+docs/requirements.md: "I": | CAL-24 | A plan needs only a goal, the four times to train and how I start. Without a wo
+docs/requirements.md: "I": | CAL-28 | The plan always reaches a year ahead. Each finished week adds one at the end, w
+docs/requirements.md: "I": | CAL-31 | From the calendar, I can add a workout once or for every week, and move, change
+docs/requirements.md: "I": | GEAR-1 | User stats has a section "Equipment", without a page of its own in the menu. **
+docs/requirements.md: "I": | GEAR-3 | Miles come from the logs each time, on top of those I entered, so a corrected o
+docs/requirements.md: "I": | LOG-10 | Offer the highest HR as an optional field, for a test, a workout with a hard pa
+docs/requirements.md: "I": | LOG-2 | Prefill the duration, and the distance of a workout planned by distance, from th
+docs/requirements.md: "I": | LOG-4 | Log injury, illness or travel on one page, "Log Injury, Illness or Travel". Inju
+docs/requirements.md: "I": | PAIN-1 | If I stop for injury or illness, hold hard sessions in that sport and ask me ri
+docs/requirements.md: "I": | PROG-1 | Track FTP, W/kg, pace, HR at similar pace, swim pace and strength over time. HR
+docs/requirements.md: "I": | REV-1 | Run the weekly adjustment and review as Monday begins, for the week that just en
+docs/requirements.md: "I": | REV-9 | Show weekly and monthly reviews in Reports, the newest first, and keep all earli
+docs/requirements.md: "I": | RIDE-12 | Without an FTP, an indoor ride goes by feel, as long as the planned one: the t
+docs/requirements.md: "I": | RIDE-4 | The ride screen has no buttons, except the choices of a message. The ride pause
+docs/requirements.md: "I": | RIDE-5 | Lower the intensity by 5% when I accept the offer after two releases in one ste
+docs/requirements.md: "I": | SLEEP-4 | In the weekly review, judge how I adapt from all signals together: completed w
+docs/requirements.md: "I": | STR-1 | Ask for exercises, sets, reps and starting weights at setup; never rotate exerci
+docs/requirements.md: "I": | STR-2 | Replace, add or delete an exercise for this workout only (offline), or permanent
+docs/requirements.md: "I": | SYS-20 | A ride-only device removes its copy of a ride only after the server confirmed t
+docs/requirements.md: "I": | SYS-22 | The app connects only to the server address I enter at login, or when I enroll 
+docs/requirements.md: "I": | SYS-23 | On a device that never connected to a server, Settings can save everything in o
+docs/requirements.md: "I": | SYS-24 | A device that never connected to a server makes the season plan, the weekly and
+docs/requirements.md: "I": | TEST-1 | Bike: guided indoor ramp test or manual FTP. The ramp ends when I stop pedaling
+docs/requirements.md: "I": | TEST-2 | Run: 30-minute test or recent race; only after 4 weeks† of running with any inj
+docs/requirements.md: "I": | TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test (the same numbers in m
+docs/requirements.md: "I": | TEST-8 | Without an FTP, a ramp test is one of two first tests, in watts and with the sa
+docs/requirements.md: "I": | UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". I can slide or tap
+docs/requirements.md: "I": | UI-18 | The first start ends by asking whether I want a visual tour. The tour runs by it
+docs/requirements.md: "I": | UI-19 | On a day with a workout, a notification at 8:00 says what it is, how long it tak
+docs/requirements.md: "I": | UI-2 | Home shows the weekday and date, the weight card (WT-1), after a race its times (
+docs/requirements.md: "I": | UI-6 | End each calendar week with one line: total time and stress. A coming week shows 
+docs/requirements.md: "I": | VIEW-3 | Work fully offline. The view has no network or file access and gets no personal
+docs/requirements.md: "I": | WT-3 | Support gain, hold and cut phases with start and end dates, and an optional weekl
+docs/requirements.md: "I": | Works offline | Needs the NAS, if I use one |
+docs/requirements.md: "My": - My level goes up by itself after good months (CAL-30).
+docs/requirements.md: "My": - [ ] My notes appear word for word, and the reasons and changes are counted correctly.
+docs/requirements.md: "My": My health, body, injury, fitness and past-race details are **not in this repository**. The
+docs/requirements.md: "My": My race names and dates, the hours I can train and my goal time are not here either. They 
+docs/requirements.md: "My": | CAL-3 | Fit sessions within daily limits; never fill time just because it is available. 
+docs/requirements.md: "My": | CAL-30 | My level goes up by itself: from beginner to intermediate after 6 good months, 
+docs/requirements.md: "My": | CUST-1 | A "+ New workout" button on Home, always there, and in the calendar adds an unp
+docs/requirements.md: "My": | SYS-19 | Enroll a ride-only device with an 8-digit code made on the Pixel. It works once
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": **Decided by me**
+docs/requirements.md: "me": - A ride-only device may remove its own copy of a ride once it is safe on the server and i
+docs/requirements.md: "me": - Compare every planned session with recent training. Ask me to confirm anything outside t
+docs/requirements.md: "me": Any abnormal pain that makes me skip or cut short a workout counts as an injury. Its ratin
+docs/requirements.md: "me": | ADJ-6 | Show before, after and reason; let me approve, edit or reject each change, or ap
+docs/requirements.md: "me": | BIKE-2 | Allow at most one outdoor changeover per week, there and back; remind me to cle
+docs/requirements.md: "me": | CAL-11 | A workout without room on its day goes to another day of the week that suits it
+docs/requirements.md: "me": | CAL-16 | A season ends on the day of its A race, and the next one starts the day after. 
+docs/requirements.md: "me": | CAL-4 | Let me add, move, edit or remove any workout from today on. To move one, I hold 
+docs/requirements.md: "me": | CUST-7 | Every custom workout has a duration and an effort, so its stress can be estimat
+docs/requirements.md: "me": | GEAR-2 | The log of a run, also the run of a brick, lets me choose one of my shoes. None
+docs/requirements.md: "me": | LOG-5 | Let me skip RPE | M |
+docs/requirements.md: "me": | LOG-8 | When RPE is far lower than expected (RPE-5), ask me to confirm it, for example "
+docs/requirements.md: "me": | LOG-9 | Let me delete a logged workout, one at a time, after a confirmation. The app nev
+docs/requirements.md: "me": | PROG-6 | When flagged, ask me to check sleep, nutrition, illness, stress and other recov
+docs/requirements.md: "me": | SLEEP-1 | Let me enter a sleep score, a whole number from 0 to 100, on the Home card wit
+docs/requirements.md: "me": | SLEEP-3 | Let me enter Training Readiness, the whole number from 0 to 100 that a Garmin 
+docs/requirements.md: "me": | SYS-6 | Show conflicting log edits to me; never drop them silently | M |
+docs/requirements.md: "me": | VIEW-11 | Offer the 8 themes below. Pick one at random before each ride, never the same 
+docs/requirements.md: "me": | VIEW-12 | Pick the time of day (dawn, midday, sunset, night) and weather (clear, cloudy,
+docs/requirements.md: "me": | VIEW-4 | If the view fails to load, crashes or loses its graphics, show the standard scr
+docs/requirements.md: "my": - A suggested FTP never applies without my answer, not even a decrease (FTP-3, ADJ-7). Aft
+docs/requirements.md: "my": - Outdoor rides show a heart rate range for each effort, from my threshold heart rate on t
+docs/requirements.md: "my": - Races keep my times, and past races correct the race estimate (RACE-1 to RACE-3). There 
+docs/requirements.md: "my": - Reports is one page: the overview, what waits for my answer, what I answered as one clos
+docs/requirements.md: "my": - Rest days follow the level and my time instead of always being Monday (CAL-6, CAL-21).
+docs/requirements.md: "my": - Strength increases apply by themselves and are recorded, but not shown in the weekly rev
+docs/requirements.md: "my": - The full season is planned at setup and adjusted once a week, with my approval. ADJ-7 sa
+docs/requirements.md: "my": - The race target moves weekly with my performance; the goal time stays (GOAL-1, GOAL-6 to
+docs/requirements.md: "my": - The weekly review shows only a short overview and what needs my answer (REV-2).
+docs/requirements.md: "my": - There are no fixed minimum, maximum or target numbers for watts, pace or strength. Every
+docs/requirements.md: "my": - Time moves between sports only with my approval (TIME-5, P35).
+docs/requirements.md: "my": - Weight advice has fixed limits, and no phase changes without my answer (WT-5, WT-8, P45)
+docs/requirements.md: "my": - [ ] A race from before my first FTP entry is saved and changes no bike estimate.
+docs/requirements.md: "my": - [ ] No workout changes mid-week without injury, illness, a break or my own edit.
+docs/requirements.md: "my": - [ ] The estimate and each target are shown against my goal time, with what moved them.
+docs/requirements.md: "my": - [x] The plan changes on the NAS while my phone logs offline; both survive.
+docs/requirements.md: "my": The estimate uses today's fitness and is shown in Analytics: expected and poor conditions 
+docs/requirements.md: "my": | CAL-18 | Each season builds on the fitness at the end of the one before and never starts
+docs/requirements.md: "my": | CAL-19 | Plan for my level and the distance of the A race. Levels: beginner, intermediat
+docs/requirements.md: "my": | CAL-27 | Every week has at least one swim, one ride, one run and one strength workout fo
+docs/requirements.md: "my": | CAL-29 | If my race, level and time to train don't fit together, Opeka says so when I en
+docs/requirements.md: "my": | CUST-2 | Both open the same steps: choose swim, bike, run or strength, then a template o
+docs/requirements.md: "my": | FTP-3 | Limit each FTP change without a test to 3%†, and require approval, also for a de
+docs/requirements.md: "my": | GEAR-5 | The weekly review has a card for each part that is due (P48): a shoe from 80% o
+docs/requirements.md: "my": | GOAL-9 | If the expected race time is slower than my goal time, say so plainly and show 
+docs/requirements.md: "my": | LOAD-3 | Show the share of training time that was easy, medium and hard, by the levels i
+docs/requirements.md: "my": | PROG-3 | Show the estimated race-time range against the current race target and my goal 
+docs/requirements.md: "my": | RACE-3 | Correct the race estimate of each sport by my real times: real time divided by 
+docs/requirements.md: "my": | REV-12 | **Race outlook:** how the estimated time range and the target of each sport mov
+docs/requirements.md: "my": | REV-13 | **Patterns:** increases, holds and reductions by sport and zone, the most commo
+docs/requirements.md: "my": | REV-2 | Open with a short overview: completed training time and stress, and one or two s
+docs/requirements.md: "my": | REV-6 | After each planned recovery week, once its weekly review is there, produce a mon
+docs/requirements.md: "my": | RIDE-3 | Show target/actual watts, cadence, time left and next step. A graph shows the p
+docs/requirements.md: "my": | Run | It exceeds the ADJ-2 limit or is faster than its zone allows; ignore races that ca
+docs/requirements.md: "my": | STR-14 | Apply increases of STR-3 by themselves as Monday begins, separate from other ad
+docs/requirements.md: "my": | STR-19 | On the page of my exercises, each workout is closed at first and shows how many
+docs/requirements.md: "my": | Swim | It is over 15% longer than my longest in 30 days |
+docs/requirements.md: "my": | TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the 
+docs/requirements.md: "my": | TIME-5 | Recalculate every 4 weeks† and after tests; show the reasoning. The plan follow
+docs/requirements.md: "my": | UI-14 | On a device without an FTP, the first start asks for my level (CAL-19) and shows
+docs/requirements.md: "my": | UI-9 | Settings has "User stats", with my equipment (GEAR-1), a log of all injuries and 
+docs/requirements.md: "my": | VIEW-6 | Slope % = (% FTP after my intensity adjustment - 60) × 0.2, limited to -3 to 15
+docs/requirements.md: "my": | WT-8 | In the weekly review, recommend a gain, hold or cut phase with a reason, from the
+docs/requirements.md: AI-1 is not defined
+docs/requirements.md: AI-1 is not defined
+docs/requirements.md: AI-7 is not defined
+docs/requirements.md: REV-5 is not defined
+docs/requirements.md: REV-7 is not defined
+docs/requirements.md: RIDE-9 is not defined
+docs/requirements.md: SYS-12 is not defined
+docs/roadmap.md: "my": Done in v0.3.0: levels, four distances, seasons without a race or a date, rest days that f
+docs/rules.md: "I": **Correction (P27):** the formula gives 3:00 for the bike of a past race, with the FTP and
+docs/rules.md: "I": - **A new A race or level** during the recovery, or the week after it, changes the rest of
+docs/rules.md: "I": - **A trained week** has at least half of its planned workouts logged, of any kind. Weeks 
+docs/rules.md: "I": - **After it,** the plan begins with the week I trained most in the last four, and gets a 
+docs/rules.md: "I": - **In a sport whose value I don't know,** two full weeks have 90% of the usual time and n
+docs/rules.md: "I": - **Start:** full volume from the first session. I enter careful weights, 60-70% of my pre
+docs/rules.md: "I": - **The last full week** is what I logged in the last week before the taper, or in the new
+docs/rules.md: "I": - **Then** the plan goes on at 75% of that week. With a race in 39 weeks or less, it grows
+docs/rules.md: "I": A distance becomes the nearest 50 m, so I end where I started, also in a 25 m pool. Below 
+docs/rules.md: "I": I approved these on December 24, 2026.
+docs/rules.md: "I": I approved these on December 24, 2026. None of them changes a workout.
+docs/rules.md: "I": I approved this on December 25, 2026. It changes no workout.
+docs/rules.md: "I": P1 to P19 fill gaps in the requirements. I approved them on December 23, 2026, with change
+docs/rules.md: "I": The plan ends 52 weeks after the current one. A race further away keeps its whole season. 
+docs/rules.md: "I": | P16 | Retired. The plan starts from the workouts I logged (CAL-12), not from preset firs
+docs/rules.md: "I": | P19 | **Sport ranking:** minutes a 1% better threshold saves in the race, divided by the
+docs/rules.md: "I": | P3 | **Before the first run test:** only easy runs, at the easy run pace I entered | Low
+docs/rules.md: "I": | P31 | **Estimated max HR** = 208 - 0.7 x age, until I log a measured one. Age 40 gives 1
+docs/rules.md: "I": | P32 | **Estimated Bike LTHR** = Run LTHR - 5 bpm, until I enter one for the bike. Run LT
+docs/rules.md: "I": | P39 | **FTP steps.** The last 3 threshold or VO2 max rides indoors finished at full inte
+docs/rules.md: "I": | P4 | **Bike ramp test:** 10 min at 50% of FTP, then 6% more each minute until I stop. Ne
+docs/rules.md: "I": | P46 | **Race targets.** The target I entered stays until a second test, or an approved F
+docs/rules.md: "I": | P5 | **Run test:** 30 min as hard as I can hold, alone. Threshold pace = its average; th
+docs/rules.md: "My": | P2 | **Swims by effort, without zones.** RPE decides. The race target pace (swim target 
+docs/rules.md: "My": | P36 | **Strength steps** from STR-3, STR-4, STR-6, STR-10 and STR-16: 5 lb, 5 s or 5% mo
+docs/rules.md: "My": | P37 | **Weekly table** from the requirements: an average RPE more than 1 away from expec
+docs/rules.md: "My": | P41 | **Injury** from PAIN-1 to PAIN-5 and TEST-2. At 4/10 or more in the foot, knee or 
+docs/rules.md: "My": | P43 | **Notable workouts** in the weekly review: RPE far from expected (RPE-5) with its 
+docs/rules.md: "My": | P47 | **Monthly review,** made after each planned recovery week and after the A race. It
+docs/rules.md: "me": | P44 | **Stall.** The last 3 normal weeks against the 3 before, with at least 80% of trai
+docs/rules.md: "my": **Bike:** hold 72% of FTP. The speed is the one at which this power, less 3% lost in the d
+docs/rules.md: "my": **Poor conditions (P18):** paces are 5% slower and FTP 5% lower; the bike is then held at 
+docs/rules.md: "my": - **6 months** lead from beginner to intermediate, **12** from intermediate to advanced, i
+docs/rules.md: "my": | P14 | **Added sessions:** strength in week 2, 2nd swim 5, 2nd strength 6, 3rd bike 9, 3r
+docs/rules.md: "my": | P27 | **Correction by my races:** real time / estimated time for each sport, averaged ov
+docs/rules.md: "my": | P34 | **All signals together.** They only make a week more cautious, never harder. Each 
+docs/rules.md: "my": | P38 | **Similar heart rate workouts** for warning 3 of P34. Only easy workouts, and each
+docs/rules.md: "my": | P40 | **Easy run pace.** The average of my easy runs of the last 14 days, from at least 
+docs/rules.md: "my": | P42 | **Breaks**, for each sport, from the table in the requirements. Up to 5 days: full
+docs/rules.md: "my": | P45 | **Weight phases.** Suggest eating more or less when the trend of 2 weeks is over 0
+docs/rules.md: "my": | P48 | **Equipment checks** in the weekly review (GEAR-5). A shoe from 80% of its lifespa
+docs/screens/ride.html: "I": <p>Sample ride: Threshold 3 × 10 at FTP 140 W, during the second work interval. Current po
+library/README.md: "I": Strength is not here: I enter my three workouts in the app (STR-1).
+library/README.md: "I": The planner may use only what is in this folder (LIB-1). Each file has a `version` and a `
+library/rules.yaml: "I": It only says so: I can go on, and the plan stays as careful as before.
+library/rules.yaml: "I": Run LTHR minus this, until I enter one for the bike. Calculated in the app (HeartRate.kt).
+library/rules.yaml: "I": base - per_year_of_age x age, until I enter a measured one. Calculated in the app (HeartRa
+library/rules.yaml: "I": status: decided = I approved it; proposed = waits for my approval and must not be used.
+library/rules.yaml: "me": The last normal weeks against as many before them. It only asks me to check my recovery; t
+library/rules.yaml: "my": Every normal and easier week has this many of each sport before any has more, as far as my
+library/rules.yaml: "my": No swim zones. RPE decides; the app shows the race target pace only as a reference. The st
+library/rules.yaml: "my": Percent of the time of my last full week before the taper, one for each week after the rac
+library/rules.yaml: "my": The entered target stays until a second value shows a trend. Then today's estimate, plus t
+library/rules.yaml: Only a rule ID: P35
+server/src/opeka/absence.py: "I": Every break of the season, by sport. One that isn't over yet is counted as if I train toda
+server/src/opeka/absence.py: "I": Reads injuries, illnesses and breaks from what I logged (LOG-4, LOG-6, RPE-7).
+server/src/opeka/absence.py: "I": The kind, sport and day of every workout I cut short, or rated far too hard, for an injury
+server/src/opeka/absence.py: "I": What I removed was not missed, and what I moved was due on its new day. What I replaced wa
+server/src/opeka/auth.py: "mine": The server changes exercises under a name of its own (STR-14), which is no device of mine.
+server/src/opeka/auth.py: "my": SYS-19: shown on the Pixel and typed on the tablet, so my password never is.
+server/src/opeka/clock.py: "I": The time, and the time zone I live in.
+server/src/opeka/clock.py: "my": The zone of my phone, or of OPEKA_TIMEZONE until the phone sent one. Never my location.
+server/src/opeka/equipment.py: "I": Follows the logs until Monday is over. What I answered stays.
+server/src/opeka/equipment.py: "I": Indoor rides count for the chain only once I entered a body weight.
+server/src/opeka/equipment.py: "my": How worn my shoes, chain and tires are, and when to check them (GEAR-1 to GEAR-6).
+server/src/opeka/equipment.py: Only a rule ID: GEAR-5
+server/src/opeka/estimate.py: "I": A short ride doesn't show how well I hold the power for hours, so it corrects less.
+server/src/opeka/estimate.py: "I": Both together: the average of the races that count, or what I entered as a target.
+server/src/opeka/estimate.py: "my": How many of my races correct it.
+server/src/opeka/estimate.py: "my": RACE-3: how my races went, compared with what the formulas give for my fitness on that day
+server/src/opeka/estimate.py: Only a rule ID: TIME-2
+server/src/opeka/estimate.py: Only a rule ID: TIME-5
+server/src/opeka/fitness.py: "I": A test is no level that I could repeat.
+server/src/opeka/fitness.py: "I": Every increase of the FTP this season, also from a test, with the hard blocks I had finish
+server/src/opeka/fitness.py: "I": FTP, easy pace and heart rate from what I did (FTP-1 to FTP-5, TEST-6, P34, P38 to P40). N
+server/src/opeka/health.py: "I": A break in one sport: from the first missed workout to the day I trained it again, or to t
+server/src/opeka/health.py: "I": I stopped for an injury or illness that I haven't logged yet.
+server/src/opeka/health.py: "I": Or chest symptoms. Then I have to be cleared too.
+server/src/opeka/health.py: "I": The sports I cut short because of it, and when.
+server/src/opeka/levels.py: "I": Every whole week from this day on: what was planned, where I moved it, and how much I did.
+server/src/opeka/levels.py: "I": I was ill, injured or travelling in it.
+server/src/opeka/levels.py: "I": The minutes I can train: is it a weekend, and the part of the day.
+server/src/opeka/levels.py: "I": Writes down the next level once I reached it. The plan follows on the next Monday (CAL-20)
+server/src/opeka/levels.py: "My": My level goes up by itself after months of steady training (CAL-30, P63), and whether my t
+server/src/opeka/levels.py: "me": The first and last day that this kept me from training. An injury lasts until I rate it as
+server/src/opeka/levels.py: "my": For the monthly review: what my time to train holds back. It only says so.
+server/src/opeka/levels.py: "my": Whether the first week of this level has room in my time.
+server/src/opeka/levels.py: "my": for my race (CAL-29, P62).
+server/src/opeka/logged.py: "I": What I logged, as the reviews read it: each workout compared with what it should feel like
+server/src/opeka/logged.py: "my": `easy` or a hard zone. Null if a workout of my own doesn't say.
+server/src/opeka/merge.py: "I": Another device deleted the record without knowing of this edit. It is shown until I decide
+server/src/opeka/migrations/versions/0013_plan_change.py: "I": What I changed in the plan: moved or removed workouts (CAL-4).
+server/src/opeka/migrations/versions/0016_device_role.py: "my": Until now every device logged in with my password. A role is never assumed anywhere else.
+server/src/opeka/migrations/versions/0021_reviews.py: "I": Monthly reviews, and what I said about a stall (REV-9, PROG-6).
+server/src/opeka/migrations/versions/0023_race_not_started.py: "I": Whether I started a race (CAL-17).
+server/src/opeka/migrations/versions/0026_a_year_ahead.py: "I": The seasons after the one I am in (CAL-28), the order of a day (CAL-4), and workouts that 
+server/src/opeka/monthly.py: "I": FUEL-1: only from the workouts for which I entered it.
+server/src/opeka/monthly.py: "I": What I chose in Settings, or the values of P47.
+server/src/opeka/monthly.py: "my": CAL-30: what my time to train holds back.
+server/src/opeka/monthly.py: "my": FTP already says what W/kg does, apart from my weight.
+server/src/opeka/monthly.py: "my": From my goal time.
+server/src/opeka/monthly.py: Only a rule ID: FUEL-1
+server/src/opeka/monthly.py: Only a rule ID: REV-12
+server/src/opeka/monthly.py: Only a rule ID: WT-7
+server/src/opeka/planner.py: "I": Builds the season from what I entered and the approved rules (CAL-1). Pure: the same input
+server/src/opeka/planner.py: "I": CAL-25: the day I started to use the app. From it, there is something to do until the firs
+server/src/opeka/planner.py: "I": CAL-3, CAL-11, CAL-13: the mornings first, and never more than I have time for.
+server/src/opeka/planner.py: "I": FTP-4 and FTP-5: after an increase, the ride restarts near the watts I finished last in it
+server/src/opeka/planner.py: "I": How many weeks nothing is added, because I start with a sport that is new for me.
+server/src/opeka/planner.py: "I": I didn't start, so there is nothing to recover from.
+server/src/opeka/planner.py: "I": I had a threshold pace by then.
+server/src/opeka/planner.py: "I": I swim in a pool of 25 or 50 m (P58).
+server/src/opeka/planner.py: "I": Never more sessions, or longer ones, than I am used to by then.
+server/src/opeka/planner.py: "I": One I haven't done yet starts at its lowest anyway.
+server/src/opeka/planner.py: "I": P42: from what I really did, never more than the plan had.
+server/src/opeka/planner.py: "I": The evening is still to come, whenever I set up the app. Null without any time on such a d
+server/src/opeka/planner.py: "I": The last week in which a workout was added to those I started with.
+server/src/opeka/planner.py: "I": The length of a second run in the week it is added. The one I already did becomes the long
+server/src/opeka/planner.py: "I": The longest I can train, in minutes: (is weekend, part of the day).
+server/src/opeka/planner.py: "I": What I logged in the week before the plan started (CAL-12).
+server/src/opeka/planner.py: "I": What I said I train for besides the A race (CAL-20), for the time after it.
+server/src/opeka/planner.py: "I": What I train for, and my level (CAL-19, CAL-20).
+server/src/opeka/planner.py: "I": What I trained in that week. The recovery is a share of it.
+server/src/opeka/planner.py: "I": `restart`: the time I really trained becomes the new level (P42). `value`: time moves betw
+server/src/opeka/planner.py: "My": By distance. My pool pace only turns it into time (P2).
+server/src/opeka/planner.py: "My": My FTP went up on this day. The hard rides restart near the watts I finished last (FTP-4).
+server/src/opeka/planner.py: "My": My breaks of this season, by sport.
+server/src/opeka/planner.py: "My": My injuries and illnesses of this season. Null if there are none.
+server/src/opeka/planner.py: "My": My longest run stays the long run when another one is added. It must not start again from 
+server/src/opeka/planner.py: "My": P42: lower targets after a break, which then grow again in normal steps. My FTP stays.
+server/src/opeka/planner.py: "my": How long the ramp test takes if my FTP is still right (P4).
+server/src/opeka/planner.py: "my": Of `lower`, `upper_a` and `upper_b`, from my exercises (STR-17).
+server/src/opeka/planner.py: "my": P50: those my level starts with don't wait.
+server/src/opeka/planner.py: "my": Those of my level and distance.
+server/src/opeka/planner.py: "my": Without my exercises there is only a guide.
+server/src/opeka/planner.py: Only a rule ID: BIKE-1, BIKE-4
+server/src/opeka/planner.py: Only a rule ID: CAL-13
+server/src/opeka/planner.py: Only a rule ID: STR-21
+server/src/opeka/planner.py: Only a rule ID: TEST-2
+server/src/opeka/planner.py: Only a rule ID: TIME-7
+server/src/opeka/plans.py: "I": A season after the one I am in, as a version of its own would remember it.
+server/src/opeka/plans.py: "I": A single workout that I logged must not make the start easier than what I said (CAL-24).
+server/src/opeka/plans.py: "I": An A race to come counts before what I said I train for. Without either, there is only a p
+server/src/opeka/plans.py: "I": CAL-12: what I did in the week from this Monday.
+server/src/opeka/plans.py: "I": CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. 
+server/src/opeka/plans.py: "I": CAL-28: the same distance again, as long as I say nothing else.
+server/src/opeka/plans.py: "I": CAL-30: since then I have said nothing else about my level.
+server/src/opeka/plans.py: "I": In the weeks after a race it changes too, because what I train then says little about what
+server/src/opeka/plans.py: "I": Keeps the saved plan in step with what I entered (CAL-1, LIB-7, SYS-5).
+server/src/opeka/plans.py: "I": LIB-7: new files change the plan only after I approved it.
+server/src/opeka/plans.py: "I": The last full week, or an earlier one if I logged nothing in it.
+server/src/opeka/plans.py: "I": What I still have to enter, in plain words.
+server/src/opeka/plans.py: "My": My own, or that of the first pool swim with a distance, or the careful one of P55. It only
+server/src/opeka/plans.py: "me": which keeps me fit for the next one (CAL-17).
+server/src/opeka/plans.py: "my": What applies from the weekly reviews of this season, with or without my answer (ADJ-7).
+server/src/opeka/progress.py: "I": An approved change says how much better I am than the value it replaced, also if that is f
+server/src/opeka/progress.py: "I": I said no to the same phase in the last weeks.
+server/src/opeka/progress.py: "I": Planned workouts of these days, on the day I moved them to and without those I removed.
+server/src/opeka/progress.py: "I": The time I did, in % of the planned time. Null if nothing was planned.
+server/src/opeka/progress.py: "my": A workout of my own can take the place of a planned one (CUST-1).
+server/src/opeka/progress.py: "my": Only when the trend is off the aim of my phase.
+server/src/opeka/progress.py: Only a rule ID: PROG-5
+server/src/opeka/progress.py: Only a rule ID: RPE-5, RPE-6
+server/src/opeka/records.py: "I": As I entered it, in the unit beside it, so 135 lb never becomes 134.9.
+server/src/opeka/records.py: "I": CAL-25, CAL-26: the sports I knew no value of on the first day
+server/src/opeka/records.py: "I": How long I can train (CAL-3). Zero means not at all.
+server/src/opeka/records.py: "I": How much to gain or lose in a week, without a sign. Blank if I didn't choose one.
+server/src/opeka/records.py: "I": LOG-4. An illness ends on the day I say that I am well again.
+server/src/opeka/records.py: "I": RACE-1: how it went. Blank before the race, and for a part I don't know.
+server/src/opeka/records.py: "I": Rides from this day on count. Shoes count by the runs I chose them for.
+server/src/opeka/records.py: "I": The wear when I entered it. The logs add the rest.
+server/src/opeka/records.py: "I": The wear when I last said that it is still good.
+server/src/opeka/records.py: "I": Which one it is of its day, if I changed the order.
+server/src/opeka/records.py: "I": Zero means no training. Blank means that I don't know.
+server/src/opeka/records.py: "me": CUST-7: an indoor ride's steps give its effort. Other sports need it from me.
+server/src/opeka/records.py: "my": A shoe, my chain, my tires or my brakes (GEAR-1).
+server/src/opeka/records.py: "my": CAL-24: the first week of my level, or that of a beginner
+server/src/opeka/records.py: "my": CAL-30: what my level went up to by itself
+server/src/opeka/records.py: "my": Where it stands in each of my workouts. All blank: only used as a substitute, or no longer
+server/src/opeka/records.py: Only a rule ID: CAL-19, CAL-20, BIKE-4
+server/src/opeka/records.py: Only a rule ID: WT-9
+server/src/opeka/review_api.py: "I": How I can change a strength decrease before I approve it (ADJ-6).
+server/src/opeka/review_api.py: "I": Null until I answer. Empty if I said that none applies.
+server/src/opeka/review_api.py: "I": Of a strength decrease that I edited.
+server/src/opeka/review_api.py: "I": The newest first. All of them, because I can read any on any day (REV-9).
+server/src/opeka/review_api.py: "I": Whether I can still answer: until the end of Monday.
+server/src/opeka/review_api.py: "I": Whether I can take back what applied without my answer: during its week.
+server/src/opeka/review_api.py: "me": Only what asks me. The rest is recorded but not shown (REV-2, STR-14).
+server/src/opeka/review_api.py: "me": The weekly review for the app: what asks me, and my answers (ADJ-6, ADJ-7, REV-9).
+server/src/opeka/review_api.py: Only a rule ID: PROG-6
+server/src/opeka/review_api.py: Only a rule ID: REV-8
+server/src/opeka/reviews.py: "I": An amount I edited in my answer stays too.
+server/src/opeka/reviews.py: "I": False if I changed the value myself since.
+server/src/opeka/reviews.py: "I": From before this version, or logged long after. What I lift by now is right.
+server/src/opeka/reviews.py: "I": I entered another value after I approved this one.
+server/src/opeka/reviews.py: "I": It is made as Monday begins and follows late logs until I answer or Monday ends (ADJ-7). E
+server/src/opeka/reviews.py: "I": Less than planned, unless I was travelling, had no time, or removed the workouts myself.
+server/src/opeka/reviews.py: "I": Only if it still is what the review thinks: what I changed myself since then stays.
+server/src/opeka/reviews.py: "I": STR-9: lighter weights once a break is long enough, and still lighter if it goes on. They 
+server/src/opeka/reviews.py: "I": TIME-5: after a test, whose result I accepted.
+server/src/opeka/reviews.py: "I": The exercises I changed myself after this review did.
+server/src/opeka/reviews.py: "I": The first day after each long break, counted from the first planned strength workout I mis
+server/src/opeka/reviews.py: "I": and grow from there. If it turns out that I did train, they return.
+server/src/opeka/reviews.py: "My": My answer stays as long as it is about the same change.
+server/src/opeka/reviews.py: "my": A new FTP or pace always needs my approval, also a lower one (FTP-3, TEST-6).
+server/src/opeka/reviews.py: "my": ADJ-7: what makes the week easier applies without my answer, and a larger step doesn't.
+server/src/opeka/reviews.py: "my": As far back as the last change of my FTP, because threshold rides can be weeks apart.
+server/src/opeka/reviews.py: "my": Null while it follows my phase (WT-5).
+server/src/opeka/reviews.py: "my": P35, every 4 weeks and after a test. It only moves time, and never without my answer.
+server/src/opeka/reviews.py: "my": WT-8: the phase of today ends the day before. False if my phases changed since.
+server/src/opeka/reviews.py: Only a rule ID: REV-8
+server/src/opeka/reviews.py: Only a rule ID: STR-4, STR-9
+server/src/opeka/rides.py: "I": I deleted it on the Pixel (LOG-9), so its workout can be ridden again.
+server/src/opeka/rides.py: "I": Instead of the name I gave it, which is my own text.
+server/src/opeka/rides.py: "I": Only what is still empty: what I answered on the Pixel is never replaced.
+server/src/opeka/rides.py: "I": TEST-1: a ramp test I added also gives a result.
+server/src/opeka/rides.py: "I": The plan with what I moved on its new day, and without what I removed (CAL-4).
+server/src/opeka/rides.py: "I": What the trainer recorded, with RPE and heart rate if I gave them. Nothing else is accepte
+server/src/opeka/rides.py: "my": All that a ride-only device can reach (SYS-18, SYS-20): upcoming indoor rides, my FTP, and
+server/src/opeka/rules.py: "I": By the level I have.
+server/src/opeka/rules.py: Only a rule ID: P55
+server/src/opeka/rules.py: Only a rule ID: P56
+server/src/opeka/rules.py: Only a rule ID: P57
+server/src/opeka/rules.py: Only a rule ID: P58
+server/src/opeka/rules.py: Only a rule ID: P59
+server/src/opeka/season.py: "I": Both are for the warnings when I move something (CAL-7).
+server/src/opeka/season.py: "I": For the warnings when I move something. The planner keeps to the same limits.
+server/src/opeka/season.py: "I": From what I did in the last days. A sport I didn't do then goes by the current week of the
+server/src/opeka/season.py: "I": Recovery weeks I approved in a weekly review.
+server/src/opeka/season.py: "I": The day I trained again, or today.
+server/src/opeka/season.py: "I": Those I am still coming back from.
+server/src/opeka/season.py: "I": Up to the highest target the app allows. I stop long before that.
+server/src/opeka/season.py: "I": What I can choose for an extra workout (CUST-2). The ID is that of the library, and there 
+server/src/opeka/season.py: "mine": UI-4: the same for the parts of a run or swim test. A test still has no expected RPE to co
+server/src/opeka/season.py: "my": Blocks as in the first one of the plan (P21), the whole as near to my usual length as its 
+server/src/opeka/season.py: "my": Every library workout, with the values of my newest planned one of its kind, or else what 
+server/src/opeka/season.py: "my": Of a run, for once a test gave my threshold pace.
+server/src/opeka/season.py: "my": The app has my races.
+server/src/opeka/season.py: "my": These are as long as my longest one now, all others as my average.
+server/src/opeka/season.py: "my": UI-9: the days that say how long my swims, rides and runs are now.
+server/src/opeka/season.py: "my": Whether part of the run is at my easy pace.
+server/src/opeka/settling.py: "I": A value I entered meanwhile ends it. One that came after it changes nothing about these we
+server/src/opeka/settling.py: "I": The logged workout whose change to the plan I took back.
+server/src/opeka/settling.py: "I": The sports whose value I didn't know at the first start, on that day. `none` if I knew the
+server/src/opeka/shape.py: "I": An A race with its date, a race without one, no race, or the time after an A race until I 
+server/src/opeka/shape.py: "I": It follows another plan, so it starts from what I did last, also above the first week of m
+server/src/opeka/shape.py: "I": Whether rides stay indoors in winter (BIKE-4). Null if I didn't choose, which keeps the da
+server/src/opeka/shape.py: "My": My level went up by itself, so workouts are added slowly (CAL-30).
+server/src/opeka/shape.py: "my": P56: the share of my last full week.
+server/src/opeka/shape.py: "my": The calendar of a season for my level, race and goal (CAL-19, CAL-20).
+server/src/opeka/strength.py: "I": Increases apply by themselves, and I approve decreases in the weekly review (STR-14).
+server/src/opeka/strength.py: "I": One I swapped has the ID of its substitute, so it is not here and changes nothing (STR-6).
+server/src/opeka/strength.py: "me": More than the limit, entered by me, stays.
+server/src/opeka/sync.py: "I": Those I still have to settle, oldest first.
+server/src/opeka/sync.py: "I": `put`: the whole record as this device has it, new or sent again. `edit`: only what I chan
+server/src/opeka/sync.py: "My": My later answer on the same device takes the place of the earlier one.
+server/src/opeka/tables.py: "I": A workout I added for one day (CUST-1 to CUST-7). If its day passed without a log, it coun
+server/src/opeka/tables.py: "I": A workout that I added, changed or removed on one weekday from a day on (CAL-31).
+server/src/opeka/tables.py: "I": I confirmed that it felt much easier than expected (LOG-8).
+server/src/opeka/tables.py: "I": I deleted it (LOG-9). Devices no longer show or count it, but nothing is erased here.
+server/src/opeka/tables.py: "I": Minutes by sport: what I did, to restart from, or what moves between sports. Of a weight p
+server/src/opeka/tables.py: "I": Null if I settled a conflict.
+server/src/opeka/tables.py: "I": Null until I say so (CAL-17).
+server/src/opeka/tables.py: "I": Of an illness: fever or chest symptoms. Then I have to be cleared to train.
+server/src/opeka/tables.py: "I": The day I said that I am cleared to train hard again.
+server/src/opeka/tables.py: "I": The day it was done, where I was. Null for rides from before version 0.4.
+server/src/opeka/tables.py: "I": The last day I answered "Not yet".
+server/src/opeka/tables.py: "I": What I said may explain a stall (PROG-6). Null until I answer.
+server/src/opeka/tables.py: "I": What I trained in one week before the plan started (CAL-12). If a week has two, the later 
+server/src/opeka/tables.py: "I": Where I moved a planned workout, or that I removed it (CAL-4). It stays when the plan is m
+server/src/opeka/tables.py: "I": Which one it is of its day, from 0, if I changed the order. Null as the plan has it.
+server/src/opeka/tables.py: "me": One change from a weekly review, also those that apply without asking me (REV-4).
+server/src/opeka/tables.py: "my": The name of the user stat it offers to change (FTP-1, FTP-2, TEST-6), never without my ans
+server/src/opeka/tables.py: "my": The parts to check, and my answers (GEAR-5). See `Check` in equipment.py.
+server/src/opeka/tables.py: "my": What a break took off my weights, so that it is done once and can be taken back (STR-9).
+server/src/opeka/tables.py: "my": `waiting`, `approved` or `rejected`. Without my answer, `automatic` or `not_applied` (ADJ-
+server/src/opeka/units.py: "My": My newest choice. Without one, miles and yards.
+server/src/opeka/year.py: "I": In order. The first is the season I am in.
+server/src/opeka/year.py: "I": The season after this race, as if I do what is planned.
+server/src/opeka/year.py: "I": its place, planned from what I really did.
+server/tests/test_after_race.py: "I": CAL-17: entered later, the build-up starts on the next Monday from what I do by then
+server/tests/test_after_race.py: "I": CAL-17: until I enter the next race
+server/tests/test_after_race.py: "I": I didn't start after all.
+server/tests/test_after_race.py: "I": The next race, entered while I recover: the recovery stays.
+server/tests/test_after_race.py: "my": The plan up to my race stays as it is.
+server/tests/test_after_race.py: "my": The week after my race, with a last full week of 9 hours.
+server/tests/test_after_race.py: "my": UI-15: the texts of the server follow my choice
+server/tests/test_app_copy.py: "my": CAL-27: little time in many shapes, with and without my exercises.
+server/tests/test_first_days.py: "I": CAL-26: a value that I enter ends it.
+server/tests/test_first_days.py: "I": I can take it back.
+server/tests/test_first_days.py: "I": The first one after the day I begin.
+server/tests/test_health.py: "I": A low one holds nothing, and a shoulder doesn't stop a run, unless I stopped for it.
+server/tests/test_health.py: "my": P42: lower targets, my FTP stays
+server/tests/test_levels.py: "My": My level goes up by itself, the season after a race is there from the start, and workouts 
+server/tests/test_levels.py: "my": CAL-30: my time holds the level back, and the monthly report says so once more
+server/tests/test_planner.py: "I": CAL-27: and a workout of each sport that I didn't do.
+server/tests/test_plans.py: "I": CAL-24: what I said weeks ago says nothing about the week before a new start
+server/tests/test_plans.py: "I": The saved plan follows what I enter. All values are invented.
+server/tests/test_plans.py: "I": What I log can only add to it, and the first pool swim gives a pace.
+server/tests/test_plans.py: "My": Up to the race. My new time changes what comes after it.
+server/tests/test_reviews.py: "I": A worse workout that arrives late takes it back, but not what I chose myself.
+server/tests/test_reviews.py: "I": Healed, but I haven't said that I am cleared: still easy, week after week.
+server/tests/test_reviews.py: "I": I had trained after all, and logged it late.
+server/tests/test_reviews.py: "I": P34: not while I was away
+server/tests/test_reviews.py: "I": PAIN-1: before I logged anything
+server/tests/test_reviews.py: "I": What I enter myself always wins
+server/tests/test_reviews.py: "my": FTP-2, FTP-3: it never applies without my answer, but the time does
+server/tests/test_reviews.py: "my": nothing changes before my answer
+server/tests/test_season.py: "I": CAL-7: for the warnings when I move something
+server/tests/test_season.py: "my": CUST-2: without a planned one, as long as my last workouts and within the range of the lib
+server/tests/test_shape.py: "I": CAL-23: a race that is close never speeds anything up, and the app can say how far I get
+server/tests/test_shape.py: "my": CAL-19: my own plan stays the same, but for STR-21
+server/tests/test_sync.py: "I": Blank answers are filled in. A corrected one can't be told from an old one here, so I deci
+server/tests/test_year.py: "I": A month that isn't over, or that I began in the middle of.
+server/tests/test_year.py: "my": CAL-3, CAL-21, CAL-27: my time and the rest days are the last word
+world/src/messages.ts: "I": /** Where the workout is, whether its clock runs, and whether I am on target. */
+world/src/messages.ts: "I": /** `least` is how much detail to leave out at least, because the tablet is warm: see qual
+world/src/view.ts: "I": /** How much is drawn at most, and what I turned off. */
+world/src/view.ts: Only a rule ID: VIEW-14

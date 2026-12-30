@@ -43,6 +43,9 @@ jobs:
             exit 1
           fi
 
+      - name: Comments and documents
+        run: .github/scripts/check-text.py
+
       - id: parts
         env:
           GH_TOKEN: ${{ github.token }}

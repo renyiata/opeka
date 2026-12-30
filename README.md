@@ -13,6 +13,7 @@ This is a personal project in development. It is not medical advice.
 - What it does: `docs/requirements.md`
 - How it is built: `docs/architecture.md`
 - Building and running it: `docs/setup.md`
+- Working on it: `docs/development.md`
 - What is planned: `docs/roadmap.md`
 
 Opeka is free software under the GNU Affero General Public License, version 3 (`LICENSE`).

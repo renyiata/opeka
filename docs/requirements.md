@@ -630,7 +630,7 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 | Document | What it contains | Needed before | Status |
 |---|---|---|---|
 | `docs/requirements.md` | This document | Phase 1 | Ready |
-| `CLAUDE.md` | Tech stack, conventions, commands and rules for Claude Code | Phase 1 | Ready |
+| `docs/development.md` | Project rules, tools, commands, conventions and writing style | Phase 1 | Ready |
 | `docs/architecture.md` | Database, API, sync and conflict handling, releases | Phase 1 | Ready |
 | `docs/trainer.md` | Bluetooth FTMS commands, reconnection and ERG safety | Phase 1 | Ready |
 | `docs/screens/ride.html` | Ride screen sketch | Phase 1 | Ready |
