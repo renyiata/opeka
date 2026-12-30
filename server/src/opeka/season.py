@@ -124,6 +124,9 @@ class WeekLimits(BaseModel):
     """The rest days (CAL-21)."""
     no_test: str | None = None
     """Why a test doesn't belong here (TEST-5): `recovery` or `race`."""
+    share: float | None = None
+    """In % of the usual time, for a workout that repeats (CAL-31): 0 in the week of the A race and the recovery after
+    it. Null in a usual week."""
 
 
 class BreakStage(BaseModel):
@@ -185,7 +188,8 @@ class Reach(BaseModel):
         full = reach(shape(rules, goal, race).rules)
 
         def longest(sport: str) -> int:
-            return max((_part(one, sport) for one in planned if one.local_date >= version.started), default=0)
+            season = [one for one in planned if version.started <= one.local_date <= version.a_race_date]
+            return max((_part(one, sport) for one in season), default=0)
 
         return cls(
             distance=goal.distance,
@@ -226,7 +230,7 @@ class Season(BaseModel):
     """Those I am still coming back from."""
     injury: InjuryRules | None = None
     weeks: list[WeekLimits] = []
-    """Of the newest plan, from its first week."""
+    """Of the newest plan, from its first week to the last one that is planned."""
     settled: list[Settled] = []
     drills: dict[str, dict[str, Any]] = {}
     """What the workouts' drills need, by ID."""
@@ -250,7 +254,8 @@ def season(session: Session) -> Season:
             continue
         pace = json.loads(version.inputs_json)["pool_pace_s"] / 100
         writer = _Writer(library, pace, turns, is_metric(version))
-        result.weeks = week_limits(library.rules.rules, version)
+        last = max((one.local_date for one in planned), default=version.a_race_date)
+        result.weeks = [one for one in week_limits(library.rules.rules, version) if one.monday <= last]
         result.reach = Reach.of(library.rules.rules, version, every)
         result.started = json.loads(version.inputs_json).get("opening") or version.started
         result.settled = _settled(library.rules.rules, version, every)
@@ -345,8 +350,16 @@ def _breaks(session: Session, rules: Rules, version: PlanVersion) -> list[BreakI
 
 
 def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
-    goal = goal_of(version.inputs_json)
-    made = shape(rules, goal, date.fromisoformat(version.a_race_date))
+    found = _limits(rules, version.inputs_json, version.started, version.first_day, version.a_race_date)
+    for later in json.loads(version.later_json or "[]"):
+        found += _limits(rules, later["inputs"], later["started"], later["started"], later["end"])
+    return found
+
+
+def _limits(rules: Rules, inputs_json: str, started: str, first_day: str, end: str) -> list[WeekLimits]:
+    """Of one season."""
+    goal, inputs = goal_of(inputs_json), json.loads(inputs_json)
+    made = shape(rules, goal, date.fromisoformat(end))
     rules, week_1 = made.rules, made.week_1
 
     def week_of(day: date) -> int:
@@ -355,27 +368,24 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
     level = None if rules.levels is None else getattr(rules.levels.values, goal.level, None)
     easy_until = 9
     if level is not None:
-        easy_until = max(9, week_of(date.fromisoformat(version.started)) + level.easy_weeks_at_start)
+        easy_until = max(9, week_of(date.fromisoformat(started)) + level.easy_weeks_at_start)
 
-    after = json.loads(version.inputs_json).get("after")
-    is_new = json.loads(version.inputs_json).get("opening") is not None
-    start = week_of(date.fromisoformat(version.started))
-    first = week_of(date.fromisoformat(version.first_day))
+    after = inputs.get("after")
+    is_new = inputs.get("opening") is not None
+    start = week_of(date.fromisoformat(started))
+    first = week_of(date.fromisoformat(first_day))
     if after is None and not is_new and not is_between(rules, goal, start):
         first = max(1, first)
     easier = easier_weeks(rules, goal, start, after and after["distance"], not (after and after["skipped"]))
     calendar, hard = rules.calendar.values, rules.hard_sessions.values.max_per_week
-    entered = [
-        (week_of(date.fromisoformat(race["day"])), race["priority"])
-        for race in json.loads(version.inputs_json)["races"]
-    ]
+    entered = [(week_of(date.fromisoformat(race["day"])), race["priority"]) for race in inputs["races"]]
     # Recovery weeks I approved in a weekly review.
     recovery = (
         easier.scheduled
         | easier.after_race.keys()
         | {
             week_of(date.fromisoformat(one["monday"]))
-            for one in json.loads(version.inputs_json).get("adjustments", [])
+            for one in inputs.get("adjustments", [])
             if one["change"] == "recovery"
         }
     )
@@ -397,12 +407,24 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
             return None
         return hard.weeks_9_to_12 if week < 13 else hard.weeks_13_to_16 if week < 17 else hard.build_and_peak
 
+    def share(week: int) -> float | None:
+        if week in easier.after_race or goal.kind == "race" and week == made.last_week:
+            return 0
+        if week in rules.taper.values.percent:
+            return float(rules.taper.values.percent[week])
+        if week in recovery or any(race == week and priority != "a" for race, priority in races):
+            phases = calendar.phases
+            name = next(name for name in type(phases).model_fields if week <= getattr(phases, name)[1])
+            less = rules.recovery_week.values
+            return 100 - float(less.base if name == "base" else less.peak if name in ("peak", "taper") else less.build)
+        return None
+
     def no_test(week: int) -> str | None:
         if any(0 <= race - week <= getattr(calendar.no_test_weeks_before, priority) for race, priority in races):
             return "race"
         return "recovery" if week in recovery else None
 
-    shorter = is_weekend_shorter((one[0], one[-1]) for one in json.loads(version.inputs_json)["available"])
+    shorter = is_weekend_shorter((one[0], one[-1]) for one in inputs["available"])
     race_weeks = {race for race, _ in races}
 
     def rest(week: int) -> list[str]:
@@ -415,6 +437,7 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
             hard=most(week),
             no_test=no_test(week),
             rest=rest(week),
+            share=share(week),
         )
         for week in range(first, made.last_week + 1)
     ]
@@ -838,9 +861,15 @@ def _fitness(session: Session, today: date, planned: list[PlannedWorkout]) -> di
         if seconds and sport in done:
             done[sport].append(seconds / 60)
     weeks = [row.week for row in planned if row.local_date <= today.isoformat()] or [row.week for row in planned[:1]]
+    # The weeks of the season after this one have the same numbers.
+    last = (today + timedelta(weeks=2)).isoformat()
     for sport, minutes in done.items():
         if not minutes and weeks:
-            minutes += [row.minutes for row in planned if row.week == weeks[-1] and row.sport == sport and not row.test]
+            minutes += [
+                row.minutes
+                for row in planned
+                if row.week == weeks[-1] and row.sport == sport and not row.test and row.local_date <= last
+            ]
     return {
         sport: _Fitness(sum(found) / len(found), max(found)) if found else _Fitness() for sport, found in done.items()
     }

@@ -32,6 +32,8 @@ data class Goal(
     val lastWeek: Int = LAST_WEEK,
     /** The A race before this one was so close that the taper is short (P56). */
     val shortTaper: Boolean = false,
+    /** CAL-30: my level just went up by itself, so new workouts come slowly. */
+    val movedUp: Boolean = false,
 ) {
     /** What starts a new season when it changes. */
     val key get() = listOf(kind, if (kind == "none") "" else distance, level)
@@ -69,11 +71,19 @@ internal class Shape(
             }
         }
 
+        /** CAL-28: the Monday after the last week that the plan should have. Null in older libraries. */
+        fun until(rules: Rules, today: LocalDate): LocalDate? = rules.yearAhead?.let { today.monday.plusWeeks(it.values.weeks + 1L) }
+
+        /** P56: too soon after an A race for a whole taper. */
+        fun isClose(rules: Rules, raced: LocalDate, following: LocalDate) =
+            rules.afterRace?.let { daysBetween(raced, following) <= it.values.closeRace.weeks * 7 } == true
+
         /** Whole rounds of the repeated weeks, until far enough ahead. */
         fun lastWeekFrom(rules: Rules, started: LocalDate, today: LocalDate): Int {
             val (first, last) = rules.withoutDate.values.repeatWeeks
             var weeks = last + (last - first + 1)
-            while (started.plusWeeks(weeks.toLong()) < today.plusWeeks(WEEKS_AHEAD)) weeks += last - first + 1
+            val end = until(rules, today) ?: today.plusWeeks(WEEKS_AHEAD)
+            while (started.plusWeeks(weeks.toLong()) < end) weeks += last - first + 1
             return weeks
         }
 

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from opeka import equipment, estimate, fitness, monthly, plans
+from opeka import equipment, estimate, fitness, levels, monthly, plans
 from opeka.absence import FEW_DAYS
 from opeka.clock import now
 from opeka.health import is_long, spans
@@ -390,6 +390,7 @@ class Facts(BaseModel):
 def update(engine: Engine, active: ActiveLibrary | None, today: date | None = None) -> None:
     """Brings the plan and the review of this week up to date. Logging and sync work even if this fails."""
     today = today or plans.home_today()
+    _level_up(engine, today)
     plans.refresh(engine, active, today)
     try:
         with Session(engine) as session, session.begin():
@@ -404,6 +405,14 @@ def update(engine: Engine, active: ActiveLibrary | None, today: date | None = No
         plans.refresh(engine, active, today)
     monthly.update(engine, today)
     _check_equipment(engine, today)
+
+
+def _level_up(engine: Engine, today: date) -> None:
+    try:
+        with Session(engine) as session, session.begin():
+            levels.update(session, today)
+    except Exception as error:
+        log.error("The level could not be updated: %s", type(error).__name__)
 
 
 def _check_equipment(engine: Engine, today: date) -> None:

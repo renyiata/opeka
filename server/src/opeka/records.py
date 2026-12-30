@@ -23,6 +23,7 @@ WEIGHT_PHASE = "weight_phase"
 RACE = "race"
 TRAINING_WEEK = "training_week"
 EQUIPMENT = "equipment"
+SERIES = "series"
 CONFLICT = "conflict"
 
 _aware = TypeAdapter(AwareDatetime)
@@ -344,13 +345,15 @@ class WholeExercise(ExerciseFields):
 
 
 class ChangeFields(Fields):
-    """CAL-4. The record has the ID of the planned workout. Undone means that all three are as at the start."""
+    """CAL-4. The record has the ID of the planned workout. Undone means that all are as at the start."""
 
     never_blank = ("name", "removed")
 
     name: Name | None = None
     local_date: Day | None = None
     part: Literal["morning", "evening"] | None = None
+    place: Annotated[int, Field(ge=0, le=99)] | None = None
+    """Which one it is of its day, if I changed the order."""
     removed: bool | None = None
 
 
@@ -358,6 +361,31 @@ class WholeChange(ChangeFields):
     @model_validator(mode="after")
     def _is_complete(self) -> Self:
         self._need(self.never_blank)
+        return self
+
+
+class SeriesFields(Fields):
+    """CAL-31: the same workout on one weekday, from a day on. The app makes each of them, also in weeks that the plan
+    gets later, so this only says what to go on with."""
+
+    never_blank = ("kind", "sport", "local_date")
+
+    kind: Literal["add", "change", "remove"] | None = None
+    sport: Literal["swim", "bike", "run", "strength"] | None = None
+    local_date: Day | None = None
+    """The first one. Of a change, the day the plan has it on."""
+    custom_json: Text | None = None
+    """What to add, or to do instead of the first one, with its day. Null if they are only removed."""
+    conflicts: Literal["add", "replace", "skip"] | None = None
+    """What to do on a day that already has a workout."""
+
+
+class WholeSeries(SeriesFields):
+    @model_validator(mode="after")
+    def _is_complete(self) -> Self:
+        self._need(self.never_blank)
+        if (self.custom_json is None) != (self.kind == "remove"):
+            raise ValueError("what to do is missing, or not needed")
         return self
 
 
@@ -444,6 +472,8 @@ CHOICES = {
     # CAL-24: the first week of my level, or that of a beginner
     "first_week": ("level", "beginner"),
     # CAL-25, CAL-26: the sports I knew no value of on the first day
+    # CAL-30: what my level went up to by itself
+    "level_up": LEVELS[1:],
     "settling_in": ("none", "swim", "bike", "run", "swim bike", "swim run", "bike run", "swim bike run"),
 }
 TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history", "time_zone", "settling_kept", *CHOICES})

@@ -20,6 +20,8 @@ Done in v0.10.0: a steady 60 pictures a second, two levels of detail and a clear
 
 Done in v1.0.0: a full rest day in every week, an easy day between the hard run and the hard ride (CAL-6, CAL-7, CAL-21), efforts that match the zones (RPE-1), a light look (UI-16), pages framed in the color of the sport (UI-17), a new first start with a guided tour (UI-14, UI-18), a plan from the first day that adapts quickly in the first two weeks (CAL-25, CAL-26), and reminders of workouts (UI-19). Instead of a 90-minute ride in 3D, 15 minutes in the city on a rainy night, with the tablet charging, were measured and extended to 90.
 
+Done in v1.1.0: a swim, a bike, a run and a full-body strength workout in every week (CAL-27), a plan for a year ahead (CAL-28), advice when time, level and race don't fit (CAL-29), levels that grow (CAL-30), editing in the calendar, once or for every week (CAL-4, CAL-31), a shorter log on its own tab (LOG-2, LOG-6, UI-8), and a tour that runs and speaks by itself (UI-18).
+
 ## Open
 
 Nothing is planned.

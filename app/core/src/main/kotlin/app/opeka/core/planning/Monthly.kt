@@ -57,6 +57,8 @@ data class Month(
     val training: List<WindowOut> = emptyList(),
     val race: OutlookOut? = null,
     val patterns: List<SectionOut> = emptyList(),
+    /** CAL-30: what my time to train holds back. */
+    val timeNote: String? = null,
 )
 
 /** [month]: the one it ended in, for example 2027-01. */
@@ -139,6 +141,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
                 SectionOut("Pain, illness and breaks, $long weeks", notes = health()),
                 SectionOut("Your notes, $short weeks", notes = notes()),
             ).filter { it.facts.isNotEmpty() || it.notes.isNotEmpty() },
+            timeNote = LevelPath.timeNote(rules, progress.inputs.goal, progress.inputs.available),
         )
     }
 

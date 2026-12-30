@@ -49,6 +49,8 @@ class Race:
     name: str
     day: date
     priority: str
+    distance: Distance = "half"
+    """Only of an A race, for the seasons after this one (CAL-28)."""
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,8 @@ class Inputs:
     ftp_tested: date | None = None
     strength_minutes: dict[str, float] = field(default_factory=dict)
     """Of `lower`, `upper_a` and `upper_b`, from my exercises (STR-17)."""
+    strength_sets: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    """The sets of each exercise in them, to make a workout fit (P60)."""
     adjustments: tuple[Adjustment, ...] = ()
     rises: tuple[Rise, ...] = ()
     """Oldest first."""
@@ -163,6 +167,12 @@ class Inputs:
     opening: date | None = None
     """CAL-25: the day I started to use the app. From it, there is something to do until the first Monday."""
     settling: Settling | None = None
+    until: date | None = None
+    """CAL-28: how far the plan reaches at least. Not included. A single season doesn't use it."""
+    wanted: str | None = None
+    """What I said I train for besides the A race (CAL-20), for the time after it."""
+    trained: After | None = None
+    """The last full week before the taper, once it is over."""
 
 
 @dataclass
@@ -428,6 +438,26 @@ class Filler:
         return Planned(self.week_1, week, "morning", "swim", item.id, total, place="open_water", steps=steps)
 
 
+def _parts() -> tuple[Part, ...]:
+    return "morning", "evening"
+
+
+def _halved(sets: int) -> int:
+    """STR-21"""
+    return (sets + 1) // 2
+
+
+def _sports(workouts: Iterable[Planned]) -> set[str]:
+    """A brick is a ride and a run."""
+    found = {one.sport for one in workouts}
+    return found | {"bike", "run"} if "brick" in found else found
+
+
+def _shared(one: Planned, other: Planned) -> bool:
+    """Whether both have the same sport, which is never planned twice a day."""
+    return bool(_sports([one]) & _sports([other]) & set(SPORTS))
+
+
 class _Planner(Filler):
     def __init__(self, library: Library, inputs: Inputs) -> None:
         super().__init__(library, inputs.pool_pace_s, inputs.metric_pool)
@@ -440,6 +470,9 @@ class _Planner(Filler):
         # The sharpening of the last week also serves the weeks of B and C races.
         usual = self.rules.workouts.values
         self.sharpening = {slot: schedule[max(schedule)] for slot in SHARPENED if (schedule := getattr(usual, slot))}
+        known = [one.minutes[3] / one.sessions[3] for one in self.rules.milestones.values.values() if one.sessions[3]]
+        self.least_strength = min(known, default=0.0)
+        """Roughly the minutes of one part of the body. The first weeks of a level have no strength to go by (P60)."""
         made = shape(self.rules, goal, self.end, inputs.before)
         self.rules, self.week_1 = made.rules, made.week_1
         self.last_week, self.first_taper = made.last_week, made.first_taper
@@ -455,7 +488,10 @@ class _Planner(Filler):
                 self.hard_from = self.week_of(self.started) + level.easy_weeks_at_start
             pace = self.rules.levels.values.beginner if goal.kind == "none" else level
             self.new_every = 1 if pace is None else pace.new_session_every_weeks
-        self.is_long_enough = goal.kind != "distance"
+        self.moved_up = goal.moved_up and self.rules.level_up is not None
+        if self.moved_up and self.rules.level_up is not None:
+            self.new_every = max(self.new_every, self.rules.level_up.values.new_session_every_weeks)
+        self.is_long_enough = goal.kind != "distance" or self.rules.year_ahead is not None and inputs.after is not None
         """CAL-20: without a race day, the longest sessions come first."""
         self.weekend_is_shorter = is_weekend_shorter((key[0], most) for key, most in inputs.available.items())
         self.races = {
@@ -498,6 +534,12 @@ class _Planner(Filler):
         self.come_back()
         self.uppers = 0
         self.singles = 0
+        self.dropped: list[Planned] = []
+        """What had no room on its own day."""
+        self.waited = dict.fromkeys(SPORTS, 0)
+        """P60: for how many weeks there was no time for a sport."""
+        self.filled = 0
+        """How many weeks nothing is added, because I start with a sport that is new for me."""
         self.run_tested = inputs.after is not None and inputs.after.run_tested
         self.tests: dict[int, set[str]] = {}
         self.place_tests()
@@ -841,7 +883,7 @@ class _Planner(Filler):
     def due(self, week: int) -> dict[str, int]:
         """How many sessions the plan has reached (P14)."""
         if self.between(week):
-            return {sport: self.inputs.before.sessions.get(sport, 0) for sport in SPORTS}
+            return {sport: max(self.each, self.inputs.before.sessions.get(sport, 0)) for sport in SPORTS}
         first = self.rules.milestones.values[1].sessions
         counts = dict(zip(SPORTS, first, strict=True))
         for start, session in self.rules.adding_sessions.values.week.items():
@@ -850,7 +892,13 @@ class _Planner(Filler):
                 counts[sport] = max(counts[sport], int(session[-1]))
         if week > self.rules.tests.values.third_strength_session_until_week:
             counts["strength"] = min(counts["strength"], 2)
-        return counts
+        return {sport: max(self.each, count) for sport, count in counts.items()}
+
+    @property
+    def each(self) -> int:
+        """P60: how many workouts of each sport every week has."""
+        rule = self.rules.one_of_each
+        return 0 if rule is None else rule.values.at_least
 
     def milestone(self, week: int) -> tuple[dict[str, float], float, float]:
         """Even steps between the milestones, over the normal weeks only (P13)."""
@@ -858,7 +906,8 @@ class _Planner(Filler):
             before_it = self.inputs.before
             stays = {
                 sport: max(
-                    before_it.minutes.get(sport, 0.0), before_it.sessions.get(sport, 0) * self.easy_minimum(sport)
+                    before_it.minutes.get(sport, 0.0),
+                    max(self.each, before_it.sessions.get(sport, 0)) * self.easy_minimum(sport),
                 )
                 for sport in SPORTS
             }
@@ -887,7 +936,13 @@ class _Planner(Filler):
             sport: min(max(last.minutes.get(sport, 0.0), counts[sport] * self.easy_minimum(sport)), target[sport])
             for sport in SPORTS
         }
-        runs = last.sessions.get("run", 0)
+        for sport in SPORTS:
+            if not counts[sport] and self.each:
+                counts[sport] = self.each
+                if sport in ENDURANCE:
+                    minutes[sport] = min(max(target[sport], self.easy_minimum(sport)), self.new_session(sport, 0.0))
+                    self.filled += 1
+        runs = max(last.sessions.get("run", 0), self.each)
         longest = max(last.longest.get("run", 0.0), self.easy_minimum("run"))
         other = (last.minutes.get("run", 0.0) - longest) / (runs - 1) if runs > 1 else longest
         # My longest run stays the long run when another one is added. It must not start again from the new, short one.
@@ -915,8 +970,13 @@ class _Planner(Filler):
         missing = [
             sport
             for sport in SPORTS
-            if counts[sport] < due[sport] and sport not in held and not (waits and counts[sport] >= base[sport])
+            if counts[sport] < due[sport]
+            and sport not in held
+            and not (waits and (self.moved_up or counts[sport] >= base[sport]))
         ]
+        if self.filled:
+            self.filled -= 1
+            missing = []
         added = None
         if missing:
             # The one that should have been there first. One that is never added has all its sessions from the start.
@@ -937,7 +997,7 @@ class _Planner(Filler):
                 allowed += self.new_session(sport, average)
             minutes[sport] = self.stepped(week, sport, before, min(target[sport], floor(allowed)), floor(allowed))
         if added is not None:
-            if counts[added] >= base[added]:
+            if self.moved_up or counts[added] >= base[added]:
                 self.newest = week
             counts[added] += 1
         ride_step = max(
@@ -1000,7 +1060,8 @@ class _Planner(Filler):
     def run(self) -> Plan:
         first = self.week_of(self.started)
         # CAL-25: someone new doesn't wait for a race that is far away. Before week 1, the time stays as it is.
-        if not self.between(first) and not self.after_weeks and self.inputs.opening is None:
+        waits = self.inputs.opening is None and self.rules.year_ahead is None
+        if not self.between(first) and not self.after_weeks and waits:
             if first < 0:
                 self.notes.append("The plan starts the week before week 1. Training before it is not planned.")
             first = max(0, first)
@@ -1484,7 +1545,11 @@ class _Planner(Filler):
     def lift(self, name: str, week: int, half: bool) -> Planned:
         at = min(week, self.first_taper - 1)
         guide = self.milestone(at)[0]["strength"] / max(1, self.due(at)["strength"])
+        if self.each:
+            guide = max(guide, self.least_strength)
         parts = name.split("+")
+        if self.each and half and all(part in self.inputs.strength_sets for part in parts):
+            return Planned(self.week_1, week, "evening", "strength", name, self.lifting(parts, 0), half_sets=True)
         minutes = sum(self.inputs.strength_minutes.get(part, guide) for part in parts) / (2 if half else 1)
         return Planned(self.week_1, week, "evening", "strength", name, ceil(minutes), half_sets=half)
 
@@ -1513,7 +1578,22 @@ class _Planner(Filler):
                 one.hard = hard is not None and session.workout.endswith("-sharpen")
             if one is not None:
                 one.day = day
-                self.out.append(self.returning(one))
+                kept = self.returning(one)
+                here = self.in_time(kept, week) if self.each else kept
+                if here is None:
+                    self.notes.append(f"{day}: no time for {kept.workout}, {kept.minutes} minutes.")
+                else:
+                    self.out.append(here)
+
+    def in_time(self, one: Planned, week: int) -> Planned | None:
+        """CAL-3: also in the week of the race. The other half of the day, or shorter."""
+        rooms = {part: self.room(one.day, part, []) for part in _parts()}
+        for part in _parts():
+            if rooms[part] >= one.minutes:
+                return replace(one, part=part)
+        part = max(_parts(), key=lambda part: rooms[part])
+        new = self.fitted(one, rooms[part], week)
+        return None if new is None else replace(new, day=one.day, part=part)
 
     # --- Days ---
 
@@ -1561,6 +1641,9 @@ class _Planner(Filler):
                 one.day = day
             sessions = [self.returning(one) for one in sessions]
             self.fit(day, sessions, race is not None and day == race.day - timedelta(days=1))
+        dropped, self.dropped = self.dropped, []
+        if self.each and week not in self.after_weeks:
+            self.find_room(week, dropped)
 
     def fit(self, day: date, sessions: list[Planned], morning_only: bool) -> None:
         """CAL-3, CAL-11, CAL-13: the mornings first, and never more than I have time for."""
@@ -1575,13 +1658,179 @@ class _Planner(Filler):
             parts.sort(key=lambda part: part in used)
             part = next((part for part in parts if left[part] >= one.minutes), None)
             if part is None:
-                if not morning_only:
+                if self.each:
+                    self.dropped.append(one)
+                elif not morning_only:
                     self.notes.append(f"{day}: no time for {one.workout}, {one.minutes} minutes.")
                 continue
             one.part = part
             left[part] -= one.minutes
             used.add(part)
             self.out.append(one)
+
+    # --- One of each (P60) ---
+
+    def find_room(self, week: int, dropped: list[Planned]) -> None:
+        """CAL-27: a workout without room on its day goes to another one, and no sport has two before each has one."""
+        here = [one for one in self.out if one.week == week]
+        strength = sum(one.sport == "strength" for one in (*here, *dropped))
+        dropped = sorted(dropped, key=lambda one: (one.sport in _sports(here), ORDER[one.sport], one.day))
+        for one in dropped:
+            if self.move(week, one, here):
+                continue
+            if one.sport not in _sports(here) and one.sport != "brick" and self.make_way(week, one, here):
+                continue
+            self.notes.append(f"{one.day}: no time for {one.workout}, {one.minutes} minutes.")
+        left = [one for one in here if one.sport == "strength"]
+        if strength > 1 and len(left) == 1 and "+" not in left[0].workout and week not in self.recovery:
+            self.widen(week, left[0])
+        found = _sports(here)
+        self.waited = {sport: 0 if sport in found else count + 1 for sport, count in self.waited.items()}
+
+    def move(self, week: int, one: Planned, here: list[Planned]) -> bool:
+        """To the day of the week that suits it best. A hard one needs a day that breaks no rule (CAL-7)."""
+        places = [
+            (self.clashes(one, day, here), sum(other.day == day for other in here), part == "evening", day, part)
+            for day in self.training_days(week)
+            for part in _parts()
+            if self.room(day, part, here) >= one.minutes and not any(o.day == day and _shared(o, one) for o in here)
+        ]
+        if one.hard or one.test:
+            places = [place for place in places if not place[0]]
+        if not places:
+            return False
+        *_, one.day, one.part = min(places)
+        self.out.append(one)
+        here.append(one)
+        return True
+
+    def make_way(self, week: int, one: Planned, here: list[Planned]) -> bool:
+        """For a sport the week would not have at all: shorter, instead of the second workout of another sport, or in
+        turn with one."""
+        days = self.training_days(week)
+        rooms = [(self.room(day, part, here), day, part) for day in days for part in _parts()]
+        for room, day, part in sorted(rooms, key=lambda found: (-found[0], found[1], found[2])):
+            if self.take(self.fitted(one, room, week), day, part, here):
+                return True
+        counts = {sport: sum(sport in _sports([other]) for other in here) for sport in SPORTS}
+        for in_turn in (False, True):
+            instead = [
+                other
+                for other in here
+                if other.sport in SPORTS
+                and not other.test
+                and other.day in days
+                and (self.waited[one.sport] > self.waited[other.sport] if in_turn else counts[other.sport] > 1)
+            ]
+            instead.sort(key=lambda other: (other.hard, other.workout.endswith("-long"), other.minutes, other.day))
+            for other in instead:
+                rest = [each for each in here if each is not other]
+                room = self.room(other.day, other.part, rest)
+                new = self.fitted(one, room, week)
+                if new is not None and not any(o.day == other.day and _shared(o, new) for o in rest):
+                    here.remove(other)
+                    self.out = [each for each in self.out if each is not other]
+                    self.notes.append(
+                        f"{other.day}: {one.sport} instead of {other.workout}, so the week has each sport."
+                    )
+                    return self.take(new, other.day, other.part, here)
+        return False
+
+    def take(self, one: Planned | None, day: date, part: Part, here: list[Planned]) -> bool:
+        if one is None or any(other.day == day and _shared(other, one) for other in here):
+            return False
+        one.day, one.part = day, part
+        self.out.append(one)
+        here.append(one)
+        return True
+
+    def fitted(self, one: Planned, room: float, week: int) -> Planned | None:
+        """The same sport in this time, easy if it has to be shorter. Null if its shortest workout is longer."""
+        if one.minutes <= room and not one.hard and not one.test:
+            return replace(one)
+        if one.sport != "strength":
+            new = self.easy(one.sport, min(one.minutes, room), week)
+            return new if new.minutes <= room else None
+        return self.lifted(one.workout.split("+"), room, week)
+
+    def lifted(self, parts: list[str], room: float, week: int) -> Planned | None:
+        """With fewer and fewer sets, then only one part of the body, in turn."""
+        sets, rule = self.inputs.strength_sets, self.rules.one_of_each
+        assert rule is not None
+        if not all(part in sets for part in parts):
+            # Without my exercises there is only a guide.
+            if room < self.least_strength / 2:
+                return None
+            return Planned(self.week_1, week, "evening", "strength", "+".join(parts), floor(room), half_sets=True)
+        for some in (parts, [parts[week % len(parts)]]):
+            most = max((_halved(count) for part in some for count in sets[part]), default=0)
+            for fewer in range(max(1, most - rule.values.least_sets + 1)):
+                minutes = self.lifting(some, fewer)
+                if minutes <= room:
+                    return Planned(
+                        self.week_1, week, "evening", "strength", "+".join(some), minutes, half_sets=True,
+                        fewer_sets=fewer,
+                    )  # fmt: skip
+        return None
+
+    def lifting(self, parts: list[str], fewer: int) -> int:
+        """STR-17: the minutes of half the sets, and this many fewer."""
+        rule = self.rules.one_of_each
+        assert rule is not None
+        sets = [
+            max(rule.values.least_sets, _halved(count) - fewer)
+            for part in parts
+            for count in self.inputs.strength_sets[part]
+        ]
+        return ceil(sum(sets) * 0.5 + (sum(sets) - 1) * 2 + len(sets) - 1) if sets else 0
+
+    def widen(self, week: int, one: Planned) -> None:
+        """STR-21: the only one that is left has the whole body."""
+        if self.rules.strength_days is None:
+            return
+        others = [other for other in self.out if other.week == week and other is not one]
+        pairs = self.rules.strength_days.values.single_rotation
+        new = self.lift("+".join(pairs[self.singles % len(pairs)]), week, half=True)
+        fits = self.fitted(new, self.room(one.day, one.part, others), week)
+        if fits is None:
+            return
+        self.singles += 1
+        one.workout, one.minutes = fits.workout, fits.minutes
+        one.half_sets, one.fewer_sets = True, fits.fewer_sets
+
+    def training_days(self, week: int) -> list[date]:
+        rest, race = rest_days(self.layout(week)), self.races.get(week)
+        days = [self.day(week, name) for at, name in enumerate(DAYS) if at not in rest]
+        if race is not None:
+            days = [day for day in days if not -1 <= (day - race.day).days <= 1]
+        return days
+
+    def room(self, day: date, part: Part, here: list[Planned]) -> float:
+        used = sum(one.minutes for one in here if one.day == day and one.part == part)
+        return self.inputs.available[day.weekday() >= 5, part] - used
+
+    def clashes(self, one: Planned, day: date, here: list[Planned]) -> int:
+        """CAL-7: how many of its rules this day would break."""
+        near = {gap: [other for other in here if (other.day - day).days == gap] for gap in (-1, 0, 1)}
+
+        def is_big_run(other: Planned) -> bool:
+            return other.sport == "run" and (other.hard or other.test or other.workout == "run-long")
+
+        def is_hard(other: Planned) -> bool:
+            return other.hard or other.test
+
+        legs = one.sport == "strength" and "lower" in one.workout
+        found = 0
+        if one.sport == "run" or legs or is_hard(one):
+            found += any(is_big_run(other) for other in near[1])
+        if legs or is_hard(one):
+            found += any(is_hard(other) and other.sport in ("bike", "run") for other in near[1])
+        if is_hard(one):
+            found += any(is_hard(other) for other in (*near[-1], *near[0]))
+            found += any(other.sport == "strength" and "lower" in other.workout for other in near[-1])
+        if is_big_run(one):
+            found += any(other.sport in ("run", "brick") for other in near[-1])
+        return found
 
     # --- Workouts ---
 

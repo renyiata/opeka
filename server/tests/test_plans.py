@@ -121,7 +121,11 @@ def test_the_plan_is_made_once_everything_is_entered_and_follows_changes(
         *_, first, second = versions(planning)
         assert second[2] >= later.isoformat() > first[2]
         *_, before, after = long_runs(planning)
-        assert after == {day: minutes for day, minutes in before.items() if day >= later.isoformat()}
+        # Up to the race. My new time changes what comes after it.
+        start, race = later.isoformat(), "2027-11-07"
+        assert {day: minutes for day, minutes in after.items() if day < race} == {
+            day: minutes for day, minutes in before.items() if start <= day < race
+        }
     finally:
         client.__exit__(None, None, None)
 
@@ -267,7 +271,7 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.22.0", "version: 1.23.0")
+    edit("rules.yaml", "version: 1.23.0", "version: 1.23.1")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):
@@ -286,7 +290,7 @@ def test_a_failing_planner_never_stops_a_sync(planning: Config, monkeypatch: pyt
     def fail(*_: object) -> None:
         raise ValueError("invented")
 
-    monkeypatch.setattr(plans, "plan", fail)
+    monkeypatch.setattr(plans, "plan_year", fail)
     client, phone = open_phone(planning)
     try:
         assert {one["status"] for one in phone.push(*everything())} == {"applied"}

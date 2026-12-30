@@ -46,12 +46,7 @@ def health(session: Session, started: date, today: date) -> Health | None:
             belongs.setdefault(mark.id, []).append((sport, day))
     if not marks and not open_stops:
         return None
-    checks: dict[str, dict[date, int]] = {}
-    for row in sorted(
-        session.scalars(select(InjuryCheck).where(InjuryCheck.deleted.is_(False))),
-        key=lambda row: (row.local_date, row.id),
-    ):
-        checks.setdefault(row.injury_id, {})[date.fromisoformat(row.local_date)] = row.severity
+    checks = _checks(session)
     injuries, illnesses = [], []
     for mark in marks:
         start = date.fromisoformat(mark.start_date)
@@ -59,13 +54,31 @@ def health(session: Session, started: date, today: date) -> Health | None:
         if mark.kind == "illness":
             illnesses.append(Illness(start, _day(mark.end_date), bool(mark.fever), cleared))
             continue
-        ratings = {} if mark.severity is None else {start: mark.severity}
-        ratings |= checks.get(mark.id, {})
-        injuries.append(
-            Injury(_name(mark), mark.location, tuple(sorted(ratings.items())), tuple(belongs.get(mark.id, [])), cleared)
-        )
+        rated = _ratings(mark, checks)
+        injuries.append(Injury(_name(mark), mark.location, tuple(rated), tuple(belongs.get(mark.id, [])), cleared))
     monday = today - timedelta(days=today.weekday())
     return Health(tuple(injuries), tuple(illnesses), tuple(open_stops), monday + timedelta(weeks=OPEN_WEEKS))
+
+
+def ratings(session: Session, mark: InjuryIllness) -> list[tuple[date, int]]:
+    """Of an injury, oldest first. The later one of a day counts."""
+    return _ratings(mark, _checks(session))
+
+
+def _ratings(mark: InjuryIllness, checks: dict[str, dict[date, int]]) -> list[tuple[date, int]]:
+    first = {} if mark.severity is None else {date.fromisoformat(mark.start_date): mark.severity}
+    return sorted((first | checks.get(mark.id, {})).items())
+
+
+def _checks(session: Session) -> dict[str, dict[date, int]]:
+    """By injury and day."""
+    checks: dict[str, dict[date, int]] = {}
+    for row in sorted(
+        session.scalars(select(InjuryCheck).where(InjuryCheck.deleted.is_(False))),
+        key=lambda row: (row.local_date, row.id),
+    ):
+        checks.setdefault(row.injury_id, {})[date.fromisoformat(row.local_date)] = row.severity
+    return checks
 
 
 def _day(text: str | None) -> date | None:

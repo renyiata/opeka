@@ -161,8 +161,8 @@ def seven_weeks(season: Season, later_hr: int, later_swim_m: float) -> None:
 
 def test_two_flat_measures_are_a_stall_that_only_asks(season: Season) -> None:
     seven_weeks(season, 140, 1000)
-    plan = season.phone.get("/plan").json()["workouts"]
     newest, *earlier = season.reviews()
+    plan = season.phone.get("/plan").json()["workouts"]
     assert newest["stall"] == {"flat": ["Heart rate in easy runs", "Swim pace"], "causes": None}
     assert all(one["stall"] is None for one in earlier)
     path = f"/reviews/{newest['id']}/stall"

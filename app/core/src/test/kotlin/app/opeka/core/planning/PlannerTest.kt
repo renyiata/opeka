@@ -54,6 +54,14 @@ class PlannerTest {
     @Test
     fun `the first days are the same as on the server`() = compare("first")
 
+    // CAL-27
+    @Test
+    fun `little time gives the same plan as on the server`() = compare("short")
+
+    // CAL-28
+    @Test
+    fun `the year after a race is the same as on the server`() = compare("year")
+
     // CAL-1
     @Test
     fun `the same input gives the same plan`() {
@@ -65,7 +73,8 @@ class PlannerTest {
         val all = read(kind)
         assertTrue(all.isNotEmpty())
         val problems = all.flatMap { (title, one) ->
-            val made = Planner(library, inputsOf(one.jsonObject.getValue("inputs").jsonObject)).plan()
+            val inputs = inputsOf(one.jsonObject.getValue("inputs").jsonObject)
+            val made = if (kind == "year") YearPlan.of(library, inputs).plan else Planner(library, inputs).plan()
             val expected = one.jsonObject.getValue("workouts").jsonArray.map { it.jsonObject.shown() }
             val found = made.workouts.map { it.shown() }
             val at = expected.indices.firstOrNull { found.getOrNull(it) != expected[it] }
@@ -106,16 +115,23 @@ class PlannerTest {
         fun pairs(value: JsonArray) = value.map { it.jsonArray }
         fun week(value: JsonObject) =
             TrainingWeek(numbers(value["sessions"]).mapValues { it.value.toInt() }, numbers(value["minutes"]), numbers(value["longest"]))
+        fun after(value: JsonElement?) = (value as? JsonObject)?.let { after ->
+            After(
+                text(after["distance"])!!, day(after["raced"])!!, day(after["full_week"])!!, week(after.getValue("week").jsonObject),
+                after.getValue("skipped").jsonPrimitive.boolean, after.getValue("run_tested").jsonPrimitive.boolean,
+            )
+        }
         val goal = one.getValue("goal").jsonObject
         return PlanInputs(
             today = day(one["today"])!!,
-            races = list(one, "races").map { it.jsonObject }.map { PlannedRace(text(it["name"])!!, day(it["day"])!!, text(it["priority"])!!) },
+            races = list(one, "races").map { it.jsonObject }.map { PlannedRace(text(it["name"])!!, day(it["day"])!!, text(it["priority"])!!, text(it["distance"])!!) },
             available = numbers(one["available"]).mapKeys { (key, _) -> key.startsWith("weekend") to key.substringAfter('_') },
             before = week(one.getValue("before").jsonObject),
             poolPaceS = one.getValue("pool_pace_s").jsonPrimitive.double,
             started = day(one["started"]),
             ftpTested = day(one["ftp_tested"]),
             strengthMinutes = numbers(one["strength_minutes"]),
+            strengthSets = one.getValue("strength_sets").jsonObject.mapValues { (_, sets) -> sets.jsonArray.map { it.jsonPrimitive.int } },
             adjustments = list(one, "adjustments").map { it.jsonObject }.map { change ->
                 Adjustment(
                     day(change["monday"])!!, text(change["sport"])!!, text(change["zone"])!!, text(change["change"])!!,
@@ -143,14 +159,12 @@ class PlannerTest {
             goal = Goal(
                 text(goal["kind"])!!, text(goal["distance"])!!, text(goal["level"])!!, goal["winter"]!!.jsonPrimitive.booleanOrNull,
                 goal.getValue("south").jsonPrimitive.boolean, goal.getValue("carried").jsonPrimitive.boolean, goal.getValue("last_week").jsonPrimitive.int,
-                goal.getValue("short_taper").jsonPrimitive.boolean,
+                goal.getValue("short_taper").jsonPrimitive.boolean, goal.getValue("moved_up").jsonPrimitive.boolean,
             ),
-            after = (one["after"] as? JsonObject)?.let { after ->
-                After(
-                    text(after["distance"])!!, day(after["raced"])!!, day(after["full_week"])!!, week(after.getValue("week").jsonObject),
-                    after.getValue("skipped").jsonPrimitive.boolean, after.getValue("run_tested").jsonPrimitive.boolean,
-                )
-            },
+            after = after(one["after"]),
+            until = day(one["until"]),
+            wanted = text(one["wanted"]),
+            trained = after(one["trained"]),
             metricPool = one.getValue("metric_pool").jsonPrimitive.boolean,
             opening = day(one["opening"]),
             settling = (one["settling"] as? JsonObject)?.let { new ->

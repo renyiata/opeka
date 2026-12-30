@@ -108,6 +108,7 @@ def test_the_export_has_everything_but_secrets(phone: Phone, ride: str) -> None:
         "sleep_scores.csv": 0,
         "training_readiness.csv": 0,
         "plan_change.csv": 0,
+        "series.csv": 0,
         "user_stats.csv": 0,
         "weight_phases.csv": 0,
         "races.csv": 0,

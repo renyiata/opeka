@@ -246,7 +246,24 @@ class PlanChange(Base):
     local_date: Mapped[str | None]
     """Its new day. Null if it stays on its own."""
     part: Mapped[str | None]
+    place: Mapped[int | None]
+    """Which one it is of its day, from 0, if I changed the order. Null as the plan has it."""
     removed: Mapped[bool]
+    deleted: Mapped[bool]
+
+
+class Series(Base):
+    """A workout that I added, changed or removed on one weekday from a day on (CAL-31)."""
+
+    __tablename__ = "series"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    revision_id: Mapped[str]
+    kind: Mapped[str]
+    sport: Mapped[str]
+    local_date: Mapped[str]
+    custom_json: Mapped[str | None]
+    conflicts: Mapped[str | None]
     deleted: Mapped[bool]
 
 
@@ -439,6 +456,8 @@ class PlanVersion(Base):
     inputs_json: Mapped[str]
     """What was entered when it was made."""
     notes_json: Mapped[str]
+    later_json: Mapped[str | None]
+    """CAL-28: the seasons that follow until the plan has a whole year, oldest first: `started`, `end` and `inputs`."""
 
 
 class PlannedWorkout(Base):

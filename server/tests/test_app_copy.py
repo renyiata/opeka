@@ -22,6 +22,7 @@ from opeka.health import Away, Health, Illness, Injury, Stop
 from opeka.library import Library
 from opeka.planner import Adjustment, After, Felt, Inputs, Race, Rise, Settling, Week, plan
 from opeka.shape import LEVELS, Goal
+from opeka.year import plan_year
 
 __all__ = ["library"]
 
@@ -193,6 +194,54 @@ far = opened(Goal(distance="olympic"), 4)
 FIRST["to a race far away"] = replace(far, races=tuple(replace(one, day=one.day + 20 * WEEK) for one in far.races))
 
 
+def room(*minutes: int) -> dict[Any, float]:
+    """The mornings and evenings of weekdays, then of the weekend."""
+    keys = ((False, "morning"), (False, "evening"), (True, "morning"), (True, "evening"))
+    return dict(zip(keys, map(float, minutes), strict=True))
+
+
+# CAL-27: little time in many shapes, with and without my exercises.
+ROOMS = {
+    "45 min mornings": room(45, 0, 60, 0), "half hours": room(30, 30, 60, 0), "weekdays only": room(30, 0, 0, 0),
+    "15 min": room(15, 0, 15, 0), "weekends only": room(0, 0, 120, 60), "evenings": room(0, 40, 0, 90),
+}  # fmt: skip
+SETS = {"lower": (3, 3, 4, 3), "upper_a": (3, 3, 3), "upper_b": (4, 3, 2)}
+SHORT = {
+    f"{title}, {goal.level}, {goal.distance}{', sets' if sets else ''}": replace(
+        inputs_of(goal),
+        available=available,
+        strength_sets=SETS if sets else {},
+        strength_minutes={"lower": 33.5, "upper_a": 22.5, "upper_b": 22.5} if sets else {},
+    )
+    for title, available in ROOMS.items()
+    for goal in (Goal(level="beginner", distance="sprint"), Goal(), Goal(level="advanced", distance="olympic"))
+    for sets in (False, True)
+}
+MOVED_UP = Goal(distance="olympic", carried=True, moved_up=True)
+SHORT["moved up"] = replace(inputs_of(MOVED_UP, 20), before=week((1, 2, 2, 1), (30, 80, 45, 30), 50, 25))
+
+
+def years() -> dict[str, Inputs]:
+    """CAL-28: a race, and what comes after it."""
+    found = {}
+    for goal in RACES:
+        one = inputs_of(goal)
+        assert one.started is not None
+        found[name(goal)] = replace(one, until=one.started + 53 * WEEK)
+    usual = found["race olympic intermediate"]
+    race = usual.races[0]
+    after = (Race("Next", race.day + 11 * WEEK, "a", "sprint"), Race("Small", race.day + 5 * WEEK, "c"))
+    found["another race soon"] = replace(usual, races=(race, *after))
+    found["another race later"] = replace(usual, races=(race, Race("Next", race.day + 40 * WEEK, "a", "full")))
+    found["then no race"] = replace(usual, wanted="none")
+    found["then a sprint"] = replace(usual, wanted="sprint")
+    late = race.day - timedelta(days=race.day.weekday()) - WEEK
+    done = After("olympic", race.day, late - 3 * WEEK, FULL_WEEKS["olympic"], run_tested=True)
+    found["in the taper"] = replace(usual, today=late, until=late + 53 * WEEK, trained=done)
+    found["in the taper, nothing logged"] = replace(usual, today=late, until=late + 53 * WEEK)
+    return found
+
+
 def inputs() -> dict[str, Inputs]:
     few = Week(
         {"swim": 0, "bike": 1, "run": 1, "strength": 0}, {"bike": 40.0, "run": 25.0}, {"bike": 40.0, "run": 25.0}
@@ -204,6 +253,8 @@ def inputs() -> dict[str, Inputs]:
     found |= {f"after, {title}": one for title, one in AFTER.items()}
     found |= {f"meters, {name(goal)}": replace(inputs_of(goal), metric_pool=True) for goal in RACES}
     found |= {f"first, {title}": one for title, one in FIRST.items()}
+    found |= {f"short, {title}": one for title, one in SHORT.items()}
+    found |= {f"year, {title}": one for title, one in years().items()}
     # Fewer sessions than the level starts with. An advanced one of these had no plan at all before version 0.30.
     found |= {f"below, {name(goal)}": replace(inputs_of(goal), before=few) for goal in RACES + OPEN}
     return found
@@ -241,12 +292,14 @@ def test_the_app_knows_the_same_southern_time_zones() -> None:
 
 
 # SYS-24
-@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below", "after", "meters", "first"])
+@pytest.mark.parametrize(
+    "kind", ["usual", "changed", "goal", "late", "below", "after", "meters", "first", "short", "year"]
+)
 def test_the_app_is_compared_with_these_plans(kind: str, library: Library) -> None:
     made = {}
     for title, one in inputs().items():
         if title.startswith(kind + ","):
-            result = plan(library, one)
+            result = plan_year(library, one).plan if kind == "year" else plan(library, one)
             made[title] = as_json(
                 {"inputs": asdict(one), "workouts": [asdict(w) for w in result.workouts], "notes": result.notes}
             )

@@ -25,6 +25,8 @@ data class PlanVersion(
     val planner: Int,
     val notes: List<String>,
     val workouts: List<Planned>,
+    /** CAL-28: the seasons that follow until the plan has a whole year. */
+    val later: List<LaterSeason> = emptyList(),
 ) {
     fun isFrom(inputs: PlanInputs, planner: Int) = this.planner == planner && this.inputs == inputs.withoutDay()
 }

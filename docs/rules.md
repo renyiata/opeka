@@ -75,7 +75,7 @@ A session appears only once the plan has reached it (P14).
 - **Weeks 36-38 (P8):** one session a week that covers the whole body: lower body plus upper A, then upper B, then upper A. Each exercise has half its sets, rounded up, at the same weight. 3 sets become 2, and 4 become 2.
 - **Recovery weeks** still have half the sets (STR-8).
 
-## Levels, distances, goals and seasons (P49 to P59)
+## Levels, distances, goals and seasons (P49 to P63)
 
 Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for a 70.3 at the intermediate level. `server/src/opeka/shape.py` changes its rules for the others, so all plans take the same path.
 
@@ -88,8 +88,8 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 
 | Level (P50) | First week: swim, bike, run, strength | Increase |
 |---|---|---|
-| Beginner | 25, 40, 20 min, none (3 workouts) | Half of `LIMITS`, at least a minute; a new workout at most every 4 weeks; nothing hard for 8 weeks |
-| Intermediate | 35, 105, 55 min, none (5 workouts) | `LIMITS` and P14 |
+| Beginner | 25, 40, 20 min and one strength workout (4 workouts) | Half of `LIMITS`, at least a minute; a new workout at most every 4 weeks; nothing hard for 8 weeks |
+| Intermediate | 35, 105, 55 min and one strength workout (6 workouts) | `LIMITS` and P14 |
 | Advanced | 70, 150, 80, 30 min (7 workouts) | `LIMITS`; strength is added earlier |
 
 - **Between the first and the highest week,** time grows in the same pattern as in the 70.3 plan. Less training before the start still means a lower start (CAL-12). A race that is close changes nothing: the plan only gets as far as the limits allow (CAL-23).
@@ -98,7 +98,7 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 - **P51, strength:** one a week is the whole body with half the sets; two are lower and upper; three are lower and both upper.
 - **P52, rest days:** Monday, and for beginners also Friday. Nothing is planned on them, also with three strength sessions a week. If the weekend has less time than a weekday, the whole week moves by two days, so the rest day is Saturday, the long run Thursday and the long ride Friday. Around a race the usual days stay. An open-water swim then replaces a pool swim on Sunday, so Saturday stays free.
 - **P53, winter:** October to March, or April to September in the south.
-- **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches at least 26 weeks ahead and gets longer by itself.
+- **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches a year ahead and gets longer by itself (P61).
 - **P9** now applies after any B race, and only then.
 - **P55, no values yet:** 3:00 per 100 yd in the pool until the first logged pool swim with a distance. First FTP tests in watts: gentle 50 W + 10 W a minute to 200 W, standard 100 W + 20 W to 400 W. Rides by feel start at 50 W, in steps of 5 W, up to 150 W. A beginner tests after 4 weeks.
 
@@ -113,7 +113,7 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 
 - **The last full week** is what I logged in the last week before the taper, or in the newest one before it with a workout.
 - **A workout that would be too short** is left out, so the others are at least as long as P13 says.
-- **Then** the plan goes on at 75% of that week. With a race in 39 weeks or less, it grows from there as in any season. Without one, or with more time, it stays there: every 4th week is a recovery week, and the others have the ride `bike-vo2-4x4` and the run `run-tempo-steady`, whose time comes from the long run. Until I had a run test, that run stays easy.
+- **Then** the plan goes on at 75% of that week. With a race in 39 weeks or less, it grows from there as in any season. Without one, the same distance goes on without a date (P61). With more time, it stays there until that season begins: every 4th week is a recovery week, and the others have the ride `bike-vo2-4x4` and the run `run-tempo-steady`, whose time comes from the long run. Until I had a run test, that run stays easy.
 - **An A race within 12 weeks** has a taper of 2 weeks: weeks 38 and 39. Week 36 is a normal recovery week.
 - **A new A race or level** during the recovery, or the week after it, changes the rest of the plan and keeps the recovery. Later, it starts a new plan on the next Monday, from what I trained last (CAL-20).
 
@@ -129,6 +129,35 @@ A distance becomes the nearest 50 m, so I end where I started, also in a 25 m po
 - **On the Monday after them, and once more a week later,** the review offers an FTP (the power of the strongest steady ride that felt easy, divided by 0.75) and the slowest easy run pace that felt as expected. Pool pace comes from the first logged pool swim (P55).
 
 Example: a run is planned with RPE 3 and rated 5. The difference is 2, so the next run of 30 minutes becomes 27.
+
+### One of each (P60)
+
+- **At least one** swim, ride, run and strength workout in every week, except in the week of the A race and the recovery after it.
+- **A workout without room on its day** goes to the day that breaks the fewest rules of CAL-7. A hard one or a test needs a day that breaks none.
+- **A sport that would be missing** gets the largest free time, with an easy workout that fits. If there is none, it takes the place of the second workout of another sport, first an easy and short one. If each sport has only one, the one that waited longest goes first.
+- **Strength** starts with half the sets of each exercise and loses one set at a time, down to one. Then it has one part of the body, in turn.
+
+### A year ahead (P61)
+
+The plan ends 52 weeks after the current one. A race further away keeps its whole season. The weeks after a race are planned as if I do everything before it, and planned again on the Monday after it from my logs.
+
+### When it doesn't fit (P62)
+
+| Distance | Too close for a beginner | For the others (CAL-23) | Too little time a week | Too little for the longest ride |
+|---|---|---|---|---|
+| Sprint | under 12 weeks | 8 | under 4 h | under 60 min |
+| Olympic | under 18 | 12 | 5:36 h | 96 min |
+| 70.3 | under 30 | 20 | 7:48 h | 168 min |
+| 140.6 | under 42 | 28 | 11:48 h | 264 min |
+
+The time a week counts the days without the rest day. The last two columns are 80% of P49.
+
+### Moving up a level (P63)
+
+- **A trained week** has at least half of its planned workouts logged, of any kind. Weeks without a planned workout and weeks in which I was ill, injured or travelling don't count.
+- **A month** has the weeks whose Thursday is in it. With at least 2 trained and at most 2 missed weeks it counts. More than 2 missed weeks take one month back. If every week was missed, the count starts again.
+- **6 months** lead from beginner to intermediate, **12** from intermediate to advanced, if the first week of that level fits my time to train: about 3¼ and 5½ hours.
+- **After it,** the plan begins with the week I trained most in the last four, and gets a new workout at most every 2 weeks. An undo starts the count again.
 
 ## Worked examples
 

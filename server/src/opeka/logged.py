@@ -181,17 +181,20 @@ def strength_weeks(session: Session, monday: date, grows: Callable[[date], bool]
         day = date.fromisoformat(row.local_date or "")
         done = tuple(_done.validate_json(row.sets_json or "[]"))
         by_week.setdefault(day - timedelta(days=day.weekday()), []).append((day, done))
+    # P60: also one that had only a part of the body because the time was short. It says how many sets fewer.
     whole_body = {
-        day - timedelta(days=day.weekday())
+        day - timedelta(days=day.weekday()): one.fewer_sets or 0
         for _, planned in rows(session)
         for one in planned
-        if one.sport == "strength" and one.half_sets and "+" in one.workout
+        if one.sport == "strength" and one.half_sets and ("+" in one.workout or one.fewer_sets is not None)
         for day in [date.fromisoformat(one.local_date)]
     }
     weeks = []
     first = min(by_week, default=monday)
     while first < monday:
-        weeks.append(WeekDone(first, grows(first), tuple(by_week.get(first, [])), first in whole_body))
+        weeks.append(
+            WeekDone(first, grows(first), tuple(by_week.get(first, [])), first in whole_body, whole_body.get(first, 0))
+        )
         first += WEEK
     return weeks
 
