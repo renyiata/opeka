@@ -261,7 +261,7 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         path.write_text(text.replace(old, new, 1))
 
     # A text alone changes no workout, so there is nothing to approve.
-    edit("workouts/run.yaml", "version: 6", "version: 7")
+    edit("workouts/run.yaml", "version: 7", "version: 8")
     edit("workouts/run.yaml", "Maintain running speed", "Keep your running speed")
     with open_server(planning):
         pass

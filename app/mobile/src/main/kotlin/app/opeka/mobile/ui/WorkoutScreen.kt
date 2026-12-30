@@ -54,7 +54,7 @@ class WorkoutPageActions(
 /** A workout to do, or one that is done (UI-7). [detail] is only for a recorded ride, and null while loading. */
 @Composable
 fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions) =
-    Page(workout.name, actions.back) {
+    Page(workout.name, actions.back, sports = listOf(workout.sport)) {
         ui.message?.let { Warning(it) }
         val distance = workout.custom?.distanceM?.takeIf { !workout.isDone }?.let { distanceWithUnit(it, workout.sport) }
         Dim(listOfNotNull(workout.day.asLongText(), distance, durationText(workout.seconds)).joinToString(" · "))

@@ -44,6 +44,7 @@ fun RideOnlyApp(
     /** The 3D view of the ride in progress. Used only on a tablet (VIEW-1). */
     world: RideWorld? = null,
     view: ViewChoice? = null,
+    look: LookChoice = LookChoice(),
 ) {
     /** The ID of a ride, or [SETTINGS]. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,7 +64,7 @@ fun RideOnlyApp(
             opened == SETTINGS -> {
                 BackHandler(onBack = home)
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, view, home)
+                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, view, look, home)
             }
             else -> {
                 // The next 14 days are stored too, so that it works offline (SYS-18).
@@ -93,7 +94,7 @@ private fun RideOnlyHome(ui: RideUi, actions: RideActions, log: LogUi, rides: Li
 
 @Composable
 private fun RideOnlyWorkout(ride: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> Unit, start: (FirstTest?) -> Unit, back: () -> Unit) =
-    Page(ride.name, back) {
+    Page(ride.name, back, sports = listOf(ride.sport)) {
         ui.message?.let { Warning(it) }
         Dim("${ride.day.asLongText()} · ${durationText(ride.seconds)}")
         SectionTitle("What to do")
@@ -114,10 +115,13 @@ private fun RideOnlySettings(
     device: DeviceUi,
     deviceActions: DeviceActions,
     view: ViewChoice?,
+    look: LookChoice,
     back: () -> Unit,
 ) = Page("Settings", back) {
     ui.message?.let { Warning(it) }
     TrainerSection(ui, actions)
+    HorizontalDivider()
+    LookSection(look)
     if (view != null) {
         HorizontalDivider()
         ViewSection(view)

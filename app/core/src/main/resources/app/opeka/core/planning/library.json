@@ -2698,7 +2698,7 @@
   },
   "run": {
    "schema": 1,
-   "version": 6,
+   "version": 7,
    "status": "approved",
    "sport": "run",
    "injury_limits": {
@@ -2726,7 +2726,7 @@
         60.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -2752,7 +2752,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -2786,7 +2786,7 @@
         35.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -2814,7 +2814,7 @@
         150.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -2840,7 +2840,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -2855,7 +2855,7 @@
           8.0
          ],
          "zone": "tempo",
-         "rpe": 5.0,
+         "rpe": 5.5,
          "grows": false
         },
         {
@@ -2866,7 +2866,7 @@
           2.0
          ],
          "zone": "recovery",
-         "rpe": 2.0,
+         "rpe": 1.5,
          "grows": false
         }
        ]
@@ -2879,7 +2879,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -2904,7 +2904,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -2915,7 +2915,7 @@
         25.0
        ],
        "zone": "tempo",
-       "rpe": 6.0,
+       "rpe": 5.5,
        "grows": false
       },
       {
@@ -2926,7 +2926,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -2951,7 +2951,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -2966,7 +2966,7 @@
           6.0
          ],
          "zone": "threshold",
-         "rpe": 7.0,
+         "rpe": 7.5,
          "grows": false
         },
         {
@@ -2977,7 +2977,7 @@
           2.0
          ],
          "zone": "recovery",
-         "rpe": 2.0,
+         "rpe": 1.5,
          "grows": false
         }
        ]
@@ -2990,7 +2990,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -3015,7 +3015,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -3041,7 +3041,7 @@
           2.0
          ],
          "zone": "recovery",
-         "rpe": 2.0,
+         "rpe": 1.5,
          "grows": false
         }
        ]
@@ -3054,7 +3054,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -3080,7 +3080,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": false
       },
       {
@@ -3095,7 +3095,7 @@
           3.0
          ],
          "zone": "tempo",
-         "rpe": 6.0,
+         "rpe": 5.5,
          "grows": false
         },
         {
@@ -3106,7 +3106,7 @@
           2.0
          ],
          "zone": "recovery",
-         "rpe": 2.0,
+         "rpe": 1.5,
          "grows": false
         }
        ]
@@ -3119,7 +3119,7 @@
         10.0
        ],
        "zone": "endurance",
-       "rpe": 3.0,
+       "rpe": 3.5,
        "grows": true
       }
      ],
@@ -3718,7 +3718,7 @@
   },
   "brick": {
    "schema": 1,
-   "version": 2,
+   "version": 3,
    "status": "approved",
    "sport": "brick",
    "workouts": [
@@ -3743,7 +3743,7 @@
         20.0
        ],
        "zone": "endurance",
-       "rpe": 3.0
+       "rpe": 3.5
       }
      ]
     },
@@ -3768,7 +3768,7 @@
         5.0
        ],
        "zone": "endurance",
-       "rpe": 3.0
+       "rpe": 3.5
       },
       {
        "sport": "run",

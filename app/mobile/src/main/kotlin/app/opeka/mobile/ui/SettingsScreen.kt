@@ -40,6 +40,7 @@ fun SettingsScreen(
     backupActions: BackupActions = BackupActions(),
     /** Null where there is no 3D view (VIEW-1). */
     view: ViewChoice? = null,
+    look: LookChoice = LookChoice(),
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -52,6 +53,9 @@ fun SettingsScreen(
 
         HorizontalDivider()
         TrainerSection(ui, actions)
+
+        HorizontalDivider()
+        LookSection(look)
 
         if (view != null) {
             HorizontalDivider()
@@ -75,6 +79,16 @@ fun SettingsScreen(
             RawValues(ui)
         }
     }
+
+class LookChoice(val isLight: Boolean = false, val choose: (light: Boolean) -> Unit = {})
+
+/** UI-16 */
+@Composable
+fun LookSection(look: LookChoice) {
+    SectionTitle("Appearance")
+    Choice(listOf("dark" to "Dark", "light" to "Light"), if (look.isLight) "light" else "dark") { it?.let { chosen -> look.choose(chosen == "light") } }
+    Dim("The ride screen is always dark.")
+}
 
 @Composable
 fun TrainerSection(ui: RideUi, actions: RideActions) {

@@ -615,8 +615,7 @@ class _Writer:
         line += ")" if len(work) > 1 else ""
         return line + (f", with {' and '.join(map(text, between))} after each." if between else ".")
 
-    @staticmethod
-    def text(step: dict[str, Any]) -> str:
+    def text(self, step: dict[str, Any]) -> str:
         if step["type"] == "rest":
             return f"{time_text(step['seconds'])} rest"
         if step["type"] == "stride":
@@ -630,7 +629,11 @@ class _Writer:
         else:
             length = time_text(step["minutes"] * 60)
         effort = f" {EFFORT[step['zone']]}" if "zone" in step and step["role"] not in ROLES else ""
-        return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {step['rpe']:g}"
+        rpe = step["rpe"]
+        # The normal range of the zone, as on an outdoor ride.
+        usual = "zone" in step and rpe == getattr(self.rules.rpe_base.values.midpoint, step["zone"])
+        shown = f"{rpe - 0.5:g}-{rpe + 0.5:g}" if usual else f"{rpe:g}"
+        return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {shown}"
 
     def next_drills(self, sport: str, week: int, count: int | None) -> list[str]:
         """In turn, from the stage the plan has reached. A run has all of them."""

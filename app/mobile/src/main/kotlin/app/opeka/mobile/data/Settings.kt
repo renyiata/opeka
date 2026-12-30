@@ -66,6 +66,13 @@ class Settings(context: Context) {
         store.edit { it[WORLD] = wanted }
     }
 
+    /** Dark until I choose otherwise (UI-16). */
+    val light: Flow<Boolean> = store.data.map { it[LIGHT] == true }
+
+    suspend fun setLight(light: Boolean) {
+        store.edit { it[LIGHT] = light }
+    }
+
     /** Null until I choose one. */
     val viewPreset: Flow<ViewPreset?> = store.data.map { ViewPreset.of(it[VIEW_PRESET]) }
 
@@ -151,6 +158,7 @@ class Settings(context: Context) {
         val INTRODUCED = booleanPreferencesKey("introduced")
         val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
+        val LIGHT = booleanPreferencesKey("light")
         val VIEW_PRESET = stringPreferencesKey("view_preset")
         val VIEW_OFF = stringSetPreferencesKey("view_off")
         val LAST_THEME = stringPreferencesKey("last_theme")

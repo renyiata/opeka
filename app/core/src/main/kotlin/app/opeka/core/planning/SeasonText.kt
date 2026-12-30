@@ -307,7 +307,11 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         }
         val length = step.yards?.let { "${it.shown()} yd" } ?: step.meters?.let { "${it.shown()} m" } ?: timeText(checkNotNull(step.minutes) * 60)
         val effort = step.zone?.takeIf { step.role !in ROLES }?.let { " ${EFFORT.getValue(it)}" }.orEmpty()
-        return "$length${ROLES[step.role].orEmpty()}$effort at RPE ${checkNotNull(step.rpe).short()}"
+        val rpe = checkNotNull(step.rpe)
+        // The normal range of the zone, as on an outdoor ride.
+        val usual = step.zone != null && rpe == rules.rpeBase.values.midpoint[step.zone]
+        val shown = if (usual) "${(rpe - 0.5).short()}-${(rpe + 0.5).short()}" else rpe.short()
+        return "$length${ROLES[step.role].orEmpty()}$effort at RPE $shown"
     }
 
     /** In turn, from the stage the plan has reached. A run has all of them. */

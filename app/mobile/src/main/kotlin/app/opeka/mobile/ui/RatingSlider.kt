@@ -20,7 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +43,15 @@ import kotlin.math.roundToInt
  * can't show: it always has a thumb, and a tap on the lowest value would change nothing.
  */
 @Composable
-fun RatingSlider(title: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit, unset: String = "Not rated") = Column {
+fun RatingSlider(
+    title: String,
+    value: Int?,
+    range: IntRange,
+    onChange: (Int?) -> Unit,
+    unset: String = "Not rated",
+    /** The color of each value, such as [effortColor] for an effort (UI-11). Without it, the line is plain. */
+    color: ((Double) -> Color)? = null,
+) = Column {
     SectionTitle(title)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(value?.toString() ?: unset, style = MaterialTheme.typography.headlineSmall)
@@ -77,11 +91,27 @@ fun RatingSlider(title: String, value: Int?, range: IntRange, onChange: (Int?) -
         val track = 10.dp.toPx()
         val top = (size.height - track) / 2
         val round = CornerRadius(track / 2)
-        drawRoundRect(Brick.line, Offset(0f, top), Size(size.width, track), round)
+        fun x(at: Int) = inset + (size.width - 2 * inset) * (at - range.first) / steps
+        val end = value?.let(::x) ?: 0f
+        if (color == null) {
+            drawRoundRect(Brick.line, Offset(0f, top), Size(size.width, track), round)
+            if (value != null) drawRoundRect(Brick.brick, Offset(0f, top), Size(end, track), round)
+        } else {
+            // Each number has its part of the line, up to halfway to the next one. What I haven't reached is pale.
+            fun parts(alpha: Float) = range.forEach { at ->
+                val from = if (at == range.first) 0f else (x(at - 1) + x(at)) / 2
+                val to = if (at == range.last) size.width else (x(at) + x(at + 1)) / 2
+                drawRect(color(at.toDouble()), Offset(from, top), Size(to - from, track), alpha)
+            }
+            val line = Path().apply { addRoundRect(RoundRect(Rect(0f, top, size.width, top + track), round)) }
+            clipPath(line) {
+                parts(PALE)
+                clipRect(right = end) { parts(1f) }
+            }
+        }
         if (value != null) {
-            val x = inset + (size.width - 2 * inset) * (value - range.first) / steps
-            drawRoundRect(Brick.brick, Offset(0f, top), Size(x, track), round)
-            drawCircle(Brick.text, inset, Offset(x, size.height / 2))
+            drawCircle(Brick.text, inset, Offset(end, size.height / 2))
+            color?.let { drawCircle(it(value.toDouble()), inset - 3.dp.toPx(), Offset(end, size.height / 2)) }
         }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -91,3 +121,5 @@ fun RatingSlider(title: String, value: Int?, range: IntRange, onChange: (Int?) -
 
 /** Half the width of a number below the line, and the radius of the thumb. */
 private val INSET = 14.dp
+
+private const val PALE = 0.35f

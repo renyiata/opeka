@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.43 · 2026-12-26 · Owner: [name]
+Version 0.44 · 2026-12-29 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -339,7 +339,7 @@ An optional 3D view on the tablet. A vehicle drives a generated road whose hills
 
 ### Zones and base RPE
 
-RPE runs from 1 to 10 and covers the whole session. Runs use the same bands, with zones set from threshold pace. Swims have no zones: each has a planned RPE, because I can't control my swim speed precisely yet. A pool swim also shows my race target pace, which is my swim target divided by the distance of the A race. It is only a reference and never changes a workout (GOAL-8). They build distance, technique through drills, and the length and effort of sustained swimming.
+RPE runs from 1 to 10 and covers the whole session. Runs use the same bands, with zones set from threshold pace. Each step of a run in the library has the midpoint of its zone and is shown as its normal range, for example "RPE 3-4". Swims have no zones: each has a planned RPE, because I can't control my swim speed precisely yet. A pool swim also shows my race target pace, which is my swim target divided by the distance of the A race. It is only a reference and never changes a workout (GOAL-8). They build distance, technique through drills, and the length and effort of sustained swimming.
 
 | Zone | % FTP | Normal RPE at 45-119 min | Base midpoint |
 |---|---|---|---|
@@ -587,11 +587,13 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-8 | If no workout is left today, Home says: "No workouts left for the day! Enjoy and get some rest." | M |
 | UI-9 | Settings has "User stats", with my equipment (GEAR-1), a log of all injuries and one of all open-water swims: date of birth, gender, height, weight, FTP, paces, heart rates and the other values in section 2. It always shows the current values. A change applies from that day, and old values stay in the history. FTP and paces still change only by my edit, a test or an approved suggestion. The longest recent swim, ride and run come from my logged workouts of the last 14 days, without asking: a ride by time, the others by distance. After a break the last values stay, with how many days ago the last one was | M |
 | UI-10 | Analytics shows charts over a week, a month, 3 months or a year, chosen from a drop-down menu. Icon buttons for swim, bike, run, strength and body filter the charts in any combination; with none chosen, all are shown. Charts: the PROG-1 values, weight, sleep, the race estimate, and LOAD-1 to LOAD-7 | M |
-| UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5) | M |
+| UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5). This slider and "How hard should it be?" of a custom workout have the colors of UI-4 | M |
 | UI-12 | Show durations as "1 hr, 5 min", or "45 min" below an hour | M |
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
 | UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Every value can wait, and without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
 | UI-15 | One setting for units, US or metric, and one for the pool: 25 yd, 25 m or 50 m. A new device starts with the units of the phone's region; one that was already in use stays on US units and a 25 yd pool. Both are user stats, so they sync, and the server writes its texts in them. Changing them changes no logged value: distances stay in meters, and a weight keeps the unit it was entered in. Exercises that exist keep their unit. Swims planned in meters take the same time as in yards, rounded to whole lengths (P58) | M |
+| UI-16 | Settings has "Appearance": dark, the default, or light. It is saved on each device. The ride screen is always dark (VIEW-8) | M |
+| UI-17 | The page of a workout, the page to add or change one, and the page of a strength exercise have a thin rounded frame in the color of the sport (UI-3). A brick has both of its colors | S |
 
 On a device that never connected to a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
@@ -722,6 +724,13 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.44
+
+**Decided by me**
+- The effort of each run step is the midpoint of its zone, shown as a range. Before, a short steady tempo run said RPE 6 where the app expected 4.5, and a run over 2 hours said 3 where it expected 4.5, so doing it as written counted as harder or easier than expected (section 7).
+- The sliders for effort have the colors of the graphs (UI-4, UI-11).
+- New: a light look (UI-16), and a frame in the color of the sport on workout pages (UI-17).
 
 ### 0.43
 

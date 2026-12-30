@@ -1,12 +1,14 @@
 package app.opeka.mobile
 
 import android.Manifest
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,19 +23,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import app.opeka.mobile.ble.TrainerScanner
 import app.opeka.mobile.data.RideDatabase
+import app.opeka.mobile.data.Settings
 import app.opeka.mobile.sync.SyncWorker
 import app.opeka.mobile.ui.BackupActions
 import app.opeka.mobile.ui.BackupViewModel
-import app.opeka.mobile.ui.OpekaApp
-import app.opeka.mobile.ui.OpekaTheme
 import app.opeka.mobile.ui.DeviceActions
 import app.opeka.mobile.ui.DeviceViewModel
 import app.opeka.mobile.ui.HistoryActions
 import app.opeka.mobile.ui.HistoryViewModel
 import app.opeka.mobile.ui.LogActions
 import app.opeka.mobile.ui.LogViewModel
+import app.opeka.mobile.ui.LookChoice
+import app.opeka.mobile.ui.OpekaApp
+import app.opeka.mobile.ui.OpekaTheme
 import app.opeka.mobile.ui.RideActions
 import app.opeka.mobile.ui.RideOnlyApp
 import app.opeka.mobile.ui.RideViewModel
@@ -44,6 +49,7 @@ import app.opeka.mobile.ui.ViewChoice
 import app.opeka.mobile.world.WorldView
 import app.opeka.mobile.world.WorldViewModel
 import kotlin.system.exitProcess
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: RideViewModel by viewModels()
@@ -100,6 +106,7 @@ class MainActivity : ComponentActivity() {
         )
         val logActions = LogActions(log::add, log::correct, log::delete, log::changePlan, log::replace, log::saveExercises, log::answerReview, log::dismiss, log::explainStall, log::answerCheck, log::useNewRules)
         val syncActions = SyncActions(sync::connect, sync::trust, sync::keepServer, sync::login, sync::syncNow, sync::uploadEarlier, sync::settle)
+        val settings = Settings(this)
         val deviceActions = DeviceActions(device::newCode, device::forgetCode, device::check, device::uploadDeclined, device::enroll)
         val backupActions = BackupActions(backup::save, backup::restore)
         setContent {
@@ -120,13 +127,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val viewChoice = worldUi.setup?.let { ViewChoice(it, world::choosePreset, world::turnPart) }
-            OpekaTheme {
+            val light by settings.light.collectAsState(false)
+            val look = LookChoice(light) { lifecycleScope.launch { settings.setLight(it) } }
+            // A ride is always dark (UI-16).
+            val shownLight = light && ui.ride == null
+            LaunchedEffect(shownLight) {
+                val bars = if (shownLight) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(bars, bars)
+            }
+            OpekaTheme(shownLight) {
                 Scaffold { padding ->
                     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                         if (isRideOnly) {
-                            RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld, viewChoice)
+                            RideOnlyApp(ui, actions, logUi, historyActions, syncUi, syncActions, deviceUi, deviceActions, rideWorld, viewChoice, look)
                         } else {
-                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld, backupUi, backupActions, viewChoice)
+                            OpekaApp(ui, actions, logUi, logActions, historyActions, syncUi, syncActions, saving, answering, deviceUi, deviceActions, rideWorld, backupUi, backupActions, viewChoice, look)
                         }
                     }
                 }

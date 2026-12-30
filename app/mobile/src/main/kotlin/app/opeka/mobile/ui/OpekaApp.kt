@@ -166,6 +166,7 @@ fun OpekaApp(
     backup: BackupUi = BackupUi(),
     backupActions: BackupActions = BackupActions(),
     view: ViewChoice? = null,
+    look: LookChoice = LookChoice(),
 ) {
     // UI-15, before anything below reads it.
     val chosen = log.unitChoice
@@ -222,7 +223,7 @@ fun OpekaApp(
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look)
         }
     }
 }
@@ -245,6 +246,7 @@ private fun Places(
     backup: BackupUi,
     backupActions: BackupActions,
     view: ViewChoice?,
+    look: LookChoice,
 ) {
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
@@ -309,7 +311,7 @@ private fun Places(
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view)
+                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look)
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }

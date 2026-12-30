@@ -206,12 +206,13 @@ fun NewWorkoutScreen(
     /** The one it takes the place of. */
     instead: DayWorkout? = null,
     corner: @Composable () -> Unit = {},
-) = Page(if (current == null) "New workout" else "Edit workout", back, corner) {
+) {
+    var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
+    Page(if (current == null) "New workout" else "Edit workout", back, corner, listOf(input.sport)) {
     var ahead by rememberSaveable { mutableIntStateOf(0) }
     val day = instead?.day ?: log.today.plusDays(ahead.toLong())
     if (current == null) DayStepper(day, log.today) { ahead = it }
     WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, save) { check ->
-    var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
     // To change one, I start from its values.
     var custom by rememberSaveable { mutableStateOf(current != null) }
     var incomplete by rememberSaveable { mutableStateOf(false) }
@@ -263,6 +264,7 @@ fun NewWorkoutScreen(
             }
             if (custom) form() else list()
         }
+    }
     }
     }
 }
@@ -368,7 +370,7 @@ private fun CustomForm(input: CustomInput, pace: Double?, change: (CustomInput) 
                 }
             }
             RatingSlider(
-                "How hard should it be?", input.effort, RideAnswers.RPE_RANGE, { change(input.copy(effort = it)) }, unset = "Not chosen",
+                "How hard should it be?", input.effort, RideAnswers.RPE_RANGE, { change(input.copy(effort = it)) }, unset = "Not chosen", color = ::effortColor,
             )
         }
     }

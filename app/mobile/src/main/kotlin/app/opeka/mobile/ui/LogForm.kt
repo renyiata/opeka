@@ -207,6 +207,7 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
                 input[Field.RPE]?.toIntOrNull(),
                 RideAnswers.RPE_RANGE,
                 onChange = { update(input.withRpe(it)) },
+                color = ::effortColor,
             )
             if (!form.recorded) {
                 SectionTitle("Did you finish it?")

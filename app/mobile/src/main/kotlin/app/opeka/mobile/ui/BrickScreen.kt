@@ -81,7 +81,7 @@ fun BrickScreen(
 ) {
     val (ride, run) = parts
     val brick = checkNotNull(ride.brick)
-    Page(brick.name, back, corner) {
+    Page(brick.name, back, corner, parts.map { it.sport }) {
         ui.message?.let { Warning(it) }
         Dim("${ride.day.asLongText()} · ${durationText(parts.sumOf { it.seconds })}")
         Text(brick.purpose)
