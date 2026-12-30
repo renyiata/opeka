@@ -1,4 +1,4 @@
-"""Commands: serve, init, restore, export, check-library, plan, set-password, test-alert."""
+"""Commands: serve, init, address, restore, export, check-library, plan, set-password, test-alert."""
 
 import argparse
 import getpass
@@ -11,6 +11,7 @@ import uvicorn
 
 from opeka.app import create_app
 from opeka.backup import list_backups
+from opeka.certificate import what_to_enter
 from opeka.clock import home
 from opeka.config import Config
 from opeka.errors import Refused
@@ -44,6 +45,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="run the server")
     commands.add_parser("init", help="test the storage and create the database, once")
+    commands.add_parser("address", help="show the address and the certificate's fingerprint, to compare with the app")
     restoring = commands.add_parser("restore", help="go back to a backup; without a file, list the backups")
     restoring.add_argument("file", nargs="?", help="the name of a file in the backup folder")
     commands.add_parser("export", help="write everything as CSV files in a zip to standard output; not encrypted")
@@ -64,6 +66,8 @@ def main() -> int:
             case "init":
                 init(config, ask_password)
                 print("The storage passed every test. The database is ready.")
+            case "address":
+                print(what_to_enter(config))
             case "restore" if arguments.file is None:
                 check_markers(config)
                 for backup in list_backups(config):

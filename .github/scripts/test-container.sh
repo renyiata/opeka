@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the real compose.yaml through docs/operations.md: init, locked storage, backup, restore, NAS loss.
+# Runs the real compose.yaml through docs/operations.md: init, locked storage, backup, restore, loss of the server,
+# and the ready-made Caddy of compose.caddy.yaml.
 # For a throwaway CI machine only: it creates /srv/opeka. It can't show how a shared folder of a virtual machine behaves.
 set -euo pipefail
 
@@ -136,7 +137,7 @@ aside=$(sudo find "$ROOT/data" -path '*/before-restore-*/opeka.db')
 docker compose up -d --wait
 passed
 
-step "NAS loss: only the backups folder is left"
+step "Server loss: only the backups folder is left"
 docker compose down
 sudo mv "$ROOT/data" "$ROOT/lost"
 make_folder data
@@ -151,6 +152,40 @@ sudo mv "$ROOT/data/.opeka-storage" "$ROOT/marker"
 before=$(snapshot)
 refuses "Encrypted storage is not available" server serve
 [[ "$(snapshot)" == "$before" ]] || fail "Something was written"
+passed
+
+sudo mv "$ROOT/marker" "$ROOT/data/.opeka-storage"
+
+# docs/setup.md, "A home network without a public certificate"
+name=opeka.home.arpa
+sed -i "s/^OPEKA_ADDRESS=.*/OPEKA_ADDRESS=$name/; s/^#COMPOSE_FILE=/COMPOSE_FILE=/" .env
+web() { curl -sS --max-time 10 --resolve "$name:443:127.0.0.1" "$@"; }
+
+step "The ready-made Caddy starts, and the offered root is enough to connect"
+docker compose up -d --wait
+for _ in $(seq 30); do
+  if web --insecure --fail -o /tmp/offered.crt "https://$name/api/v1/certificate"; then break; fi
+  sleep 1
+done
+openssl x509 -in /tmp/offered.crt -noout -subject
+if web -o /dev/null "https://$name/api/v1/health" 2>/dev/null; then fail "The certificate is trusted without the root"; fi
+web --fail --cacert /tmp/offered.crt "https://$name/api/v1/health" | grep -qF '"database":"ok"' || fail "No connection with the offered root"
+passed
+
+step "The address command shows the same fingerprint"
+expected=$(openssl x509 -in /tmp/offered.crt -noout -fingerprint -sha256 | cut -d= -f2)
+shown=$(docker compose exec -T server python -m opeka address)
+echo "$shown"
+grep -qxF "Address: $name" <<<"$shown" || fail "Wrong address"
+[[ "$(tail -4 <<<"$shown" | paste -sd:)" == "$expected" ]] || fail "Another fingerprint than $expected"
+passed
+
+step "The private key of the certificate authority stays inside Caddy"
+docker compose exec -T caddy test -s /data/caddy/pki/authorities/local/root.key || fail "The key is not where this test expects it"
+for path in /api/v1/root.key /root.key /api/v1/certificate/root.key /api/v1/certificate/../root.key /api/v1/certificate/%2e%2e/root.key "/api/v1/certificate?file=root.key"; do
+  web --cacert /tmp/offered.crt --path-as-is "https://$name$path" | grep -qF "PRIVATE KEY" && fail "The key can be read at $path"
+done
+docker inspect -f '{{range .Mounts}}{{.Name}} {{.Source}}{{"\n"}}{{end}}' opeka-server-1 | grep -i caddy && fail "The server can see Caddy's data"
 passed
 
 echo "Every container check passed."

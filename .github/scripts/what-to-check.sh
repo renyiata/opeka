@@ -32,7 +32,7 @@ while IFS= read -r file; do
     # The app is tested against the real server, and its tests read the rides in scenarios/.
     server/*|library/*) needed+=(server container app) ;;
     scenarios/*) needed+=(server app) ;;
-    compose.yaml|.env.example) needed+=(container) ;;
+    compose.yaml|compose.caddy.yaml|Caddyfile|.env.example) needed+=(container) ;;
     *) needed=("${parts[@]}"); break ;;
   esac
 done < <(git diff --name-only --no-renames "$base" HEAD)
