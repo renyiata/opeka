@@ -387,11 +387,11 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 | `INTERNET` | Sync with the server |
 | `ACCESS_NETWORK_STATE` | Sync when the network returns |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Keep a ride going when the screen is off or another app is open |
-| `POST_NOTIFICATIONS` | The notification that Android requires for that service |
-| `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager: finish a sync, and continue after a restart |
+| `POST_NOTIFICATIONS` | The notification that Android requires for that service, and the reminders of workouts (UI-19) |
+| `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager: finish a sync, and continue after a restart. The reminders are set again after a restart |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added by AndroidX. It keeps the app's own receivers closed to other apps |
 
-Exported: `MainActivity`, so that the launcher can open it, and WorkManager's `SystemJobService`, which only Android can start (`BIND_JOB_SERVICE`). No deep links, file providers or widgets.
+Exported: `MainActivity`, so that the launcher can open it, and WorkManager's `SystemJobService`, which only Android can start (`BIND_JOB_SERVICE`). The receiver of the reminders is not exported: only the app's own alarm and Android reach it. The alarm is not exact, because that would need another permission. No deep links, file providers or widgets.
 
 The manifest turns off the usage statistics and the address checks (Safe Browsing) of Android's web view, which the 3D view uses. The script checks both, and that the 3D view is in the app.
 
@@ -466,7 +466,8 @@ At every start, after the database is open, the server reads `library/` (LIB-6):
 The server plans at every start, soon after midnight, and after each sync that changes a record it depends on, and only if a value the plan depends on is different. A new day alone makes no new plan.
 
 - A new plan replaces only today and later. The build-up is counted from the day the season's plan began, so changing a value never starts it over.
-- The first plan begins on the next Monday, from the workouts logged in the week before it (CAL-12). Until then every log updates it.
+- The first start saves the stat `settling_in`: the sports whose value I don't know (`none`, or `swim`, `bike` and `run` in this order, separated by spaces), on the day of the first start. With it, the plan begins that day (`opening`, CAL-25), and those sports start carefully (`settling`, CAL-26, `settling.py` and `Settling.kt`). The stat `settling_kept` has the ID of a logged workout whose change I took back. `settled` in the season says which next workouts changed and why. An existing user has none of these, and their plan is the same as before.
+- Without it, the first plan begins on the next Monday, from the workouts logged in the week before it (CAL-12). Until then every log updates it.
 - Until the A race or what I train for, the four limits for the time to train are entered, and one swim, ride or run is logged that week or I answered how I trained (CAL-24), there is no plan. A beginner needs neither. The `plan` command lists what is missing; the log only says that something is, because logs must not hold personal values.
 - If new library files would change a workout, the new plan is `proposed` and the old one stays in use, with its old library, until `plan --approve` (LIB-7). If they change no workout, they apply at once.
 - If planning fails, sync and logging go on, and the last plan stays.

@@ -267,7 +267,7 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.21.0", "version: 1.22.0")
+    edit("rules.yaml", "version: 1.22.0", "version: 1.23.0")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):

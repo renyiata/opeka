@@ -50,6 +50,10 @@ class PlannerTest {
     @Test
     fun `swims in meters are the same as on the server`() = compare("meters")
 
+    // CAL-25, CAL-26
+    @Test
+    fun `the first days are the same as on the server`() = compare("first")
+
     // CAL-1
     @Test
     fun `the same input gives the same plan`() {
@@ -148,6 +152,13 @@ class PlannerTest {
                 )
             },
             metricPool = one.getValue("metric_pool").jsonPrimitive.boolean,
+            opening = day(one["opening"]),
+            settling = (one["settling"] as? JsonObject)?.let { new ->
+                Settling(
+                    day(new["since"])!!, day(new["until"])!!, list(new, "sports").map { text(it)!! },
+                    list(new, "felt").map { it.jsonObject }.map { Felt(text(it["id"])!!, day(it["day"])!!, text(it["sport"])!!, text(it["kind"])!!) },
+                )
+            },
         )
     }
 }

@@ -15,13 +15,13 @@ from typing import Any
 
 import pytest
 from test_planner import NORMAL, SCENARIOS, WEEK_1, library, week
-from test_shape import OPEN, RACES, inputs_of, name
+from test_shape import OPEN, RACES, ROOM, inputs_of, name
 
 from opeka.clock import SOUTHERN, SOUTHERN_AREAS
 from opeka.health import Away, Health, Illness, Injury, Stop
 from opeka.library import Library
-from opeka.planner import Adjustment, After, Inputs, Race, Rise, Week, plan
-from opeka.shape import Goal
+from opeka.planner import Adjustment, After, Felt, Inputs, Race, Rise, Settling, Week, plan
+from opeka.shape import LEVELS, Goal
 
 __all__ = ["library"]
 
@@ -157,6 +157,42 @@ AFTER["a cut and a break"] = after_race(
 )
 
 
+def opened(goal: Goal, days: int, *felt: tuple[int, str, str], sports: str = "swim bike run", **more: Any) -> Inputs:
+    """CAL-25, CAL-26: someone new, this many days before their first Monday. [felt]: the days after the first one."""
+    usual = inputs_of(goal, 30)
+    assert usual.started is not None
+    first = usual.started - timedelta(days=days)
+    marks = tuple(Felt(f"{at}", first + timedelta(days=day), sport, kind) for at, (day, sport, kind) in enumerate(felt))
+    until = usual.started + 2 * WEEK
+    settling = Settling(first, until, tuple(sports.split()), marks) if sports else None
+    return replace(usual, today=first, opening=first, settling=settling, **more)
+
+
+LEVEL_GOALS = {level: Goal("distance", "olympic", level, last_week=59) for level in LEVELS}
+FIRST = {f"{level}, {days} days": opened(goal, days) for level, goal in LEVEL_GOALS.items() for days in range(7)}
+LITTLE_ROOM = {(False, "morning"): 0, (False, "evening"): 25, (True, "morning"): 60, (True, "evening"): 0}
+FIRST |= {
+    "knows everything": opened(LEVEL_GOALS["intermediate"], 4, sports=""),
+    "knows some": opened(LEVEL_GOALS["advanced"], 5, sports="bike"),
+    "to a race": opened(Goal(distance="olympic"), 3),
+    "short days": opened(LEVEL_GOALS["intermediate"], 5, available=LITTLE_ROOM),
+    "short weekends": opened(
+        LEVEL_GOALS["advanced"], 1, available={**ROOM, (True, "morning"): 40, (True, "evening"): 0}
+    ),
+    "no weekdays": opened(LEVEL_GOALS["beginner"], 5, available={**LITTLE_ROOM, (False, "evening"): 0}),
+    "in meters": opened(LEVEL_GOALS["advanced"], 4, metric_pool=True),
+    "harder": opened(
+        LEVEL_GOALS["intermediate"], 5, (0, "run", "harder"), (3, "run", "much_harder"), (6, "bike", "harder")
+    ),
+    "harder twice before the next": opened(
+        LEVEL_GOALS["advanced"], 5, (0, "swim", "much_harder"), (0, "swim", "harder")
+    ),
+    "easier": opened(LEVEL_GOALS["advanced"], 6, (3, "run", "easier"), (4, "bike", "easier"), (6, "bike", "harder")),
+}
+far = opened(Goal(distance="olympic"), 4)
+FIRST["to a race far away"] = replace(far, races=tuple(replace(one, day=one.day + 20 * WEEK) for one in far.races))
+
+
 def inputs() -> dict[str, Inputs]:
     few = Week(
         {"swim": 0, "bike": 1, "run": 1, "strength": 0}, {"bike": 40.0, "run": 25.0}, {"bike": 40.0, "run": 25.0}
@@ -167,6 +203,7 @@ def inputs() -> dict[str, Inputs]:
     found |= {f"late, {name(goal)}": inputs_of(goal, 14) for goal in RACES}
     found |= {f"after, {title}": one for title, one in AFTER.items()}
     found |= {f"meters, {name(goal)}": replace(inputs_of(goal), metric_pool=True) for goal in RACES}
+    found |= {f"first, {title}": one for title, one in FIRST.items()}
     # Fewer sessions than the level starts with. An advanced one of these had no plan at all before version 0.30.
     found |= {f"below, {name(goal)}": replace(inputs_of(goal), before=few) for goal in RACES + OPEN}
     return found
@@ -204,7 +241,7 @@ def test_the_app_knows_the_same_southern_time_zones() -> None:
 
 
 # SYS-24
-@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below", "after", "meters"])
+@pytest.mark.parametrize("kind", ["usual", "changed", "goal", "late", "below", "after", "meters", "first"])
 def test_the_app_is_compared_with_these_plans(kind: str, library: Library) -> None:
     made = {}
     for title, one in inputs().items():

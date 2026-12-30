@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.21.0
+version: 1.22.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -588,3 +588,17 @@ rules:
     # Swims in meters take the same time as in yards, in whole there-and-backs of a 25 m pool. A drill is one length.
     # The test is 400 and 200 m.
     values: {swim_round_m: 50, drill_m: 25}
+  - id: P59-SETTLING-IN
+    status: decided
+    requirements: [CAL-26, TEST-6]
+    evidence: E-SETTLING-IN
+    # For a new user, in the sports whose FTP or pace they don't know yet. Difference: reported minus expected RPE (RPE-4).
+    # shorter_percent: only the next workout in that sport. Easier often enough: back to the usual time, never above it.
+    # FTP at the end: the power of the strongest easy ride, as if it was this percent of FTP, so it comes out low.
+    values:
+      weeks: 2
+      start_percent: 90
+      harder: {difference: 1, shorter_percent: 10}
+      much_harder: {difference: 4, shorter_percent: 20}
+      easier: {difference: 1, in_a_row: 2}
+      ftp_from_percent: 75

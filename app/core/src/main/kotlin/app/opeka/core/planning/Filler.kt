@@ -36,6 +36,8 @@ data class PlannedStep(
 ) {
     /** What is repeated, or the step itself. */
     val inner get() = steps ?: listOf(this)
+
+    fun deepCopy(): PlannedStep = copy(steps = steps?.map { it.deepCopy() })
 }
 
 private fun LibraryStep.toPlanned(): PlannedStep = PlannedStep(

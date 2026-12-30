@@ -18,6 +18,7 @@ from opeka.library import Library
 from opeka.planned import rows
 from opeka.planner import zone_of
 from opeka.records import ExerciseDone
+from opeka.rules import Rules
 from opeka.samples import Unreadable, unpack
 from opeka.season import expand, expected_rpe
 from opeka.strength import WeekDone
@@ -72,10 +73,11 @@ def logged(session: Session, first: date, end: date) -> list[CompletedWorkout]:
 
 
 class Judge:
-    def __init__(self, session: Session, library: Library, planned: dict[str, PlannedWorkout]) -> None:
+    def __init__(self, session: Session, library: Library | Rules, planned: dict[str, PlannedWorkout]) -> None:
+        """With only the [Rules], the zone of a planned workout stays unknown."""
         self.session = session
-        self.rules = library.rules.rules
-        self.items = {item.id: item for item in library.items()}
+        self.rules = library.rules.rules if isinstance(library, Library) else library
+        self.items = {item.id: item for item in library.items()} if isinstance(library, Library) else {}
         self.planned = planned
 
     def judge(self, row: CompletedWorkout) -> Rated | None:

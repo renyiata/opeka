@@ -142,7 +142,7 @@ class CoachTest {
             val all = WIRE.encodeToJsonElement(coach.season(today)).jsonObject
             val until = expected.text("until") ?: return all
             val near = all["workouts"]?.jsonArray.orEmpty().filter { checkNotNull(it.jsonObject.text("local_date")).let { day -> day >= today.toString() && day < until } }
-            return JsonObject(mapOf("until" to JsonPrimitive(until), "workouts" to JsonArray(near)) + listOf("breaks", "reach", "started").associateWith { all[it] ?: JsonNull })
+            return JsonObject(mapOf("until" to JsonPrimitive(until), "workouts" to JsonArray(near)) + listOf("breaks", "reach", "started", "settled").associateWith { all[it] ?: JsonNull })
         }
 
         // --- Comparing ---

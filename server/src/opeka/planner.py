@@ -4,6 +4,7 @@ Every training value comes from the library. Numbers here only count weeks and d
 """
 
 from collections.abc import Iterable
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from math import ceil, floor
@@ -93,7 +94,32 @@ class After:
     """I had a threshold pace by then."""
 
 
+@dataclass(frozen=True)
+class Felt:
+    """A workout of the first weeks that changes the next ones (CAL-26)."""
+
+    id: str
+    """Of the logged workout."""
+    day: date
+    sport: str
+    kind: str
+    """`harder` and `much_harder` shorten the next one. `easier` ends the careful start."""
+
+
+@dataclass(frozen=True)
+class Settling:
+    """The first weeks of someone new, in the sports they know no value of (CAL-26, P59)."""
+
+    since: date
+    until: date
+    """Not included."""
+    sports: tuple[str, ...]
+    felt: tuple[Felt, ...] = ()
+    """Oldest first."""
+
+
 ALL_DAY = 24 * 60
+WEEK = timedelta(weeks=1)
 
 
 @dataclass(frozen=True)
@@ -134,6 +160,9 @@ class Inputs:
     after: After | None = None
     metric_pool: bool = False
     """I swim in a pool of 25 or 50 m (P58)."""
+    opening: date | None = None
+    """CAL-25: the day I started to use the app. From it, there is something to do until the first Monday."""
+    settling: Settling | None = None
 
 
 @dataclass
@@ -460,6 +489,9 @@ class _Planner(Filler):
         self.risen: dict[str, int] = {}
         """How many FTP increases and breaks it already follows."""
         self.spans: list[Span] = spans(inputs.health, None if self.rules.injury is None else self.rules.injury.values)
+        if inputs.settling is not None:
+            new = inputs.settling
+            self.spans += [Span("hard", sport, new.since, new.until, "your first weeks") for sport in new.sports]
         self.stages: list[Stage] = []
         self.retests: dict[str, date] = {}
         """The first day for the test after a long break. Hard work waits for it."""
@@ -967,7 +999,8 @@ class _Planner(Filler):
 
     def run(self) -> Plan:
         first = self.week_of(self.started)
-        if not self.between(first) and not self.after_weeks:
+        # CAL-25: someone new doesn't wait for a race that is far away. Before week 1, the time stays as it is.
+        if not self.between(first) and not self.after_weeks and self.inputs.opening is None:
             if first < 0:
                 self.notes.append("The plan starts the week before week 1. Training before it is not planned.")
             first = max(0, first)
@@ -998,9 +1031,101 @@ class _Planner(Filler):
             ):
                 one.place = self.rules.outdoors.values.race_week_rides
         self.rest_after_race()
+        self.open(first)
+        self.settle()
         self.out = [one for one in self.out if one.day >= self.inputs.today]
         self.out.sort(key=lambda one: (one.day, one.part != "morning", ORDER[one.sport]))
         return Plan(self.out, self.notes)
+
+    def open(self, first: int) -> None:
+        """CAL-25: something to do on the very first day, and the days of the first week that are left until Monday, all
+        of it easy."""
+        opening = self.inputs.opening
+        if opening is None:
+            return
+        usual = sorted(
+            (one for one in self.out if one.week == first and one.sport != "race"),
+            key=lambda one: (one.day, ORDER[one.sport]),
+        )
+        early = [self.opened(one, one.day - WEEK) for one in usual if opening <= one.day - WEEK < self.started]
+        here = usual if opening == self.started else early
+        if not any(one.day == opening for one in here):
+            sports = [one for one in usual if one.sport != "strength"]
+            missed = [one for one in sports if one.day.weekday() < opening.weekday()]
+            following = [one for one in sports if one.day.weekday() > opening.weekday()]
+            # The first of the last day that is already over. Or the next one, which is then done.
+            chosen = [one for one in missed if one.day == missed[-1].day] or following
+            made = self.first_one(chosen[0], opening) if chosen else None
+            if made is not None:
+                if not missed:
+                    weekday, sport = chosen[0].day.weekday(), chosen[0].sport
+                    moved = next(one for one in here if one.day.weekday() == weekday and one.sport == sport)
+                    early = [one for one in early if one is not moved]
+                    self.out = [one for one in self.out if one is not moved]
+                early.append(made)
+        self.out += early
+
+    def opened(self, one: Planned, day: date) -> Planned:
+        """The same workout on another day, or an easy one instead of a hard one or a test."""
+        if one.hard or one.test or one.sport == "brick":
+            sport = "bike" if one.sport == "brick" else one.sport
+            new = self.easy(sport, one.minutes, one.week)
+        else:
+            new = replace(one, steps=deepcopy(one.steps))
+        new.day, new.part, new.note = day, one.part, None
+        new.week = one.week - (0 if day >= self.started else 1)
+        return new
+
+    def first_one(self, one: Planned, day: date) -> Planned | None:
+        """The evening is still to come, whenever I set up the app. Null without any time on such a day."""
+        parts: tuple[Part, ...] = ("evening", "morning")
+        left = {part: self.inputs.available[day.weekday() >= 5, part] for part in parts}
+        new = self.opened(one, day)
+        part = next((part for part in parts if left[part] >= new.minutes), None)
+        if part is None:
+            part = max(parts, key=lambda part: left[part])
+            week = new.week
+            new = self.shorter(new, left[part] / new.minutes)
+            new.day, new.week = day, week
+            if new.minutes > left[part]:
+                self.notes.append(f"{day}: no time for {one.workout}, {new.minutes} minutes.")
+                return None
+        new.part = part
+        return new
+
+    def settle(self) -> None:
+        """CAL-26, P59: a careful start, which follows how the workouts feel."""
+        new, rule = self.inputs.settling, self.rules.settling_in
+        if new is None or rule is None:
+            return
+        less = {"harder": rule.values.harder, "much_harder": rule.values.much_harder}
+        for sport in new.sports:
+            mine = [
+                at
+                for at, one in enumerate(self.out)
+                if one.sport == sport and not one.test and new.since <= one.day < new.until
+            ]
+            mine.sort(key=lambda at: (self.out[at].day, self.out[at].part != "morning"))
+            felt = [one for one in new.felt if one.sport == sport]
+            cut: dict[int, str] = {}
+            for one in felt:
+                following = next((at for at in mine if self.out[at].day > one.day), None)
+                if following is not None and one.kind in less and cut.get(following) != "much_harder":
+                    cut[following] = one.kind
+            for at in mine:
+                usual = self.out[at]
+                known = any(one.kind == "easier" and one.day < usual.day for one in felt)
+                share = 1.0 if known else rule.values.start_percent / 100
+                note = None if known else "A little shorter, because you are new here."
+                if at in cut:
+                    percent = less[cut[at]].shorter_percent
+                    share *= 1 - percent / 100
+                    note = f"{percent:g}% shorter, because the last one felt harder than expected."
+                if share == 1:
+                    continue
+                made = self.shorter(usual, share)
+                made.day, made.part, made.week, made.note = usual.day, usual.part, usual.week, usual.note or note
+                self.out[at] = made
 
     def rest_after_race(self) -> None:
         """P56, for a race week that follows so soon."""

@@ -27,9 +27,21 @@ data class SeasonOut(
     val breaks: List<BreakOut> = emptyList(),
     val injury: InjuryOut? = null,
     val weeks: List<WeekOut> = emptyList(),
+    val settled: List<SettledOut> = emptyList(),
     val drills: Map<String, JsonObject> = emptyMap(),
     val drillRules: Map<String, List<String>> = emptyMap(),
     val templates: List<WorkoutOut> = emptyList(),
+)
+
+/** What a workout of the first weeks changed (CAL-26). */
+@Serializable
+data class SettledOut(
+    /** Of the logged workout. A user stat with it takes the change back. */
+    val id: String,
+    val sport: String,
+    /** The day of the next workout in this sport. */
+    val until: String,
+    val text: String,
 )
 
 /** The run of a brick is a workout of its own, so that each part is logged and rated by itself. */

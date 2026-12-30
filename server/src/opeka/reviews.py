@@ -51,6 +51,7 @@ from opeka.records import (
 )
 from opeka.rules import Rules, Signals
 from opeka.season import time_text
+from opeka.settling import first_ftp, first_pace
 from opeka.strength import Decision, Result, Target, WeekDone, decide, usual_step
 from opeka.tables import (
     CompletedWorkout,
@@ -746,7 +747,7 @@ class _Maker:
             facts.planned_minutes[sport] = (before, after)
         facts.notable = self.progress.notable(history)
         facts.stall = self.progress.stall(history, lambda day: bool(self.facts_of(day).stall))
-        paces = [*self.easy_pace(history), *self.beside(facts)]
+        paces = [*self.first_values(history), *self.easy_pace(history), *self.beside(facts)]
         if not self.weeks.grows(self.monday) or normal is None:
             return facts, paces
         restart = self.restart(normal)
@@ -995,10 +996,58 @@ class _Maker:
             old_value=ftp.value, new_value=new, stat=fitness.FTP,
         )  # fmt: skip
 
+    def first_values(self, sessions: list[Rated], only: str | None = None) -> list[_Change]:
+        """CAL-26: what the first weeks say about the FTP and the easy pace. Offered on two Mondays, while there is
+        none."""
+        new_here, settling = self.inputs.settling, self.rules.settling_in
+        if new_here is None or settling is None or not new_here.until <= self.monday <= new_here.until + WEEK:
+            return []
+        rule, found = settling.values, []
+
+        def offer(sport: str, name: str, stat: str, text: str, value: float, reason: str) -> None:
+            found.append(
+                _Change(
+                    f"stat:{'easy_pace' if sport == 'run' else stat}",
+                    sport,
+                    "",
+                    "value",
+                    name,
+                    "not entered",
+                    text,
+                    reason,
+                    old_value=None,
+                    new_value=value,
+                    stat=stat,
+                )  # fmt: skip
+            )
+
+        def is_open(sport: str, stat: str) -> bool:
+            return sport in new_here.sports and only in (None, sport) and not self.values(stat)
+
+        if is_open("bike", fitness.FTP) and (ftp := first_ftp(self.session, rule, sessions, new_here)) is not None:
+            reason = (
+                f"Your strongest easy ride of the first weeks was at {ftp[1]} W. This counts it as "
+                f"{rule.ftp_from_percent:g}% of your FTP, so the estimate is careful. A test will be more exact."
+            )
+            offer("bike", "FTP", fitness.FTP, f"{ftp[0]} W", ftp[0], reason)
+        if is_open("run", fitness.EASY_PACE) and (slowest := first_pace(rule, sessions, new_here)) is not None:
+            text = _pace_text(slowest, units(self.session))
+            reason = "The slowest of your easy runs in the first weeks that didn't feel harder than expected."
+            offer("run", "Easy run pace", fitness.EASY_PACE, text, slowest, reason)
+        return found
+
     def easy_pace(self, sessions: list[Rated]) -> list[_Change]:
         """TEST-6 (P40). It is offered in an easier week too, because it changes no workout."""
         values = self.values(fitness.EASY_PACE)
         if self.rules.easy_run_pace is None or (values and values[-1].value is None):
+            return []
+        new_here = self.inputs.settling
+        if (
+            not values
+            and new_here is not None
+            and "run" in new_here.sports
+            and (self.monday < new_here.until or self.first_values(sessions, only="run"))
+        ):
             return []
         # Without one, the first is offered from the same runs (P55).
         rule, old = self.rules.easy_run_pace.values, values[-1].value if values else None
@@ -1053,6 +1102,10 @@ class _Maker:
         rule = self.rules.signals
         effect = _Effect(self.library, self.inputs, self.monday, self.saved, normal)
         found = _from_table(self.rules, sessions, normal, normal + WEEK)
+        new_here = self.inputs.settling
+        if new_here is not None and self.monday < new_here.until:
+            # CAL-26: these follow each workout already.
+            found = {key: one for key, one in found.items() if key[0] not in new_here.sports}
         if ftp is not None and ftp.change == "more":
             # Never both at once for the same rides.
             found = {key: one for key, one in found.items() if key[0] != "bike" or key[1] == "easy" or one[0] != "more"}

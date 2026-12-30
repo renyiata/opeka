@@ -443,8 +443,10 @@ CHOICES = {
     "pool": ("25yd", "25m", "50m"),
     # CAL-24: the first week of my level, or that of a beginner
     "first_week": ("level", "beginner"),
+    # CAL-25, CAL-26: the sports I knew no value of on the first day
+    "settling_in": ("none", "swim", "bike", "run", "swim bike", "swim run", "bike run", "swim bike run"),
 }
-TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history", "time_zone", *CHOICES})
+TEXTS = frozenset({"birth_date", "gender", "open_water", "injury_history", "time_zone", "settling_kept", *CHOICES})
 StatName = Annotated[str, AfterValidator(lambda name: _known_stat(name))]
 
 

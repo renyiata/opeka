@@ -19,8 +19,8 @@ internal class Rated(
 }
 
 /** Compares what I logged with what it should feel like (RPE-1 to RPE-4), as the server's logged.py. */
-internal class Judge(private val library: Library, private val planned: Map<String, Planned>) {
-    private val rules = library.rules.rules
+internal class Judge(private val rules: Rules, private val items: Map<String, LibraryWorkout>, private val planned: Map<String, Planned>) {
+    constructor(library: Library, planned: Map<String, Planned>) : this(library.rules.rules, library.items, planned)
 
     fun judge(row: WorkoutEntry): Rated? {
         if (row.sport == "strength" || row.localDate == null) return null
@@ -28,7 +28,7 @@ internal class Judge(private val library: Library, private val planned: Map<Stri
         val isTest = content.has("test")
         val mine = planned[row.planId.orEmpty()]
         val name = if (mine != null && "template_json" !in copy) mine.workout else content.text("id")
-        var zone = library.items[name]?.takeIf { !isTest }?.adjustedZone()
+        var zone = items[name]?.takeIf { !isTest }?.adjustedZone()
         val isBrick = content.has("brick")
         if (isBrick) zone = "easy"
         var expected = if ("rpe" in content) content.number("rpe") else copy.number("target_rpe")

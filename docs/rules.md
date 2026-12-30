@@ -75,7 +75,7 @@ A session appears only once the plan has reached it (P14).
 - **Weeks 36-38 (P8):** one session a week that covers the whole body: lower body plus upper A, then upper B, then upper A. Each exercise has half its sets, rounded up, at the same weight. 3 sets become 2, and 4 become 2.
 - **Recovery weeks** still have half the sets (STR-8).
 
-## Levels, distances, goals and seasons (P49 to P58)
+## Levels, distances, goals and seasons (P49 to P59)
 
 Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for a 70.3 at the intermediate level. `server/src/opeka/shape.py` changes its rules for the others, so all plans take the same path.
 
@@ -120,6 +120,15 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 ### Swims in meters (P58)
 
 A distance becomes the nearest 50 m, so I end where I started, also in a 25 m pool. Below 100 yd it is the nearest 25 m, and a drill is 25 m. For example, 300 yd becomes 250 m, and the longest swim for a 70.3 is 2,750 m. The app fills the rest of the time as usual.
+
+### The first weeks of a new user (P59)
+
+- **From the first day until Monday,** the plan has the easy workouts of the first week that fall on those days, and always one today (CAL-25).
+- **In a sport whose value I don't know,** two full weeks have 90% of the usual time and nothing hard (CAL-26).
+- **After each rated workout** in such a sport: more than 1 harder than expected makes the next one 10% shorter, more than 4 makes it 20% shorter. More than 1 easier twice in a row brings back the usual time, never more.
+- **On the Monday after them, and once more a week later,** the review offers an FTP (the power of the strongest steady ride that felt easy, divided by 0.75) and the slowest easy run pace that felt as expected. Pool pace comes from the first logged pool swim (P55).
+
+Example: a run is planned with RPE 3 and rated 5. The difference is 2, so the next run of 30 minutes becomes 27.
 
 ## Worked examples
 

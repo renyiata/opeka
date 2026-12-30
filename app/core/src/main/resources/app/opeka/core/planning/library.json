@@ -1,7 +1,7 @@
 {
  "rules": {
   "schema": 1,
-  "version": "1.21.0",
+  "version": "1.22.0",
   "rules": {
    "ZONES-BIKE": {
     "status": "decided",
@@ -1768,6 +1768,32 @@
     "values": {
      "swim_round_m": 50,
      "drill_m": 25
+    }
+   },
+   "P59-SETTLING-IN": {
+    "status": "decided",
+    "requirements": [
+     "CAL-26",
+     "TEST-6"
+    ],
+    "evidence": "E-SETTLING-IN",
+    "unit": null,
+    "values": {
+     "weeks": 2,
+     "start_percent": 90.0,
+     "harder": {
+      "difference": 1.0,
+      "shorter_percent": 10.0
+     },
+     "much_harder": {
+      "difference": 4.0,
+      "shorter_percent": 20.0
+     },
+     "easier": {
+      "difference": 1.0,
+      "in_a_row": 2
+     },
+     "ftp_from_percent": 75.0
     }
    }
   }

@@ -2,6 +2,8 @@ package app.opeka.core.planning
 
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /** What this device decided so far, besides my records: plans and reviews (SYS-24). It never changes in place. */
@@ -110,9 +112,11 @@ internal class Book(val records: Records, var state: CoachState, private val act
         }
         if (hasNone()) missing += "whether you trained last week, or a swim, ride or run logged in the week before the plan starts"
         if (missing.isNotEmpty() || goal == null) throw Missing(missing)
+        val new = newcomer(this, rules, first, goal.carried)
+        val opening = new.opening
         return PlanInputs(
             // Until the first Monday, every new log can still change where the plan starts.
-            today = maxOf(today, first),
+            today = maxOf(today, opening ?: first),
             races = races.map { PlannedRace(it.name, it.day, it.priority) },
             available = AVAILABLE.entries.associate { (name, key) -> key to (stats.getValue(name).value ?: 0.0) / 60 },
             before = before,
@@ -123,12 +127,14 @@ internal class Book(val records: Records, var state: CoachState, private val act
             adjustments = adjustments(first),
             rises = rises(records, first, today),
             // What hurt in the taper or the race still counts.
-            health = Absence(this).health(after?.fullWeek ?: first, today),
+            health = Absence(this).health(after?.fullWeek ?: opening ?: first, today),
             // Rest after a race is no break.
             aways = Absence(this).aways(backToNormal(first, after, rules), today),
             goal = goal,
             after = after,
             metricPool = (stats["pool"]?.text ?: TextUnits.YARD_POOL) != TextUnits.YARD_POOL,
+            opening = opening,
+            settling = new.settling,
         )
     }
 
@@ -251,7 +257,7 @@ internal class Follows(
     }
 }
 
-private val LocalDate.nextMonday: LocalDate get() = plusDays((-weekday).mod(7).toLong())
+internal val LocalDate.nextMonday: LocalDate get() = plusDays((-weekday).mod(7).toLong())
 
 /** The rules in this version of the app. [id] changes with every change in them. */
 class ActiveLibrary(val id: String, val library: Library) {
@@ -450,7 +456,8 @@ class Coach(private val records: Records, state: CoachState, private val active:
         return SeasonOut(
             reach = reach(rules, newest),
             workouts = workouts,
-            started = newest.started.toString(),
+            started = (newest.inputs.opening ?: newest.started).toString(),
+            settled = settled(rules, newest),
             breaks = breaks(rules, newest, today),
             injury = InjuryOut(injury.otherSportFrom, injury.otherSportLocations, injury.healedAtMost, injury.healedDays, injury.adviceAfterDays),
             weeks = weekLimits(rules, newest),
@@ -458,6 +465,24 @@ class Coach(private val records: Records, state: CoachState, private val active:
             drillRules = mapOf("swim" to library.drills.swim.rules.map { rule -> metric?.let { rule.inMeters(it.swimRoundM) } ?: rule }, "run" to library.drills.run.rules),
             templates = templates,
         )
+    }
+
+    /** CAL-26: what the workouts of the first weeks changed, for the note on Home. */
+    private fun settled(rules: Rules, version: PlanVersion): List<SettledOut> {
+        val new = version.inputs.settling ?: return emptyList()
+        val rule = rules.settlingIn?.values ?: return emptyList()
+        return new.felt.mapNotNull { one ->
+            val following = book.planned.filter { it.sport == one.sport && it.day > one.day && it.day < new.until }.minOfOrNull { it.day } ?: return@mapNotNull null
+            val name = if (one.sport == "bike") "ride" else one.sport
+            val text = if (one.kind == "easier") {
+                "Your last ${rule.easier.inARow} ${name}s felt easier than expected, so your ${name}s are back to the usual time."
+            } else {
+                val (much, less) = if (one.kind == "much_harder") "much " to rule.muchHarder else "" to rule.harder
+                val day = one.day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                "Your $name on $day felt ${much}harder than expected, so the next one is ${less.shorterPercent.short()}% shorter."
+            }
+            SettledOut(one.id, one.sport, following.toString(), text)
+        }
     }
 
     /** CAL-23. Null without an A race. */

@@ -370,6 +370,23 @@ data class ShortBricks(val workout: String, val sprint: List<Double>, val olympi
 data class Metric(val swimRoundM: Int, val drillM: Int)
 
 @Serializable
+data class HarderRule(val difference: Double, val shorterPercent: Double)
+
+@Serializable
+data class EasierRule(val difference: Double, val inARow: Int)
+
+/** P59: the first weeks of someone new. */
+@Serializable
+data class SettlingInRule(
+    val weeks: Int,
+    val startPercent: Double,
+    val harder: HarderRule,
+    val muchHarder: HarderRule,
+    val easier: EasierRule,
+    val ftpFromPercent: Double,
+)
+
+@Serializable
 data class OpenWaterRule(val day: String, val after: String, val replaces: String)
 
 @Serializable
@@ -712,4 +729,6 @@ data class Rules(
     @SerialName("P56-AFTER-RACE") val afterRace: Rule<AfterRace>? = null,
     @SerialName("P57-SHORT-BRICKS") val shortBricks: Rule<ShortBricks>? = null,
     @SerialName("P58-METRIC") val metric: Rule<Metric>? = null,
+    /** Null before version 1.22.0. */
+    @SerialName("P59-SETTLING-IN") val settlingIn: Rule<SettlingInRule>? = null,
 )

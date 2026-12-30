@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 import test_equipment
+import test_first_days
 import test_progress
 import test_reviews
 from conftest import EXERCISE, INJURY, RIDE, SWIM, Phone, edit, log_in, put
@@ -95,7 +96,10 @@ class Recorder(Phone):
             return answer
         until = (today + 2 * WEEK).isoformat()
         near = [one for one in answer.get("workouts", []) if today.isoformat() <= one["local_date"] < until]
-        return {"until": until, "workouts": near} | {name: answer.get(name) for name in ("breaks", "reach", "started")}
+        shown = {name: answer.get(name) for name in ("breaks", "reach", "started")}
+        # Only in the first weeks.
+        shown |= {name: answer[name] for name in ("settled",) if answer.get(name)}
+        return {"until": until, "workouts": near} | shown
 
 
 def options_csv(options: dict[str, Any]) -> str:
@@ -128,13 +132,13 @@ def save(season: Season, name: str) -> None:
 # --- The tests of the reviews ---
 
 
-def _cases() -> Iterator[Any]:
+def _cases(*modules: Any) -> Iterator[Any]:
     """Those that only need a season, with each of their parameters."""
-    for module in (test_reviews, test_progress, test_equipment):
+    for module in modules:
         for name, test in vars(module).items():
             if not name.startswith("test_") or not callable(test):
                 continue
-            wanted = set(inspect.signature(test).parameters) - {"season"}
+            wanted = set(inspect.signature(test).parameters) - {"season", "newcomer"}
             marks = [one for one in getattr(test, "pytestmark", []) if one.name == "parametrize"]
             if len(wanted) == len(inspect.signature(test).parameters) or name in REFUSED:
                 continue
@@ -155,10 +159,17 @@ REFUSED = {"test_incomplete_equipment_is_refused", "test_the_server_is_not_one_o
 
 
 # SYS-24
-@pytest.mark.parametrize(("test", "values"), list(_cases()))
+@pytest.mark.parametrize(("test", "values"), list(_cases(test_reviews, test_progress, test_equipment)))
 def test_a_short_story(recorded: Season, test: Callable[..., None], values: dict[str, Any], request: Any) -> None:
     recorded.phone.push(*everything())
     recorded.go(START)
+    test(recorded, **values)
+    save(recorded, request.node.callspec.id.removeprefix("test_"))
+
+
+# SYS-24, CAL-25, CAL-26
+@pytest.mark.parametrize(("test", "values"), list(_cases(test_first_days)))
+def test_a_first_story(recorded: Season, test: Callable[..., None], values: dict[str, Any], request: Any) -> None:
     test(recorded, **values)
     save(recorded, request.node.callspec.id.removeprefix("test_"))
 

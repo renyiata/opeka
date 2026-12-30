@@ -79,6 +79,9 @@ data class PlanInputs(
     val after: After? = null,
     /** I swim in a pool of 25 or 50 m (P58). */
     val metricPool: Boolean = false,
+    /** CAL-25: the day I started to use the app. From it, there is something to do until the first Monday. */
+    val opening: Day? = null,
+    val settling: Settling? = null,
 )
 
 data class MadePlan(
@@ -179,13 +182,15 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
             adjustments.getOrPut(weekOf(one.monday)) { mutableListOf() } += one
             if (one.change == "recovery") recovery += weekOf(one.monday)
         }
+        inputs.settling?.let { new -> spans += new.sports.map { Span("hard", it, new.since, new.until, "your first weeks") } }
         comeBack()
         placeTests()
     }
 
     fun plan(): MadePlan {
         var first = weekOf(started)
-        if (!isBetween(first) && easier.afterRace.isEmpty()) {
+        // CAL-25: someone new doesn't wait for a race that is far away. Before week 1, the time stays as it is.
+        if (!isBetween(first) && easier.afterRace.isEmpty() && inputs.opening == null) {
             if (first < 0) notes += "The plan starts the week before week 1. Training before it is not planned."
             first = max(0, first)
         }
@@ -213,9 +218,94 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
                 one.place = rules.outdoors.values.raceWeekRides
             }
         }
+        inputs.opening?.let { open(it, first) }
+        settle()
         val plan = out.filter { it.day >= inputs.today && !isRestAfterRace(it) }
             .sortedWith(compareBy({ it.day }, { it.part != "morning" }, { SPORT_ORDER.getValue(it.sport) }))
         return MadePlan(plan, notes)
+    }
+
+    // --- The first days ---
+
+    /**
+     * CAL-25: something to do on the very first day, and the days of the first week that are left until Monday, all of it
+     * easy.
+     */
+    private fun open(opening: LocalDate, first: Int) {
+        val usual = out.filter { it.week == first && it.sport != "race" }.sortedWith(compareBy({ it.day }, { SPORT_ORDER.getValue(it.sport) }))
+        val early = usual.filter { it.day.minusWeeks(1) >= opening && it.day.minusWeeks(1) < started }.map { opened(it, it.day.minusWeeks(1)) }.toMutableList()
+        val here = if (opening == started) usual else early
+        if (here.none { it.day == opening }) {
+            val sports = usual.filter { it.sport != "strength" }
+            val missed = sports.filter { it.day.weekday < opening.weekday }
+            // The first of the last day that is already over. Or the next one, which is then done.
+            val chosen = missed.firstOrNull { it.day == missed.last().day } ?: sports.firstOrNull { it.day.weekday > opening.weekday }
+            chosen?.let { firstOne(it, opening) }?.let { made ->
+                if (missed.isEmpty()) {
+                    val moved = here.first { it.day.weekday == chosen.day.weekday && it.sport == chosen.sport }
+                    early.removeAll { it === moved }
+                    out.removeAll { it === moved }
+                }
+                early += made
+            }
+        }
+        out += early
+    }
+
+    /** The same workout on another day, or an easy one instead of a hard one or a test. */
+    private fun opened(one: Planned, day: LocalDate): Planned {
+        val new = if (one.hard || one.test || one.sport == "brick") {
+            easy(if (one.sport == "brick") "bike" else one.sport, one.minutes.toDouble(), one.week)
+        } else {
+            one.copy(steps = one.steps.map(PlannedStep::deepCopy))
+        }
+        return new.copy(day = day, part = one.part, note = null, week = one.week - (if (day >= started) 0 else 1))
+    }
+
+    /** The evening is still to come, whenever I set up the app. Null without any time on such a day. */
+    private fun firstOne(one: Planned, day: LocalDate): Planned? {
+        val left = listOf("evening", "morning").associateWith { inputs.available.getValue((day.weekday >= 5) to it) }
+        var new = opened(one, day)
+        var part = left.keys.firstOrNull { left.getValue(it) >= new.minutes }
+        if (part == null) {
+            part = left.keys.maxBy { left.getValue(it) }
+            new = shorter(new, left.getValue(part) / new.minutes).copy(day = day, week = new.week)
+            if (new.minutes > left.getValue(part)) {
+                notes += "$day: no time for ${one.workout}, ${new.minutes} minutes."
+                return null
+            }
+        }
+        return new.copy(part = part)
+    }
+
+    /** CAL-26, P59: a careful start, which follows how the workouts feel. */
+    private fun settle() {
+        val new = inputs.settling ?: return
+        val rule = rules.settlingIn?.values ?: return
+        val less = mapOf("harder" to rule.harder, "much_harder" to rule.muchHarder)
+        for (sport in new.sports) {
+            val mine = out.indices.filter { at -> out[at].let { it.sport == sport && !it.test && it.day >= new.since && it.day < new.until } }
+                .sortedWith(compareBy({ out[it].day }, { out[it].part != "morning" }))
+            val felt = new.felt.filter { it.sport == sport }
+            val cut = HashMap<Int, String>()
+            for (one in felt) {
+                val following = mine.firstOrNull { out[it].day > one.day } ?: continue
+                if (one.kind in less && cut[following] != "much_harder") cut[following] = one.kind
+            }
+            for (at in mine) {
+                val usual = out[at]
+                val known = felt.any { it.kind == "easier" && it.day < usual.day }
+                var share = if (known) 1.0 else rule.startPercent / 100
+                var note = if (known) null else "A little shorter, because you are new here."
+                cut[at]?.let { kind ->
+                    val percent = less.getValue(kind).shorterPercent
+                    share *= 1 - percent / 100
+                    note = "${percent.short()}% shorter, because the last one felt harder than expected."
+                }
+                if (share == 1.0) continue
+                out[at] = shorter(usual, share).copy(day = usual.day, part = usual.part, week = usual.week, note = usual.note ?: note)
+            }
+        }
     }
 
     // --- After an A race ---
