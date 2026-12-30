@@ -109,12 +109,18 @@ def options_csv(options: dict[str, Any]) -> str:
     return gzip.decompress(options["content"]).decode()
 
 
+async def _no_daily_update(action: Callable[[], None]) -> None:
+    pass
+
+
 @pytest.fixture
 def recorded(ready: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> Iterator[Season]:
     clock = Clock()
     monkeypatch.setattr(ids, "time", clock)
     monkeypatch.setattr(ids, "secrets", SimpleNamespace(randbits=lambda bits: 0))
     monkeypatch.setattr(plans, "home_today", lambda: date(2027, 2, 3))
+    # Sending another time zone can begin a new day at home, and the daily update would then use up IDs in between.
+    monkeypatch.setattr("opeka.app.daily", _no_daily_update)
     config = replace(ready, library_dir=Path(REAL))
     with TestClient(create_app(lambda: open_server(config))) as client:
         yield Season(Recorder(log_in(client, "phone"), clock), monkeypatch)
