@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -109,6 +110,8 @@ fun RatingSlider(
                 clipRect(right = end) { parts(1f) }
             }
         }
+        // Unreached parts are pale, so the light look needs the outline (UI-16).
+        if (Brick.isLight) drawRoundRect(Brick.easy, Offset(0f, top), Size(size.width, track), round, Stroke(1.dp.toPx()))
         if (value != null) {
             drawCircle(Brick.text, inset, Offset(end, size.height / 2))
             color?.let { drawCircle(it(value.toDouble()), inset - 3.dp.toPx(), Offset(end, size.height / 2)) }

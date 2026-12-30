@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +42,7 @@ import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceDistance
 import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.UserStat
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, PLACE, SERVER, VALUES }
@@ -159,17 +159,14 @@ fun FirstStartScreen(
                     PictureCard(one.title, one.week, level == one.wire, modifier, { level = one.wire }) { LevelBars(LEVELS.indexOf(one) + 1) }
                 }
                 LEVELS.find { it.wire == level }?.let { one ->
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        SportMedals(if (LocalIsTablet.current) 48.dp else 34.dp, one.sports, pops = false)
-                        IntroText(one.pace, Brick.dim)
-                    }
+                    val small = one.smallStart?.takeIf { trained == BEGINNER }
+                    WeekPicture(if (small == null) "Your first week could look like this" else "You start with a smaller week, for example", small ?: one.days, one.pace)
                 }
                 // CAL-24: a beginner starts with the smallest week in any case.
                 val asks = level != null && level != BEGINNER
                 if (asks) {
                     IntroText("Did you train about this much last week?")
                     ShortAnswers(Stat.FIRST_WEEK.choices, trained) { trained = it }
-                    if (trained == BEGINNER) IntroNote("Your plan then starts with a beginner's first week and builds up from there.")
                 }
                 BigButton("Next", level != null && (!asks || trained != null), next)
             }
@@ -286,29 +283,46 @@ private fun answers(
     },
 )
 
-/** P50 and, for `intermediate`, the first of the milestones. */
-private class LevelCard(val wire: String, val title: String, val week: String, val sports: List<LoggedSport>, val pace: String)
+/** P50 and, for `intermediate`, the first of the milestones. A test compares the weeks with the planner's. */
+internal class LevelCard(
+    val wire: String, val title: String, val week: String, val days: Map<DayOfWeek, List<LoggedSport>>, val pace: String,
+    /** The first week if I trained less before (CAL-24). */
+    val smallStart: Map<DayOfWeek, List<LoggedSport>>? = null,
+)
 
-private val LEVELS = listOf(
+internal val LEVELS = listOf(
     LevelCard(
-        BEGINNER, "Beginner", "3 workouts in the first week, about 1.5 hours together", listOf(LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.RUN),
-        "It builds up very slowly, with at least 2 rest days a week.",
+        BEGINNER, "Beginner", "Starts with 3 workouts a week, about 1.5 hours in total",
+        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.SUNDAY to listOf(LoggedSport.SWIM)),
+        "After that, your weekly training time grows very slowly. You always have at least 2 rest days a week.",
     ),
     LevelCard(
-        "intermediate", "Intermediate", "5 workouts in the first week, about 3.25 hours together",
-        listOf(LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.INDOOR_BIKE, LoggedSport.RUN, LoggedSport.RUN), "It builds up at a moderate pace.",
+        "intermediate", "Intermediate", "Starts with 5 workouts a week, about 3.25 hours in total",
+        mapOf(
+            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
+            DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
+        ),
+        "After that, your weekly training time grows at a moderate pace.",
+        mapOf(
+            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM),
+            DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
+        ),
     ),
     LevelCard(
-        "advanced", "Advanced", "7 workouts in the first week, about 5.5 hours together",
-        listOf(LoggedSport.SWIM, LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.INDOOR_BIKE, LoggedSport.RUN, LoggedSport.RUN, LoggedSport.STRENGTH),
-        "One of them is strength. It builds up at a moderate pace.",
+        "advanced", "Advanced", "Starts with 7 workouts a week, about 5.5 hours in total",
+        mapOf(
+            DayOfWeek.TUESDAY to listOf(LoggedSport.RUN, LoggedSport.SWIM), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE, LoggedSport.STRENGTH),
+            DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM), DayOfWeek.SATURDAY to listOf(LoggedSport.RUN), DayOfWeek.SUNDAY to listOf(LoggedSport.INDOOR_BIKE),
+        ),
+        "After that, your weekly training time grows at a moderate pace.",
+        mapOf(DayOfWeek.TUESDAY to listOf(LoggedSport.RUN, LoggedSport.SWIM), DayOfWeek.THURSDAY to listOf(LoggedSport.INDOOR_BIKE), DayOfWeek.FRIDAY to listOf(LoggedSport.SWIM)),
     ),
 )
 
 private val GOALS = listOf(
     Triple(DATED, "Yes, with a date", "The plan leads up to race day."),
     Triple(UNDATED, "Yes, no date yet", "Get ready for a distance, and choose a race later."),
-    Triple(NO_RACE, "No race", "Build up slowly, up to the time you have."),
+    Triple(NO_RACE, "No race", "Your training time grows slowly, up to what you have time for."),
 )
 
 private class DataPlace(val wire: String, val title: String, val text: String, val pros: List<String>, val cons: List<String>)

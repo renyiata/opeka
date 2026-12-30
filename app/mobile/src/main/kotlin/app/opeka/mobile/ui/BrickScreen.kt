@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,11 +29,7 @@ import app.opeka.mobile.data.difficulty
 
 /** The ride and the run of one brick, green above red (UI-3, CAL-9). */
 @Composable
-fun BrickCard(parts: List<DayWorkout>, open: () -> Unit) = Card(
-    onClick = open,
-    modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = Brick.of(LoggedSport.RUN), contentColor = Brick.text),
-) {
+fun BrickCard(parts: List<DayWorkout>, open: () -> Unit) = SportCard(LoggedSport.RUN, open, Modifier.fillMaxWidth()) {
     val (ride, run) = parts
     Column(Modifier.fillMaxWidth().background(Brick.of(ride.sport)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -47,7 +40,7 @@ fun BrickCard(parts: List<DayWorkout>, open: () -> Unit) = Card(
     }
     Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
         PartRow("Run", run)
-        Box(Modifier.background(Brick.background, RoundedCornerShape(8.dp)).padding(8.dp)) {
+        Box(Modifier.graphBox()) {
             EffortGraph(ride.blocks + run.blocks, Modifier.height(46.dp))
         }
     }

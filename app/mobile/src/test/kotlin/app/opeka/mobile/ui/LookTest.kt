@@ -93,6 +93,24 @@ class LookTest {
         }
     }
 
+    // UI-16: WCAG AA for what is not text: edges of cards, boxes to type in, icons, lines and graphs
+    @Test
+    fun `everything stands out in the light look`() {
+        Brick.isLight = true
+        val pages = listOf(Brick.background, Brick.panel)
+        fun check(name: String, color: Color, behind: List<Color>) = behind.forEach { assertTrue("$name on $it: ${contrast(color, it)}", contrast(color, it) >= 3) }
+        check("edge", Brick.edge, pages)
+        check("box", Brick.easy, pages)
+        check("brick", Brick.brick, pages)
+        check("power", Brick.power, pages)
+        check("cadence", Brick.cadence, pages)
+        LoggedSport.entries.forEach { check("frame of $it", Brick.frameOf(it), pages + Brick.of(it)) }
+        (0..10).forEach { check("RPE $it", effortColor(it.toDouble()), pages) }
+        // Charts are always on a card.
+        (ChartColors.LINES + ChartColors.SPORTS.map { it.second }).forEach { check("chart", it, listOf(Brick.panel)) }
+        for (color in listOf(Brick.dim, Brick.brick, Brick.ok, Brick.warn, Brick.less)) assertTrue("$color", contrast(color, Brick.panel) >= 4.5)
+    }
+
     // UI-17
     @Test
     fun `a workout page has a frame in the color of its sport`() {

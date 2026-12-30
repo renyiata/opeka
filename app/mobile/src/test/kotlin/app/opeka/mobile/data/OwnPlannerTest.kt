@@ -27,10 +27,14 @@ import app.opeka.mobile.sync.FakeServer
 import app.opeka.mobile.sync.ServerApi
 import app.opeka.mobile.sync.ServerSettings
 import app.opeka.mobile.sync.SyncEngine
+import app.opeka.mobile.ui.LEVELS
+import app.opeka.mobile.ui.kind
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,10 +79,10 @@ class OwnPlannerTest {
 
     private suspend fun newRules() = shown().newRulesJson?.let { Json.decodeFromString<NewRules>(it) }
 
-    private suspend fun enter(level: String = "beginner") {
+    private suspend fun enter(level: String = "beginner", trained: String = "level") {
         listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING).forEach { log.add(UserStat(it.wire, today.toString(), 7200.0)) }
         log.add(UserStat(Stat.LEVEL.wire, today.toString(), text = level))
-        log.add(UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = "level"))
+        log.add(UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = trained))
         log.add(UserStat(Stat.TRAINING_FOR.wire, today.toString(), text = "sprint"))
     }
 
@@ -105,6 +109,19 @@ class OwnPlannerTest {
         assertTrue(plan.templates.isNotEmpty())
         assertEquals("a server's plan always replaces it", "", dao.plan()!!.tag)
         assertEquals("nothing of it is a record of mine", 7, dao.allLogRecords().size)
+    }
+
+    // UI-14: the first start shows the same days as the plan
+    @Test
+    fun `the first week is the one that the first start showed`() = runBlocking {
+        for ((level, trained) in LEVELS.flatMap { listOf(it.wire to "level", it.wire to "beginner") }) {
+            withContext(Dispatchers.IO) { database.clearAllTables() }
+            enter(level, trained)
+            planner().update()
+            val week = checkNotNull(plan()).workouts.filter { LocalDate.parse(it.day) < monday.plusWeeks(1) }.groupBy({ LocalDate.parse(it.day).dayOfWeek }, { it.sport.kind })
+            val shown = LEVELS.first { it.wire == level }.let { one -> one.smallStart?.takeIf { trained == "beginner" } ?: one.days }.mapValues { (_, sports) -> sports.map { it.kind } }
+            assertEquals("$level, $trained", shown.toSortedMap(), week.toSortedMap())
+        }
     }
 
     // SYS-5, ADJ-6, STR-14

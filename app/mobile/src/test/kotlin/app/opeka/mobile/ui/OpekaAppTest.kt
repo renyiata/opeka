@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.assertIsSelected
@@ -343,6 +344,31 @@ class OpekaAppTest {
         compose.onNodeWithText("Your settings").assertDoesNotExist()
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
         assertEquals(false, ui.wantsTour)
+    }
+
+    // UI-18: something to try on each page, which changes nothing of mine
+    @Test
+    fun `each page of the tour has an example to try`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Endurance ride with pickups").performScrollTo().performClick()
+        compose.onNodeWithText("✓ Taller and warmer", substring = true).assertExists()
+        tab("Calendar")
+        val swim = compose.onNode(hasText("Swim") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        val moves = swim.performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { moves.first { it.label == "Move to Wednesday" }.action() }
+        compose.onNodeWithText("✓ Swim is now on Wednesday.", substring = true).assertExists()
+        tab("Analytics")
+        compose.onNodeWithContentDescription("Fitness, from 18 to 28").assertExists()
+        tab("Reports")
+        tap("Approve")
+        compose.onNodeWithText("✓ The next week now uses the new time.").assertExists()
+        tap("✓ Run, weekly time")
+        tap("Undo")
+        tap("Reject")
+        compose.onNodeWithText("✓ Your plan goes on without this change.").assertExists()
+        tab("Settings")
+        compose.onNodeWithText("Backup or server").assertExists()
+        assertTrue(added.isEmpty() && changes.isEmpty() && answers.isEmpty() && replaced.isEmpty())
     }
 
     // UI-18, UI-1: the tablet's menu is hidden, and stays open during the tour

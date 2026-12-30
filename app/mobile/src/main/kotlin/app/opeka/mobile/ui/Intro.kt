@@ -171,7 +171,7 @@ fun <T> PictureCards(options: List<T>, card: @Composable (T, Modifier) -> Unit) 
 @Composable
 fun PictureCard(title: String, text: String, isChosen: Boolean, modifier: Modifier, choose: () -> Unit, picture: @Composable () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Surface(modifier.clip(shape).selectable(isChosen, role = Role.RadioButton, onClick = choose), shape, Brick.panel, Brick.text, border = BorderStroke(if (isChosen) 4.dp else 1.dp, if (isChosen) Brick.brick else Brick.line)) {
+    Surface(modifier.clip(shape).selectable(isChosen, role = Role.RadioButton, onClick = choose), shape, Brick.panel, Brick.text, border = BorderStroke(if (isChosen) 4.dp else 1.dp, if (isChosen) Brick.brick else Brick.edge)) {
         Box {
             if (LocalIsTablet.current) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -208,9 +208,9 @@ fun Medal(icon: ImageVector, color: Color, size: Dp = 88.dp, delayMs: Long = 0) 
 
 /** The four sports in their colors, one after the other. */
 @Composable
-fun SportMedals(size: Dp = 88.dp, sports: List<LoggedSport> = SPORTS, pops: Boolean = true) =
+fun SportMedals(size: Dp = 88.dp) =
     Row(horizontalArrangement = Arrangement.spacedBy(size / 5)) {
-        sports.forEachIndexed { at, sport -> Medal(BrickIcons.of(sport), Brick.medalOf(sport), size, if (pops) 150L + 90 * at else 0) }
+        SPORTS.forEachIndexed { at, sport -> Medal(BrickIcons.of(sport), Brick.medalOf(sport), size, 150L + 90 * at) }
     }
 
 private val SPORTS = listOf(LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.RUN, LoggedSport.STRENGTH)

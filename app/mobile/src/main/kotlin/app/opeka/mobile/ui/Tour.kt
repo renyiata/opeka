@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,14 +65,14 @@ enum class TourSpot { MENU, HOME, CALENDAR, ANALYTICS, REPORTS, SETTINGS }
 
 /** What the tour says on a page, and the button that leads on. The last stop has none. */
 enum class TourStop(val icon: ImageVector, val title: String, val text: String, val next: TourSpot?, val tap: String) {
-    HOME(BrickIcons.home, "This is Home", "Today's workouts are here. Tap one to see what to do, to ride it or to log it.", TourSpot.CALENDAR, "Tap the calendar."),
+    HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts.", TourSpot.CALENDAR, "Tap the calendar."),
 
     /** Only on the tablet, where the menu is hidden. */
     MENU(BrickIcons.menu, "The menu", "It takes you to every part of the app.", TourSpot.CALENDAR, "Tap Calendar."),
-    CALENDAR(BrickIcons.calendar, "Your calendar", "What is planned, and everything you did. Hold a workout to move it to another day.", TourSpot.ANALYTICS, "Now tap Analytics."),
-    ANALYTICS(BrickIcons.analytics, "Your progress", "Charts of your training and fitness. They fill up as you train.", TourSpot.REPORTS, "Now tap Reports."),
-    REPORTS(BrickIcons.report, "Your reviews", "Each week, the app looks back and may suggest changes. You approve or reject them.", TourSpot.SETTINGS, "Now tap Settings."),
-    SETTINGS(BrickIcons.settings, "Your settings", "Your values and races are under User stats. Your bike trainer and your backup or server are here too.", null, ""),
+    CALENDAR(BrickIcons.calendar, "Your calendar", "Your whole plan, and everything you did. If a day doesn't suit you, move the workout.", TourSpot.ANALYTICS, "Now tap Analytics."),
+    ANALYTICS(BrickIcons.analytics, "Your progress", "Charts of your training, fitness and paces. They fill up as you train.", TourSpot.REPORTS, "Now tap Reports."),
+    REPORTS(BrickIcons.report, "Your reviews", "Every Monday, the app looks at your last week and may suggest a change. You decide.", TourSpot.SETTINGS, "Now tap Settings."),
+    SETTINGS(BrickIcons.settings, "Your settings", "The things you may need here:", null, ""),
 }
 
 /** UI-18: where the tour is. Null while there is none. */
@@ -135,7 +138,8 @@ fun TourOverlay(tour: Tour, end: () -> Unit) {
             val round = CornerRadius(20.dp.toPx())
             val around = hole.inflate(4.dp.toPx())
             drawRoundRect(Color.Black, around.topLeft, around.size, round, blendMode = BlendMode.Clear)
-            val ring = hole.inflate((6 + 5 * pulse).dp.toPx())
+            // Whole, also around a button at the edge of the screen.
+            val ring = hole.inflate((6 + 5 * pulse).dp.toPx()).intersect(Rect(Offset.Zero, size).deflate(2.dp.toPx()))
             drawRoundRect(Brick.brick, ring.topLeft, ring.size, round, Stroke(4.dp.toPx()))
         }
         Blockers(hole)
@@ -166,9 +170,16 @@ private fun Modifier.blocked() = pointerInput(Unit) {
 /** Beside the button if there is room, or else above or below it. In the middle without one. */
 @Composable
 private fun Bubble(hole: Rect?, content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxSize().padding(16.dp)) { parts, limits ->
-    val card = parts.single().measure(Constraints(maxWidth = minOf(limits.maxWidth, 440.dp.roundToPx()), maxHeight = limits.maxHeight))
     val edge = 16.dp.roundToPx()
     val space = 24.dp.roundToPx()
+    val width = minOf(limits.maxWidth, 560.dp.roundToPx())
+    // Above or below the button, it may only be as high as the room there.
+    val room = if (hole == null || hole.right.roundToInt() - edge + space + width <= limits.maxWidth) {
+        limits.maxHeight
+    } else {
+        maxOf(hole.top.roundToInt() - edge - space, limits.maxHeight - (hole.bottom.roundToInt() - edge + space)).coerceIn(0, limits.maxHeight)
+    }
+    val card = parts.single().measure(Constraints(maxWidth = width, maxHeight = room))
     val mostX = limits.maxWidth - card.width
     val mostY = limits.maxHeight - card.height
     layout(limits.maxWidth, limits.maxHeight) {
@@ -190,18 +201,26 @@ private fun Bubble(hole: Rect?, content: @Composable () -> Unit) = Layout(conten
 @Composable
 private fun TourText(tour: Tour, stop: TourStop, isTablet: Boolean, end: () -> Unit) =
     Surface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(28.dp), Brick.panel, Brick.text, shadowElevation = 8.dp) {
-        Column(Modifier.widthIn(max = 440.dp).padding(24.dp), Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrickIcon(stop.icon, null, 32.dp)
-                Text(stop.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Column(Modifier.widthIn(max = 560.dp).padding(24.dp), Arrangement.spacedBy(14.dp)) {
+            // What leads on stays in view, also on a small phone.
+            key(stop) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BrickIcon(stop.icon, null, 32.dp)
+                        Text(stop.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    Text(stop.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
+                    TourExample(stop)
+                }
             }
-            Text(stop.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
-            val tap = if (tour.target(isTablet) == TourSpot.MENU) "Tap the menu." else stop.tap
-            if (tap.isNotEmpty()) Text(tap, color = Brick.brick, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (stop.next == null) {
                 Button(end, Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = RoundedCornerShape(22.dp)) { Text("Done", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             } else {
-                TextButton(end, Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text("Skip the tour", color = Brick.dim) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val tap = if (tour.target(isTablet) == TourSpot.MENU) "Tap the menu." else stop.tap
+                    Text(tap, Modifier.weight(1f), Brick.brick, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextButton(end, Modifier.heightIn(min = 48.dp)) { Text("Skip the tour", color = Brick.dim) }
+                }
             }
         }
     }
