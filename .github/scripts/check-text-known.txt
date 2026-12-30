@@ -588,59 +588,8 @@ app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network 
 app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideScreenTest.kt: "I": RIDE-12: watts instead of percentages of an FTP that I don't have
 app/mobile/src/test/kotlin/app/opeka/mobile/world/WorldHostTest.kt: Home network name brickyard.home.arpa
 docs/architecture.md: Home network name brickyard.home.arpa
-docs/evidence.md: "My": | E-BIKE-LTHR | P32 | Heart rate at the same effort is usually about 5 bpm lower on the bi
-docs/evidence.md: "My": | E-LOAD-LIMITS | LIMITS | My own limits, meant to be cautious. No study was looked up | L
-docs/evidence.md: "me": | E-PROGRESSION | P21 | No study found that tests a progression like this. A cautious assu
-docs/evidence.md: "mine": | E-EQUIPMENT | P48 | The miles are mine. 0.5% is Park Tool's limit for chains of 11 to 13
-docs/evidence.md: "my": | E-FTP-STEPS | P39 | A coaching platform advises raising the workout intensity by 2-3% wh
-docs/evidence.md: "my": | E-ONE-OF-EACH | P60, P61 | No study was looked up. One workout of each sport before a se
-docs/evidence.md: E-AFTER-RACE is defined twice
-docs/operations.md: Home network name brickyard.home.arpa
-docs/operations.md: Home network name brickyard.home.arpa
-docs/operations.md: docs/setup.md has no section 7
 docs/requirements.md: Home network name brickyard.home.arpa
 docs/roadmap.md: "my": Done in v0.3.0: levels, four distances, seasons without a race or a date, rest days that f
-docs/rules.md: "I": **Correction (P27):** the formula gives 3:00 for the bike of a past race, with the FTP and
-docs/rules.md: "I": - **A new A race or level** during the recovery, or the week after it, changes the rest of
-docs/rules.md: "I": - **A trained week** has at least half of its planned workouts logged, of any kind. Weeks 
-docs/rules.md: "I": - **After it,** the plan begins with the week I trained most in the last four, and gets a 
-docs/rules.md: "I": - **In a sport whose value I don't know,** two full weeks have 90% of the usual time and n
-docs/rules.md: "I": - **Start:** full volume from the first session. I enter careful weights, 60-70% of my pre
-docs/rules.md: "I": - **The last full week** is what I logged in the last week before the taper, or in the new
-docs/rules.md: "I": - **Then** the plan goes on at 75% of that week. With a race in 39 weeks or less, it grows
-docs/rules.md: "I": A distance becomes the nearest 50 m, so I end where I started, also in a 25 m pool. Below 
-docs/rules.md: "I": I approved these on December 24, 2026.
-docs/rules.md: "I": I approved these on December 24, 2026. None of them changes a workout.
-docs/rules.md: "I": I approved this on December 25, 2026. It changes no workout.
-docs/rules.md: "I": P1 to P19 fill gaps in the requirements. I approved them on December 23, 2026, with change
-docs/rules.md: "I": The plan ends 52 weeks after the current one. A race further away keeps its whole season. 
-docs/rules.md: "I": | P16 | Retired. The plan starts from the workouts I logged (CAL-12), not from preset firs
-docs/rules.md: "I": | P19 | **Sport ranking:** minutes a 1% better threshold saves in the race, divided by the
-docs/rules.md: "I": | P3 | **Before the first run test:** only easy runs, at the easy run pace I entered | Low
-docs/rules.md: "I": | P31 | **Estimated max HR** = 208 - 0.7 x age, until I log a measured one. Age 40 gives 1
-docs/rules.md: "I": | P32 | **Estimated Bike LTHR** = Run LTHR - 5 bpm, until I enter one for the bike. Run LT
-docs/rules.md: "I": | P39 | **FTP steps.** The last 3 threshold or VO2 max rides indoors finished at full inte
-docs/rules.md: "I": | P4 | **Bike ramp test:** 10 min at 50% of FTP, then 6% more each minute until I stop. Ne
-docs/rules.md: "I": | P46 | **Race targets.** The target I entered stays until a second test, or an approved F
-docs/rules.md: "I": | P5 | **Run test:** 30 min as hard as I can hold, alone. Threshold pace = its average; th
-docs/rules.md: "My": | P2 | **Swims by effort, without zones.** RPE decides. The race target pace (swim target 
-docs/rules.md: "My": | P36 | **Strength steps** from STR-3, STR-4, STR-6, STR-10 and STR-16: 5 lb, 5 s or 5% mo
-docs/rules.md: "My": | P37 | **Weekly table** from the requirements: an average RPE more than 1 away from expec
-docs/rules.md: "My": | P41 | **Injury** from PAIN-1 to PAIN-5 and TEST-2. At 4/10 or more in the foot, knee or 
-docs/rules.md: "My": | P43 | **Notable workouts** in the weekly review: RPE far from expected (RPE-5) with its 
-docs/rules.md: "My": | P47 | **Monthly review,** made after each planned recovery week and after the A race. It
-docs/rules.md: "me": | P44 | **Stall.** The last 3 normal weeks against the 3 before, with at least 80% of trai
-docs/rules.md: "my": **Bike:** hold 72% of FTP. The speed is the one at which this power, less 3% lost in the d
-docs/rules.md: "my": **Poor conditions (P18):** paces are 5% slower and FTP 5% lower; the bike is then held at 
-docs/rules.md: "my": - **6 months** lead from beginner to intermediate, **12** from intermediate to advanced, i
-docs/rules.md: "my": | P14 | **Added sessions:** strength in week 2, 2nd swim 5, 2nd strength 6, 3rd bike 9, 3r
-docs/rules.md: "my": | P27 | **Correction by my races:** real time / estimated time for each sport, averaged ov
-docs/rules.md: "my": | P34 | **All signals together.** They only make a week more cautious, never harder. Each 
-docs/rules.md: "my": | P38 | **Similar heart rate workouts** for warning 3 of P34. Only easy workouts, and each
-docs/rules.md: "my": | P40 | **Easy run pace.** The average of my easy runs of the last 14 days, from at least 
-docs/rules.md: "my": | P42 | **Breaks**, for each sport, from the table in the requirements. Up to 5 days: full
-docs/rules.md: "my": | P45 | **Weight phases.** Suggest eating more or less when the trend of 2 weeks is over 0
-docs/rules.md: "my": | P48 | **Equipment checks** in the weekly review (GEAR-5). A shoe from 80% of its lifespa
 docs/screens/ride.html: "I": <p>Sample ride: Threshold 3 × 10 at FTP 140 W, during the second work interval. Current po
 library/README.md: "I": Strength is not here: I enter my three workouts in the app (STR-1).
 library/README.md: "I": The planner may use only what is in this folder (LIB-1). Each file has a `version` and a `
