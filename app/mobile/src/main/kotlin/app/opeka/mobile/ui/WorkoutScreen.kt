@@ -179,7 +179,7 @@ private fun Done(workout: DayWorkout, detail: RideDetail?, actions: WorkoutPageA
         // LOG-9
         DeleteDialog(
             "Delete this workout?",
-            "What you logged is removed from both devices and all totals. The app can't bring it back.",
+            "What you logged is removed from both devices and all totals. Opeka can't bring it back.",
             cancel = { deleting = false },
         ) {
             deleting = false

@@ -71,11 +71,11 @@ enum class TourStop(val icon: ImageVector, val title: String, val text: String, 
     MENU(BrickIcons.menu, "The menu", "It takes you to every part of the app.", TourSpot.CALENDAR, "Tap Calendar."),
     CALENDAR(BrickIcons.calendar, "Your calendar", "Your whole plan, and everything you did. If a day doesn't suit you, move the workout.", TourSpot.ANALYTICS, "Now tap Analytics."),
     ANALYTICS(BrickIcons.analytics, "Your progress", "Charts of your training, fitness and paces. They fill up as you train.", TourSpot.REPORTS, "Now tap Reports."),
-    REPORTS(BrickIcons.report, "Your reviews", "Every Monday, the app looks at your last week and may suggest a change. You decide.", TourSpot.SETTINGS, "Now tap Settings."),
+    REPORTS(BrickIcons.report, "Your reviews", "Every Monday, Opeka looks at your last week and may suggest a change. You decide.", TourSpot.SETTINGS, "Now tap Settings."),
     SETTINGS(BrickIcons.settings, "Your settings", "The things you may need here:", TourSpot.HOME, "Now tap Home."),
 
     /** Home again, where the first workout waits. */
-    LAST(BrickIcons.home, "You're all set", "Your next workout waits here on Home. In the morning, Home can also ask for a few numbers:", null, ""),
+    LAST(BrickIcons.home, "You're all set", "Your next workout waits here on Home. In the morning, Opeka can also ask for a few numbers:", null, ""),
 }
 
 /** UI-18: where the tour is. Null while there is none. */

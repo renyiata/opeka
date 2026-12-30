@@ -296,7 +296,7 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
                 val usual = out[at]
                 val known = felt.any { it.kind == "easier" && it.day < usual.day }
                 var share = if (known) 1.0 else rule.startPercent / 100
-                var note = if (known) null else "A little shorter, because you are new here."
+                var note = if (known) null else "A little shorter in your first weeks."
                 cut[at]?.let { kind ->
                     val percent = less.getValue(kind).shorterPercent
                     share *= 1 - percent / 100

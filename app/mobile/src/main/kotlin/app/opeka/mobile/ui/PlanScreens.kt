@@ -63,7 +63,7 @@ fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, don
         title = { Text("Remove ${session.sessionName}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (planned != null) "You can put it back from + in the calendar." else "The app can't bring your version back.")
+                Text(if (planned != null) "You can put it back from + in the calendar." else "Opeka can't bring your version back.")
                 if (instead != null) {
                     OutlinedButton({ asking = false; actions.delete(one.id); done() }, Modifier.fillMaxWidth()) { Text("Back to the planned workout") }
                 }

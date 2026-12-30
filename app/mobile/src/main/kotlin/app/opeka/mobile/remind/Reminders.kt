@@ -67,10 +67,10 @@ object Reminders {
 
     fun androidSettings(context: Context): Intent = Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, context.packageName)
 
-    /** Replaces the alarm that waits. Not to the second: that would need another permission. */
+    /** Replaces the alarm that waits. */
     fun arm(context: Context, now: ZonedDateTime = ZonedDateTime.now()) {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.REMIND), PendingIntent.FLAG_IMMUTABLE)
-        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(now).toInstant().toEpochMilli(), alarm)
+        context.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(now).toInstant().toEpochMilli(), alarm)
     }
 
     /** Only from what is on this device, so it works offline. */

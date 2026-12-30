@@ -71,7 +71,7 @@ private fun LogRecord.readingText() = when (this) {
     else -> error("Not a reading")
 }
 
-private const val MORNING_ASKS = "Each morning, Home can ask for your weight, sleep score and Training Readiness, and on Mondays your waist."
+private const val MORNING_ASKS = "Each morning, Opeka can ask for your weight, sleep score and Training Readiness, and on Mondays your waist."
 
 const val MORNING_WHY = "Your weight improves the estimate of your race times, and all of them help the weekly review. None of them is required."
 
@@ -93,7 +93,7 @@ fun MorningChoiceCard(choose: (off: Set<Reading>) -> Unit) = Card(Modifier.fillM
 @Composable
 fun MorningSection(off: Set<Reading>, choose: (off: Set<Reading>) -> Unit) {
     SectionTitle("Morning Stats")
-    Dim("What Home asks for in the morning. $MORNING_WHY")
+    Dim("What Opeka asks for in the morning, on Home. $MORNING_WHY")
     Reading.entries.forEach { reading -> SwitchRow(reading.title, reading !in off) { choose(if (it) off - reading else off + reading) } }
 }
 

@@ -242,7 +242,7 @@ fun FirstStartScreen(
                 BigButton("Next", times.any { it > 0 }, next)
                 IntroNote("The plan never goes above these times. You can change them later, in Settings.")
             }
-            Step.KNOWN -> IntroPage("Do you know these?", "If not, the app starts easy and finds them out with you in your first two weeks.", back, progress) {
+            Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts easy and finds them out with you in your first two weeks.", back, progress) {
                 KNOWN_VALUES.forEachIndexed { at, value ->
                     Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
                         Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
@@ -434,7 +434,7 @@ private val PLACES = listOf(
     DataPlace(
         AT_HOME, "My own server", "Keeps your phone and tablet the same. Takes some setup.",
         listOf("Makes the same season plan and reviews", "A tablet can be ride-only, with nothing personal on it", "Makes a checked backup every night"),
-        listOf("Needs a computer at home that is always on", "Its setup is explained in docs/setup.md", "Syncs only while the app can reach it. In between, the app works offline"),
+        listOf("Needs a computer at home that is always on", "Its setup is explained in docs/setup.md", "Syncs only while Opeka can reach it. In between, Opeka works offline"),
     ),
 )
 

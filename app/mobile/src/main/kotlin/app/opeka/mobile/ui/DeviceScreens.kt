@@ -45,7 +45,7 @@ fun BecomeRideOnlyScreen(device: DeviceUi, actions: DeviceActions, sync: SyncUi,
             "This tablet then has only your upcoming indoor rides and your FTP. Everything else stays on the server and " +
                 "your phone.",
         )
-        Text("First the app syncs, compares everything on this tablet with the server and makes a backup. Nothing is removed yet.")
+        Text("First, Opeka syncs, compares everything on this tablet with the server and makes a backup. Nothing is removed yet.")
     }
     device.message?.let { Warning(it) }
     when {

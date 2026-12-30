@@ -37,6 +37,7 @@ PERMISSIONS = {
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
     "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.USE_EXACT_ALARM",
     "app.opeka.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 # Android itself must be able to start these. The permission is one that only Android has.

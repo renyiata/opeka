@@ -167,7 +167,7 @@ fun answerText(field: String, value: String?): String? = when {
 }
 
 fun SyncProblem.text(): String = when (this) {
-    SyncProblem.OFFLINE -> "The server can't be reached. The app works without it and tries again by itself."
+    SyncProblem.OFFLINE -> "The server can't be reached. Opeka works without it and tries again by itself."
     SyncProblem.NO_PERMISSION ->
         "Opeka may not use the network. Allow Network in Android's Settings > Apps > Opeka > Permissions."
     SyncProblem.CERTIFICATE -> "This is not your server, or its certificate changed. Nothing was sent. If you changed it yourself, tap \"Change server\" in Settings and enter the address again."

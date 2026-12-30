@@ -389,9 +389,10 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Keep a ride going when the screen is off or another app is open |
 | `POST_NOTIFICATIONS` | The notification that Android requires for that service, and the reminders of workouts (UI-19) |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager: finish a sync, and continue after a restart. The reminders are set again after a restart |
+| `USE_EXACT_ALARM` | The reminders at 8:00 and 18:00 (UI-19). Without it, Android may be up to an hour late. Android grants it without asking |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added by AndroidX. It keeps the app's own receivers closed to other apps |
 
-Exported: `MainActivity`, so that the launcher can open it, and WorkManager's `SystemJobService`, which only Android can start (`BIND_JOB_SERVICE`). The receiver of the reminders is not exported: only the app's own alarm and Android reach it. The alarm is not exact, because that would need another permission. No deep links, file providers or widgets.
+Exported: `MainActivity`, so that the launcher can open it, and WorkManager's `SystemJobService`, which only Android can start (`BIND_JOB_SERVICE`). The receiver of the reminders is not exported: only the app's own alarm and Android reach it. No deep links, file providers or widgets.
 
 The manifest turns off the usage statistics and the address checks (Safe Browsing) of Android's web view, which the 3D view uses. The script checks both, and that the 3D view is in the app.
 

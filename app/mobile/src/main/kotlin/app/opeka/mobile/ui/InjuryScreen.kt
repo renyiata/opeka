@@ -162,7 +162,7 @@ fun MarksScreen(day: LocalDate, marks: List<Mark>, edit: (Mark) -> Unit, delete:
         shown.find { it.id == deleting }?.let { mark ->
             DeleteDialog(
                 "Delete this entry?",
-                "It is removed from both devices. The app can't bring it back.",
+                "It is removed from both devices. Opeka can't bring it back.",
                 cancel = { deleting = null },
             ) {
                 deleting = null

@@ -72,7 +72,7 @@ private fun LogList(
     }
     entries { deleting = it }
     deleting?.let { id ->
-        DeleteDialog("Delete this entry?", "It is removed from both devices. The app can't bring it back.", { deleting = null }) {
+        DeleteDialog("Delete this entry?", "It is removed from both devices. Opeka can't bring it back.", { deleting = null }) {
             deleting = null
             delete(id)
         }

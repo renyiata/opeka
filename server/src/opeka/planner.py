@@ -1116,7 +1116,7 @@ class _Planner(Filler):
                 usual = self.out[at]
                 known = any(one.kind == "easier" and one.day < usual.day for one in felt)
                 share = 1.0 if known else rule.values.start_percent / 100
-                note = None if known else "A little shorter, because you are new here."
+                note = None if known else "A little shorter in your first weeks."
                 if at in cut:
                     percent = less[cut[at]].shorter_percent
                     share *= 1 - percent / 100
