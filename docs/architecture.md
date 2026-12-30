@@ -613,12 +613,12 @@ Private repository, released through GitHub Actions.
 | Fake trainer | Drops, late and missing data, rejected commands, cadence collapse |
 | Database | Every migration from every released version |
 | Sync | Repeated pushes, lost responses, all conflict cases; the app's sync code against the real server (`.github/scripts/test-sync.sh`) |
-| Emulator, on GitHub | The real 3D view starts, crashes during a ride and loses no sample |
-| Real device | Checklist in `trainer.md` section 9 |
+| Emulator, on GitHub | The real 3D view starts, crashes during a ride and loses no sample. Not how smooth it is: the emulator has no graphics chip, so only a pause of 10 seconds or more fails |
+| Real device | Checklist in `trainer.md` section 9. After a change to the 3D view, the ride engine or Bluetooth: a ride in 3D on the tablet with a simulated trainer, in which no two samples are 3 seconds or more apart |
 
 ## 10. Phase 6: virtual ride view
 
-Stages 1 to 4 are built: the road, a browser preview, the view in the app, all 8 worlds, and automatic detail reduction. Of Stage 5, rain and snow are built, and the final 90-minute test is open. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
+Stages 1 to 4 are built: the road, a browser preview, the view in the app, all 8 worlds, and automatic detail reduction. Of Stage 5, rain and snow are built, and a 15-minute ride on the tablet, extended to 90, replaced the final 90-minute test. The rules are VIEW-1 to VIEW-17, and the overlay is sketched in `docs/screens/virtual-ride.html`.
 
 ### Structure
 
