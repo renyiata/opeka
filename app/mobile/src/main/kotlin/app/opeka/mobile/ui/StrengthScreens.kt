@@ -15,12 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconToggleButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -56,6 +54,7 @@ import app.opeka.core.strength.WeightUnit
 import app.opeka.core.strength.WorkoutExercise
 import app.opeka.core.uuidV7
 import app.opeka.mobile.data.Exercise
+import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.StrengthWorkout
 import kotlin.math.abs
 import kotlinx.serialization.Serializable
@@ -474,7 +473,7 @@ fun ExerciseScreen(
     done: () -> Unit,
     back: () -> Unit,
     replaces: Saved<Exercise>? = null,
-) = Page(exercise?.record?.name ?: if (replaces == null) "New exercise" else "Instead of ${replaces.record.name}", back) {
+) = Page(exercise?.record?.name ?: if (replaces == null) "New exercise" else "Instead of ${replaces.record.name}", back, sports = listOf(LoggedSport.STRENGTH)) {
     var draft by rememberSaveable(stateSaver = ExerciseDraft.Saver) { mutableStateOf(exercise?.let { ExerciseDraft.of(it.record) } ?: ExerciseDraft()) }
     // Kept for a second try, so an exercise can't arrive twice.
     val id = rememberSaveable { exercise?.id ?: uuidV7().toString() }

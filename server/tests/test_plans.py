@@ -261,13 +261,13 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
         path.write_text(text.replace(old, new, 1))
 
     # A text alone changes no workout, so there is nothing to approve.
-    edit("workouts/run.yaml", "version: 6", "version: 7")
+    edit("workouts/run.yaml", "version: 7", "version: 8")
     edit("workouts/run.yaml", "Maintain running speed", "Keep your running speed")
     with open_server(planning):
         pass
     assert [one[0] for one in versions(planning)] == ["approved", "approved"]
 
-    edit("rules.yaml", "version: 1.20.0", "version: 1.21.0")
+    edit("rules.yaml", "version: 1.22.0", "version: 1.23.0")
     edit("rules.yaml", "tuesday: {workout: run-sharpen, minutes: 30}", "tuesday: {workout: run-sharpen, minutes: 28}")
     for _ in range(2):  # Starting again proposes nothing twice.
         with open_server(planning):

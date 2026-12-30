@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +53,7 @@ class WorkoutPageActions(
 /** A workout to do, or one that is done (UI-7). [detail] is only for a recorded ride, and null while loading. */
 @Composable
 fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetail?, actions: WorkoutPageActions) =
-    Page(workout.name, actions.back) {
+    Page(workout.name, actions.back, sports = listOf(workout.sport)) {
         ui.message?.let { Warning(it) }
         val distance = workout.custom?.distanceM?.takeIf { !workout.isDone }?.let { distanceWithUnit(it, workout.sport) }
         Dim(listOfNotNull(workout.day.asLongText(), distance, durationText(workout.seconds)).joinToString(" · "))
@@ -180,7 +179,7 @@ private fun Done(workout: DayWorkout, detail: RideDetail?, actions: WorkoutPageA
         // LOG-9
         DeleteDialog(
             "Delete this workout?",
-            "What you logged is removed from both devices and all totals. The app can't bring it back.",
+            "What you logged is removed from both devices and all totals. Opeka can't bring it back.",
             cancel = { deleting = false },
         ) {
             deleting = false

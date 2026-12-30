@@ -1,7 +1,6 @@
 package app.opeka.mobile.ui
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import app.opeka.core.load.EffortBlock
@@ -43,7 +42,7 @@ fun FinishScreen(
 /** The same questions, later (LOG-3). */
 @Composable
 fun EditRideScreen(ride: RideDetail?, openInjury: () -> Unit, save: (RideAnswers) -> Unit, back: () -> Unit) =
-    Page(ride?.summary?.workoutName ?: "Ride", back) {
+    Page(ride?.summary?.workoutName ?: "Ride", back, sports = listOf(LoggedSport.INDOOR_BIKE)) {
         if (ride != null) RideQuestions(ride, openInjury.takeIf { ride.summary.reasonNeeded }, save)
     }
 
@@ -77,7 +76,7 @@ fun EditLogScreen(
     equipment: List<Saved<Equipment>>,
     save: (LoggedWorkout) -> Unit,
     back: () -> Unit,
-) = Page(workout.name, back) {
+) = Page(workout.name, back, sports = listOf(workout.sport)) {
     val log = checkNotNull(workout.log)
     val form = LogForm(workout.id, log.sport, recorded = false, log.toInput(), check = workout::checkRpe, exercises = exercises, asksMaxHr = workout.asksMaxHr, equipment = equipment)
     LogFields(form, openInjury = null) { input -> input.toLog(log)?.let(save) }

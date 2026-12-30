@@ -236,6 +236,10 @@ def test_the_week_layout_protects_the_legs(real: Library) -> None:
         assert ranks == sorted(ranks), names[number]
         if {"run_hard", "long_run"} & set(day):
             assert not heavy & set(days[number - 1]), names[number]
+    # CAL-21, CAL-7: a full rest day, and a day between the hard run and the hard ride
+    assert days[0] == []
+    hard = [next(at for at, day in enumerate(days) if slot in day) for slot in ("run_hard", "bike_hard")]
+    assert hard[1] - hard[0] >= 2
 
 
 # CAL-6, CAL-7

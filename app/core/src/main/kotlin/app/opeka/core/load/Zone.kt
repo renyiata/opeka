@@ -1,13 +1,13 @@
 package app.opeka.core.load
 
 /** The table "Zones and base RPE" in requirements section 7. */
-enum class Zone(val highestPct: Double, val baseRpe: Double, val dependsOnDuration: Boolean) {
-    RECOVERY(55.0, 1.5, true),
-    ENDURANCE(75.0, 3.5, true),
-    TEMPO(90.0, 5.5, true),
-    THRESHOLD(105.0, 7.5, false),
-    VO2_MAX(120.0, 8.5, false),
-    ANAEROBIC(Double.POSITIVE_INFINITY, 9.5, false),
+enum class Zone(val highestPct: Double, val baseRpe: Double, val isHarderWhenLong: Boolean, val isEasierWhenShort: Boolean) {
+    RECOVERY(55.0, 1.5, true, true),
+    ENDURANCE(75.0, 3.5, true, true),
+    TEMPO(90.0, 5.5, true, false),
+    THRESHOLD(105.0, 7.5, false, false),
+    VO2_MAX(120.0, 8.5, false, false),
+    ANAEROBIC(Double.POSITIVE_INFINITY, 9.5, false, false),
     ;
 
     companion object {

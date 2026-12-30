@@ -129,7 +129,7 @@ private fun warnings(
         }
     }
     // CAL-6
-    if (isRestDay(day, limits) && here.any { it.sport != LoggedSport.STRENGTH || it.isLegs }) found += "$name is your rest day."
+    if (isRestDay(day, limits)) found += "$name is your rest day."
     // CAL-7
     val hardRun = next.any { it.sport == LoggedSport.RUN && (it.isHard || it.content?.longRun == true) }
     if (hardRun && here.any { it.sport == LoggedSport.RUN || (it.isRide && it.isHard) || it.isLegs }) {

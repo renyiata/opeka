@@ -1,6 +1,6 @@
 # Opeka requirements
 
-Version 0.43 · 2026-12-26 · Owner: [name]
+Version 0.45 · 2026-12-30 · Owner: [name]
 
 **M** = must, **S** = should, **L** = later. † = starting default, adjustable in settings.
 Changes since 0.4 are listed in section 14.
@@ -16,7 +16,7 @@ The main aim is to get much better at swimming, cycling and running and to impro
 - The NAS is the source of truth and runs all planning and rules. No cloud account is needed to use the app. GitHub is used only to store code and deliver updates.
 - The Android app logs workouts and runs indoor rides from cached data.
 - The full season is planned at setup and adjusted once a week, with my approval. ADJ-7 says what happens if I don't respond.
-- Single workouts never change the plan, except for injury, illness or an extended break.
+- Single workouts never change the plan, except for injury, illness, an extended break, or in the first weeks of a new user (CAL-26).
 - Fixed rules set all targets. Workouts and drills come from a reviewed library. No AI writes or decides anything.
 - There are no fixed minimum, maximum or target numbers for watts, pace or strength. Every session must be reasonable for my current ability.
 - Watch data, including HR, is typed in after the workout.
@@ -125,13 +125,13 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-3 | Fit sessions within daily limits; never fill time just because it is available | M |
 | CAL-4 | Let me add, move, edit or remove any workout from today on. To move one, I hold its card in the calendar for 1 second and drag it to another day, today or later, also in another week. A window then shows the old and new day, morning or evening, and every rule of the plan or limit of my time to train that this breaks. To remove one, its edit page has a trash can at the top right, which asks first; it can be put back. Both parts of a brick move and go together. A broken rule that I confirm is an approved exception: no other workout changes to make up for it, and neither a new plan nor the weekly adjustment undoes it | M |
 | CAL-5 | Never stack missed workouts onto later days. A missed workout can be logged, but not moved | M |
-| CAL-6 | Schedule recovery every 4th week† and rest on Mondays, or on the day of CAL-21; allow upper-body strength on that day from week 13†, but not in recovery or taper weeks | M |
-| CAL-7 | Avoid hard runs or rides the day after heavy leg work. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
+| CAL-6 | Schedule recovery every 4th week† and a full rest day on Mondays, or on the day of CAL-21. Nothing is planned on it, not even strength | M |
+| CAL-7 | Avoid hard runs or rides the day after heavy leg work, and keep an easy day between the hard run and the hard ride, except in the week of the A race, where both are short. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
 | CAL-8 | Give the B race 3-5 easier days† beforehand; treat the C race as training; add recovery after both | M |
 | CAL-9 | Include bricks from Build, normally Sunday, with 10-20 minute runs†; long run on Saturday. Each part of a brick is logged and rated by itself. For a Sprint or Olympic, bricks are always easy, and 10-15 or 10-20 minutes† of a run of that week move behind the long ride, so the week has no more running (P57) | M |
 | CAL-10 | Include swim and run drills from the library | S |
 | CAL-11 | Prefer mornings; use evenings only when workouts outnumber free mornings; count a brick as one workout. On a day with several workouts, the one most likely to injure me comes first: run, bike, swim, strength | M |
-| CAL-12 | Begin the plan on a Monday, from the workouts I logged in the calendar week before it, never more than the first week of the milestones. Until that Monday, every new log updates it. My longest run becomes the long run when a second one is added. Add at most one workout per week compared with the last normal week. A workout that had no room in a week may come back in the next one on top of that. Nothing about earlier weeks has to be entered | M |
+| CAL-12 | Begin the full weeks of the plan on a Monday (before that, CAL-25), from the workouts I logged in the calendar week before it, never more than the first week of the milestones. Until that Monday, every new log updates it. My longest run becomes the long run when a second one is added. Add at most one workout per week compared with the last normal week. A workout that had no room in a week may come back in the next one on top of that. Nothing about earlier weeks has to be entered | M |
 | CAL-13 | No training the full day before the A race or the evening before B and C races | M |
 | CAL-14 | Plan 2-3 open-water swims before the C race, only on weekends, combined with other training | S |
 | CAL-15 | Start a newly added weekly session at 50%† of that sport's average session duration (at least 15 minutes†). Intensity and pace carry over unchanged. Strength is exempt: it has all its exercises, sets and reps from the first session, at weights I enter carefully (60-70% of my predicted max) | M |
@@ -140,10 +140,12 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-18 | Each season builds on the fitness at the end of the one before and never starts from zero. It starts at 75% of the time of my last full week before the taper, and grows within the usual limits. Until I enter the next A race, and until week 1 of its plan, the time stays there, with one hard ride and one hard run a week. If the next A race is within 12 weeks, the recovery comes first and the taper has 2 weeks (P56) | M |
 | CAL-19 | Plan for my level and the distance of the A race. Levels: beginner, intermediate (used without a choice) and advanced. They set the first week, how fast workouts are added and how fast time increases (P50). Distances: Sprint, Olympic, 70.3 and 140.6. They set the highest week and the longest sessions (P49), the same for every level. The app fills in the usual course of a distance, and I can change it. A beginner has no hard work in the first 8 weeks†. The 70.3 plan at the intermediate level stays as it was, except for STR-21 | M |
 | CAL-20 | An A race is optional. Without one, I choose a distance or "No race". For a distance without a date, first build up to its longest sessions, then add speed. Without a race, increase as slowly as for a beginner, up to the time I have and at most the 70.3 week. Both go on without an end or a taper (P54). Another level, distance or kind of goal starts a new plan on the next Monday, from what I trained last | M |
-| CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, or none in weeks with 3 strength workouts; recovery and taper weeks keep at least 1. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
+| CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, in every week. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
 | CAL-22 | Take the time zone from the phone, and the hemisphere from the time zone. Never ask for the location | M |
 | CAL-23 | If the A race is too close for its distance, never speed up. Say so, and show how long the longest ride and run get by race day. Too close is under 8 weeks for a Sprint, 12 for an Olympic, 20 for a 70.3 and 28 for a 140.6† | M |
 | CAL-24 | A plan needs only a goal, the four times to train and how I start. Without a workout logged in the week before, the app asks whether I trained about as much last week as my level's first week: yes starts with that week, no with a beginner's. A beginner is not asked. A logged week can only add to the answer, and the answer counts only for a plan that starts within a week of it. FTP, easy run pace and pool pace are optional: rides go by feel (RIDE-12), runs by time and effort, and swims use the pace of my first logged pool swim with a distance, before that 3:00 per 100 yd (P55). A value I enter always wins | M |
+| CAL-25 | After the first start (UI-14), the plan begins the same day, whatever weekday it is. Until the first full week on the next Monday, it takes the days that are left from that first week, so they are like it in kind and amount, and all easy. If nothing falls on the first day, the last workout of the days before moves there, or the next one moves forward, also onto a rest day. On a kind of day without any time to train, that day stays free. These days change nothing about the full weeks | M |
+| CAL-26 | A new user who doesn't know their pool pace, FTP or easy run pace starts carefully in that sport until two full weeks are over: 10% less time than their level, and nothing hard†. A workout that felt harder than expected by more than 1 makes the next one in that sport 10% shorter, by more than 4 20% shorter†. Two in a row that felt easier bring back the usual time, never more. The change is made right after logging, and Home says what changed, with an undo. An unrated workout changes nothing. Entering the value ends the careful start in that sport. The weekly review leaves these sports alone until then (P59) | M |
 
 ### Time split between sports
 
@@ -257,7 +259,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 
 | ID | Requirement | Priority |
 |---|---|---|
-| WT-1 | Prompt for weight daily with a card on Home, "Morning Stats". Earlier readings are only in Analytics. The card has no skip button and can be ignored. Saving a weight hides it on both devices, once synced, until midnight. If both devices save one for the same day, the later entry counts and the other stays in the history. Tapping the chart in Analytics opens the entries, to correct or delete. All of this also holds for sleep and Training Readiness. All three are read on waking, before breakfast or any workout | M |
+| WT-1 | Prompt for weight daily with a card on Home, "Morning Stats". A new user first reads what it is for and chooses whether to track these, and sees no empty box before that. Settings can turn each reading on or off on this device; whoever used the app before keeps all of them. Earlier readings are only in Analytics. The card has no skip button and can be ignored. Saving a weight hides it on both devices, once synced, until midnight. If both devices save one for the same day, the later entry counts and the other stays in the history. Tapping the chart in Analytics opens the entries, to correct or delete. All of this also holds for sleep and Training Readiness. All three are read on waking, before breakfast or any workout | M |
 | WT-2 | Judge trends on 7-day averages with at least 4 readings† | M |
 | WT-3 | Support gain, hold and cut phases with start and end dates, and an optional weekly change that I enter. Phases never overlap | S |
 | WT-4 | Aim for the weekly weight change set for the current phase, through race day | S |
@@ -339,7 +341,7 @@ An optional 3D view on the tablet. A vehicle drives a generated road whose hills
 
 ### Zones and base RPE
 
-RPE runs from 1 to 10 and covers the whole session. Runs use the same bands, with zones set from threshold pace. Swims have no zones: each has a planned RPE, because I can't control my swim speed precisely yet. A pool swim also shows my race target pace, which is my swim target divided by the distance of the A race. It is only a reference and never changes a workout (GOAL-8). They build distance, technique through drills, and the length and effort of sustained swimming.
+RPE runs from 1 to 10 and covers the whole session. Runs use the same bands, with zones set from threshold pace. Each step of a run in the library has the midpoint of its zone and is shown as its normal range, for example "RPE 3-4". Swims have no zones: each has a planned RPE, because I can't control my swim speed precisely yet. A pool swim also shows my race target pace, which is my swim target divided by the distance of the A race. It is only a reference and never changes a workout (GOAL-8). They build distance, technique through drills, and the length and effort of sustained swimming.
 
 | Zone | % FTP | Normal RPE at 45-119 min | Base midpoint |
 |---|---|---|---|
@@ -356,7 +358,7 @@ The same watts feel harder as a session gets longer, so the app calculates an ex
 
 | ID | Requirement | Priority |
 |---|---|---|
-| RPE-1 | **Duration.** For recovery, endurance and tempo work, adjust the base midpoint by total session time†: under 45 min, -1; 45-119 min, 0; 120 min or more, +1. Never go below 1.5 | M |
+| RPE-1 | **Duration.** For recovery, endurance and tempo work, adjust the base midpoint by total session time†: under 45 min, -1 for recovery and endurance; 45-119 min, 0; 120 min or more, +1. Never go below 1.5 | M |
 | RPE-2 | **Intervals in one zone.** Use that zone's midpoint. Ignore warm-up, cool-down and recovery between repeats | M |
 | RPE-3 | **Mixed zones.** Average the midpoints of the main-set blocks, weighted by minutes and by position. Position weight rises evenly from 1 at the start of the main set to 3 at the end†, so later work counts more | M |
 | RPE-4 | **Result.** Difference = reported RPE - expected RPE. Below -1 is easier than expected; -1 to +1 is as expected; above +1 is harder than expected† | M |
@@ -373,6 +375,7 @@ Worked examples:
 |---|---|---|---|
 | Easy ride, 30 min | 3.5 - 1 | 2.5 | 2-3 |
 | Easy ride, 60 min | 3.5 | 3.5 | 3-4 |
+| Steady tempo run, 30 min | 5.5 | 5.5 | 5-6 |
 | Easy ride, 3 h | 3.5 + 1 | 4.5 | 4-5 |
 | Threshold 3 × 10 min | 7.5 | 7.5 | 7-8 |
 | 20 min tempo, then 20 min threshold | position weights 1.5 and 2.5 | 6.75 | 6-7 |
@@ -427,7 +430,7 @@ Any abnormal pain that makes me skip or cut short a workout counts as an injury.
 | TEST-3 | Swim: 200 yd easy warm-up, then a 400 yd and 200 yd test (the same numbers in meters for a pool in meters), to follow progress and estimate race time, never to set a target. I take the times from the laps of my watch. The result also gives my easy pool pace (P30) | M |
 | TEST-4 | Test about every 8-12 weeks, after a recovery week, never two in one week. A test counts as a hard workout. The run test never follows a day that is hard on the legs | M |
 | TEST-5 | No tests in recovery weeks, within 2 weeks before an A or B race†, or within 1 week of a C race† | M |
-| TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the highest I logged, offered as soon as it is higher; until I have one, an estimate from my age, marked as such (P31), which only a ramp test may lower. **Bike LTHR:** 5 bpm below Run LTHR, marked as an estimate, until I enter one (P32). It follows each new Run LTHR I accept. **Easy run pace:** the average of my easy runs of the last 14 days, from at least 2 with a distance. The weekly review offers it when I have none yet, or when it differs by at least 5 s per mile (P40) | S |
+| TEST-6 | Calculate my other stats and save each only after I accept it. **Max HR:** the highest I logged, offered as soon as it is higher; until I have one, an estimate from my age, marked as such (P31), which only a ramp test may lower. **Bike LTHR:** 5 bpm below Run LTHR, marked as an estimate, until I enter one (P32). It follows each new Run LTHR I accept. **Easy run pace:** the average of my easy runs of the last 14 days, from at least 2 with a distance. The weekly review offers it when I have none yet, or when it differs by at least 5 s per mile (P40). **After the first weeks (CAL-26):** the review offers an FTP from the strongest steady ride that felt easy, as if it was 75% of FTP, so that it comes out low, and as easy run pace the slowest easy run that felt as expected (P59) | S |
 | TEST-7 | Max HR never sets a zone or a target. It only checks threshold HR and effort. Zones follow FTP, threshold values, RPE and the paces from tests. Heart rate is usually about 5 bpm lower on the bike than on the run, so never treat that difference as a problem | M |
 | TEST-8 | Without an FTP, a ramp test is one of two first tests, in watts and with the same steps, end and cool-down as TEST-1. **Gentle:** starts at 50 W, 10 W more each minute, at most 200 W. **Standard,** for someone who rides regularly: starts at 100 W, 20 W more each minute, at most 400 W. FTP is 75% of the best minute, as in P4, and applies only after I accept it. If the ramp reached its limit, the app says that the FTP may be higher and to ride the normal ramp test next. A beginner gets the first test only 4 weeks after the first logged workout | M |
 | FTP-1 | Suggest an increase after 3† threshold or VO2 rides in a row, finished at full intensity, feel easier than expected. Only indoor rides count, and the count starts again after every FTP change. It replaces a larger step for hard rides that week | M |
@@ -517,7 +520,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 
 | ID | Requirement | Priority |
 |---|---|---|
-| REV-1 | Run the weekly adjustment and review as Monday begins, for the week that just ended; recalculate if I log late. Monday has only strength, so nothing is lost by waiting. Strength increases apply as Monday begins, so Monday's strength workout has them. If I approve a strength decrease before that workout is done, it changes too. One that is already done stays as I logged it. The rest of the week follows my answers | M |
+| REV-1 | Run the weekly adjustment and review as Monday begins, for the week that just ended; recalculate if I log late. Monday is a rest day, so nothing is lost by waiting. If the rest day is on the weekend, Monday's workouts are as planned until I answer. Strength increases apply as Monday begins. If I approve a strength decrease before the first strength workout of the week is done, it changes too. One that is already done stays as I logged it. The rest of the week follows my answers | M |
 | REV-2 | Open with a short overview: completed training time and stress, and one or two sentences on sleep, readiness, heart rate, weight, injury and effort, including any warning signs (P34). One more line, such as "3 notable workouts", opens the list of REV-8. Below it, show only changes that need my answer, or that applied without it and can be undone (ADJ-7), moved race targets (GOAL-7), a stall (PROG-6) and equipment to check (GEAR-5) | M |
 | REV-3 | Show slight over- and under-performance and how it led to each proposal | M |
 | REV-4 | Record every change of the week, also those the page doesn't show: strength increases and the planned steps in swim, bike and run. The monthly review counts them (REV-13) | M |
@@ -587,11 +590,15 @@ Layouts are in `docs/screens/app.html`. Phase 2 builds what works without a plan
 | UI-8 | If no workout is left today, Home says: "No workouts left for the day! Enjoy and get some rest." | M |
 | UI-9 | Settings has "User stats", with my equipment (GEAR-1), a log of all injuries and one of all open-water swims: date of birth, gender, height, weight, FTP, paces, heart rates and the other values in section 2. It always shows the current values. A change applies from that day, and old values stay in the history. FTP and paces still change only by my edit, a test or an approved suggestion. The longest recent swim, ride and run come from my logged workouts of the last 14 days, without asking: a ride by time, the others by distance. After a break the last values stay, with how many days ago the last one was | M |
 | UI-10 | Analytics shows charts over a week, a month, 3 months or a year, chosen from a drop-down menu. Icon buttons for swim, bike, run, strength and body filter the charts in any combination; with none chosen, all are shown. Charts: the PROG-1 values, weight, sleep, the race estimate, and LOAD-1 to LOAD-7 | M |
-| UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5) | M |
+| UI-11 | Rate RPE on a 1-10 slider titled "How hard was the session?". It starts unrated and can be cleared (LOG-5). This slider and "How hard should it be?" of a custom workout have the colors of UI-4 | M |
 | UI-12 | Show durations as "1 hr, 5 min", or "45 min" below an hour | M |
 | UI-13 | Show the difficulty of a workout as one, two or three bars: easy for an expected RPE below 5, medium from 5 to below 8, hard from 8. A test is always hard. A brick has one for both parts, their average by time. This is only for display: the plan still counts threshold as hard (P11). Show a bike workout with a house for indoors or a sun for outdoors. Mark only an open-water swim with an icon of its own, because the pool is the default. Use these in the calendar, on cards and on the Workout page. On a phone, the calendar shows the bars instead of the duration. A brick has one icon of two halves in the calendar: the bike on green above the runner on red | M |
-| UI-14 | On a device without an FTP, the first start asks for my level (CAL-19), then for my A race with its date and course, a distance without a date, or no race (CAL-20). It then shows what each page is for, compares using only this device with using my own server, and ends at User stats. It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Every value can wait, and without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
+| UI-14 | On a device without an FTP, the first start asks for my level (CAL-19) and shows the days and sports of the first week it leads to, from Monday to Sunday, then for my A race with its date and course, a distance without a date, or no race (CAL-20). Then it asks for the four times to train, and for pool pace, FTP and easy run pace, each with "I don't know" (CAL-26). It then compares using only this device with using my own server, and ends on Home with a workout for today (CAL-25). Each page has one idea, a picture, few words and large buttons, of which the main one stands out (UI-18 shows the app itself). It saves my answers only at the end. Before that it asks about symptoms such as chest pain or dizziness and about heart, kidney or metabolic disease, advises a doctor if anything applies, and stores nothing of it. Unless I am a beginner, it also asks whether I trained about as much last week (CAL-24). Without an FTP I ride by feel (RIDE-12). A device that joins my server skips the questions. Until there is a plan, Home lists what is still missing for it; I can hide that. A device that already has an FTP never shows the first start | M |
 | UI-15 | One setting for units, US or metric, and one for the pool: 25 yd, 25 m or 50 m. A new device starts with the units of the phone's region; one that was already in use stays on US units and a 25 yd pool. Both are user stats, so they sync, and the server writes its texts in them. Changing them changes no logged value: distances stay in meters, and a weight keeps the unit it was entered in. Exercises that exist keep their unit. Swims planned in meters take the same time as in yards, rounded to whole lengths (P58) | M |
+| UI-16 | Settings has "Appearance": dark, the default, or light. It is saved on each device. In both, text has a contrast of at least 4.5 to 1. In the light look, the edges of cards and boxes, icons and graphs have at least 3 to 1. There, the page is the lightest, cards are darker and buttons darker again. The ride screen is always dark (VIEW-8) | M |
+| UI-17 | The page of a workout, the page to add or change one, and the page of a strength exercise have a rounded frame in the color of the sport (UI-3), like the border of a trading card. A brick has both of its colors | S |
+| UI-18 | After the first start, a short tour begins once I am on Home. It dims the app, highlights one real button after another (Calendar, Analytics, Reports, Settings, Home; on the tablet the menu first), and says in a sentence or two what each page is for. Pages have a small example to try: open a workout, move one to another day, read a chart, answer a suggestion. Nothing of it is saved. It ends on Home, where it explains the morning entries (WT-1). I go on by tapping the button itself, and can skip the tour at any time. Settings can show it again. It never appears during a ride, on a ride-only device or after a restored backup | S |
+| UI-19 | On a day with a workout, a notification at 8:00 says what it is, how long it takes and what it is for, with a few encouraging words. If a workout is left at 18:00, there is another. It never says or implies that I missed or haven't finished something, and there are no notifications about missed workouts or trends. None during a ride, while I am ill, or on a ride-only device (SYS-21). Home offers it once if Android's permission is missing, and Settings can turn it off. If Android hides private content on the lock screen, it says only "Workout today". It needs no network | S |
 
 On a device that never connected to a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
@@ -722,6 +729,27 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
 
 ## 14. Changes
+
+### 0.45
+
+**Decided by me**
+- The first start also asks for the times to train and, if known, pool pace, FTP and easy run pace, so there is a plan at once (UI-14). The tour ends on Home (UI-18).
+- The plan begins on the day of the first start, with easy days until the first full week (CAL-25).
+- New users who don't know their values start carefully for two weeks, and the next workout adapts to how the last one felt (CAL-26, TEST-6, P59).
+- New users choose whether to enter weight, sleep score, Training Readiness and waist, and Settings can turn each off (WT-1, WT-9, SLEEP-1, SLEEP-3).
+- Reminders at 8:00 and 18:00 on days with a workout (UI-19).
+- Darker, warmer cards and buttons in the light look (UI-16).
+
+### 0.44
+
+**Decided by me**
+- One full rest day in every week. The third strength workout moves from Monday to Saturday evening (CAL-6, CAL-21, P12).
+- The hard ride moves to Thursday, so an easy day lies between it and the hard run (CAL-7, P12, P52).
+- A tempo session under 45 minutes no longer counts as easier (RPE-1).
+- The effort of each run step is the midpoint of its zone, shown as a range. Before, a short steady tempo run said RPE 6 where the app expected 4.5, and a run over 2 hours said 3 where it expected 4.5, so doing it as written counted as harder or easier than expected (section 7).
+- The sliders for effort have the colors of the graphs (UI-4, UI-11).
+- New: a light look (UI-16), and a frame in the color of the sport on workout pages (UI-17).
+- The first start has pictures, large buttons and one idea on each page (UI-14). A tour through the real app replaces its list of pages (UI-18).
 
 ### 0.43
 

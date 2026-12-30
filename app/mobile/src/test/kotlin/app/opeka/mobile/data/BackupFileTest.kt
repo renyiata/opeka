@@ -74,6 +74,7 @@ class BackupFileTest {
         startAgain(keep = true)
         assertEquals(before, entries())
         assertTrue(runBlocking { settings.introduced.first() })
+        assertTrue("no tour for someone who knows the app (UI-18)", runBlocking { !settings.wantsTour.first() })
         startAgain(keep = true)
         assertEquals("and again after the next start", before, entries())
     }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -46,24 +47,36 @@ class MainActivityTest {
 
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    // UI-14
+    // UI-14, CAL-25
     @Test
-    fun `the first start ends on Home, which lists what a plan needs`() {
+    fun `the first start ends on Home, with a workout for today`() {
         waitFor("Start")
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Beginner")
         press("Next")
         press("No race")
         press("Next")
+        listOf("Weekday morning", "Weekday evening", "Weekend morning", "Weekend evening").forEach { time ->
+            repeat(4) { compose.onNodeWithContentDescription("More, $time").performScrollTo().performClick() }
+        }
         press("Next")
-        press("Use only this device")
-        press("Later")
-        waitFor("Your plan")
-        waitFor("• Your time to train, all four values")
-        // Both answers were saved, or this would be on the list too.
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("• Your A race, or what you train for").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("+ New Workout").assertExists()
+        press("I don't know any of them")
+        press("This device")
+        press("Next")
+        press("Show my plan")
+        // UI-18
+        waitFor("Skip the tour")
+        compose.onNodeWithText("Skip the tour").performClick()
+        // WT-1: asked before there is an empty box
+        waitFor("Yes, track these")
+        // CAL-25: whatever day it is
+        val today = LocalDate.now().toString()
+        val dao = RideDatabase.get(compose.activity).own()
+        compose.waitUntil(20_000) { SeasonPlan.read(runBlocking { dao.plan() }?.json)?.workouts.orEmpty().any { it.day == today } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Your plan").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("+ New Workout").assertDoesNotExist()
     }
 
     // SYS-24

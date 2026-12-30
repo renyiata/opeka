@@ -18,8 +18,10 @@ Done in v0.9.0: rain and snow in the 3D view (VIEW-12).
 
 Done in v0.10.0: a steady 60 pictures a second, two levels of detail and a clearer look of the 3D view, with its own on-target sign for each vehicle (VIEW-10, VIEW-14, VIEW-15).
 
+Done in v1.0.0: a full rest day in every week, an easy day between the hard run and the hard ride (CAL-6, CAL-7, CAL-21), efforts that match the zones (RPE-1), a light look (UI-16), pages framed in the color of the sport (UI-17), a new first start with a guided tour (UI-14, UI-18), a plan from the first day that adapts quickly in the first two weeks (CAL-25, CAL-26), and reminders of workouts (UI-19). Instead of a 90-minute ride in 3D, 15 minutes in the city on a rainy night, with the tablet charging, were measured and extended to 90.
+
 ## Open
 
-- **The final 90-minute ride in 3D**, in the city on a rainy night, with the tablet charging.
+Nothing is planned.
 
 Other trainers are not planned: they can't be tested.

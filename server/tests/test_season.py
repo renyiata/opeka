@@ -14,7 +14,7 @@ from opeka import plans
 from opeka.config import Config
 from opeka.library import Library, read_library
 from opeka.planner import plan
-from opeka.season import Pace, Workout, _Writer, expected_rpe
+from opeka.season import Pace, Workout, _Writer, expand, expected_rpe
 from opeka.tables import PlannedWorkout
 
 __all__ = ["planning"]
@@ -42,6 +42,7 @@ def written(library: Library) -> list[Workout]:
     ("main", "minutes", "expected"),
     [
         ([(30, "endurance")], 30, 2.5),
+        ([(15, "tempo")], 30, 5.5),
         ([(60, "endurance")], 60, 3.5),
         ([(180, "endurance")], 180, 4.5),
         ([(10, "threshold")] * 3, 65, 7.5),
@@ -52,6 +53,28 @@ def written(library: Library) -> list[Workout]:
 )
 def test_the_expected_rpe(library: Library, main: list[tuple[float, str]], minutes: float, expected: float) -> None:
     assert expected_rpe(library.rules.rules, main, minutes) == expected
+
+
+# RPE-1 to RPE-4: who does a run exactly as written must not count as much harder or easier than expected
+def test_the_effort_of_each_run_step_fits_its_zone_and_what_the_app_expects(library: Library) -> None:
+    rules = library.rules.rules
+    middles = rules.rpe_base.values.midpoint
+    for one in library.workouts.run.workouts:
+        if isinstance(one.steps, str):
+            continue
+        for longest in (False, True):
+            steps = []
+            for step in expand([part.model_dump() for part in one.steps]):
+                length = step.get("minutes") or (step.get("seconds") or 0) / 60
+                steps.append(step | {"minutes": length[longest] if isinstance(length, tuple | list) else length})
+            timed = [step for step in steps if step["type"] == "steady"]
+            for step in timed:
+                assert step["rpe"] == getattr(middles, step["zone"]), one.id
+            main = [step for step in timed if step["role"] in ("work", "steady")]
+            session = sum(step["minutes"] for step in steps)
+            expected = expected_rpe(rules, [(float(step["minutes"]), str(step["zone"])) for step in main], session)
+            asked = sum(step["minutes"] * step["rpe"] for step in main) / sum(step["minutes"] for step in main)
+            assert expected is not None and abs(asked - expected) <= 1, (one.id, asked, expected)
 
 
 # UI-4, UI-7, CAL-10

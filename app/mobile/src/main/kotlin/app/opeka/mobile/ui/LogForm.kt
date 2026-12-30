@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -207,6 +206,7 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
                 input[Field.RPE]?.toIntOrNull(),
                 RideAnswers.RPE_RANGE,
                 onChange = { update(input.withRpe(it)) },
+                color = ::effortColor,
             )
             if (!form.recorded) {
                 SectionTitle("Did you finish it?")

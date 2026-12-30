@@ -205,9 +205,14 @@ def read_inputs(
         )
     if missing or goal is None:
         raise Missing(missing)
+    # It reads logged workouts, whose modules need the server, which needs this one.
+    from opeka.settling import newcomer
+
+    new = None if rules is None else newcomer(session, rules, started, goal.carried)
+    opening = None if new is None else new.opening
     return Inputs(
         # Until the first Monday, every new log can still change where the plan starts.
-        today=max(today, started),
+        today=max(today, opening or started),
         races=races,
         available={key: (stats[name].value or 0) / 60 for name, key in AVAILABLE.items()},  # type: ignore[misc]
         before=before,
@@ -218,12 +223,14 @@ def read_inputs(
         adjustments=_adjustments(session, started),
         rises=fitness.rises(session, started, today),
         # What hurt in the taper or the race still counts.
-        health=absence.health(session, started if after is None else after.full_week, today),
+        health=absence.health(session, (opening or started) if after is None else after.full_week, today),
         # Rest after a race is no break.
         aways=absence.aways(session, _back_to_normal(started, after, rules), today),
         goal=goal,
         after=after,
         metric_pool="pool" in stats and stats["pool"].text != "25yd",
+        opening=opening,
+        settling=None if new is None else new.settling,
     )
 
 
@@ -341,7 +348,7 @@ def _fingerprint(inputs: Inputs) -> str:
         del values["goal"]
     elif not inputs.goal.short_taper:
         del values["goal"]["short_taper"]
-    for name in ("after", "metric_pool"):
+    for name in ("after", "metric_pool", "opening", "settling"):
         if not values[name]:
             del values[name]
     values["available"] = sorted([*key, minutes] for key, minutes in values["available"].items())

@@ -159,7 +159,7 @@ internal class Shape(
             return usual.with(DAYS.indices.map { usual.days[(it - first).mod(DAYS.size)] })
         }
 
-        /** From 0 for Monday. A third strength workout for the upper body may be there (CAL-6). */
+        /** From 0 for Monday. In plans from before library version 1.21.0, a third strength workout may be there. */
         fun restDays(layout: WeekLayout): List<Int> = DAYS.indices.filter { layout.days[it].slots.all { slot -> slot == "upper_body_2" } }
     }
 }

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -187,6 +185,11 @@ internal fun CourseFields(swim: String, bike: String, run: String, change: (swim
     Choice(RaceDistance.entries.map { it.wire to it.title }, filled?.wire) { chosen ->
         chosen?.let(RaceDistance::of)?.texts()?.let { (newSwim, newBike, newRun) -> change(newSwim, newBike, newRun) }
     }
+    CourseBoxes(swim, bike, run, change)
+}
+
+@Composable
+internal fun CourseBoxes(swim: String, bike: String, run: String, change: (swim: String, bike: String, run: String) -> Unit) {
     SideBySide({ NumberField("Swim (${Shown.units.swim.label})", swim, 5) { change(it, bike, run) } }) { NumberField("Bike (${Shown.units.road.label})", bike, 3, true) { change(swim, it, run) } }
     NumberField("Run (${Shown.units.road.label})", run, 3, true) { change(swim, bike, it) }
 }
@@ -201,7 +204,7 @@ internal fun course(swim: String, bike: String, run: String): Triple<Double, Dou
 }
 
 /** As in the boxes for the swim, ride and run. */
-private fun RaceDistance.texts() =
+internal fun RaceDistance.texts() =
     listOf(distanceText(swimM, LoggedSport.SWIM), distanceText(bikeM, LoggedSport.OUTDOOR_BIKE), distanceText(runM, LoggedSport.RUN))
 
 private const val SKIPPED = "skipped"

@@ -48,6 +48,22 @@ class NewRulesTest {
 
     private fun CoachState.workouts() = plans.last().workouts.map { it.copy(id = "") }
 
+    // LIB-7: a plan from before library version 1.21.0 keeps its rules until I approve the new ones.
+    @Test
+    fun `the rules before the full rest day can still be read`() {
+        val text = checkNotNull(Library::class.java.getResource("library.json")).readText()
+        val older = text.replace(Regex("""\s*"under_45_min_zones": \[[^]]*],"""), "")
+        assertTrue(older.length < text.length)
+        val library = Library.parse(older)
+        assertNull(library.rules.rules.rpeBase.values.under45Zones)
+        assertEquals(4.5, expectedRpe(library.rules.rules, listOf(20.0 to "tempo"), 30.0))
+        assertEquals(5.5, expectedRpe(old.rules.rules, listOf(20.0 to "tempo"), 30.0))
+        val layout = old.rules.rules.weekLayout.values
+        val before = layout.copy(monday = LayoutDay(evening = "upper_body_2"), saturday = LayoutDay(morning = "long_run"))
+        assertEquals(listOf(0), Shape.restDays(before))
+        assertEquals(listOf(0), Shape.restDays(layout))
+    }
+
     @Test
     fun `rules that give the same plan are used at once`() {
         val before = coach(old).state
@@ -136,7 +152,7 @@ class NewRulesTest {
         val parts = GZIPInputStream(file.openStream()).reader().use { Json.decodeFromString<List<List<String>>>(it.readText()) }
         val state = SavedState.read(parts.associate { (kind, id, json) -> PartKey(kind, id) to json })
         assertTrue(state.plans.size > 1 && state.reviews.size > 2 && state.months.isNotEmpty())
-        val coach = Coach(records, state, ActiveLibrary("newer", old)) { uuidV7().toString() }
+        val coach = Coach(records, state, ActiveLibrary("older", old)) { uuidV7().toString() }
         coach.update(monday.plusWeeks(6))
         assertTrue(coach.season(monday.plusWeeks(6)).workouts.isNotEmpty())
         assertTrue(coach.reviews(monday.plusWeeks(6)).size > 3)

@@ -1,7 +1,7 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
 # status: decided = I approved it; proposed = waits for my approval and must not be used.
 schema: 1
-version: 1.20.0
+version: 1.22.0
 rules:
   # --- Decided ---
   - id: ZONES-BIKE
@@ -18,6 +18,7 @@ rules:
       midpoint: {recovery: 1.5, endurance: 3.5, tempo: 5.5, threshold: 7.5, vo2max: 8.5, anaerobic: 9.5}
       duration_zones: [recovery, endurance, tempo]
       under_45_min: -1
+      under_45_min_zones: [recovery, endurance]  # Tempo intervals feel the same in a short session.
       from_45_to_119_min: 0
       from_120_min: 1
       lowest: 1.5
@@ -165,14 +166,14 @@ rules:
   - id: P12-WEEK-LAYOUT
     status: decided
     requirements: [CAL-6, CAL-7, CAL-9, CAL-11]
-    evidence: E-CONVENTION
+    evidence: E-REST
+    # Monday is a full rest day, and a day lies between the hard run and the hard ride.
     values:
-      monday: {evening: upper_body_2}  # from week 13 (P14)
       tuesday: {morning: run_hard, evening: swim_2}
-      wednesday: {morning: bike_hard, evening: upper_body}
-      thursday: {morning: run_3_easy, evening: lower_body}
+      wednesday: {morning: run_3_easy, evening: upper_body}
+      thursday: {morning: bike_hard, evening: lower_body}
       friday: {morning: bike_3_easy, evening: swim_1}
-      saturday: {morning: long_run}
+      saturday: {morning: long_run, evening: upper_body_2}  # from week 13 (P14). Friday evening in weeks with open water.
       sunday: {morning: long_ride_or_brick}
       single_strength_session: thursday
       brick_run: replaces_run_3
@@ -511,18 +512,18 @@ rules:
   - id: P52-REST-DAYS
     status: decided
     requirements: [CAL-6, CAL-21]
-    evidence: E-LEVELS
-    # Rest is on Monday, and moves to Saturday if the weekend has less time than a weekday. With three strength workouts there may be none (P12).
+    evidence: E-REST
+    # Rest is on Monday, and moves to Saturday if the weekend has less time than a weekday.
     # Beginners also rest on Friday.
     values:
       weekend_is_shorter: {monday_moves_to: saturday}
       beginner:
         tuesday: {morning: run_hard, evening: swim_2}
-        wednesday: {morning: bike_hard, evening: lower_body}
-        thursday: {morning: run_3_easy, evening: bike_3_easy}
+        wednesday: {morning: run_3_easy, evening: bike_3_easy}
+        thursday: {morning: bike_hard, evening: lower_body}
         saturday: {morning: long_run, evening: upper_body}
         sunday: {morning: long_ride_or_brick, evening: swim_1}
-        single_strength_session: wednesday
+        single_strength_session: thursday
         brick_run: replaces_run_3
   - id: P53-WINTER
     status: decided
@@ -587,3 +588,17 @@ rules:
     # Swims in meters take the same time as in yards, in whole there-and-backs of a 25 m pool. A drill is one length.
     # The test is 400 and 200 m.
     values: {swim_round_m: 50, drill_m: 25}
+  - id: P59-SETTLING-IN
+    status: decided
+    requirements: [CAL-26, TEST-6]
+    evidence: E-SETTLING-IN
+    # For a new user, in the sports whose FTP or pace they don't know yet. Difference: reported minus expected RPE (RPE-4).
+    # shorter_percent: only the next workout in that sport. Easier often enough: back to the usual time, never above it.
+    # FTP at the end: the power of the strongest easy ride, as if it was this percent of FTP, so it comes out low.
+    values:
+      weeks: 2
+      start_percent: 90
+      harder: {difference: 1, shorter_percent: 10}
+      much_harder: {difference: 4, shorter_percent: 20}
+      easier: {difference: 1, in_a_row: 2}
+      ftp_from_percent: 75

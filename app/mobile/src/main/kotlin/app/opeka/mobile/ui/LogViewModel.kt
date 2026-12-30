@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import app.opeka.core.DisplayUnit
 import app.opeka.core.planning.NewRules
 import app.opeka.core.planning.Refusal
+import app.opeka.core.planning.SETTLING_IN
+import app.opeka.core.planning.SETTLING_KEPT
 import app.opeka.core.workout.USUAL_POOL_PACE_S
 import app.opeka.mobile.data.BikeLthr
 import app.opeka.mobile.data.BodyWeight
@@ -127,6 +129,9 @@ data class LogUi(
     val checks: List<Saved<InjuryCheck>> = emptyList(),
     /** Cards on Home that I answered. */
     val dismissed: Set<String> = emptySet(),
+    /** Until a new user chose what to enter in the morning. */
+    val asksMorning: Boolean = false,
+    val morningOff: Set<Reading> = emptySet(),
     /** What was calculated from the samples of each ride. */
     val metrics: Map<String, RideMetricRow> = emptyMap(),
     /** False until the database has answered. */
@@ -144,6 +149,15 @@ data class LogUi(
     val breaks get() = plan?.breaks.orEmpty().filter { one ->
         one.key !in dismissed && (one.back < today.toString() || workouts.any { it.day == today && it.sport.plain() == one.sport })
     }
+
+    /** CAL-26: what my last workouts changed, until the changed one is over, or I took it back or read it. */
+    val settled: List<SeasonPlan.Settled> get() {
+        val kept = stats.filter { it.record.name == SETTLING_KEPT }.map { it.record.text }.toSet()
+        return plan?.settled.orEmpty().filter { it.until >= today.toString() && it.id !in kept && settledKey(it.id) !in dismissed }
+    }
+
+    /** CAL-25: the plan begins on the day of the first start, not on a Monday. */
+    val startsAtOnce get() = stats.any { it.record.name == SETTLING_IN }
 
     /** Rides from the ride-only tablet that were cut short or felt unusual (SYS-21), oldest first. */
     val reasonsNeeded get() = workouts.filter { it.ride?.reasonNeeded == true }
@@ -310,12 +324,17 @@ class LogActions(
     val answerCheck: (reviewId: String, equipmentId: String, answer: String) -> Unit = { _, _, _ -> },
     /** LIB-7: the ID of the [NewRules] I saw. */
     val useNewRules: (id: String) -> Unit = {},
+    /** What Home should not ask for in the morning (WT-1). */
+    val chooseMorning: (off: Set<Reading>) -> Unit = {},
 )
 
-/** Everything logged and everything to do today. */
 /** What Home remembers once I hid what the plan needs. */
 const val PLAN_NEEDS = "plan-needs"
 
+/** The same for a note about a workout of the first weeks. */
+fun settledKey(id: String) = "settled-$id"
+
+/** Everything logged and everything to do today. */
 class LogViewModel(app: Application) : AndroidViewModel(app) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val dao = RideDatabase.get(app).own()
@@ -350,6 +369,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
             combine(log.entries, rides.history, rides.metrics, days(), fromServer) { entries, history, metrics, today, (newest, all, plan) ->
                 LogUi.of(entries, history, metrics, today, ZoneId.systemDefault(), plan).copy(estimate = newest, reviews = all)
             }.combine(months) { all, found -> all.copy(months = found) }.combine(wear) { all, found -> all.copy(wear = found) }.combine(settings.dismissed) { all, dismissed -> all.copy(dismissed = dismissed) }
+                .combine(settings.asksMorning) { all, asks -> all.copy(asksMorning = asks) }
+                .combine(settings.morningOff) { all, off -> all.copy(morningOff = Reading.entries.filter { it.name in off }.toSet()) }
                 .combine(dao.watchState().map { it == null }.distinctUntilChanged()) { all, alone -> all.copy(plansItself = alone) }
                 .combine(planFailed) { all, failed -> all.copy(planFailed = failed) }
                 .combine(made({ null }, { it.newRulesJson })) { all, found -> all.copy(newRules = readNewRules(found)) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
@@ -387,6 +408,10 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismiss(key: String) {
         scope.launch { settings.dismiss(key) }
+    }
+
+    fun chooseMorning(off: Set<Reading>) {
+        scope.launch { settings.setMorningOff(off.map { it.name }.toSet()) }
     }
 
     fun saveExercises(changes: List<ExerciseChange>, saved: () -> Unit) = saving(mutableSaving, saved) {

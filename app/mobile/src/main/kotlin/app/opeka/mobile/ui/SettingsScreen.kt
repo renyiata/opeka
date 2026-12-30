@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,9 @@ fun SettingsScreen(
     backupActions: BackupActions = BackupActions(),
     /** Null where there is no 3D view (VIEW-1). */
     view: ViewChoice? = null,
+    look: LookChoice = LookChoice(),
+    reminders: ReminderChoice = ReminderChoice(),
+    showTour: () -> Unit = {},
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -51,7 +53,16 @@ fun SettingsScreen(
         ReviewSection(log, logActions.add)
 
         HorizontalDivider()
+        MorningSection(log.morningOff, logActions.chooseMorning)
+
+        HorizontalDivider()
+        ReminderSection(reminders)
+
+        HorizontalDivider()
         TrainerSection(ui, actions)
+
+        HorizontalDivider()
+        LookSection(look)
 
         if (view != null) {
             HorizontalDivider()
@@ -70,11 +81,25 @@ fun SettingsScreen(
             BackupSection(log.today, backup, backupActions.save)
         }
 
+        HorizontalDivider()
+        SectionTitle("Help")
+        OutlinedButton(showTour) { Text("Show the tour again") }
+
         if (BuildConfig.DEBUG) {
             HorizontalDivider()
             RawValues(ui)
         }
     }
+
+class LookChoice(val isLight: Boolean = false, val choose: (light: Boolean) -> Unit = {})
+
+/** UI-16 */
+@Composable
+fun LookSection(look: LookChoice) {
+    SectionTitle("Appearance")
+    Choice(listOf("dark" to "Dark", "light" to "Light"), if (look.isLight) "light" else "dark") { it?.let { chosen -> look.choose(chosen == "light") } }
+    Dim("The ride screen is always dark.")
+}
 
 @Composable
 fun TrainerSection(ui: RideUi, actions: RideActions) {

@@ -239,7 +239,7 @@ def test_short_distances_have_easy_bricks(goal: Goal, library: Library) -> None:
     assert set(bricks) <= {19, 22, 26, 30, 33, 35} and len(bricks) >= 4
     for number, brick in bricks.items():
         (run,) = [step for step in brick.steps if step["sport"] == "run"]
-        assert 10 <= run["minutes"] <= most and run["zone"] == "endurance" and run["rpe"] == 3
+        assert 10 <= run["minutes"] <= most and run["zone"] == "endurance" and run["rpe"] == 3.5
         left = [one.minutes for one in now[number] if one.sport == "run"]
         assert min(left) >= 15
         # The week has as much running as before.

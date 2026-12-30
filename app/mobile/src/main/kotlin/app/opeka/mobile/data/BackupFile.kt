@@ -70,7 +70,7 @@ class BackupFile(private val context: Context, private val settings: Settings = 
                 target.outputStream().use { BackupCrypt.read(input, it, password); it.fd.sync() }
             }
             check(target)
-            settings.setIntroduced()
+            settings.setIntroduced(withTour = false)
             RideDatabase.useAtNextStart(context, target)
         } catch (e: BackupException) {
             throw Failed(Problem.valueOf(e.problem.name))

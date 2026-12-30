@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,7 +72,7 @@ private fun LogList(
     }
     entries { deleting = it }
     deleting?.let { id ->
-        DeleteDialog("Delete this entry?", "It is removed from both devices. The app can't bring it back.", { deleting = null }) {
+        DeleteDialog("Delete this entry?", "It is removed from both devices. Opeka can't bring it back.", { deleting = null }) {
             deleting = null
             delete(id)
         }

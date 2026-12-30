@@ -37,7 +37,7 @@ Confidence: **high** = research supports it, **medium** = published coaching pra
 | P23 | **Bricks** in weeks 19, 22, 26, 30, 33 and 35, with race effort from week 30 | Medium for the benefit, low for the weeks |
 | P24 | **B and C race weeks,** in any week: the race replaces the long run, and the next day is free. The hard run and ride become short sharpening workouts. Everything else is easy and as short as in a recovery week. After a B race comes an easy week as in P9. Without a race, week 23 is a normal week and week 28 a recovery week | Medium |
 | P25 | **A race week:** Tuesday run 30 min and Wednesday ride 40 min, both sharpening; Thursday swim 30 min; Friday easy ride 45 min; nothing the day before the race | Medium for less volume, low for the days |
-| P26 | **Tests** replace the workout of their slot and count as hard sessions (P11), also in weeks 1-8, which have no others. Each sport is tested every 12 weeks, never two in one week, and always after a recovery week: bike in weeks 1, 13 and 25, swim in 5, 17 and 29, run in 9, 21 and 33. The run the day before a bike test is easy. No brick or tempo ride comes two days before a run test. A run test that is still too long waits for the next week that suits it, and the one after it then comes at least 8 weeks later. The run tests in weeks 9 and 33 may each break the run limit once; the other runs of that week are shorter if needed, so the week's total stays within its limit. The third strength session ends after week 34 | Medium for the run, low for the rest |
+| P26 | **Tests** replace the workout of their slot and count as hard sessions (P11), also in weeks 1-8, which have no others. Each sport is tested every 12 weeks, never two in one week, and always after a recovery week: bike in weeks 1, 13 and 25, swim in 5, 17 and 29, run in 9, 21 and 33. The hard run is easy in the week of a bike test. No brick or tempo ride comes two days before a run test. A run test that is still too long waits for the next week that suits it, and the one after it then comes at least 8 weeks later. The run tests in weeks 9 and 33 may each break the run limit once; the other runs of that week are shorter if needed, so the week's total stays within its limit. The third strength session ends after week 34 | Medium for the run, low for the rest |
 | P27 | **Correction by my races:** real time / estimated time for each sport, averaged over the 3 newest races of the last 24 months, at most 15% either way. A bike leg within 10% of the 70.3 distance counts in full. Without one, shorter legs count for half the difference, compared at 100% of FTP up to 15 miles and at 95% from 20 to 30 miles. Other distances don't count | Medium for the method, low for the numbers |
 | P28 | **Pace before the first test,** only for the estimate: threshold run pace = easy pace / 1.14, the fast end of the easy zone (P1) and so the cautious one. Pool pace counts as threshold pace | Low |
 | P29 | **Heart rate on outdoor rides,** in % of the threshold heart rate on the bike: easy 81-89, tempo 90-93, threshold 94-99. Only shown, as a check beside RPE. With a threshold of 160 bpm, easy is 130-142 bpm | Medium |
@@ -51,22 +51,22 @@ A session appears only once the plan has reached it (P14).
 
 | Day | Morning | Evening |
 |---|---|---|
-| Monday | Rest | Upper body, from week 13 to 34 |
+| Monday | Rest | Rest |
 | Tuesday | Hard run | Swim, from week 5 |
-| Wednesday | Hard bike | Upper body |
-| Thursday | Easy run | Lower body |
+| Wednesday | Easy run | Upper body |
+| Thursday | Hard bike | Lower body |
 | Friday | Easy bike | Swim |
-| Saturday | Long run | Open water in weeks 19, 21 and 22 |
+| Saturday | Long run | Upper body, from week 13 to 34. Open water in weeks 19, 21 and 22 |
 | Sunday | Long ride or brick | |
 
 - While there is only one strength session a week, it is on Thursday.
-- The run of a brick replaces Thursday's easy run, so there are still three runs. It comes the day after the long run, so it stays easy.
+- The run of a brick replaces Wednesday's easy run, so there are still three runs. It comes the day after the long run, so it stays easy.
 - Several workouts in a day go by injury risk: run, bike, swim, strength (CAL-11).
 - The day before a hard or long run has no run, hard ride or lower-body strength (CAL-7).
-- Open water replaces Friday's swim that week (CAL-14).
+- Open water replaces Friday's swim that week (CAL-14), and Saturday's upper body moves to Friday.
 - A workout alone on its day is in the morning.
 - Lower body is on Thursday, and Friday is easy.
-- No sport has hard sessions on two days in a row. The hard run comes the day before the hard bike.
+- No sport has hard sessions on two days in a row. An easy day lies between the hard run and the hard bike, except in the week of the A race, where both are short (P25).
 - Race week has no long sessions.
 
 ### Strength
@@ -75,7 +75,7 @@ A session appears only once the plan has reached it (P14).
 - **Weeks 36-38 (P8):** one session a week that covers the whole body: lower body plus upper A, then upper B, then upper A. Each exercise has half its sets, rounded up, at the same weight. 3 sets become 2, and 4 become 2.
 - **Recovery weeks** still have half the sets (STR-8).
 
-## Levels, distances, goals and seasons (P49 to P58)
+## Levels, distances, goals and seasons (P49 to P59)
 
 Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for a 70.3 at the intermediate level. `server/src/opeka/shape.py` changes its rules for the others, so all plans take the same path.
 
@@ -96,7 +96,7 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 - **Bricks for Sprint and Olympic (P57)** are in the weeks of P23 and always easy. They have no third run to replace, so 10-15 or 10-20 minutes of the shorter run move behind the long ride. If that run is a hard one or a test, the time comes from the long run, because intervals keep their length. A run keeps at least 15 minutes, or there is no brick.
 - **Race week** never has more or longer workouts than the weeks before it.
 - **P51, strength:** one a week is the whole body with half the sets; two are lower and upper; three are lower and both upper.
-- **P52, rest days:** Monday, and for beginners also Friday. If the weekend has less time than a weekday, the whole week moves by two days, so the rest day is Saturday, the long run Thursday and the long ride Friday. Around a race the usual days stay.
+- **P52, rest days:** Monday, and for beginners also Friday. Nothing is planned on them, also with three strength sessions a week. If the weekend has less time than a weekday, the whole week moves by two days, so the rest day is Saturday, the long run Thursday and the long ride Friday. Around a race the usual days stay. An open-water swim then replaces a pool swim on Sunday, so Saturday stays free.
 - **P53, winter:** October to March, or April to September in the south.
 - **P54, no race day:** weeks 1 to 35, then weeks 24 to 35 again and again, with their recovery weeks and tests. The plan reaches at least 26 weeks ahead and gets longer by itself.
 - **P9** now applies after any B race, and only then.
@@ -120,6 +120,15 @@ Approved on December 25, 2026. The planner knows one calendar: weeks 1 to 39 for
 ### Swims in meters (P58)
 
 A distance becomes the nearest 50 m, so I end where I started, also in a 25 m pool. Below 100 yd it is the nearest 25 m, and a drill is 25 m. For example, 300 yd becomes 250 m, and the longest swim for a 70.3 is 2,750 m. The app fills the rest of the time as usual.
+
+### The first weeks of a new user (P59)
+
+- **From the first day until Monday,** the plan has the easy workouts of the first week that fall on those days, and always one today (CAL-25).
+- **In a sport whose value I don't know,** two full weeks have 90% of the usual time and nothing hard (CAL-26).
+- **After each rated workout** in such a sport: more than 1 harder than expected makes the next one 10% shorter, more than 4 makes it 20% shorter. More than 1 easier twice in a row brings back the usual time, never more.
+- **On the Monday after them, and once more a week later,** the review offers an FTP (the power of the strongest steady ride that felt easy, divided by 0.75) and the slowest easy run pace that felt as expected. Pool pace comes from the first logged pool swim (P55).
+
+Example: a run is planned with RPE 3 and rated 5. The difference is 2, so the next run of 30 minutes becomes 27.
 
 ## Worked examples
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +61,7 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
             workout.content?.heartRates.orEmpty().forEach { Dim(it.text(hr.toDouble())) }
         }
         // Never an empty list without a word.
-        if (workout.content?.ride != null && workout.workout == null && !workout.isDone) Warning("The app can't read the steps of this ride. Update the app or the server.")
+        if (workout.content?.ride != null && workout.workout == null && !workout.isDone) Warning("Opeka can't read the steps of this ride. Update the app or the server.")
         if (slower > 1) Dim("Paces are ${workout.content?.slowerPercent?.roundToInt()}% slower after your break.")
         workout.content?.fewerSets?.let { Dim(if (it == 1) "One set less of each exercise this week." else "$it sets less of each exercise this week.") }
         if (workout.content?.halfSets == true) Dim("Half the sets this week, at the same weight.")

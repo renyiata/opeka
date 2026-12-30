@@ -38,10 +38,9 @@ data class ExpectedRpe(val rpe: Double, val zone: Zone) {
         /** RPE-1 */
         private fun midpoint(zone: Zone, sessionMinutes: Double): Double {
             val change = when {
-                !zone.dependsOnDuration -> 0
-                sessionMinutes < 45 -> -1
+                sessionMinutes < 45 -> if (zone.isEasierWhenShort) -1 else 0
                 sessionMinutes < 120 -> 0
-                else -> 1
+                else -> if (zone.isHarderWhenLong) 1 else 0
             }
             return (zone.baseRpe + change).coerceAtLeast(LOWEST)
         }

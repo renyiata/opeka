@@ -27,9 +27,21 @@ data class SeasonOut(
     val breaks: List<BreakOut> = emptyList(),
     val injury: InjuryOut? = null,
     val weeks: List<WeekOut> = emptyList(),
+    val settled: List<SettledOut> = emptyList(),
     val drills: Map<String, JsonObject> = emptyMap(),
     val drillRules: Map<String, List<String>> = emptyMap(),
     val templates: List<WorkoutOut> = emptyList(),
+)
+
+/** What a workout of the first weeks changed (CAL-26). */
+@Serializable
+data class SettledOut(
+    /** Of the logged workout. A user stat with it takes the change back. */
+    val id: String,
+    val sport: String,
+    /** The day of the next workout in this sport. */
+    val until: String,
+    val text: String,
 )
 
 /** The run of a brick is a workout of its own, so that each part is logged and rated by itself. */
@@ -128,13 +140,14 @@ internal fun expectedRpe(rules: Rules, main: List<Pair<Double, String>>, minutes
     val total = main.sumOf { it.first }
     if (total == 0.0) return null
     val change = if (minutes < 45) rule.under45 else if (minutes < 120) rule.from45To119 else rule.from120
+    val zones = rule.under45Zones?.takeIf { minutes < 45 } ?: rule.durationZones
     val (first, last) = rule.positionWeight
     var before = 0.0
     var weighted = 0.0
     var weights = 0.0
     for ((length, zone) in main) {
         val weight = length * (first + (last - first) * (before + length / 2) / total)
-        val midpoint = rule.midpoint[zone] + (if (zone in rule.durationZones) change else 0.0)
+        val midpoint = rule.midpoint[zone] + (if (zone in zones) change else 0.0)
         weighted += weight * max(midpoint, rule.lowest)
         weights += weight
         before += length
@@ -307,7 +320,11 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         }
         val length = step.yards?.let { "${it.shown()} yd" } ?: step.meters?.let { "${it.shown()} m" } ?: timeText(checkNotNull(step.minutes) * 60)
         val effort = step.zone?.takeIf { step.role !in ROLES }?.let { " ${EFFORT.getValue(it)}" }.orEmpty()
-        return "$length${ROLES[step.role].orEmpty()}$effort at RPE ${checkNotNull(step.rpe).short()}"
+        val rpe = checkNotNull(step.rpe)
+        // The normal range of the zone, as on an outdoor ride.
+        val usual = step.zone != null && rpe == rules.rpeBase.values.midpoint[step.zone]
+        val shown = if (usual) "${(rpe - 0.5).short()}-${(rpe + 0.5).short()}" else rpe.short()
+        return "$length${ROLES[step.role].orEmpty()}$effort at RPE $shown"
     }
 
     /** In turn, from the stage the plan has reached. A run has all of them. */

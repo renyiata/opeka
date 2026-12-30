@@ -146,7 +146,7 @@ def test_every_level_has_its_rest_days(goal: Goal, made: Callable[..., Plan]) ->
         rest = 7 - len({one.day for one in found})
         if goal.level == "beginner":
             assert rest >= 2, number
-        elif sum(one.sport == "strength" for one in found) < 3:
+        else:
             assert rest >= 1, number
 
 

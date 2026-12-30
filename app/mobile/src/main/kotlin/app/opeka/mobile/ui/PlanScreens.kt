@@ -8,9 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,7 +63,7 @@ fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, don
         title = { Text("Remove ${session.sessionName}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (planned != null) "You can put it back from + in the calendar." else "The app can't bring your version back.")
+                Text(if (planned != null) "You can put it back from + in the calendar." else "Opeka can't bring your version back.")
                 if (instead != null) {
                     OutlinedButton({ asking = false; actions.delete(one.id); done() }, Modifier.fillMaxWidth()) { Text("Back to the planned workout") }
                 }

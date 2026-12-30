@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -23,6 +24,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +70,8 @@ class RideActions(
     val finishUnfinished: () -> Unit = {},
     val leaveFinish: () -> Unit = {},
     val leaveFirstStart: () -> Unit = {},
+    /** UI-18: whether the tour should be shown on Home. */
+    val wantTour: (Boolean) -> Unit = {},
     val onRide: (RideEngine.() -> Unit) -> Unit = {},
 )
 
@@ -127,12 +132,12 @@ private enum class Place {
     NEW_RULES,
 }
 
-private enum class Tab(val place: Place, val text: String, val icon: ImageVector) {
-    HOME(Place.HOME, "Home", BrickIcons.home),
-    CALENDAR(Place.CALENDAR, "Calendar", BrickIcons.calendar),
-    ANALYTICS(Place.ANALYTICS, "Analytics", BrickIcons.analytics),
-    REPORTS(Place.REPORTS, "Reports", BrickIcons.report),
-    SETTINGS(Place.SETTINGS, "Settings", BrickIcons.settings),
+private enum class Tab(val place: Place, val text: String, val icon: ImageVector, val spot: TourSpot) {
+    HOME(Place.HOME, "Home", BrickIcons.home, TourSpot.HOME),
+    CALENDAR(Place.CALENDAR, "Calendar", BrickIcons.calendar, TourSpot.CALENDAR),
+    ANALYTICS(Place.ANALYTICS, "Analytics", BrickIcons.analytics, TourSpot.ANALYTICS),
+    REPORTS(Place.REPORTS, "Reports", BrickIcons.report, TourSpot.REPORTS),
+    SETTINGS(Place.SETTINGS, "Settings", BrickIcons.settings, TourSpot.SETTINGS),
 }
 
 private data class Route(val place: Place, val argument: String = "")
@@ -166,6 +171,8 @@ fun OpekaApp(
     backup: BackupUi = BackupUi(),
     backupActions: BackupActions = BackupActions(),
     view: ViewChoice? = null,
+    look: LookChoice = LookChoice(),
+    reminders: ReminderChoice = ReminderChoice(),
 ) {
     // UI-15, before anything below reads it.
     val chosen = log.unitChoice
@@ -214,7 +221,7 @@ fun OpekaApp(
             }
             ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats ->
                 // The usual ones need no entry.
-                (records + if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()).forEach(logActions.add)
+                ((if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()) + records).forEach(logActions.add)
                 statsFirst = openStats
                 actions.leaveFirstStart()
             }
@@ -222,7 +229,7 @@ fun OpekaApp(
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look, reminders)
         }
     }
 }
@@ -245,12 +252,15 @@ private fun Places(
     backup: BackupUi,
     backupActions: BackupActions,
     view: ViewChoice?,
+    look: LookChoice,
+    reminders: ReminderChoice,
 ) {
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
     }
     // The menu always opens the weekly reviews (REV-9).
     var monthlyReviews by rememberSaveable { mutableStateOf(false) }
+    val tour = rememberSaveable(saver = Tour.SAVER) { Tour() }
     // Keeps what is typed in a form while another page is open on top of it.
     val states = rememberSaveableStateHolder()
     val route = stack.last()
@@ -303,13 +313,13 @@ private fun Places(
         when (route.place) {
             Place.HOME -> HomeScreen(
                 ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
-                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") },
+                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") }, reminders,
             )
             Place.NEW_RULES -> NewRulesScreen(log.newRules, answering, logActions.useNewRules, back)
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view)
+                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look, reminders) { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }
@@ -445,18 +455,31 @@ private fun Places(
     }
 
     val content = @Composable { states.SaveableStateProvider(route.toString()) { Shown() } }
+    val isTablet = LocalIsTablet.current
     val choose = { tab: Tab ->
+        tour.tapped(tab.spot, isTablet)
         monthlyReviews = false
         leaveFor(listOf(Route(tab.place)))
     }
     val needMe = setOfNotNull(Tab.SETTINGS.takeIf { log.racesNeedMe }, Tab.REPORTS.takeIf { log.reviewNeedsMe })
-    if (LocalIsTablet.current) {
-        TabletMenu(stack.first().place, needMe, choose, content)
-    } else {
-        Column {
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            // It would only take room from the page while typing.
-            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) PhoneBar(stack.first().place, needMe, choose)
+    // UI-18: once I am on Home, so after User stats if I went there first.
+    LaunchedEffect(ui.wantsTour, route.place) { tour.follow(ui.wantsTour, route.place == Place.HOME) }
+    CompositionLocalProvider(LocalTour provides tour) {
+        Box {
+            if (isTablet) {
+                TabletMenu(stack.first().place, needMe, tour, choose, content)
+            } else {
+                Column {
+                    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    // It would only take room from the page while typing.
+                    if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) PhoneBar(stack.first().place, needMe, choose)
+                }
+            }
+            TourOverlay(tour) {
+                tour.end()
+                actions.wantTour(false)
+                leaveFor(listOf(Route(Place.HOME)))
+            }
         }
     }
 }
@@ -474,7 +497,7 @@ private fun PhoneBar(current: Place, needMe: Set<Tab>, choose: (Tab) -> Unit) = 
         Tab.entries.forEach { tab ->
             val selected = tab.place == current
             Box(
-                Modifier.weight(1f).height(60.dp).selectable(selected, role = Role.Tab) { choose(tab) },
+                Modifier.weight(1f).height(60.dp).tourSpot(tab.spot).selectable(selected, role = Role.Tab) { choose(tab) },
                 Alignment.Center,
             ) {
                 CompositionLocalProvider(LocalContentColor provides if (selected) Brick.brick else Brick.dim) {
@@ -486,11 +509,20 @@ private fun PhoneBar(current: Place, needMe: Set<Tab>, choose: (Tab) -> Unit) = 
 }
 
 @Composable
-private fun TabletMenu(current: Place, needMe: Set<Tab>, choose: (Tab) -> Unit, content: @Composable () -> Unit) {
+private fun TabletMenu(current: Place, needMe: Set<Tab>, tour: Tour, choose: (Tab) -> Unit, content: @Composable () -> Unit) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // During the tour, the menu stays open beside the page that it opened.
+    val stop = tour.stop
+    var wasInTour by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(stop, drawer.targetValue) {
+        if (stop != null && stop != TourStop.HOME) drawer.open() else if (stop == null && wasInTour) drawer.close()
+        wasInTour = stop != null
+    }
     ModalNavigationDrawer(
         drawerState = drawer,
+        // The tour dims the page itself.
+        scrimColor = if (stop == null) DrawerDefaults.scrimColor else Color.Transparent,
         drawerContent = {
             ModalDrawerSheet(drawer, Modifier.width(280.dp), drawerContainerColor = Brick.panel) {
                 Column(Modifier.padding(12.dp)) {
@@ -500,16 +532,17 @@ private fun TabletMenu(current: Place, needMe: Set<Tab>, choose: (Tab) -> Unit, 
                             icon = { Badged(tab in needMe) { BrickIcon(tab.icon, null) } },
                             selected = tab.place == current,
                             onClick = {
-                                scope.launch { drawer.close() }
+                                if (stop == null) scope.launch { drawer.close() }
                                 choose(tab)
                             },
+                            modifier = Modifier.tourSpot(tab.spot),
                         )
                     }
                 }
             }
         },
     ) {
-        CompositionLocalProvider(LocalOpenMenu provides { scope.launch { drawer.open() } }, LocalMenuBadge provides needMe.isNotEmpty(), content = content)
+        CompositionLocalProvider(LocalOpenMenu provides { tour.tapped(TourSpot.MENU, true); scope.launch { drawer.open() } }, LocalMenuBadge provides needMe.isNotEmpty(), content = content)
     }
 }
 

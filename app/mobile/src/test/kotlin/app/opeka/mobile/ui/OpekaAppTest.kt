@@ -18,7 +18,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -115,6 +119,8 @@ class OpekaAppTest {
     private var savedFtp: Int? = null
     private var firstTest: FirstTest? = null
     private var tookOther = false
+    private var savesTourLater = false
+    private var reminders by mutableStateOf(ReminderChoice())
 
     private val run = CustomWorkout(LoggedSport.RUN, "Easy", "2027-01-05", 1800, targetRpe = 4.0)
 
@@ -132,6 +138,7 @@ class OpekaAppTest {
             startWorkout = { id, test -> started += id; firstTest = test },
             leaveFinish = { ui = ui.copy(finished = null) },
             leaveFirstStart = { ui = ui.copy(introduced = true) },
+            wantTour = { if (it || !savesTourLater) ui = ui.copy(wantsTour = it) },
         )
         val history = HistoryActions(
             detail = { flowOf(TestRides.detail) },
@@ -149,8 +156,9 @@ class OpekaAppTest {
             { review, causes -> stalls += review to causes },
             { review, part, answer -> checked += Triple(review, part, answer) },
             { approvedRules += it; log = log.copy(newRules = null) },
+            { log = log.copy(asksMorning = false, morningOff = it) },
         )
-        compose.setContent { OpekaApp(ui, actions, log, logActions, history, answering = answering) }
+        compose.setContent { OpekaApp(ui, actions, log, logActions, history, answering = answering, reminders = reminders) }
     }
 
     /** UI-1: a workout of today is opened from Home. */
@@ -171,24 +179,43 @@ class OpekaAppTest {
 
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    /** The pages about my time and values, with 45 minutes on weekday evenings. */
+    private fun timesAndValues() {
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        repeat(3) { compose.onNodeWithContentDescription("More, Weekday evening").performScrollTo().performClick() }
+        press("Next")
+        press("I don't know any of them")
+    }
+
+    private val timesSaved = listOf("available_weekday_morning_s" to 0.0, "available_weekday_evening_s" to 2700.0, "available_weekend_morning_s" to 0.0, "available_weekend_evening_s" to 0.0)
+        .map { (name, seconds) -> UserStat(name, "2027-01-05", seconds) }
+
     @Test
     @Config(qualifiers = "+de-rDE")
     fun `a new device outside the US starts in metric units (UI-15)`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Beginner")
         press("Next")
         press("Yes, with a date")
+        press("Next")
         press("Olympic")
+        press("My race has other distances")
         compose.onNodeWithText("Swim (m)").performScrollTo().assertTextContains("1500")
         compose.onNodeWithText("Run (km)").performScrollTo().assertTextContains("10")
+        compose.onNodeWithContentDescription("Back").performClick()
         press("No race")
         press("Next")
+        timesAndValues()
+        press("This device")
         press("Next")
-        press("Use only this device")
-        press("Later")
-        assertEquals(listOf("level" to "beginner", "training_for" to "none", "units" to "metric", "pool" to "25m"), added.map { (it as UserStat).name to it.text })
+        press("Show my plan")
+        assertEquals(
+            listOf("units" to "metric", "pool" to "25m", "settling_in" to "swim bike run", "level" to "beginner", "training_for" to "none"),
+            added.dropLast(4).map { (it as UserStat).name to it.text },
+        )
     }
 
     @Test
@@ -230,26 +257,31 @@ class OpekaAppTest {
 
     // UI-14, CAL-20: a new user without a date
     @Test
-    fun `the first start asks for the level and the race, then opens User stats`() {
+    fun `the first start asks for all that a plan needs, and can lead to User stats`() {
         show(newHere, logOf())
         compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         press("Start")
+        press("Next")
         press("None of this applies")
         compose.onNodeWithText("Next").assertIsNotEnabled()
         press("Beginner")
         compose.onNodeWithText("Did you train about this much last week?").assertDoesNotExist()
         press("Next")
         press("Yes, no date yet")
+        press("Next")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("Sprint")
         press("Next")
-        listOf("Home", "Calendar", "Analytics", "Reports", "Settings").forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        timesAndValues()
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        press("This device")
         press("Next")
-        press("Use only this device")
+        compose.onNodeWithText("Your first full week begins on Monday.", substring = true).assertExists()
         assertTrue("nothing is saved before the end", added.isEmpty())
-        press("Open User stats")
+        press("Add injuries or exercises first")
+        // The times come last: with them, the plan is made.
         assertEquals(
-            listOf(UserStat("level", "2027-01-05", text = "beginner"), UserStat("training_for", "2027-01-05", text = "sprint")),
+            listOf(UserStat("settling_in", "2027-01-05", text = "swim bike run"), UserStat("level", "2027-01-05", text = "beginner"), UserStat("training_for", "2027-01-05", text = "sprint")) + timesSaved,
             added.toList(),
         )
         compose.onNodeWithText("User stats").assertIsDisplayed()
@@ -258,9 +290,10 @@ class OpekaAppTest {
 
     // UI-14
     @Test
-    fun `the first start can end without a race, a server or any value`() {
+    fun `the first start can end without a race or a server`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("Something applies, or I'm not sure")
         compose.onNodeWithText("See a doctor", substring = true).performScrollTo().assertIsDisplayed()
         press("Continue")
@@ -270,12 +303,47 @@ class OpekaAppTest {
         press("Next")
         press("No race")
         press("Next")
+        timesAndValues()
+        press("My own server")
         press("Next")
-        press("Connect my server")
         press("Do this later")
-        press("Later")
-        assertEquals(listOf("advanced", "beginner", "none"), added.map { (it as UserStat).text })
+        press("Show my plan")
+        assertEquals(listOf("swim bike run", "advanced", "beginner", "none"), added.dropLast(4).map { (it as UserStat).text })
         compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+    }
+
+    // UI-14, CAL-26: the app only finds out what I don't know
+    @Test
+    fun `values that I know are saved in the first start`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Next")
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        press("No race")
+        press("Next")
+        compose.onNodeWithContentDescription("Less, Weekend morning").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("More, Weekend morning").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Weekend morning: 15 min").assertExists()
+        press("Next")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        fun answers(text: String, at: Int) = compose.onAllNodesWithText(text)[at].performScrollTo().performClick()
+        answers("I don't know", 0)
+        answers("I know it", 1)
+        type("Watts", "100")
+        compose.onNodeWithText("I don't know any of them").assertDoesNotExist()
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        answers("I know it", 2)
+        type("Minutes", "12")
+        type("Seconds", "30")
+        press("Next")
+        press("This device")
+        press("Next")
+        press("Show my plan")
+        val saved = added.map { it as UserStat }
+        assertEquals("swim", saved.first().text)
+        assertEquals(listOf("ftp" to 100.0, "easy_run_pace_s_per_mi" to 750.0), saved.filter { it.name in listOf("ftp", "easy_run_pace_s_per_mi", "pool_pace_s_per_100yd") }.map { it.name to it.value })
     }
 
     // UI-14, CAL-19: a race needs its name, date and course
@@ -283,15 +351,150 @@ class OpekaAppTest {
     fun `the first start asks for the whole race`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Intermediate")
         press("Yes, about as much")
         press("Next")
         press("Yes, with a date")
-        type("Name", "Invented")
+        press("Next")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("Olympic")
+        press("Next")
+        type("Name", "Invented")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Date").performScrollTo().assertIsDisplayed()
+    }
+
+    // UI-14: nothing is lost on the way back
+    @Test
+    fun `going back in the first start keeps the answers`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Next")
+        press("Something applies, or I'm not sure")
+        compose.onNodeWithContentDescription("Back").performClick()
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Beginner").performScrollTo().assertIsSelected()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Before you start").assertIsDisplayed()
+    }
+
+    // UI-18
+    @Test
+    fun `the tour leads through the app by its real buttons`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        // Anything else does nothing.
+        compose.onNodeWithContentDescription("Reports").performClick()
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings")) {
+            compose.onNodeWithContentDescription(tab).performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+        }
+        // It ends where it began, and says why Home asks for my weight and sleep (WT-1).
+        tab("Home")
+        compose.onNodeWithText("You're all set").assertIsDisplayed()
+        compose.onNodeWithText("None of them is required.", substring = true).assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("You're all set").assertDoesNotExist()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        assertEquals(false, ui.wantsTour)
+    }
+
+    // UI-18: something to try on each page, which changes nothing of mine
+    @Test
+    fun `each page of the tour has an example to try`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Endurance ride with pickups").performScrollTo().performClick()
+        compose.onNodeWithText("✓ Taller and warmer", substring = true).assertExists()
+        tab("Calendar")
+        val swim = compose.onNode(hasText("Swim") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        val moves = swim.performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { moves.first { it.label == "Move to Wednesday" }.action() }
+        compose.onNodeWithText("✓ Swim is now on Wednesday.", substring = true).assertExists()
+        tab("Analytics")
+        compose.onNodeWithContentDescription("Fitness, from 18 to 28").assertExists()
+        tab("Reports")
+        tap("Approve")
+        compose.onNodeWithText("✓ The next week now uses the new time.").assertExists()
+        tap("✓ Run, weekly time")
+        tap("Undo")
+        tap("Reject")
+        compose.onNodeWithText("✓ Your plan goes on without this change.").assertExists()
+        tab("Settings")
+        compose.onNodeWithText("Backup or server").assertExists()
+        assertTrue(added.isEmpty() && changes.isEmpty() && answers.isEmpty() && replaced.isEmpty())
+    }
+
+    // UI-18, UI-1: the tablet's menu is hidden, and stays open during the tour
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `the tour opens the menu of the tablet`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Tap the menu.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings", "Home" to "You're all set")) {
+            compose.onNode(hasText(tab) and isSelectable()).performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        compose.onNode(hasText("Calendar") and isSelectable()).assertIsNotDisplayed()
+    }
+
+    // UI-18
+    @Test
+    fun `the tour can be skipped and shown again`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Skip the tour").performClick()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        assertEquals(false, ui.wantsTour)
+        tab("Settings")
+        tap("Show the tour again")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+    }
+
+    // UI-18: on a device, the end of the tour is saved a moment later
+    @Test
+    fun `the tour does not start over while its end is saved`() {
+        savesTourLater = true
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        listOf("Calendar", "Analytics", "Reports", "Settings", "Home").forEach { compose.onNodeWithContentDescription(it).performClick() }
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        ui = ui.copy(wantsTour = false)
+        savesTourLater = false
+        tab("Settings")
+        tap("Show the tour again")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+    }
+
+    // UI-18, UI-14: User stats come first if I chose them
+    @Test
+    fun `the tour waits until I am on Home`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Next")
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        press("No race")
+        press("Next")
+        timesAndValues()
+        press("This device")
+        press("Next")
+        press("Add injuries or exercises first")
+        ui = ui.copy(wantsTour = true)
+        compose.waitForIdle()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        compose.onNodeWithText("User stats").assertIsDisplayed()
+        tab("Home")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
     }
 
     // UI-14: never for someone who already uses the app
@@ -1590,6 +1793,57 @@ class OpekaAppTest {
         assertEquals(TrainingReadiness("2027-01-05", 60), added.last())
         log = logOf(old, new, SleepScore("2027-01-05", 50), TrainingReadiness("2027-01-05", 60))
         compose.onNodeWithText("Morning Stats").assertDoesNotExist()
+    }
+
+    // WT-1: a new user chooses first, and sees no empty box before that
+    @Test
+    fun `a new user chooses what to enter in the morning`() {
+        show(TestRides.home, logOf().copy(asksMorning = true))
+        compose.onNodeWithContentDescription("Save weight").assertDoesNotExist()
+        tap("Not now")
+        compose.onNodeWithText("Morning Stats").assertDoesNotExist()
+        tab("Settings")
+        tap("Sleep score")
+        tab("Home")
+        compose.onNodeWithContentDescription("Save sleep score").assertExists()
+        compose.onNodeWithContentDescription("Save weight").assertDoesNotExist()
+        log = log.copy(asksMorning = true)
+        tap("Yes, track these")
+        compose.onNodeWithContentDescription("Save weight").assertExists()
+    }
+
+    // CAL-26
+    @Test
+    fun `home says what a workout of the first weeks changed, and takes it back`() {
+        val one = SeasonPlan.Settled("ride", "run", "2027-01-06", "Your run on Monday felt harder than expected, so the next one is 10% shorter.")
+        val over = SeasonPlan.Settled("old", "swim", "2027-01-04", "Over")
+        val plan = SeasonPlan(settled = listOf(over, one))
+        show(TestRides.home, logOf(plan = plan))
+        compose.onNodeWithText("Over").assertDoesNotExist()
+        compose.onNodeWithText(one.text).assertExists()
+        tap("Undo")
+        val kept = UserStat("settling_kept", "2027-01-05", text = "ride")
+        assertEquals(listOf<LogRecord>(kept), added)
+        log = logOf(kept, plan = plan)
+        compose.onNodeWithText(one.text).assertDoesNotExist()
+        log = logOf(plan = plan)
+        tap("OK")
+        compose.onNodeWithText(one.text).assertDoesNotExist()
+    }
+
+    // UI-19
+    @Test
+    fun `reminders are offered on Home and can be changed in Settings`() {
+        val chosen = mutableListOf<Boolean>()
+        reminders = ReminderChoice(asks = true) { chosen += it; reminders = ReminderChoice(isOn = it, isBlocked = it) }
+        show(TestRides.home, logOf())
+        tap("Turn on")
+        compose.onNodeWithText("Turn on").assertDoesNotExist()
+        tab("Settings")
+        compose.onNodeWithText("Android blocks notifications", substring = true).assertExists()
+        reminders = ReminderChoice(isOn = true) { chosen += it }
+        tap("At 8 am and 6 pm")
+        assertEquals(listOf(true, false), chosen)
     }
 
     // WT-9

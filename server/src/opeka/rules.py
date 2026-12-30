@@ -98,6 +98,8 @@ class RpeBase(Strict):
     midpoint: Midpoints
     duration_zones: tuple[Zone, ...]
     under_45_min: float
+    under_45_min_zones: tuple[Zone, ...] | None = None
+    """All of `duration_zones` before library version 1.21.0."""
     from_45_to_119_min: float
     from_120_min: float
     lowest: Rpe
@@ -499,6 +501,27 @@ class Metric(Strict):
 
     swim_round_m: Annotated[int, Field(gt=0, multiple_of=25)]
     drill_m: Literal[25]
+
+
+class Harder(Strict):
+    difference: Annotated[float, Field(gt=0)]
+    shorter_percent: Percent
+
+
+class EasierInARow(Strict):
+    difference: Annotated[float, Field(gt=0)]
+    in_a_row: Annotated[int, Field(ge=1)]
+
+
+class SettlingIn(Strict):
+    """P59"""
+
+    weeks: Annotated[int, Field(ge=1, le=4)]
+    start_percent: Percent
+    harder: Harder
+    much_harder: Harder
+    easier: EasierInARow
+    ftp_from_percent: Annotated[float, Field(ge=50, le=100)]
 
 
 class OpenWater(Strict):
@@ -956,3 +979,5 @@ class Rules(Strict):
     """Null before version 1.20.0, like the next two."""
     short_bricks: Annotated[Rule[ShortBricks] | None, Field(alias="P57-SHORT-BRICKS")] = None
     metric: Annotated[Rule[Metric] | None, Field(alias="P58-METRIC")] = None
+    settling_in: Annotated[Rule[SettlingIn] | None, Field(alias="P59-SETTLING-IN")] = None
+    """Null before version 1.22.0."""

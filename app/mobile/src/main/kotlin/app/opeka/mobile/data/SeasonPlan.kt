@@ -29,7 +29,20 @@ data class SeasonPlan(
     val injury: InjuryRules? = null,
     /** Null without an A race, or from an older server. */
     val reach: Reach? = null,
+    /** What workouts of my first weeks changed (CAL-26). */
+    val settled: List<Settled> = emptyList(),
 ) {
+    @Serializable
+    data class Settled(
+        /** Of the logged workout. A user stat `settling_kept` with it takes the change back. */
+        val id: String,
+        val sport: String,
+        /** The day of the next workout in this sport, which it changed. */
+        val until: String,
+        val text: String,
+    )
+
+
     /** How far the plan safely gets by race day, which it never speeds up for (CAL-23). */
     @Serializable
     data class Reach(

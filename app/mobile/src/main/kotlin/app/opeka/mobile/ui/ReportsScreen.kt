@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -305,7 +303,7 @@ private fun Review.Item.direction(): Pair<Color, String> = when (change) {
 
 /** ADJ-6 */
 @Composable
-private fun ItemCard(item: Review.Item, enabled: Boolean, answer: (String, Double?) -> Unit) = Card(Modifier.fillMaxWidth()) {
+internal fun ItemCard(item: Review.Item, enabled: Boolean, answer: (String, Double?) -> Unit) = Card(Modifier.fillMaxWidth()) {
     val (color, direction) = item.direction()
     Row(Modifier.height(IntrinsicSize.Min)) {
         Box(Modifier.width(6.dp).fillMaxHeight().background(color))
@@ -327,7 +325,7 @@ private fun BeforeAndAfter(item: Review.Item) {
 
 /** An answered one is only a line, until I open it. */
 @Composable
-private fun AnsweredCard(item: Review.Item, enabled: Boolean, undo: () -> Unit) {
+internal fun AnsweredCard(item: Review.Item, enabled: Boolean, undo: () -> Unit) {
     val isApproved = item.status == "approved"
     val title = if (item.change == "recovery") "Recovery week" else item.title
     Closed("item-${item.id}", if (isApproved) "✓ $title" else "Rejected: $title", if (isApproved) Brick.ok else Brick.dim) {

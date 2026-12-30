@@ -442,6 +442,9 @@ private val SPORT = mapOf("swim" to "Swim", "bike" to "Bike", "run" to "Run", "a
 private val DOING = mapOf("swim" to "swimming", "bike" to "cycling", "run" to "running", "strength" to "strength training")
 private val ZONE = mapOf("tempo" to "tempo", "threshold" to "threshold", "vo2max" to "VO2 max")
 
+/** Instead of a value that there is none of. */
+private const val NONE = "not entered"
+
 /** STR-4, STR-9 */
 private const val LONG_BREAK_DAYS = 14
 
@@ -477,7 +480,7 @@ internal class ReviewMaker(private val book: Book, private val library: Library,
         val history = records.logged(since, monday).mapNotNull { judge.judge(it) }
         val sessions = history.filter { it.day >= first }
         val (warnings, text) = signals(logs, sessions.filter { it.day >= lastWeek }, history)
-        val paces = easyPace(history) + besides(warnings)
+        val paces = firstValues(history) + easyPace(history) + besides(warnings)
         val facts = Facts(
             trainingS = logs.sumOf { it.seconds }.whole(), warnings = warnings, text = text,
             plannedMinutes = ENDURANCE.associateWith { listOf(plannedMinutes(lastWeek, it), plannedMinutes(monday, it)) },
@@ -613,21 +616,42 @@ internal class ReviewMaker(private val book: Book, private val library: Library,
             .copy(oldValue = old, newValue = new.toDouble(), stat = FTP)
     }
 
+    private fun paceText(pace: Double) = TextUnits.of(records).let { clockText(it.runPace(pace)) + it.perLong }
+
+    /** CAL-26: what the first weeks say about the FTP and the easy pace. Offered on two Mondays, while there is none. */
+    private fun firstValues(sessions: List<Rated>): List<ReviewItem> {
+        val new = inputs.settling ?: return emptyList()
+        val rule = rules.settlingIn?.values ?: return emptyList()
+        if (monday < new.until || monday > new.until.plusWeeks(1)) return emptyList()
+        fun isOpen(sport: String, stat: String) = sport in new.sports && values(stat).isEmpty()
+        val ftp = new.takeIf { isOpen("bike", FTP) }?.firstFtp(rule, sessions) { records.power(it)?.average }?.let { (ftp, watts) ->
+            val reason = "Your strongest easy ride of the first weeks was at $watts W. This counts it as ${rule.ftpFromPercent.short()}% of your FTP, " +
+                "so the estimate is careful. A test will be more exact."
+            item("stat:ftp", "bike", "", "value", "FTP", NONE, "$ftp W", reason).copy(newValue = ftp.toDouble(), stat = FTP)
+        }
+        val pace = new.takeIf { isOpen("run", EASY_PACE) }?.firstPace(rule, sessions)?.let {
+            val reason = "The slowest of your easy runs in the first weeks that didn't feel harder than expected."
+            item("stat:easy_pace", "run", "", "value", "Easy run pace", NONE, paceText(it), reason).copy(newValue = it, stat = EASY_PACE)
+        }
+        return listOfNotNull(ftp, pace)
+    }
+
     /** TEST-6 (P40). It is offered in an easier week too, because it changes no workout. */
     private fun easyPace(sessions: List<Rated>): List<ReviewItem> {
         val last = values(EASY_PACE).lastOrNull()
         // Without one, the first is offered from the same runs (P55).
         val old = last?.value
         if (last != null && old == null) return emptyList()
+        inputs.settling?.takeIf { last == null && "run" in it.sports }?.let { new ->
+            if (monday < new.until || firstValues(sessions).any { it.stat == EASY_PACE }) return emptyList()
+        }
         val rule = rules.easyRunPace.values
         val paces = sessions.filter { it.day >= monday.minusDays(rule.days.toLong()) && it.sport == "run" && it.zone == "easy" && !it.brick }.mapNotNull { it.row.pace }
         val new = (paces.averageOrNull() ?: 0.0).rounded()
         if (paces.size < rule.leastRuns || old != null && abs(new - old) < rule.leastDifferenceS) return emptyList()
-        val units = TextUnits.of(records)
-        fun text(pace: Double) = clockText(units.runPace(pace)) + units.perLong
         val reason = "The average of your ${paces.size} easy runs in the last ${rule.days} days."
         return listOf(
-            item("stat:easy_pace", "run", "", "value", "Easy run pace", old?.let(::text) ?: "not entered", text(new), reason)
+            item("stat:easy_pace", "run", "", "value", "Easy run pace", old?.let(::paceText) ?: NONE, paceText(new), reason)
                 .copy(oldValue = old, newValue = new, stat = EASY_PACE),
         )
     }
@@ -674,6 +698,8 @@ internal class ReviewMaker(private val book: Book, private val library: Library,
     private fun changes(warnings: Int, sessions: List<Rated>, normal: LocalDate, ftp: ReviewItem?): List<ReviewItem> {
         val limits = rules.signals.values.warnings
         var found = fromTable(sessions, normal, normal.plusWeeks(1))
+        // CAL-26: these follow each workout already.
+        inputs.settling?.takeIf { monday < it.until }?.let { new -> found = found.filterKeys { it.first !in new.sports } }
         // Never both at once for the same rides.
         if (ftp?.change == "more") found = found.filter { (key, one) -> key.first != "bike" || key.second == "easy" || one.first != "more" }
         if (warnings >= limits.noExtra) found = found.filterValues { it.first != "more" }

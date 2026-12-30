@@ -223,7 +223,7 @@ private fun Event(workout: DayWorkout, tablet: Boolean, missed: Boolean, modifie
         "done".takeIf { workout.isDone }, "missed".takeIf { missed },
     ).joinToString(", ")
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Brick.of(workout.sport))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Brick.of(workout.sport)).sportEdge(workout.sport, RoundedCornerShape(7.dp))
             .clickable(onClick = open).heightIn(min = 48.dp).padding(horizontal = if (tablet) 8.dp else 2.dp, vertical = 5.dp)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
@@ -258,7 +258,7 @@ private fun BrickEvent(parts: List<DayWorkout>, tablet: Boolean, missed: Boolean
         "missed".takeIf { missed },
     ).joinToString(", ")
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).clickable(onClick = open).heightIn(min = 48.dp)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).sportEdge(parts.last().sport, RoundedCornerShape(7.dp)).clickable(onClick = open).heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         // Not seen: it makes the card exactly as high as that of a single workout.

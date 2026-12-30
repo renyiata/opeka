@@ -206,6 +206,17 @@ def _part(row: PlannedWorkout, sport: str) -> int:
     return round(runs if sport == "run" else row.minutes - runs)
 
 
+class Settled(BaseModel):
+    """What a workout of the first weeks changed, for the note on Home (CAL-26)."""
+
+    id: str
+    """Of the logged workout. A user stat with it takes the change back."""
+    sport: str
+    until: str
+    """The day of the next workout in this sport."""
+    text: str
+
+
 class Season(BaseModel):
     reach: Reach | None = None
     workouts: list[Workout] = []
@@ -216,6 +227,7 @@ class Season(BaseModel):
     injury: InjuryRules | None = None
     weeks: list[WeekLimits] = []
     """Of the newest plan, from its first week."""
+    settled: list[Settled] = []
     drills: dict[str, dict[str, Any]] = {}
     """What the workouts' drills need, by ID."""
     drill_rules: dict[str, list[str]] = {}
@@ -240,7 +252,8 @@ def season(session: Session) -> Season:
         writer = _Writer(library, pace, turns, is_metric(version))
         result.weeks = week_limits(library.rules.rules, version)
         result.reach = Reach.of(library.rules.rules, version, every)
-        result.started = version.started
+        result.started = json.loads(version.inputs_json).get("opening") or version.started
+        result.settled = _settled(library.rules.rules, version, every)
         result.breaks = _breaks(session, library.rules.rules, version)
         if (injury := library.rules.rules.injury) is not None:
             result.injury = InjuryRules.model_validate(injury.values.model_dump(include=set(InjuryRules.model_fields)))
@@ -256,6 +269,35 @@ def season(session: Session) -> Season:
             wanted = {one for workout in result.workouts for one in workout.drills}
             result.drills |= {drill.id: _drill(drill, writer.metric) for drill in file.drills if drill.id in wanted}
     return result
+
+
+def _settled(rules: Rules, version: PlanVersion, planned: list[PlannedWorkout]) -> list[Settled]:
+    new = json.loads(version.inputs_json).get("settling")
+    if new is None or rules.settling_in is None:
+        return []
+    rule, found = rules.settling_in.values, []
+    for one in new["felt"]:
+        sport, day = one["sport"], date.fromisoformat(one["day"])
+        following = min(
+            (row.local_date for row in planned if row.sport == sport and one["day"] < row.local_date < new["until"]),
+            default=None,
+        )
+        if following is None:
+            continue
+        name = {"swim": "swim", "bike": "ride", "run": "run"}[sport]
+        if one["kind"] == "easier":
+            text = (
+                f"Your last {rule.easier.in_a_row} {name}s felt easier than expected, "
+                f"so your {name}s are back to the usual time."
+            )
+        else:
+            much, less = ("much ", rule.much_harder) if one["kind"] == "much_harder" else ("", rule.harder)
+            text = (
+                f"Your {name} on {day:%A} felt {much}harder than expected, "
+                f"so the next one is {less.shorter_percent:g}% shorter."
+            )
+        found.append(Settled(id=one["id"], sport=sport, until=following, text=text))
+    return found
 
 
 def is_metric(version: PlanVersion) -> bool:
@@ -316,9 +358,10 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
         easy_until = max(9, week_of(date.fromisoformat(version.started)) + level.easy_weeks_at_start)
 
     after = json.loads(version.inputs_json).get("after")
+    is_new = json.loads(version.inputs_json).get("opening") is not None
     start = week_of(date.fromisoformat(version.started))
     first = week_of(date.fromisoformat(version.first_day))
-    if after is None and not is_between(rules, goal, start):
+    if after is None and not is_new and not is_between(rules, goal, start):
         first = max(1, first)
     easier = easier_weeks(rules, goal, start, after and after["distance"], not (after and after["skipped"]))
     calendar, hard = rules.calendar.values, rules.hard_sessions.values.max_per_week
@@ -402,11 +445,12 @@ def expected_rpe(rules: Rules, main: Iterable[tuple[float, str]], minutes: float
         return None
     long = rule.from_45_to_119_min if minutes < 120 else rule.from_120_min
     change = rule.under_45_min if minutes < 45 else long
+    zones = rule.duration_zones if minutes >= 45 or rule.under_45_min_zones is None else rule.under_45_min_zones
     first, last = rule.position_weight.start, rule.position_weight.end
     before = weighted = weights = 0.0
     for length, zone in blocks:
         weight = length * (first + (last - first) * (before + length / 2) / total)
-        midpoint = getattr(rule.midpoint, zone) + (change if zone in rule.duration_zones else 0)
+        midpoint = getattr(rule.midpoint, zone) + (change if zone in zones else 0)
         weighted += weight * max(midpoint, rule.lowest)
         weights += weight
         before += length
@@ -615,8 +659,7 @@ class _Writer:
         line += ")" if len(work) > 1 else ""
         return line + (f", with {' and '.join(map(text, between))} after each." if between else ".")
 
-    @staticmethod
-    def text(step: dict[str, Any]) -> str:
+    def text(self, step: dict[str, Any]) -> str:
         if step["type"] == "rest":
             return f"{time_text(step['seconds'])} rest"
         if step["type"] == "stride":
@@ -630,7 +673,11 @@ class _Writer:
         else:
             length = time_text(step["minutes"] * 60)
         effort = f" {EFFORT[step['zone']]}" if "zone" in step and step["role"] not in ROLES else ""
-        return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {step['rpe']:g}"
+        rpe = step["rpe"]
+        # The normal range of the zone, as on an outdoor ride.
+        usual = "zone" in step and rpe == getattr(self.rules.rpe_base.values.midpoint, step["zone"])
+        shown = f"{rpe - 0.5:g}-{rpe + 0.5:g}" if usual else f"{rpe:g}"
+        return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {shown}"
 
     def next_drills(self, sport: str, week: int, count: int | None) -> list[str]:
         """In turn, from the stage the plan has reached. A run has all of them."""

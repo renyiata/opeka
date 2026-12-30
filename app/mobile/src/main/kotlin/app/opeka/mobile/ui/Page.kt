@@ -1,5 +1,6 @@
 package app.opeka.mobile.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -18,9 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.opeka.mobile.data.LoggedSport
 
 /** Whether there is room for two columns and the menu slides in from the left (UI-1). */
 val LocalIsTablet = staticCompositionLocalOf { false }
@@ -43,10 +49,12 @@ fun Page(
     back: (() -> Unit)? = null,
     /** At the top right. */
     corner: @Composable () -> Unit = {},
+    /** The sports of a workout page, for its frame (UI-17). A brick has two, from top to bottom. */
+    sports: List<LoggedSport> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) =
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().framed(sports).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -58,10 +66,19 @@ fun Page(
         content()
     }
 
+/** Like the border of a trading card. It stays in place while the page scrolls. */
+private fun Modifier.framed(sports: List<LoggedSport>): Modifier {
+    if (sports.isEmpty()) return this
+    val colors = sports.map(Brick::frameOf)
+    val brush = if (colors.size == 1) SolidColor(colors.single()) else Brush.verticalGradient(colors)
+    val shape = RoundedCornerShape(28.dp)
+    return padding(4.dp).border(7.dp, brush, shape).clip(shape).padding(7.dp)
+}
+
 @Composable
 fun MenuButton() {
     val open = LocalOpenMenu.current ?: return
-    IconButton(open) { Badged(LocalMenuBadge.current) { BrickIcon(BrickIcons.menu, "Menu") } }
+    IconButton(open, Modifier.tourSpot(TourSpot.MENU)) { Badged(LocalMenuBadge.current) { BrickIcon(BrickIcons.menu, "Menu") } }
 }
 
 /** Side by side on the tablet, one below the other on the phone. */
