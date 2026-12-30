@@ -172,6 +172,7 @@ fun OpekaApp(
     backupActions: BackupActions = BackupActions(),
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
+    reminders: ReminderChoice = ReminderChoice(),
 ) {
     // UI-15, before anything below reads it.
     val chosen = log.unitChoice
@@ -220,7 +221,7 @@ fun OpekaApp(
             }
             ui.isFirstStart -> FirstStartScreen(log.today, sync, syncActions, { settingUpRideOnly = true }, backup, backupActions.restore) { records, openStats ->
                 // The usual ones need no entry.
-                (records + if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()).forEach(logActions.add)
+                ((if (chosen == null && units != UnitChoice()) units.toStats(log.today) else emptyList()) + records).forEach(logActions.add)
                 statsFirst = openStats
                 actions.leaveFirstStart()
             }
@@ -228,7 +229,7 @@ fun OpekaApp(
             sync.earlierRides > 0 && ui.unfinished == null -> EarlierRidesScreen(sync.earlierRides, syncActions.uploadEarlier)
             ui.otherFtp != null && ui.ftpWatts != null && ui.unfinished == null ->
                 WhichFtpScreen(ui.ftpWatts, ui.otherFtp, { actions.saveFtp(ui.ftpWatts) }, actions.useOtherFtp)
-            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look)
+            else -> Places(ui, actions, log, logActions, history, sync, syncActions, saving, answering, device, deviceActions, statsFirst, backup, backupActions, view, look, reminders)
         }
     }
 }
@@ -252,6 +253,7 @@ private fun Places(
     backupActions: BackupActions,
     view: ViewChoice?,
     look: LookChoice,
+    reminders: ReminderChoice,
 ) {
     var stack by rememberSaveable(stateSaver = StackSaver) {
         mutableStateOf(if (statsFirst) listOf(Route(Place.SETTINGS), Route(Place.STATS)) else listOf(Route(Place.HOME)))
@@ -311,13 +313,13 @@ private fun Places(
         when (route.place) {
             Place.HOME -> HomeScreen(
                 ui, log, actions, sync, opened, newWorkout, logActions, openInjury, { open(Place.RACE, it) }, { open(Place.CONFLICTS, "") },
-                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") },
+                { open(Place.EDIT, it) }, { open(Place.STATS, "") }, { leaveFor(listOf(Route(Place.SETTINGS))) }, { open(Place.NEW_RULES, "") }, reminders,
             )
             Place.NEW_RULES -> NewRulesScreen(log.newRules, answering, logActions.useNewRules, back)
             Place.CALENDAR -> CalendarScreen(log, logActions, opened, { open(Place.RACE, it) }, { open(Place.DAY, it.toString()) }) { open(Place.ADD, "") }
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look) { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }
+                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look, reminders) { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }

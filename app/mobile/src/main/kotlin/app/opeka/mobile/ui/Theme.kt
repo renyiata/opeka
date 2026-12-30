@@ -21,23 +21,26 @@ object Brick {
 
     private fun pick(dark: Long, light: Long) = Color(if (isLight) light else dark)
 
-    val background get() = pick(0xFF14110F, 0xFFEFE8E1)
-    val panel get() = pick(0xFF1F1A17, 0xFFFFFFFF)
-    val line get() = pick(0xFF3A322D, 0xFFB3A599)
+    val background get() = pick(0xFF14110F, 0xFFFAF6F0)
+    val panel get() = pick(0xFF1F1A17, 0xFFE9DDCF)
+
+    /** In a button that isn't the main one: darker than a card in the light look, so it can be told from it. */
+    val button get() = if (isLight) Color(0xFFDCCBB8) else Color.Transparent
+    val line get() = pick(0xFF3A322D, 0xFFAE9E8F)
     val text get() = pick(0xFFF6F1EC, 0xFF241C17)
-    val dim get() = pick(0xFFB5A9A0, 0xFF65594F)
-    val brick get() = pick(0xFFE2673F, 0xFFB4431D)
+    val dim get() = pick(0xFFB5A9A0, 0xFF594D43)
+    val brick get() = pick(0xFFE2673F, 0xFF9A3413)
     val onBrick get() = pick(0xFF1B0D07, 0xFFFFFFFF)
     val easy get() = pick(0xFF7A6A60, 0xFF75665B)
 
     /** Around cards and buttons. */
-    val edge get() = pick(0xFF3A322D, 0xFF85766B)
-    val ok get() = pick(0xFF7CC58F, 0xFF2A7440)
-    val warn get() = pick(0xFFF2B84B, 0xFF8A5A00)
+    val edge get() = pick(0xFF3A322D, 0xFF75665B)
+    val ok get() = pick(0xFF7CC58F, 0xFF1F6335)
+    val warn get() = pick(0xFFF2B84B, 0xFF744B00)
     val onWarn get() = pick(0xFF241A05, 0xFFFFFFFF)
 
     /** A decrease in the weekly review. */
-    val less get() = pick(0xFFFF6B5E, 0xFFBB2F24)
+    val less get() = pick(0xFFFF6B5E, 0xFFA6261C)
 
     /** Measured power in graphs. Told apart from [brick], the target, with any color vision. */
     val power get() = pick(0xFF3F8FE0, 0xFF1F69BC)
@@ -46,19 +49,19 @@ object Brick {
     val cadence get() = pick(0xFFF3E3A6, 0xFF786308)
 
     /** The colors in docs/screens/app.html: a background for each sport (UI-3), and for days in the calendar (UI-5). */
-    val run get() = pick(0xFF7D2A25, 0xFFF4C7C2)
-    val swim get() = pick(0xFF1F4B82, 0xFFC6DBF3)
-    val bike get() = pick(0xFF1F5C3B, 0xFFC3E3CE)
-    val strength get() = pick(0xFF735A0C, 0xFFF1DD9E)
-    val unwell get() = pick(0xFF4A1616, 0xFFF0B9B3)
-    val travel get() = pick(0xFF122C4A, 0xFFB4CEEC)
+    val run get() = pick(0xFF7D2A25, 0xFFEFB4AD)
+    val swim get() = pick(0xFF1F4B82, 0xFFB3CDEB)
+    val bike get() = pick(0xFF1F5C3B, 0xFFACD5BA)
+    val strength get() = pick(0xFF735A0C, 0xFFE9CF80)
+    val unwell get() = pick(0xFF4A1616, 0xFFE9A59E)
+    val travel get() = pick(0xFF122C4A, 0xFF9FBFE3)
 
     /** The frame of a workout page (UI-17): the color of the sport, a little stronger, because a thin line looks weaker than a card. */
     fun frameOf(sport: LoggedSport) = when (sport) {
-        LoggedSport.SWIM -> pick(0xFF2F69B0, 0xFF3F78B8)
-        LoggedSport.RUN -> pick(0xFFA83A33, 0xFFB9544B)
-        LoggedSport.OUTDOOR_BIKE, LoggedSport.INDOOR_BIKE -> pick(0xFF2E8154, 0xFF3B8559)
-        LoggedSport.STRENGTH -> pick(0xFF997914, 0xFF8F6F0A)
+        LoggedSport.SWIM -> pick(0xFF2F69B0, 0xFF2F69B0)
+        LoggedSport.RUN -> pick(0xFFA83A33, 0xFFA83A33)
+        LoggedSport.OUTDOOR_BIKE, LoggedSport.INDOOR_BIKE -> pick(0xFF2E8154, 0xFF2A7148)
+        LoggedSport.STRENGTH -> pick(0xFF997914, 0xFF7A5D05)
     }
 
     /** Behind a white icon, the same in both looks. The colors of the logo, with red for the run and yellow for strength. */

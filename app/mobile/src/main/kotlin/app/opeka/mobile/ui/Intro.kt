@@ -32,7 +32,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,7 +120,7 @@ fun ShortAnswers(options: List<Pair<String, String>>, chosen: String?, choose: (
             val shape = RoundedCornerShape(22.dp)
             Surface(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = 64.dp).clip(shape).selectable(isChosen, role = Role.RadioButton) { choose(value) }, shape,
-                if (isChosen) Brick.brick else Brick.panel, if (isChosen) Brick.onBrick else Brick.text, border = BorderStroke(1.dp, if (isChosen) Brick.brick else Brick.easy),
+                if (isChosen) Brick.brick else Brick.button, if (isChosen) Brick.onBrick else Brick.text, border = BorderStroke(1.dp, if (isChosen) Brick.brick else Brick.easy),
             ) {
                 Box(Modifier.padding(12.dp), Alignment.Center) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
             }
@@ -148,7 +147,7 @@ fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) =
 fun BigOutlinedButton(text: String, onClick: () -> Unit) =
     OutlinedButton(
         onClick, Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(min = 76.dp), shape = RoundedCornerShape(26.dp),
-        border = BorderStroke(2.dp, Brick.easy), colors = ButtonDefaults.outlinedButtonColors(contentColor = Brick.text),
+        border = BorderStroke(2.dp, Brick.easy), colors = ButtonDefaults.outlinedButtonColors(Brick.button, Brick.text),
     ) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
 
 /** Something few people need. */

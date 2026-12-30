@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- UI-19: a restart forgets the alarms. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The workout clock must keep running if the screen turns off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -49,6 +51,18 @@
             android:name=".ride.RideService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- UI-19. Only Android itself starts it: an alarm of the app, or a restart, an update or another time of the device. -->
+        <receiver
+            android:name=".remind.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!--
             SYS-22: from libraries, and not needed. The receivers are open to the system's debugging tools, and the

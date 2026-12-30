@@ -14,15 +14,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,11 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.opeka.core.load.durationText
+import app.opeka.core.planning.SETTLING_IN
 import app.opeka.mobile.data.LogRecord
 import app.opeka.mobile.data.LoggedSport
-import app.opeka.mobile.data.PlanNeeds
 import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceDistance
 import app.opeka.mobile.data.Stat
@@ -45,7 +49,7 @@ import app.opeka.mobile.data.UserStat
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, PLACE, SERVER, VALUES }
+private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, TIMES, KNOWN, PLACE, SERVER, READY }
 
 private const val BEGINNER = "beginner"
 private const val DATED = "dated"
@@ -57,7 +61,7 @@ private const val AT_HOME = "server"
 /** The pages after Start, in order. Some depend on the answers. */
 private fun steps(goal: String?, place: String?) = listOfNotNull(
     Step.PRIVATE, Step.HEALTH, Step.LEVEL, Step.GOAL, Step.DISTANCE.takeIf { goal != NO_RACE }, Step.RACE.takeIf { goal == DATED },
-    Step.PLACE, Step.SERVER.takeIf { place == AT_HOME }, Step.VALUES,
+    Step.TIMES, Step.KNOWN, Step.PLACE, Step.SERVER.takeIf { place == AT_HOME }, Step.READY,
 )
 
 /**
@@ -88,6 +92,11 @@ fun FirstStartScreen(
     var run by rememberSaveable { mutableStateOf("") }
     var ownCourse by rememberSaveable { mutableStateOf(false) }
     var place by rememberSaveable { mutableStateOf<String?>(null) }
+    // Seconds for each of TIMES_TO_TRAIN.
+    var times by rememberSaveable { mutableStateOf(List(TIMES_TO_TRAIN.size) { 0 }) }
+    // For each of KNOWN_VALUES: whether I know it, and what I typed.
+    var knows by rememberSaveable { mutableStateOf(List<String?>(KNOWN_VALUES.size) { null }) }
+    var typed by rememberSaveable { mutableStateOf(List(KNOWN_VALUES.size * BOXES) { "" }) }
     var comparing by rememberSaveable { mutableStateOf(false) }
 
     val steps = steps(goal, place)
@@ -119,8 +128,8 @@ fun FirstStartScreen(
             ) {
                 BigButton("Start") { step = Step.PRIVATE }
                 FlowRow(horizontalArrangement = Arrangement.Center) {
-                    QuietButton("I already use Opeka") { step = Step.JOIN }
-                    QuietButton("Restore a backup") { step = Step.RESTORE }
+                    QuietButton("Connect to my server") { step = Step.JOIN }
+                    QuietButton("Restore from a backup file") { step = Step.RESTORE }
                     if (LocalIsTablet.current) QuietButton("Use this tablet only for rides", becomeRideOnly)
                 }
             }
@@ -131,7 +140,7 @@ fun FirstStartScreen(
                 }
                 if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true) }
             }
-            Step.RESTORE -> IntroPage("Restore a backup", back = back) { Form { RestoreSection(backup, restore) } }
+            Step.RESTORE -> IntroPage("Restore from a backup file", back = back) { Form { RestoreSection(backup, restore) } }
             Step.PRIVATE -> IntroPage(
                 "Your data stays yours", "No account. No ads. No tracking.", back, progress, { Medal(BrickIcons.shield, Brick.medalOf(LoggedSport.INDOOR_BIKE), 148.dp, 80) },
             ) {
@@ -224,6 +233,43 @@ fun FirstStartScreen(
                 }
                 BigButton("Next", name.isNotBlank() && day != null && !isPast, next)
             }
+            Step.TIMES -> IntroPage("Your time to train", "How long can a workout be at most?", back, progress) {
+                Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        TIMES_TO_TRAIN.forEachIndexed { at, stat -> TimeStepper(stat.title, times[at]) { now -> times = times.toMutableList().also { it[at] = now } } }
+                    }
+                }
+                BigButton("Next", times.any { it > 0 }, next)
+                IntroNote("The plan never goes above these times. You can change them later, in Settings.")
+            }
+            Step.KNOWN -> IntroPage("Do you know these?", "If not, the app starts easy and finds them out with you in your first two weeks.", back, progress) {
+                KNOWN_VALUES.forEachIndexed { at, value ->
+                    Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
+                        Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
+                            Text(value.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(value.about, color = Brick.dim, style = MaterialTheme.typography.bodyLarge)
+                            ShortAnswers(listOf(YES to "I know it", NO to "I don't know"), knows[at]) { now -> knows = knows.toMutableList().also { it[at] = now } }
+                            if (knows[at] == YES) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    value.stat.type.parts().forEachIndexed { box, part ->
+                                        Box(Modifier.weight(1f)) {
+                                            NumberField(part.label, typed[at * BOXES + box], part.digits, part.decimals) { now -> typed = typed.toMutableList().also { it[at * BOXES + box] = now } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                val isAnswered = KNOWN_VALUES.withIndex().all { (at, value) -> knows[at] == NO || knows[at] == YES && value.parsed(at, typed) != null }
+                BigButton("Next", isAnswered, next)
+                if (knows.all { it == null }) {
+                    QuietButton("I don't know any of them") {
+                        knows = List(KNOWN_VALUES.size) { NO }
+                        next()
+                    }
+                }
+            }
             Step.PLACE -> IntroPage("Where your data lives", "Both make the same plan and reviews.", back, progress) {
                 PictureCards(PLACES) { one, modifier ->
                     PictureCard(one.title, one.text, place == one.wire, modifier, { place = one.wire }) {
@@ -239,21 +285,68 @@ fun FirstStartScreen(
                 Form { ServerSection(sync, syncActions) }
                 BigButton(if (sync.address == null) "Do this later" else "Next", !sync.busy, next)
             }
-            Step.VALUES -> IntroPage("Almost there!", "Your plan needs a few values. Enter what you know.", back, progress, { SportMedals(if (LocalIsTablet.current) 72.dp else 56.dp) }) {
+            Step.READY -> IntroPage(
+                "You're ready!", if (place == AT_HOME) "Your server makes your plan with the next sync." else "Your plan starts today.", back, progress,
+                { SportMedals(if (LocalIsTablet.current) 72.dp else 56.dp) },
+            ) {
                 Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
                     Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
-                        PlanNeeds.VALUES.forEach { (_, text) -> Point(BrickIcons.clock, "Needed: ${text.replaceFirstChar(Char::lowercase)}") }
-                        Point(BrickIcons.target, "If you know them: your FTP and paces. Without them, workouts go by feel, and the app helps you find them later.")
+                        if (today.dayOfWeek != DayOfWeek.MONDAY) Point(BrickIcons.calendar, "This week starts easy. Your first full week begins on Monday.")
+                        if (NO in knows) Point(BrickIcons.target, "Rate each workout. In your first two weeks, the next ones adapt to how it felt.")
                         Point(BrickIcons.heart, "Optional: injuries and strength exercises. They make the plan safer and more complete.")
                     }
                 }
-                val made = { answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)) }
-                BigButton("Enter my values") { finish(made(), true) }
-                QuietButton("Later") { finish(made(), false) }
+                val made = {
+                    val values = KNOWN_VALUES.mapIndexed { at, value -> value.takeIf { knows[at] == YES }?.parsed(at, typed) }
+                    answers(today, level, trained, goal, distance, name, day, course(swim, bike, run), times, values)
+                }
+                BigButton("Show my plan") { finish(made(), false) }
+                QuietButton("Add injuries or exercises first") { finish(made(), true) }
             }
         }
     }
 }
+
+private const val YES = "yes"
+private const val NO = "no"
+
+/** At most, for one value. */
+private const val BOXES = 2
+
+private val TIMES_TO_TRAIN = listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING)
+
+/** [sport] as in `settling_in` (CAL-26), in its order. */
+private class KnownValue(val stat: Stat, val sport: String, val title: String, val about: String) {
+    fun parsed(at: Int, typed: List<String>): Double? = stat.type.parse(typed.subList(at * BOXES, at * BOXES + stat.type.parts().size))
+}
+
+private val KNOWN_VALUES = listOf(
+    KnownValue(Stat.POOL_PACE, "swim", "Pool pace", "How long 100 of your pool's yards or meters take you in a steady swim."),
+    KnownValue(Stat.FTP, "bike", "FTP", "The highest power on the bike that you can hold for a long effort."),
+    KnownValue(Stat.RUN_PACE, "run", "Easy run pace", "A pace at which you could still talk."),
+)
+
+/** In minutes. Whoever has another time enters it in User stats. */
+private val STEPS = listOf(0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360)
+
+/** One of the four times to train, by large buttons instead of the keyboard. */
+@Composable
+private fun TimeStepper(title: String, seconds: Int, change: (Int) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    val at = STEPS.indexOf(seconds / 60)
+    val shown = if (seconds == 0) "No time" else durationText(seconds.toLong())
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(shown, Modifier.semantics { contentDescription = "$title: $shown" }, if (seconds == 0) Brick.dim else Brick.brick, style = MaterialTheme.typography.titleLarge)
+    }
+    StepButton("−", "Less, $title", at > 0) { change(STEPS[at - 1] * 60) }
+    StepButton("+", "More, $title", at < STEPS.lastIndex) { change(STEPS[at + 1] * 60) }
+}
+
+@Composable
+private fun StepButton(sign: String, name: String, enabled: Boolean, step: () -> Unit) =
+    OutlinedButton(step, Modifier.size(60.dp).semantics { contentDescription = name }, enabled, CircleShape, contentPadding = PaddingValues(0.dp)) {
+        Text(sign, style = MaterialTheme.typography.headlineMedium)
+    }
 
 /** What is read from left to right, such as boxes to type in, under a centered title. */
 @Composable
@@ -273,7 +366,10 @@ private fun Point(icon: ImageVector, text: String) = Row(horizontalArrangement =
 
 private fun answers(
     today: LocalDate, level: String?, trained: String?, goal: String?, distance: String?, name: String, day: String?, course: Triple<Double, Double, Double>?,
+    times: List<Int>, values: List<Double?>,
 ): List<LogRecord> = listOfNotNull(
+    // The first of all, because the plan is made as soon as it has what it needs, and that comes last.
+    UserStat(SETTLING_IN, today.toString(), text = KNOWN_VALUES.filterIndexed { at, _ -> values[at] == null }.joinToString(" ") { it.sport }.ifEmpty { "none" }),
     level?.let { UserStat(Stat.LEVEL.wire, today.toString(), text = it) },
     trained?.takeIf { level != BEGINNER }?.let { UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = it) },
     when (goal) {
@@ -282,7 +378,8 @@ private fun answers(
         NO_RACE -> UserStat(Stat.TRAINING_FOR.wire, today.toString(), text = NO_RACE)
         else -> null
     },
-)
+) + KNOWN_VALUES.zip(values).mapNotNull { (known, value) -> value?.let { UserStat(known.stat.wire, today.toString(), it) } } +
+    TIMES_TO_TRAIN.zip(times) { stat, seconds -> UserStat(stat.wire, today.toString(), seconds.toDouble()) }
 
 /** P50 and, for `intermediate`, the first of the milestones. A test compares the weeks with the planner's. */
 internal class LevelCard(
@@ -356,10 +453,12 @@ fun PlanNeedsCard(log: LogUi, sync: SyncUi, openStats: () -> Unit, openSettings:
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SectionTitle("Your plan")
+            // CAL-12, CAL-25
+            val start = if (log.startsAtOnce) "" else " and starts on a Monday"
             if (needs.isEmpty() && log.plansItself) {
-                Text("Everything is entered. The plan appears here in a moment and starts on a Monday.")
+                Text("Everything is entered. The plan appears here in a moment$start.")
             } else if (needs.isEmpty() && sync.address != null) {
-                Text("Everything is entered. The plan comes with the next sync and starts on a Monday.")
+                Text("Everything is entered. The plan comes with the next sync$start.")
             } else {
                 Text("Before there is a plan, these are missing:")
                 needs.forEach { Text("• $it") }

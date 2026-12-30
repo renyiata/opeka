@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ fun SettingsScreen(
     /** Null where there is no 3D view (VIEW-1). */
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
+    reminders: ReminderChoice = ReminderChoice(),
     showTour: () -> Unit = {},
 ) =
     Page("Settings") {
@@ -51,6 +51,12 @@ fun SettingsScreen(
 
         HorizontalDivider()
         ReviewSection(log, logActions.add)
+
+        HorizontalDivider()
+        MorningSection(log.morningOff, logActions.chooseMorning)
+
+        HorizontalDivider()
+        ReminderSection(reminders)
 
         HorizontalDivider()
         TrainerSection(ui, actions)

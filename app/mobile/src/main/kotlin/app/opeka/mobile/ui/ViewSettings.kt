@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,12 +41,14 @@ internal fun ViewSection(choice: ViewChoice) {
     Dim("Turn off a part to see what it costs. Each ride saves its speed in a file on this device.")
     ViewToggle.entries.forEach { toggle ->
         val isOn = toggle !in choice.setup.off
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Switch) { choice.turn(toggle, it) },
-            Arrangement.SpaceBetween, Alignment.CenterVertically,
-        ) {
-            Text(toggle.title, Modifier.weight(1f))
-            Switch(isOn, null)
-        }
+        SwitchRow(toggle.title, isOn) { choice.turn(toggle, it) }
     }
+}
+
+@Composable
+internal fun SwitchRow(title: String, isOn: Boolean, turn: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Switch, onValueChange = turn), Arrangement.SpaceBetween, Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f))
+    Switch(isOn, null)
 }

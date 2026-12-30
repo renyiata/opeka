@@ -344,18 +344,19 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
 /** Told apart with any color vision on [Brick.panel]. Checked in this order, each with the next. */
 object ChartColors {
-    val BLUE = Color(0xFF3987E5)
-    val ORANGE = Color(0xFFD95926)
-    val AQUA = Color(0xFF199E70)
-    val LINES = listOf(
-        BLUE, ORANGE, AQUA, Color(0xFFC98500), Color(0xFFD55181), Color(0xFF008300), Color(0xFF9085E9), Color(0xFFE66767),
-    )
+    /** The light look needs deeper ones on its cards (UI-16). */
+    private fun tone(dark: Long, light: Long) = Color(if (Brick.isLight) light else dark)
+
+    val BLUE get() = tone(0xFF3987E5, 0xFF357ED7)
+    val ORANGE get() = tone(0xFFD95926, 0xFFD35625)
+    val AQUA get() = tone(0xFF199E70, 0xFF168E65)
+    private val YELLOW get() = tone(0xFFC98500, 0xFFAB7100)
+    private val RED get() = tone(0xFFE66767, 0xFFCA5A5A)
+    val LINES get() = listOf(BLUE, ORANGE, AQUA, YELLOW, tone(0xFFD55181, 0xFFD14F7F), Color(0xFF008300), tone(0xFF9085E9, 0xFF7B72C8), RED)
 
     /** From bottom to top of a bar. In this order, neighbors can be told apart. */
-    val SPORTS = listOf(
-        SportKind.RUN to Color(0xFFE66767), SportKind.SWIM to BLUE, SportKind.STRENGTH to Color(0xFFC98500), SportKind.BIKE to AQUA,
-    )
-    val DIFFICULTY = mapOf(Difficulty.EASY to BLUE, Difficulty.MEDIUM to AQUA, Difficulty.HARD to ORANGE)
+    val SPORTS get() = listOf(SportKind.RUN to RED, SportKind.SWIM to BLUE, SportKind.STRENGTH to YELLOW, SportKind.BIKE to AQUA)
+    val DIFFICULTY get() = mapOf(Difficulty.EASY to BLUE, Difficulty.MEDIUM to AQUA, Difficulty.HARD to ORANGE)
 }
 
 internal fun whole(value: Double) = "${value.roundToInt()}"

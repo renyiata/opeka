@@ -114,11 +114,12 @@ class Settings(context: Context) {
     /** I finished or left the first start (UI-14). */
     val introduced: Flow<Boolean> = store.data.map { it[INTRODUCED] == true }
 
-    /** [withTour]: the tour of the app comes next (UI-18). Not after a restored backup, whose owner knows the app. */
+    /** [withTour]: the tour of the app comes next (UI-18), and Home asks about the morning. Not after a restored backup, whose owner knows the app. */
     suspend fun setIntroduced(withTour: Boolean) {
         store.edit {
             it[INTRODUCED] = true
             it[TOUR] = withTour
+            if (withTour) it[MORNING_ASK] = true
         }
     }
 
@@ -127,6 +128,26 @@ class Settings(context: Context) {
 
     suspend fun setWantsTour(wants: Boolean) {
         store.edit { it[TOUR] = wants }
+    }
+
+    /** Home asks whether I want to enter something in the morning. False for whoever used the app before it asked (WT-1). */
+    val asksMorning: Flow<Boolean> = store.data.map { it[MORNING_ASK] == true }
+
+    /** What Home does not ask for in the morning. */
+    val morningOff: Flow<Set<String>> = store.data.map { it[MORNING_OFF].orEmpty() }
+
+    suspend fun setMorningOff(off: Set<String>) {
+        store.edit {
+            it[MORNING_OFF] = off
+            it.remove(MORNING_ASK)
+        }
+    }
+
+    /** UI-19. Null until I chose. */
+    val reminders: Flow<Boolean?> = store.data.map { it[REMINDERS] }
+
+    suspend fun setReminders(on: Boolean) {
+        store.edit { it[REMINDERS] = on }
     }
 
     /** The day of my last backup file (SYS-23). */
@@ -168,6 +189,9 @@ class Settings(context: Context) {
         val DISMISSED = stringSetPreferencesKey("dismissed")
         val INTRODUCED = booleanPreferencesKey("introduced")
         val TOUR = booleanPreferencesKey("tour")
+        val MORNING_ASK = booleanPreferencesKey("morning_ask")
+        val MORNING_OFF = stringSetPreferencesKey("morning_off")
+        val REMINDERS = booleanPreferencesKey("reminders")
         val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
         val LIGHT = booleanPreferencesKey("light")

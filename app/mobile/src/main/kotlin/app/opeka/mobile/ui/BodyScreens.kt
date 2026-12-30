@@ -3,11 +3,11 @@ package app.opeka.mobile.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,10 +71,36 @@ private fun LogRecord.readingText() = when (this) {
     else -> error("Not a reading")
 }
 
+private const val MORNING_ASKS = "Each morning, Home can ask for your weight, sleep score and Training Readiness, and on Mondays your waist."
+
+const val MORNING_WHY = "Your weight improves the estimate of your race times, and all of them help the weekly review. None of them is required."
+
+/** WT-1: only for a new user, so nobody finds empty boxes without knowing what they are for. */
+@Composable
+fun MorningChoiceCard(choose: (off: Set<Reading>) -> Unit) = Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Morning Stats")
+        Text("$MORNING_ASKS $MORNING_WHY")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ choose(emptySet()) }) { Text("Yes, track these") }
+            OutlinedButton({ choose(Reading.entries.toSet()) }) { Text("Not now") }
+        }
+        Dim("You can turn each one on or off in Settings.")
+    }
+}
+
+/** WT-1, in Settings. */
+@Composable
+fun MorningSection(off: Set<Reading>, choose: (off: Set<Reading>) -> Unit) {
+    SectionTitle("Morning Stats")
+    Dim("What Home asks for in the morning. $MORNING_WHY")
+    Reading.entries.forEach { reading -> SwitchRow(reading.title, reading !in off) { choose(if (it) off - reading else off + reading) } }
+}
+
 /** WT-1, SLEEP-1, SLEEP-3. Each part leaves once it is saved for today, and the card with the last one. */
 @Composable
 fun BodyCard(log: LogUi, save: (LogRecord) -> Unit) {
-    val open = Reading.entries.filter { reading -> reading.isDue(log.today) && reading.of(log).none { it.record.day == log.today.toString() } }
+    val open = Reading.entries.filter { reading -> reading !in log.morningOff && reading.isDue(log.today) && reading.of(log).none { it.record.day == log.today.toString() } }
     if (open.isEmpty()) return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {

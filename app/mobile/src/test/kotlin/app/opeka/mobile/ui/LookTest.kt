@@ -99,7 +99,9 @@ class LookTest {
         Brick.isLight = true
         val pages = listOf(Brick.background, Brick.panel)
         fun check(name: String, color: Color, behind: List<Color>) = behind.forEach { assertTrue("$name on $it: ${contrast(color, it)}", contrast(color, it) >= 3) }
-        check("edge", Brick.edge, pages)
+        // Cards and buttons have tones of their own, a step darker each, so not everything is white.
+        assertTrue(Brick.background.luminance() > Brick.panel.luminance() * 1.2 && Brick.panel.luminance() > Brick.button.luminance() * 1.15)
+        check("edge", Brick.edge, pages + Brick.button)
         check("box", Brick.easy, pages)
         check("brick", Brick.brick, pages)
         check("power", Brick.power, pages)
@@ -109,6 +111,7 @@ class LookTest {
         // Charts are always on a card.
         (ChartColors.LINES + ChartColors.SPORTS.map { it.second }).forEach { check("chart", it, listOf(Brick.panel)) }
         for (color in listOf(Brick.dim, Brick.brick, Brick.ok, Brick.warn, Brick.less)) assertTrue("$color", contrast(color, Brick.panel) >= 4.5)
+        for (color in listOf(Brick.text, Brick.brick)) assertTrue("$color on a button", contrast(color, Brick.button) >= 4.5)
     }
 
     // UI-17

@@ -52,6 +52,7 @@ fun TourExample(stop: TourStop) = when (stop) {
     TourStop.ANALYTICS -> ChartExample()
     TourStop.REPORTS -> ReviewExample()
     TourStop.SETTINGS -> SettingsExample()
+    TourStop.LAST -> MorningExample()
 }
 
 /** [todo], or what it did once I [tried] it. */
@@ -163,6 +164,14 @@ private fun SettingsExample() = Column(verticalArrangement = Arrangement.spacedB
     Find(BrickIcons.target, "User stats", "Your time to train, FTP, paces and races. The plan follows them.")
     Find(BrickIcons.of(LoggedSport.INDOOR_BIKE), "Trainer", "Connect your bike trainer for indoor rides.")
     Find(BrickIcons.shield, "Backup or server", "Keep your training safe.")
+}
+
+/** WT-1: why Home asks, before it does. */
+@Composable
+private fun MorningExample() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Find(BrickIcons.target, "Weight", "Improves the estimate of your race times. On Mondays, your waist can go with it.")
+    Find(BrickIcons.rest, "Sleep score and Training Readiness", "If your watch shows them. They help the weekly review tell a tired week from a hard one.")
+    Text("None of them is required. You choose what to track, on Home or in Settings.", style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable

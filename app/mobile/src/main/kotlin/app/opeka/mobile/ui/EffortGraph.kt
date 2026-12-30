@@ -25,9 +25,9 @@ import app.opeka.core.load.durationText
 /** UI-4: grey 0-2, light blue 3-4, green 5-6, orange 7-8, red 9-10. */
 fun effortColor(effort: Double) = when {
     effort < 2.5 -> tone(0xFF8D8782, 0xFF7D7772)
-    effort < 4.5 -> tone(0xFF7CC4EE, 0xFF2A8AC0)
+    effort < 4.5 -> tone(0xFF7CC4EE, 0xFF2885B9)
     effort < 6.5 -> tone(0xFF4FAE6A, 0xFF2F8A4B)
-    effort < 8.5 -> tone(0xFFEF8A34, 0xFFCF680C)
+    effort < 8.5 -> tone(0xFFEF8A34, 0xFFC4620B)
     else -> tone(0xFFDC3F3A, 0xFFC22F2A)
 }
 

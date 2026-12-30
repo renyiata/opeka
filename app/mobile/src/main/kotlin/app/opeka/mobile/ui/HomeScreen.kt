@@ -7,15 +7,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.opeka.core.planning.SETTLING_KEPT
 import app.opeka.mobile.data.DayWorkout
+import app.opeka.mobile.data.SeasonPlan
 import app.opeka.mobile.data.UnfinishedRide
+import app.opeka.mobile.data.UserStat
 
 /** What is left to do today (UI-2). A ride that has to be resumed or saved comes first (RIDE-7). */
 @Composable
@@ -35,6 +37,7 @@ fun HomeScreen(
     openStats: () -> Unit,
     openSettings: () -> Unit,
     openNewRules: () -> Unit,
+    reminders: ReminderChoice = ReminderChoice(),
 ) = Page(log.today.asLongText()) {
     ui.message?.let { Warning(it) }
     ui.unfinished?.let { Unfinished(it, actions) }
@@ -50,7 +53,8 @@ fun HomeScreen(
     log.newTests.forEach { ride -> TestCard(ride) { open(ride.id) } }
     PlanNeedsCard(log, sync, openStats, openSettings) { logActions.dismiss(PLAN_NEEDS) }
     HealthCards(log, logActions, openInjury)
-    BodyCard(log, logActions.add)
+    log.settled.forEach { one -> SettledCard(one, { logActions.dismiss(settledKey(one.id)) }) { logActions.add(UserStat(SETTLING_KEPT, log.today.toString(), text = one.id)) } }
+    if (!log.asksMorning) BodyCard(log, logActions.add)
     log.races.filter { it.record.asksForSplits(log.today) }.forEach { (id, race) ->
         RaceResultCard(race, { logActions.correct(id, race.copy(notStarted = true), race) }) { openRace(id) }
     }
@@ -65,6 +69,22 @@ fun HomeScreen(
     if (log.left.isEmpty() && ui.unfinished == null) {
         NothingLeft(log)
         NewWorkoutButton(newWorkout)
+    }
+    // Asked once, and never in front of what there is to do.
+    if (log.asksMorning) MorningChoiceCard(logActions.chooseMorning)
+    if (reminders.asks) ReminderCard(reminders.choose)
+}
+
+/** CAL-26: the change is made already, so that the next workout fits. I can take it back. */
+@Composable
+private fun SettledCard(settled: SeasonPlan.Settled, hide: () -> Unit, undo: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Your plan adapted")
+        Text(settled.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(hide) { Text("OK") }
+            OutlinedButton(undo) { Text("Undo") }
+        }
     }
 }
 
