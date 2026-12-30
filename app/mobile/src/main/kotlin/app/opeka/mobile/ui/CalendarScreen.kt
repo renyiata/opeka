@@ -28,8 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,6 +73,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** One year back and one ahead, and this week (UI-5). */
@@ -99,24 +102,35 @@ fun CalendarScreen(
 
     val board = remember { DragBoard() }
     var area by remember { mutableStateOf(Rect.Zero) }
-    // The workout I dropped, and the day.
-    var moving by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    // The workout I dropped, the day, and the card below it: null at the end, empty if nobody said.
+    var moving by rememberSaveable { mutableStateOf<Triple<String, String, String?>?>(null) }
     var held by rememberSaveable { mutableStateOf<String?>(null) }
     var tapped by rememberSaveable { mutableStateOf<String?>(null) }
-    val move = { session: String, day: LocalDate ->
+    fun move(session: String, day: LocalDate, before: String? = ""): Boolean {
         val from = log.workouts.find { it.sessionId == session }?.day
         // CAL-5: never to a day that is over.
-        if (from != null && day != from && day >= log.today) moving = session to day.toString()
+        if (from == null || day == from || day < log.today) return false
+        moving = Triple(session, day.toString(), before)
+        return true
     }
     var ordering by remember { mutableStateOf<Pair<List<RecordWork>, List<String>>?>(null) }
-    fun reorder(drop: Drop) {
-        val work = log.reordered(drop.session, drop.before) ?: return
+    fun reorder(drop: Drop): Boolean {
+        val work = log.reordered(drop.session, drop.before) ?: return false
         val session = log.workouts.filter { it.sessionId == drop.session }
         val part = work.firstNotNullOfOrNull { (id, record) -> (record as PlanChange).part.takeIf { id == session.first().changeId } }
         val found = log.warnings(session.on(drop.day, part), session)
         if (found.isEmpty()) actions.saveAll(work) else ordering = work to found
+        return true
     }
-    ScrollAtEdges(board, list, WEEKS_EACH_WAY) { area }
+    ScrollAtEdges(board, list, WEEKS_EACH_WAY, log.today) { area }
+    // What I dropped stays there until the calendar has it at its new place, so it never jumps back.
+    var before by remember { mutableStateOf(log.workouts) }
+    val isDropped = board.held != null && !board.isDown
+    LaunchedEffect(isDropped, moving, ordering, log.workouts) {
+        if (!isDropped || moving != null || ordering != null) return@LaunchedEffect
+        if (log.workouts == before) delay(SAVING_MS)
+        board.release(instant = log.workouts != before)
+    }
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         MenuButton()
@@ -133,15 +147,16 @@ fun CalendarScreen(
         }
     }
     HorizontalDivider()
-    Box(Modifier.weight(1f).clipToBounds().onGloballyPositioned { area = it.boundsInRoot() }.dragsCards(board, { held = it }) { drop ->
+    Box(Modifier.weight(1f).clipToBounds().onGloballyPositioned { area = it.boundsInRoot() }.dragsCards(board, log.today, { held = it }) { drop ->
         val from = log.workouts.find { it.sessionId == drop.session }?.day
-        if (from == drop.day) reorder(drop) else move(drop.session, drop.day)
+        before = log.workouts
+        if (!(if (from == drop.day) reorder(drop) else move(drop.session, drop.day, drop.before))) board.release(instant = false)
     }) {
     LazyColumn(Modifier.fillMaxSize(), list) {
         items(2 * WEEKS_EACH_WAY + 1) { index ->
             val days = (0L..6L).map { monday(index).plusDays(it) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(IntrinsicSize.Min)) {
-                days.forEach { day -> Day(day, log, byDay[day].orEmpty(), board, move, { held = it }, open, openRace) { tapped = it.toString() } }
+                days.forEach { day -> Day(day, log, byDay[day].orEmpty(), board, { id, to -> move(id, to) }, { held = it }, open, openRace) { tapped = it.toString() } }
             }
             val all = days.flatMap { byDay[it].orEmpty() }
             // A coming week shows what is planned. After that, only what I did counts.
@@ -151,22 +166,25 @@ fun CalendarScreen(
     }
     HeldCard(board, log, area.topLeft)
     }
-    ordering?.let { (work, found) -> AreYouSure(found, { ordering = null }) { ordering = null; actions.saveAll(work) } }
+    ordering?.let { (work, found) -> AreYouSure(found, { ordering = null; board.release(instant = false) }) { ordering = null; actions.saveAll(work) } }
     held?.let { id ->
         val session = log.workouts.filter { it.sessionId == id }
         if (session.isEmpty() || !session.canChange(log.today)) held = null else SessionDialog(session, log, actions, edit) { held = null }
     }
     tapped?.let(LocalDate::parse)?.let { day -> DayDialog(day, log, { addOn(day) }, { logOn(day) }, { openDay(day) }) { tapped = null } }
-    moving?.let { (id, day) ->
+    moving?.let { (id, day, below) ->
         val session = log.workouts.filter { it.sessionId == id }
-        if (session.isEmpty() || !session.canChange(log.today)) moving = null else MoveDialog(session, LocalDate.parse(day), log, actions) { moving = null }
+        if (session.isEmpty() || !session.canChange(log.today)) moving = null else MoveDialog(session, LocalDate.parse(day), below, log, actions) { isSaved ->
+            moving = null
+            if (!isSaved) board.release(instant = false)
+        }
     }
 }
 
 /** The card under my finger. */
 @Composable
 private fun HeldCard(board: DragBoard, log: LogUi, origin: Offset) {
-    val session = board.held?.let { id -> log.workouts.filter { it.sessionId == id } }.orEmpty()
+    val session = board.held?.takeIf { board.isDown }?.let { id -> log.workouts.filter { it.sessionId == id } }.orEmpty()
     if (session.isEmpty()) return
     val width = with(LocalDensity.current) { board.size.width.toDp() }
     Box(Modifier.offset { (board.corner - origin).round() }.width(width).shadow(8.dp, RoundedCornerShape(7.dp)).clearAndSetSemantics { }) {
@@ -201,7 +219,7 @@ private fun RowScope.Day(
     val names = marks.map { it.record.kind }.distinct().joinToString(", ")
     cell = cell.clickable(onClickLabel = if (day >= log.today) "Add or log" else "Log") { tap(day) }
         .semantics { contentDescription = listOf(day.asLongText(), names).filter { it.isNotEmpty() }.joinToString(": ") }
-    Column(cell.padding(horizontal = 2.dp, vertical = 5.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+    Column(cell.padding(horizontal = 2.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val isToday = day == log.today
         Text(
             if (day.dayOfMonth == 1) day.format(FIRST_DAY) else "${day.dayOfMonth}",
@@ -214,12 +232,19 @@ private fun RowScope.Day(
             fontWeight = FontWeight.Bold.takeIf { isToday },
             style = MaterialTheme.typography.bodyMedium,
         )
-        log.races.filter { it.record.day == day.toString() }.forEach { (id, race) -> RaceEvent(race.name, tablet) { openRace(id) } }
-        workouts.sessions().forEach { session ->
+        log.races.filter { it.record.day == day.toString() }.forEach { (id, race) -> Box(Modifier.padding(top = CARD_GAP)) { RaceEvent(race.name, tablet) { openRace(id) } } }
+        val sessions = workouts.sessions()
+        val held = board.held?.let { id -> log.workouts.filter { it.sessionId == id } }.orEmpty()
+        val last = sessions.lastOrNull { it.canChange(log.today) && it.sessionId() != board.held }?.sessionId()
+        val gap = @Composable { before: String? ->
+            if (day >= log.today) key("gap", before) { GapHere(board, Gap(day, before)) { if (held.isNotEmpty()) SessionEvent(held, tablet, missed = false, Modifier) {} } }
+        }
+        sessions.forEach { session ->
             val missed = day < log.today && session.none { it.isDone }
             val id = session.first().sessionId
-            var show = Modifier.alpha(if (missed || board.held == id) FADED else 1f)
-            if (session.canChange(log.today)) {
+            var show = Modifier.alpha(if (missed) FADED else 1f)
+            val isMovable = session.canChange(log.today)
+            if (isMovable) {
                 show = show.isMovable(board, id).semantics {
                     // Dragging needs eyes. A screen reader offers these instead.
                     customActions = listOf(-1L, 1L).map { day.plusDays(it) }.filter { it >= log.today }
@@ -227,8 +252,12 @@ private fun RowScope.Day(
                         CustomAccessibilityAction("Edit or delete") { hold(id); true }
                 }
             }
-            SessionEvent(session, tablet, missed, show) { open(session.sessionId()) }
+            if (isMovable && id != board.held) gap(id)
+            key(id) { CardPlace(board, id) { SessionEvent(session, tablet, missed, show) { open(session.sessionId()) } } }
+            // Below all that I can move, also if something done comes after it.
+            if (id == (last ?: board.held)) gap(null)
         }
+        if (last == null && sessions.none { it.sessionId() == board.held }) gap(null)
     }
 }
 
@@ -350,7 +379,9 @@ private fun Total(name: String, workouts: List<DayWorkout>, modifier: Modifier) 
     }
 }
 
-/** How much is left to see of a missed workout, or of one I hold. */
+/** How long to wait for a saved change, at most. */
+private const val SAVING_MS = 1_000L
+/** How much is left to see of a missed workout. */
 private const val FADED = 0.45f
 /** Short, so that the title stays on one line and the days stay where they are. */
 private val HELD_OVER = DateTimeFormatter.ofPattern("EEE, MMM d")

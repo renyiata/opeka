@@ -20,14 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.opeka.core.planning.NewRules
+import app.opeka.core.uuidV7
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.EVENING
 import app.opeka.mobile.data.MORNING
 import app.opeka.mobile.data.PlanChange
 import app.opeka.mobile.data.PlannedWorkout
 import app.opeka.mobile.data.changeId
+import app.opeka.mobile.data.monday
 import app.opeka.mobile.data.sessions
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** What a workout is called on its card: a brick by its own name. */
 val List<DayWorkout>.sessionName get() = first().brick?.name ?: first().name
@@ -37,23 +40,17 @@ fun List<DayWorkout>.canChange(today: LocalDate) = none { it.isDone } && first()
 
 fun DayWorkout.canChangeAlone(today: LocalDate) = listOf(this).canChange(today)
 
-/** The change that puts a planned workout, or a whole brick, on another day. */
-private fun List<DayWorkout>.movedTo(day: LocalDate, part: String, log: LogUi): Pair<String, PlanChange> {
-    val id = checkNotNull(first().planned).changeId
-    return id to (log.changes[id] ?: PlanChange(sessionName)).copy(newDay = day.toString(), part = part, removed = false, place = null)
-}
-
 fun List<DayWorkout>.on(day: LocalDate, part: String?) = map { one ->
     one.copy(day = day, planned = one.planned?.let { it.copy(day = day.toString(), part = part ?: it.part) })
 }
 
-/** The trash can at the top right (CAL-4). A brick goes as a whole, from its own page. */
+/** The trash can at the top right (CAL-4). A brick goes as a whole, from its own page. [offersAll]: also its whole kind (CAL-31). */
 @Composable
-fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, done: () -> Unit) {
+fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, offersAll: Boolean, done: () -> Unit) {
     if (!session.canChange(log.today)) return
     var asking by rememberSaveable { mutableStateOf(false) }
     CornerButton(BrickIcons.trash, "Delete workout") { asking = true }
-    if (asking) RemoveDialog(session, log, actions, { asking = false }, done)
+    if (asking) RemoveDialog(session, log, actions, { asking = false }, done, offersAll && log.hasMoreLike(session))
 }
 
 /** What opens after Remove, with the way back. */
@@ -76,36 +73,55 @@ fun RemovedList(log: LogUi, open: (String) -> Unit) {
     }
 }
 
-/** After I dropped a workout on another day: what changes, and which rules that breaks (CAL-4). */
+/** How many broken rules to list, if all of a kind move. */
+private const val SHOWN_WARNINGS = 4
+
+/**
+ * After I dropped a workout on another day: only this one or all of its kind, and which rules that breaks (CAL-4, CAL-31).
+ * [before] is the card below it, null at the end, or empty if it goes where the plan would have it.
+ */
 @Composable
-fun MoveDialog(session: List<DayWorkout>, day: LocalDate, log: LogUi, actions: LogActions, close: () -> Unit) {
+fun MoveDialog(session: List<DayWorkout>, day: LocalDate, before: String?, log: LogUi, actions: LogActions, close: (isSaved: Boolean) -> Unit) {
     val from = session.first()
     val planned = from.planned
-    var part by rememberSaveable { mutableStateOf(planned?.part ?: MORNING) }
-    val found = remember(log, day, part) { log.warnings(session.on(day, part), session) }
+    val here = (if (before == "") null else log.partAt(from.sessionId, day, before)) ?: planned?.part ?: MORNING
+    var part by rememberSaveable { mutableStateOf(here) }
+    var all by rememberSaveable { mutableStateOf(false) }
+    // In another week, there would be a week with none of them.
+    val hasMore = day.monday() == from.day.monday() && log.hasMoreLike(session)
+    val found = remember(log, day, part, all) {
+        val away = ChronoUnit.DAYS.between(from.day, day)
+        val moved = if (all) log.series.sameKind(from) else session
+        log.warnings(moved.flatMap { listOf(it).on(it.day.plusDays(away), part) }, moved)
+    }
     AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Move ${session.sessionName}?") },
+        onDismissRequest = { close(false) },
+        title = { Text(if (all) "Move all ${from.kindText}?" else "Move ${session.sessionName}?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text("${from.day.asLongText()} → ${day.asLongText()}")
+                if (hasMore) {
+                    Choice(listOf("one" to "Only this one", "all" to "All ${from.kindText}"), if (all) "all" else "one") { all = (it ?: if (all) "all" else "one") == "all" }
+                    if (all) {
+                        Dim("${log.series.sameKind(from).size} workouts from this day on, and those that are planned later. Races and bricks stay, and so does the week of an A race.")
+                        TestsOf(from, log)
+                    }
+                }
                 if (planned != null) Choice(listOf(MORNING to "Morning", EVENING to "Evening"), part) { part = it ?: part }
-                found.forEach { Warning(it) }
+                found.take(SHOWN_WARNINGS).forEach { Warning(it) }
+                if (found.size > SHOWN_WARNINGS) Dim("And ${found.size - SHOWN_WARNINGS} more like these.")
             }
         },
         confirmButton = {
             Button({
-                if (planned != null) {
-                    val (id, change) = session.movedTo(day, part, log)
-                    actions.changePlan(id, change)
-                } else {
-                    val custom = checkNotNull(from.custom)
-                    actions.correct(from.id, custom.copy(day = day.toString()), custom)
-                }
-                close()
+                // Morning or evening is what I chose last, so it comes before the place where I dropped it.
+                val one = if (before == "" || part != here) log.movedTo(from.sessionId, day, part) else log.placedAt(from.sessionId, day, before, part)
+                val others = if (all) log.series.moveAll(from, day, part, uuidV7().toString()) else emptyList()
+                actions.saveAll((others.associateBy { it.id } + one.associateBy { it.id }).values.toList())
+                close(true)
             }) { Text(if (found.isEmpty()) "Move" else "Move anyway") }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = { TextButton({ close(false) }) { Text("Cancel") } },
     )
 }
 

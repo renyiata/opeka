@@ -308,6 +308,11 @@ private fun Places(
     val openExercises = { open(Place.EXERCISES, "") }
     val opened = { id: String -> open(Place.OPENED, id) }
 
+    // The calendar is about more than one day (CAL-31).
+    val fromCalendar = stack.first().place == Place.CALENDAR
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    log.workouts.find { it.id == editing }?.let { one -> EditWhichDialog(one, log, { editing = null }) { all -> open(if (all) Place.CHANGE_ALL else Place.CHANGE, one.id) } }
+
     @Composable
     fun Workout(workout: DayWorkout, onLog: Boolean) = WorkoutScreen(
         workout, ui, log, workout.ride?.let { rideDetail(history, it.id) },
@@ -315,7 +320,7 @@ private fun Places(
             back = back,
             ride = { actions.startWorkout(workout.id, it) },
             chooseTrainer = { leaveFor(listOf(Route(Place.SETTINGS))) },
-            change = { open(Place.CHANGE, workout.id) },
+            change = { if (fromCalendar && log.hasMoreLike(listOf(workout))) editing = workout.id else open(Place.CHANGE, workout.id) },
             openInjury = openInjury,
             save = {
                 logActions.add(it)
@@ -332,7 +337,7 @@ private fun Places(
                 if (workout.ride != null) history.delete(workout.id) else logActions.delete(workout.id)
                 done()
             },
-            remove = { if (workout.brick == null) RemoveButton(listOf(workout), log, logActions, done) },
+            remove = { if (workout.brick == null) RemoveButton(listOf(workout), log, logActions, fromCalendar, done) },
         ),
         onLog,
     )
@@ -374,7 +379,7 @@ private fun Places(
                         opened, { open(Place.CHANGE, it) }, openInjury,
                         { it.forEach(logActions.add); saved(it.find { one -> one.endReason in listOf("injury", "illness") } ?: it.first(), route.argument) }, back,
                         startsOnLog = onLog, logPart = { open(Place.LOG, it) },
-                    ) { RemoveButton(brick, log, logActions, done) }
+                    ) { RemoveButton(brick, log, logActions, offersAll = false, done) }
                     // One part was changed to something else, so only the other is left.
                     brick.size == 1 -> Workout(brick.single(), onLog)
                     removed.isNotEmpty() -> RemovedScreen(removed, log, logActions.changePlan, back)
@@ -407,13 +412,13 @@ private fun Places(
                 val open = workout?.takeIf { !it.isDone && it.day >= log.today }
                 val custom: CustomWorkout? = open?.custom
                 // The parts of a brick are removed together, from its own page.
-                val corner = @Composable { if (open != null && open.brick == null) RemoveButton(listOf(open), log, logActions, done) }
+                val corner = @Composable { if (open != null && open.brick == null) RemoveButton(listOf(open), log, logActions, fromCalendar, done) }
                 if (open?.planned != null) {
                     // The plan stays as it is: this takes its place for that day only.
                     val change = { made: CustomWorkout -> logActions.add(made.copy(replacesId = open.id)); done() }
-                    NewWorkoutScreen(open.asCustom(), log, openExercises, change, back, instead = open, corner)
+                    NewWorkoutScreen(open.asCustom(), log, openExercises, change, back, instead = open, corner, saveAll = { logActions.saveAll(it); done() }, offersWeekly = fromCalendar)
                 } else if (custom != null) {
-                    NewWorkoutScreen(custom, log, openExercises, { logActions.correct(workout.id, it.copy(replacesId = custom.replacesId), custom); back() }, back, instead = open, corner)
+                    NewWorkoutScreen(custom, log, openExercises, { logActions.correct(workout.id, it.copy(replacesId = custom.replacesId), custom); back() }, back, instead = open, corner, saveAll = { logActions.saveAll(it); done() }, offersWeekly = fromCalendar)
                 } else {
                     Gone(log, back)
                 }

@@ -68,27 +68,34 @@ fun DayDialog(day: LocalDate, log: LogUi, add: () -> Unit, logInjury: () -> Unit
     confirmButton = { TextButton(close) { Text("Cancel") } },
 )
 
+/** Whether there are more of its kind to change with it. A brick is always changed alone (CAL-31). */
+fun LogUi.hasMoreLike(session: List<DayWorkout>): Boolean = session.singleOrNull()?.let { series.sameKind(it).size > 1 } == true
+
+/** Before a change of one that has more of its kind (CAL-31). */
+@Composable
+fun EditWhichDialog(one: DayWorkout, log: LogUi, close: () -> Unit, edit: (all: Boolean) -> Unit) = AlertDialog(
+    onDismissRequest = close,
+    title = { Text("Edit which workouts?") },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PopupButton(BrickIcons.of(one.sport), "Only this one") { close(); edit(false) }
+            PopupButton(BrickIcons.calendar, "All ${one.kindText}") { close(); edit(true) }
+            Dim("All of them from this day on. Races and bricks stay as they are.")
+            TestsOf(one, log)
+        }
+    },
+    confirmButton = { TextButton(close) { Text("Cancel") } },
+)
+
 /** After I held a workout without moving it (CAL-4, CAL-31). */
 @Composable
 fun SessionDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, edit: (id: String, all: Boolean) -> Unit, close: () -> Unit) {
     var step by rememberSaveable { mutableStateOf("choose") }
     val one = session.singleOrNull()
-    val hasMore = one != null && log.series.sameKind(one).size > 1
+    val hasMore = log.hasMoreLike(session)
     when (step) {
         "delete" -> RemoveDialog(session, log, actions, close, {}, offersAll = hasMore)
-        "edit" -> if (one == null) EditPartDialog(session, close) { close(); edit(it, false) } else AlertDialog(
-            onDismissRequest = close,
-            title = { Text("Edit which workouts?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PopupButton(BrickIcons.of(one.sport), "Only this one") { close(); edit(one.id, false) }
-                    PopupButton(BrickIcons.calendar, "All ${one.kindText}") { close(); edit(one.id, true) }
-                    Dim("All of them from this day on. Races and bricks stay as they are.")
-                    TestsOf(one, log)
-                }
-            },
-            confirmButton = { TextButton(close) { Text("Cancel") } },
-        )
+        "edit" -> if (one == null) EditPartDialog(session, close) { close(); edit(it, false) } else EditWhichDialog(one, log, close) { edit(one.id, it) }
         else -> AlertDialog(
             onDismissRequest = close,
             title = { Text(session.sessionName) },
@@ -125,7 +132,7 @@ fun EditPartDialog(parts: List<DayWorkout>, close: () -> Unit, edit: (String) ->
 
 /** Tests are among all of a kind, but never without a word (CAL-31). */
 @Composable
-private fun TestsOf(one: DayWorkout, log: LogUi) {
+fun TestsOf(one: DayWorkout, log: LogUi) {
     val tests = log.series.sameKind(one).filter { it.content?.test == true }
     if (tests.isNotEmpty()) Warning("This includes ${if (tests.size == 1) "a test" else "${tests.size} tests"}: ${tests.take(3).joinToString(", ") { "${it.name}, ${it.day.asShortText()}" }}.")
 }
@@ -181,8 +188,8 @@ fun RemoveDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, clo
 
 /** A workout of every week meets others: one answer for all days (CAL-31). */
 @Composable
-fun ConflictDialog(custom: CustomWorkout, log: LogUi, close: () -> Unit, save: (WeeklySeries.Conflicts) -> Unit) {
-    val found = log.series.conflictsOf(custom)
+fun ConflictDialog(custom: CustomWorkout, without: DayWorkout?, log: LogUi, close: () -> Unit, save: (WeeklySeries.Conflicts) -> Unit) {
+    val found = log.series.conflictsOf(custom, without)
     val days = found.map { it.day }.distinct().size
     AlertDialog(
         onDismissRequest = close,
@@ -202,22 +209,55 @@ fun ConflictDialog(custom: CustomWorkout, log: LogUi, close: () -> Unit, save: (
 
 /** What to save after I dropped a workout at another place of its own day (CAL-4). Null if the order stays. */
 fun LogUi.reordered(id: String, before: String?): List<RecordWork>? {
-    val one = workouts.find { it.sessionId == id } ?: return null
-    val order = workouts.filter { it.day == one.day }.sessions().filter { it.canChange(today) }
-    val held = order.find { it.first().sessionId == id } ?: return null
-    val rest = order - setOf(held)
+    val day = workouts.find { it.sessionId == id }?.day ?: return null
+    val order = movableOn(day).map { it.first().sessionId }
+    if (id !in order) return null
+    val rest = order - id
+    val at = rest.indexOf(before).takeIf { it >= 0 } ?: rest.size
+    return if (rest.take(at) + id + rest.drop(at) == order) null else placedAt(id, day, before, partAt(id, day, before))
+}
+
+private fun LogUi.movableOn(day: LocalDate) = workouts.filter { it.day == day }.sessions().filter { it.canChange(today) }
+
+/** Below an evening workout it is one too, and above a morning one the other way round. Null: the place says nothing. */
+fun LogUi.partAt(id: String, day: LocalDate, before: String?): String? {
+    val rest = movableOn(day).filter { it.first().sessionId != id }
     val at = rest.indexOfFirst { it.first().sessionId == before }.takeIf { it >= 0 } ?: rest.size
-    val new = rest.take(at) + listOf(held) + rest.drop(at)
-    if (new == order) return null
-    // Below an evening workout it is one too, and above a morning one the other way round.
     val above = rest.take(at).lastOrNull()?.first()?.planned?.part
     val below = rest.drop(at).firstOrNull()?.first()?.planned?.part
-    val part = if (above == EVENING) EVENING else if (below == MORNING) MORNING else null
-    return new.mapIndexed { place, session ->
+    return if (above == EVENING) EVENING else if (below == MORNING) MORNING else null
+}
+
+/** Puts a workout or a brick on [day], above [before] or at the end, with everything else of that day in order (CAL-4). */
+fun LogUi.placedAt(id: String, day: LocalDate, before: String?, part: String?): List<RecordWork> {
+    val held = workouts.filter { it.sessionId == id }.ifEmpty { return emptyList() }
+    val rest = movableOn(day).filter { it.first().sessionId != id }
+    val at = rest.indexOfFirst { it.first().sessionId == before }.takeIf { it >= 0 } ?: rest.size
+    val order = rest.take(at) + listOf(held) + rest.drop(at)
+    val placed = order.mapIndexedNotNull { place, session ->
         val first = session.first()
-        val change = changes[first.changeId] ?: PlanChange(session.sessionName)
-        RecordWork(first.changeId, change.copy(place = place, part = if (session == held && first.planned != null) part ?: change.part else change.part))
+        val old = changes[first.changeId]
+        val change = (old ?: PlanChange(session.sessionName)).copy(place = place.takeIf { order.size > 1 })
+        when {
+            session != held -> RecordWork(first.changeId, change)
+            first.planned != null -> RecordWork(first.changeId, change.copy(newDay = if (day == first.day) change.newDay else "$day", part = part ?: change.part, removed = false))
+            // Alone on its day, one I added needs no place.
+            else -> RecordWork(first.changeId, change).takeIf { order.size > 1 || old != null }
+        }
     }
+    val mine = held.first().takeIf { it.planned == null && it.day != day }
+    return placed + listOfNotNull(mine?.custom?.let { RecordWork(mine.id, it.copy(day = "$day")) })
+}
+
+/** The same, where the plan would have it on that day. */
+fun LogUi.movedTo(id: String, day: LocalDate, part: String): List<RecordWork> {
+    val first = workouts.find { it.sessionId == id } ?: return emptyList()
+    val old = changes[first.changeId]
+    if (first.planned == null) {
+        return listOfNotNull(first.custom?.let { RecordWork(first.id, it.copy(day = "$day")) }, old?.let { RecordWork(first.changeId, it.copy(place = null)) })
+    }
+    val name = first.brick?.name ?: first.name
+    return listOf(RecordWork(first.changeId, (old ?: PlanChange(name)).copy(newDay = "$day", part = part, removed = false, place = null)))
 }
 
 /** What moves together: the whole brick, or the workout. */

@@ -155,6 +155,79 @@ class WeeklySeriesTest {
         assertEquals(emptyList<DayWorkout>(), workouts())
     }
 
+    private fun oneMoreWeek(vararg more: String) {
+        plan = checkNotNull(plan).let { it.copy(workouts = it.workouts + TestPlans.of(*more).workouts, weeks = it.weeks + weeks("2027-02-01" to null)) }
+    }
+
+    @Test
+    fun `moving all of a kind keeps what they are, also in later weeks`() {
+        plan = bikes
+        val names = workouts().associate { it.id to it.name }
+        save(planner().moveAll(workouts().first(), LocalDate.parse("2027-01-07"), "evening", "series"))
+        fill()
+        // The week of the race stays.
+        assertEquals(listOf("b1 01-07", "other 01-08", "b2 01-14", "b3 01-21", "b4 01-27"), workouts().map { "${it.id} ${it.day.toString().drop(5)}" })
+        assertEquals(names, workouts().associate { it.id to it.name })
+        assertEquals("evening", workouts().first().planned?.part)
+        oneMoreWeek(TestPlans.ride("b5", "2027-02-03"))
+        fill()
+        assertEquals("2027-02-04", workouts().last().day.toString())
+        // Moved again, they are still the same ones, and one I put elsewhere stays there.
+        save(planner().moveAll(workouts().first(), LocalDate.parse("2027-01-05"), "morning", "second"))
+        stored["b3"] = PlanChange("Invented", newDay = "2027-01-23")
+        plan = checkNotNull(plan).let { it.copy(workouts = it.workouts + TestPlans.of(TestPlans.ride("b6", "2027-02-10")).workouts) }
+        fill()
+        assertEquals(listOf("b1 01-05", "other 01-08", "b2 01-12", "b3 01-23", "b4 01-27", "b5 02-02", "b6 02-09"), workouts().map { "${it.id} ${it.day.toString().drop(5)}" })
+        // And they can be deleted from their new day.
+        save(planner().changeAll(workouts().first(), null, "third"))
+        fill()
+        // The one of the race week, too: the plan has it on the weekday that is now empty.
+        assertEquals(listOf("other", "b3"), workouts().map { it.id })
+    }
+
+    @Test
+    fun `what I added every week moves too, and later weeks follow`() {
+        plan = season()
+        add(run)
+        fill()
+        save(planner().moveAll(workouts().first(), LocalDate.parse("2027-01-08"), null, "second"))
+        fill()
+        oneMoreWeek()
+        fill()
+        assertEquals(listOf("2027-01-08", "2027-01-15", "2027-01-22", "2027-02-05"), workouts().map { it.day.toString() })
+        assertEquals(listOf(60L, 35L, 60L, 60L), workouts().map { it.seconds / 60 })
+    }
+
+    @Test
+    fun `editing all of them to another weekday holds for later weeks`() {
+        plan = season()
+        add(run)
+        fill()
+        save(planner().changeAll(workouts().first(), run.copy(day = "2027-01-08", durationS = 3000), "second"))
+        fill()
+        oneMoreWeek()
+        fill()
+        assertEquals(listOf("2027-01-08", "2027-01-15", "2027-01-22", "2027-02-05"), workouts().map { it.day.toString() })
+    }
+
+    @Test
+    fun `one workout becomes one of every week`() {
+        plan = season(TestPlans.run("r1", "2027-01-06"), TestPlans.swim("s3", "2027-01-20"))
+        val made = run.copy(durationS = 2400)
+        assertEquals(listOf("s3"), planner().conflictsOf(made, workouts().first()).map { it.id })
+        save(planner().repeat(workouts().first(), made, WeeklySeries.Conflicts.SKIP, "series"))
+        fill()
+        assertEquals(listOf("2027-01-06 CUSTOM - Hills 40", "2027-01-13 CUSTOM - Hills 25"), on(LoggedSport.RUN))
+        // Also one I added myself.
+        stored.clear()
+        plan = season()
+        stored["mine"] = run
+        save(planner().repeat(workouts().first(), made, null, "series"))
+        fill()
+        assertEquals(listOf("2027-01-06", "2027-01-13", "2027-01-20"), workouts().map { it.day.toString() })
+        assertTrue(stored.getValue("mine").deleted)
+    }
+
     // A brick is no workout of one sport, and a test never changes without a word
     @Test
     fun `bricks stay, and later tests too`() {
