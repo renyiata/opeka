@@ -2,14 +2,27 @@ package app.opeka.mobile.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,21 +34,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.opeka.mobile.data.LogRecord
+import app.opeka.mobile.data.LoggedSport
+import app.opeka.mobile.data.PlanNeeds
 import app.opeka.mobile.data.Race
 import app.opeka.mobile.data.RaceDistance
 import app.opeka.mobile.data.Stat
 import app.opeka.mobile.data.UserStat
-import app.opeka.mobile.data.PlanNeeds
 import java.time.LocalDate
 
-private enum class Step { WELCOME, JOIN, RESTORE, HEALTH, LEVEL, GOAL, TOUR, PLACE, SERVER, VALUES }
+private enum class Step { WELCOME, JOIN, RESTORE, PRIVATE, HEALTH, LEVEL, GOAL, DISTANCE, RACE, PLACE, SERVER, VALUES }
 
 private const val BEGINNER = "beginner"
 private const val DATED = "dated"
 private const val UNDATED = "undated"
 private const val NO_RACE = "none"
+private const val HERE = "here"
+private const val AT_HOME = "server"
+
+/** The pages after Start, in order. Some depend on the answers. */
+private fun steps(goal: String?, place: String?) = listOfNotNull(
+    Step.PRIVATE, Step.HEALTH, Step.LEVEL, Step.GOAL, Step.DISTANCE.takeIf { goal != NO_RACE }, Step.RACE.takeIf { goal == DATED },
+    Step.PLACE, Step.SERVER.takeIf { place == AT_HOME }, Step.VALUES,
+)
 
 /**
  * UI-14: the first start, on a device without an FTP. Nothing is saved before the last page, so going back never leaves
@@ -63,134 +86,191 @@ fun FirstStartScreen(
     var swim by rememberSaveable { mutableStateOf("") }
     var bike by rememberSaveable { mutableStateOf("") }
     var run by rememberSaveable { mutableStateOf("") }
+    var ownCourse by rememberSaveable { mutableStateOf(false) }
+    var place by rememberSaveable { mutableStateOf<String?>(null) }
+    var comparing by rememberSaveable { mutableStateOf(false) }
+
+    val steps = steps(goal, place)
+    val next = { step = steps[steps.indexOf(step) + 1] }
     val back: () -> Unit = {
-        step = when (step) {
-            Step.WELCOME, Step.JOIN, Step.RESTORE, Step.HEALTH -> Step.WELCOME
-            Step.LEVEL -> Step.HEALTH
-            Step.GOAL -> Step.LEVEL
-            Step.TOUR -> Step.GOAL
-            Step.PLACE -> Step.TOUR
-            Step.SERVER, Step.VALUES -> Step.PLACE
-        }
+        if (step == Step.HEALTH && mustAsk) mustAsk = false else step = steps.getOrNull(steps.indexOf(step) - 1) ?: Step.WELCOME
     }
     BackHandler(step != Step.WELCOME, back)
 
-    when (step) {
-        Step.WELCOME -> Page("Welcome to Opeka") {
-            Text("Opeka plans and logs your swim, bike, run and strength training, and runs indoor rides on a smart trainer.")
-            Text("There is no account, no ads and no tracking. What you enter stays on this device, or goes only to a server that you run yourself.")
-            WideButton("Start") { step = Step.HEALTH }
-            OutlinedButton({ step = Step.JOIN }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I already use Opeka with a server") }
-            OutlinedButton({ step = Step.RESTORE }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Restore a backup file") }
-            if (LocalIsTablet.current) {
-                HorizontalDivider()
-                Text("Or use this tablet only for rides. It then gets no other data, and you don't enter your password here.")
-                OutlinedButton(becomeRideOnly) { Text("Set up as a ride-only tablet") }
+    AnimatedContent(
+        step,
+        transitionSpec = {
+            // Forward comes from the right, back from the left.
+            val way = if (targetState > initialState) 1 else -1
+            (slideInHorizontally { way * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -way * it / 4 } + fadeOut())
+        },
+        label = "step",
+    ) { shown ->
+        val progress = steps.indexOf(shown).takeIf { it >= 0 }?.let { Progress(it, steps.size) }
+        when (shown) {
+            Step.WELCOME -> IntroPage(
+                "Welcome to Opeka", "Your swim, bike, run and strength training, planned for you.",
+                picture = {
+                    Column(verticalArrangement = Arrangement.spacedBy(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        OpekaLogo(if (LocalIsTablet.current) 168.dp else 128.dp)
+                        SportMedals(if (LocalIsTablet.current) 84.dp else 60.dp)
+                    }
+                },
+            ) {
+                BigButton("Start") { step = Step.PRIVATE }
+                FlowRow(horizontalArrangement = Arrangement.Center) {
+                    QuietButton("I already use Opeka") { step = Step.JOIN }
+                    QuietButton("Restore a backup") { step = Step.RESTORE }
+                    if (LocalIsTablet.current) QuietButton("Use this tablet only for rides", becomeRideOnly)
+                }
             }
-        }
-        Step.JOIN -> Page("Connect to your server", back) {
-            Text("Your values, plan and workouts then come from there. The app opens when they arrive.")
-            ServerSection(sync, syncActions)
-            if (sync.address != null && !sync.busy) {
-                Dim("If it doesn't open by itself, the server has no FTP yet.")
-                OutlinedButton({ finish(emptyList(), true) }) { Text("Open the app") }
+            Step.JOIN -> IntroPage("Connect to your server", "Your values, plan and workouts come from there. The app opens when they arrive.", back) {
+                Form {
+                    ServerSection(sync, syncActions)
+                    if (sync.address != null && !sync.busy) Dim("If the app doesn't open by itself, the server has no FTP yet.")
+                }
+                if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true) }
             }
-        }
-        Step.RESTORE -> Page("Restore a backup", back) { RestoreSection(backup, restore) }
-        Step.HEALTH -> Page("Before you start", back) {
-            Text("Does any of this apply to you?")
-            Text("• Chest pain, dizziness, fainting or unusual shortness of breath, at rest or during exercise")
-            Text("• A heart, kidney or metabolic disease, such as diabetes")
-            Dim("Your answer is not saved. Opeka is not medical advice.")
-            WideButton("None of this applies") { step = Step.LEVEL }
-            OutlinedButton({ mustAsk = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Something applies, or I'm not sure") }
-            if (mustAsk) {
-                Warning("See a doctor before you start or go on training. You can still set up the app.")
-                OutlinedButton({ step = Step.LEVEL }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue") }
+            Step.RESTORE -> IntroPage("Restore a backup", back = back) { Form { RestoreSection(backup, restore) } }
+            Step.PRIVATE -> IntroPage(
+                "Your data stays yours", "No account. No ads. No tracking.", back, progress, { Medal(BrickIcons.shield, Brick.medalOf(LoggedSport.INDOOR_BIKE), 148.dp, 80) },
+            ) {
+                IntroText("What you enter stays on this device, or goes only to a server that you run yourself.", Brick.dim)
+                BigButton("Next", onClick = next)
             }
-        }
-        Step.LEVEL -> Page("Your experience", back) {
-            Text("This sets your first weeks and how fast your plan builds up. You can change it later.")
-            Choice(Stat.LEVEL.choices, level) { level = it }
-            LEVELS[level]?.let { Text(it) }
-            // CAL-24: a beginner starts with the smallest week in any case.
-            val asks = level != null && level != BEGINNER
-            if (asks) {
-                Text("Did you train about this much last week?")
-                Choice(Stat.FIRST_WEEK.choices, trained) { trained = it }
-                if (trained == BEGINNER) Dim("Your plan then starts with a beginner's first week and builds up from there.")
-            }
-            WideButton("Next", enabled = level != null && (!asks || trained != null)) { step = Step.GOAL }
-        }
-        Step.GOAL -> Page("Your race", back) {
-            Text("Are you training for a main race?")
-            Choice(listOf(DATED to "Yes, with a date", UNDATED to "Yes, no date yet", NO_RACE to "No race"), goal) { goal = it }
-            when (goal) {
-                DATED -> {
-                    OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
-                    DateField("Date", day) { day = it }
-                    CourseFields(swim, bike, run) { newSwim, newBike, newRun ->
-                        swim = newSwim
-                        bike = newBike
-                        run = newRun
+            Step.HEALTH -> IntroPage("Before you start", "Does any of this apply to you?", back, progress, { Medal(BrickIcons.heart, Brick.medalOf(LoggedSport.RUN), 104.dp, 80) }) {
+                Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
+                    Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
+                        Symptom("Chest pain, dizziness, fainting or unusual shortness of breath, at rest or during exercise")
+                        Symptom("A heart, kidney or metabolic disease, such as diabetes")
                     }
                 }
-                UNDATED -> {
-                    Choice(RaceDistance.entries.map { it.wire to it.title }, distance) { distance = it }
-                    Dim("The plan first builds up the longest workouts for this distance, then your speed.")
+                if (mustAsk) {
+                    IntroText("⚠ See a doctor before you start or go on training. You can still set up the app.", Brick.warn)
+                    BigButton("Continue", onClick = next)
+                } else {
+                    BigButton("None of this applies", onClick = next)
+                    BigOutlinedButton("Something applies, or I'm not sure") { mustAsk = true }
                 }
-                NO_RACE -> Dim("The plan builds up slowly, up to the time you have.")
+                IntroNote("Your answer is not saved. Opeka is not medical advice.")
             }
-            val isPast = day?.let { LocalDate.parse(it) < today } == true
-            if (goal == DATED && isPast) Warning("This date is over.")
-            val race = course(swim, bike, run)
-            val isAnswered = when (goal) {
-                DATED -> name.isNotBlank() && day != null && !isPast && race != null
-                UNDATED -> distance != null
-                else -> goal != null
+            Step.LEVEL -> IntroPage("Your experience", "It sets your first weeks. You can change it later.", back, progress) {
+                PictureCards(LEVELS) { one, modifier ->
+                    PictureCard(one.title, one.week, level == one.wire, modifier, { level = one.wire }) { LevelBars(LEVELS.indexOf(one) + 1) }
+                }
+                LEVELS.find { it.wire == level }?.let { one ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SportMedals(if (LocalIsTablet.current) 48.dp else 34.dp, one.sports, pops = false)
+                        IntroText(one.pace, Brick.dim)
+                    }
+                }
+                // CAL-24: a beginner starts with the smallest week in any case.
+                val asks = level != null && level != BEGINNER
+                if (asks) {
+                    IntroText("Did you train about this much last week?")
+                    ShortAnswers(Stat.FIRST_WEEK.choices, trained) { trained = it }
+                    if (trained == BEGINNER) IntroNote("Your plan then starts with a beginner's first week and builds up from there.")
+                }
+                BigButton("Next", level != null && (!asks || trained != null), next)
             }
-            WideButton("Next", enabled = isAnswered) { step = Step.TOUR }
-        }
-        Step.TOUR -> Page("A quick look around", back) {
-            TOUR.forEach { (icon, title, text) -> Place(icon, title, text) }
-            WideButton("Next") { step = Step.PLACE }
-        }
-        Step.PLACE -> Page("Where your data is kept", back) {
-            ProsAndCons(
-                "Only on this device",
-                listOf("Makes your season plan, with weekly and monthly reviews", "No server or network needed", "Nothing ever leaves this device"),
-                listOf("One device only", "No backup by itself: save an encrypted file now and then, in Settings"),
-            )
-            WideButton("Use only this device") { step = Step.VALUES }
-            ProsAndCons(
-                "With your own server",
-                listOf(
-                    "Makes the same season plan and reviews",
-                    "Keeps your phone and tablet the same",
-                    "A tablet can be ride-only, with nothing personal on it",
-                    "Makes a checked backup every night",
-                ),
-                listOf("Needs a computer at home that is always on", "Takes some setup, explained in docs/setup.md", "Syncs only while the app can reach it. In between, the app works offline"),
-            )
-            WideButton("Connect my server") { step = Step.SERVER }
-            Dim("You can connect a server later, in Settings. Your log is then sent there, and the server makes the plan from then on.")
-        }
-        Step.SERVER -> Page("Your server", back) {
-            ServerSection(sync, syncActions)
-            WideButton(if (sync.address == null) "Do this later" else "Next", enabled = !sync.busy) { step = Step.VALUES }
-        }
-        Step.VALUES -> Page("Your values", back) {
-            Text("The next page is User stats. Enter what you know and are comfortable with. All of it stays with you.")
-            SectionTitle("What a plan needs")
-            PlanNeeds.VALUES.forEach { (_, text) -> Text("• $text") }
-            Dim("If you don't know your FTP or paces, leave them out. Indoor rides then go by feel, runs go by time and effort, and the app helps you find the values later.")
-            Dim("Injuries and strength exercises are optional, but make the plan safer and more complete.")
-            WideButton("Open User stats") { finish(answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)), true) }
-            OutlinedButton({ finish(answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)), false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("Later")
+            Step.GOAL -> IntroPage("Your goal", "Are you training for a main race?", back, progress) {
+                PictureCards(GOALS) { (wire, title, text), modifier ->
+                    PictureCard(title, text, goal == wire, modifier, { goal = wire }) {
+                        when (wire) {
+                            DATED -> Medal(BrickIcons.race, Brick.medalOf(LoggedSport.RUN), 72.dp)
+                            UNDATED -> Medal(BrickIcons.target, Brick.medalOf(LoggedSport.SWIM), 72.dp)
+                            else -> Medal(BrickIcons.heart, Brick.medalOf(LoggedSport.INDOOR_BIKE), 72.dp)
+                        }
+                    }
+                }
+                BigButton("Next", goal != null, next)
+            }
+            Step.DISTANCE -> IntroPage("How far?", if (goal == DATED) null else "The plan first builds up your longest workouts, then your speed.", back, progress) {
+                val filled = RaceDistance.entries.find { it.texts() == listOf(swim, bike, run) }
+                PictureCards(RaceDistance.entries) { one, modifier ->
+                    val isChosen = if (goal == DATED) filled == one else distance == one.wire
+                    val text = listOf(
+                        "Swim ${distanceWithUnit(one.swimM, LoggedSport.SWIM)}", "Bike ${distanceWithUnit(one.bikeM, LoggedSport.OUTDOOR_BIKE)}",
+                        "Run ${distanceWithUnit(one.runM, LoggedSport.RUN)}",
+                    ).joinToString("\n")
+                    PictureCard(one.title, text, isChosen, modifier, {
+                        distance = one.wire
+                        one.texts().let { (newSwim, newBike, newRun) ->
+                            swim = newSwim
+                            bike = newBike
+                            run = newRun
+                        }
+                    }) { LevelBars(one.ordinal + 1, RaceDistance.entries.size) }
+                }
+                if (goal == DATED) {
+                    if (ownCourse) {
+                        Form {
+                            CourseBoxes(swim, bike, run) { newSwim, newBike, newRun ->
+                                swim = newSwim
+                                bike = newBike
+                                run = newRun
+                            }
+                        }
+                    } else {
+                        QuietButton("My race has other distances") { ownCourse = true }
+                    }
+                }
+                BigButton("Next", if (goal == DATED) course(swim, bike, run) != null else distance != null, next)
+            }
+            Step.RACE -> IntroPage("Your race", "What is it called, and when is it?", back, progress, { Medal(BrickIcons.race, Brick.medalOf(LoggedSport.RUN), 104.dp, 80) }) {
+                val isPast = day?.let { LocalDate.parse(it) < today } == true
+                Form {
+                    OutlinedTextField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+                    DateField("Date", day, minHeight = 64.dp) { day = it }
+                    if (isPast) Warning("This date is over.")
+                }
+                BigButton("Next", name.isNotBlank() && day != null && !isPast, next)
+            }
+            Step.PLACE -> IntroPage("Where your data lives", "Both make the same plan and reviews.", back, progress) {
+                PictureCards(PLACES) { one, modifier ->
+                    PictureCard(one.title, one.text, place == one.wire, modifier, { place = one.wire }) {
+                        val isHere = one.wire == HERE
+                        Medal(if (isHere) BrickIcons.device else BrickIcons.server, Brick.medalOf(if (isHere) LoggedSport.INDOOR_BIKE else LoggedSport.SWIM), 72.dp)
+                    }
+                }
+                if (comparing) PictureCards(PLACES) { one, modifier -> ProsAndCons(one, modifier) } else QuietButton("Compare them") { comparing = true }
+                BigButton("Next", place != null, next)
+                IntroNote("You can connect a server later, in Settings.")
+            }
+            Step.SERVER -> IntroPage("Your server", back = back, progress = progress) {
+                Form { ServerSection(sync, syncActions) }
+                BigButton(if (sync.address == null) "Do this later" else "Next", !sync.busy, next)
+            }
+            Step.VALUES -> IntroPage("Almost there!", "Your plan needs a few values. Enter what you know.", back, progress, { SportMedals(if (LocalIsTablet.current) 72.dp else 56.dp) }) {
+                Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
+                    Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
+                        PlanNeeds.VALUES.forEach { (_, text) -> Point(BrickIcons.clock, "Needed: ${text.replaceFirstChar(Char::lowercase)}") }
+                        Point(BrickIcons.target, "If you know them: your FTP and paces. Without them, workouts go by feel, and the app helps you find them later.")
+                        Point(BrickIcons.heart, "Optional: injuries and strength exercises. They make the plan safer and more complete.")
+                    }
+                }
+                val made = { answers(today, level, trained, goal, distance, name, day, course(swim, bike, run)) }
+                BigButton("Enter my values") { finish(made(), true) }
+                QuietButton("Later") { finish(made(), false) }
             }
         }
     }
+}
+
+/** What is read from left to right, such as boxes to type in, under a centered title. */
+@Composable
+private fun Form(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), content = content)
+
+@Composable
+private fun Symptom(text: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Box(Modifier.padding(top = 8.dp).size(10.dp).background(Brick.warn, CircleShape))
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
+}
+
+@Composable
+private fun Point(icon: ImageVector, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    BrickIcon(icon, null, 32.dp)
+    Text(text, style = MaterialTheme.typography.bodyLarge)
 }
 
 private fun answers(
@@ -206,36 +286,51 @@ private fun answers(
     },
 )
 
-/** P50 */
-private val LEVELS = mapOf(
-    BEGINNER to "3 workouts in the first week: a swim, a ride and a run, about 1.5 hours together. It builds up very slowly, with at least 2 rest days a week.",
-    "intermediate" to "5 workouts in the first week, about 3.25 hours together. It builds up at a moderate pace.",
-    "advanced" to "7 workouts in the first week, one of them strength, about 5.5 hours together. It builds up at a moderate pace.",
+/** P50 and, for `intermediate`, the first of the milestones. */
+private class LevelCard(val wire: String, val title: String, val week: String, val sports: List<LoggedSport>, val pace: String)
+
+private val LEVELS = listOf(
+    LevelCard(
+        BEGINNER, "Beginner", "3 workouts in the first week, about 1.5 hours together", listOf(LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.RUN),
+        "It builds up very slowly, with at least 2 rest days a week.",
+    ),
+    LevelCard(
+        "intermediate", "Intermediate", "5 workouts in the first week, about 3.25 hours together",
+        listOf(LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.INDOOR_BIKE, LoggedSport.RUN, LoggedSport.RUN), "It builds up at a moderate pace.",
+    ),
+    LevelCard(
+        "advanced", "Advanced", "7 workouts in the first week, about 5.5 hours together",
+        listOf(LoggedSport.SWIM, LoggedSport.SWIM, LoggedSport.INDOOR_BIKE, LoggedSport.INDOOR_BIKE, LoggedSport.RUN, LoggedSport.RUN, LoggedSport.STRENGTH),
+        "One of them is strength. It builds up at a moderate pace.",
+    ),
 )
 
-private val TOUR = listOf(
-    Triple(BrickIcons.home, "Home", "Today's workouts, and anything that needs an answer. Tap a workout to see what to do, ride it or log it."),
-    Triple(BrickIcons.calendar, "Calendar", "Your plan and everything you did. Hold a workout to move it to another day."),
-    Triple(BrickIcons.analytics, "Analytics", "How your training and fitness change over time."),
-    Triple(BrickIcons.report, "Reports", "A review of each week, with changes to your plan that you can approve or reject, and one of each month."),
-    Triple(BrickIcons.settings, "Settings", "Your values and races under User stats, strength exercises, your trainer, and your backup or your server."),
+private val GOALS = listOf(
+    Triple(DATED, "Yes, with a date", "The plan leads up to race day."),
+    Triple(UNDATED, "Yes, no date yet", "Get ready for a distance, and choose a race later."),
+    Triple(NO_RACE, "No race", "Build up slowly, up to the time you have."),
+)
+
+private class DataPlace(val wire: String, val title: String, val text: String, val pros: List<String>, val cons: List<String>)
+
+private val PLACES = listOf(
+    DataPlace(
+        HERE, "This device", "Ready right away. No server or network needed.",
+        listOf("Makes your season plan, with weekly and monthly reviews", "Nothing ever leaves this device"),
+        listOf("One device only", "No backup by itself: save an encrypted file now and then, in Settings"),
+    ),
+    DataPlace(
+        AT_HOME, "My own server", "Keeps your phone and tablet the same. Takes some setup.",
+        listOf("Makes the same season plan and reviews", "A tablet can be ride-only, with nothing personal on it", "Makes a checked backup every night"),
+        listOf("Needs a computer at home that is always on", "Its setup is explained in docs/setup.md", "Syncs only while the app can reach it. In between, the app works offline"),
+    ),
 )
 
 @Composable
-private fun Place(icon: ImageVector, title: String, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    BrickIcon(icon, null)
-    Column {
-        SectionTitle(title)
-        Text(text)
-    }
-}
-
-@Composable
-private fun ProsAndCons(title: String, pros: List<String>, cons: List<String>) = Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-        SectionTitle(title)
-        pros.forEach { Text("+ $it") }
-        cons.forEach { Dim("− $it") }
+private fun ProsAndCons(one: DataPlace, modifier: Modifier) = Card(modifier) {
+    Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
+        one.pros.forEach { Text("+ $it") }
+        one.cons.forEach { Dim("− $it") }
     }
 }
 

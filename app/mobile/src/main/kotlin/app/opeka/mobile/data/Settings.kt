@@ -114,8 +114,19 @@ class Settings(context: Context) {
     /** I finished or left the first start (UI-14). */
     val introduced: Flow<Boolean> = store.data.map { it[INTRODUCED] == true }
 
-    suspend fun setIntroduced() {
-        store.edit { it[INTRODUCED] = true }
+    /** [withTour]: the tour of the app comes next (UI-18). Not after a restored backup, whose owner knows the app. */
+    suspend fun setIntroduced(withTour: Boolean) {
+        store.edit {
+            it[INTRODUCED] = true
+            it[TOUR] = withTour
+        }
+    }
+
+    /** Whether Home should show the tour. False for whoever used the app before there was one. */
+    val wantsTour: Flow<Boolean> = store.data.map { it[TOUR] == true }
+
+    suspend fun setWantsTour(wants: Boolean) {
+        store.edit { it[TOUR] = wants }
     }
 
     /** The day of my last backup file (SYS-23). */
@@ -156,6 +167,7 @@ class Settings(context: Context) {
         val TRAINER_NAME = stringPreferencesKey("trainer_name")
         val DISMISSED = stringSetPreferencesKey("dismissed")
         val INTRODUCED = booleanPreferencesKey("introduced")
+        val TOUR = booleanPreferencesKey("tour")
         val LAST_BACKUP = stringPreferencesKey("last_backup")
         val WORLD = booleanPreferencesKey("world")
         val LIGHT = booleanPreferencesKey("light")

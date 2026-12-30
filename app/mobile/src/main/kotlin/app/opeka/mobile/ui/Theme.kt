@@ -58,6 +58,14 @@ object Brick {
         LoggedSport.STRENGTH -> pick(0xFF997914, 0xFFC9A63A)
     }
 
+    /** Behind a white icon, the same in both looks. The colors of the logo, with red for the run and yellow for strength. */
+    fun medalOf(sport: LoggedSport) = when (sport) {
+        LoggedSport.SWIM -> Color(0xFF2B73C4)
+        LoggedSport.RUN -> Color(0xFFC4423A)
+        LoggedSport.OUTDOOR_BIKE, LoggedSport.INDOOR_BIKE -> Color(0xFF2B8A52)
+        LoggedSport.STRENGTH -> Color(0xFFA67C00)
+    }
+
     fun of(sport: LoggedSport) = when (sport) {
         LoggedSport.SWIM -> swim
         LoggedSport.RUN -> run

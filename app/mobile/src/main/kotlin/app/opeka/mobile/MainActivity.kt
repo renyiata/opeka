@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             onRide = model::onRide,
             leaveFinish = model::leaveFinish,
             leaveFirstStart = model::leaveFirstStart,
+            wantTour = model::wantTour,
         )
         val historyActions = HistoryActions(
             detail = history::detail,

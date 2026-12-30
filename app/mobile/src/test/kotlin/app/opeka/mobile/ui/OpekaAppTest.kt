@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -115,6 +118,7 @@ class OpekaAppTest {
     private var savedFtp: Int? = null
     private var firstTest: FirstTest? = null
     private var tookOther = false
+    private var savesTourLater = false
 
     private val run = CustomWorkout(LoggedSport.RUN, "Easy", "2027-01-05", 1800, targetRpe = 4.0)
 
@@ -132,6 +136,7 @@ class OpekaAppTest {
             startWorkout = { id, test -> started += id; firstTest = test },
             leaveFinish = { ui = ui.copy(finished = null) },
             leaveFirstStart = { ui = ui.copy(introduced = true) },
+            wantTour = { if (it || !savesTourLater) ui = ui.copy(wantsTour = it) },
         )
         val history = HistoryActions(
             detail = { flowOf(TestRides.detail) },
@@ -176,17 +181,21 @@ class OpekaAppTest {
     fun `a new device outside the US starts in metric units (UI-15)`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Beginner")
         press("Next")
         press("Yes, with a date")
+        press("Next")
         press("Olympic")
+        press("My race has other distances")
         compose.onNodeWithText("Swim (m)").performScrollTo().assertTextContains("1500")
         compose.onNodeWithText("Run (km)").performScrollTo().assertTextContains("10")
+        compose.onNodeWithContentDescription("Back").performClick()
         press("No race")
         press("Next")
+        press("This device")
         press("Next")
-        press("Use only this device")
         press("Later")
         assertEquals(listOf("level" to "beginner", "training_for" to "none", "units" to "metric", "pool" to "25m"), added.map { (it as UserStat).name to it.text })
     }
@@ -234,20 +243,22 @@ class OpekaAppTest {
         show(newHere, logOf())
         compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         press("Start")
+        press("Next")
         press("None of this applies")
         compose.onNodeWithText("Next").assertIsNotEnabled()
         press("Beginner")
         compose.onNodeWithText("Did you train about this much last week?").assertDoesNotExist()
         press("Next")
         press("Yes, no date yet")
+        press("Next")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("Sprint")
         press("Next")
-        listOf("Home", "Calendar", "Analytics", "Reports", "Settings").forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
+        press("This device")
         press("Next")
-        press("Use only this device")
         assertTrue("nothing is saved before the end", added.isEmpty())
-        press("Open User stats")
+        press("Enter my values")
         assertEquals(
             listOf(UserStat("level", "2027-01-05", text = "beginner"), UserStat("training_for", "2027-01-05", text = "sprint")),
             added.toList(),
@@ -261,6 +272,7 @@ class OpekaAppTest {
     fun `the first start can end without a race, a server or any value`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("Something applies, or I'm not sure")
         compose.onNodeWithText("See a doctor", substring = true).performScrollTo().assertIsDisplayed()
         press("Continue")
@@ -270,8 +282,8 @@ class OpekaAppTest {
         press("Next")
         press("No race")
         press("Next")
+        press("My own server")
         press("Next")
-        press("Connect my server")
         press("Do this later")
         press("Later")
         assertEquals(listOf("advanced", "beginner", "none"), added.map { (it as UserStat).text })
@@ -283,15 +295,120 @@ class OpekaAppTest {
     fun `the first start asks for the whole race`() {
         show(newHere, logOf())
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Intermediate")
         press("Yes, about as much")
         press("Next")
         press("Yes, with a date")
-        type("Name", "Invented")
+        press("Next")
+        compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         press("Olympic")
+        press("Next")
+        type("Name", "Invented")
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Date").performScrollTo().assertIsDisplayed()
+    }
+
+    // UI-14: nothing is lost on the way back
+    @Test
+    fun `going back in the first start keeps the answers`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Next")
+        press("Something applies, or I'm not sure")
+        compose.onNodeWithContentDescription("Back").performClick()
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Beginner").performScrollTo().assertIsSelected()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Before you start").assertIsDisplayed()
+    }
+
+    // UI-18
+    @Test
+    fun `the tour leads through the app by its real buttons`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        // Anything else does nothing.
+        compose.onNodeWithContentDescription("Reports").performClick()
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings")) {
+            compose.onNodeWithContentDescription(tab).performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Your settings").assertDoesNotExist()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        assertEquals(false, ui.wantsTour)
+    }
+
+    // UI-18, UI-1: the tablet's menu is hidden, and stays open during the tour
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `the tour opens the menu of the tablet`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Tap the menu.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        for ((tab, title) in listOf("Calendar" to "Your calendar", "Analytics" to "Your progress", "Reports" to "Your reviews", "Settings" to "Your settings")) {
+            compose.onNode(hasText(tab) and isSelectable()).performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        compose.onNode(hasText("Calendar") and isSelectable()).assertIsNotDisplayed()
+    }
+
+    // UI-18
+    @Test
+    fun `the tour can be skipped and shown again`() {
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        compose.onNodeWithText("Skip the tour").performClick()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        assertEquals(false, ui.wantsTour)
+        tab("Settings")
+        tap("Show the tour again")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+    }
+
+    // UI-18: on a device, the end of the tour is saved a moment later
+    @Test
+    fun `the tour does not start over while its end is saved`() {
+        savesTourLater = true
+        show(TestRides.home.copy(wantsTour = true), logOf())
+        listOf("Calendar", "Analytics", "Reports", "Settings").forEach { compose.onNodeWithContentDescription(it).performClick() }
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Tuesday, January 5").assertIsDisplayed()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        ui = ui.copy(wantsTour = false)
+        savesTourLater = false
+        tab("Settings")
+        tap("Show the tour again")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
+    }
+
+    // UI-18, UI-14: User stats come first if I chose them
+    @Test
+    fun `the tour waits until I am on Home`() {
+        show(newHere, logOf())
+        press("Start")
+        press("Next")
+        press("None of this applies")
+        press("Beginner")
+        press("Next")
+        press("No race")
+        press("Next")
+        press("This device")
+        press("Next")
+        press("Enter my values")
+        ui = ui.copy(wantsTour = true)
+        compose.waitForIdle()
+        compose.onNodeWithText("This is Home").assertDoesNotExist()
+        compose.onNodeWithText("User stats").assertIsDisplayed()
+        tab("Home")
+        compose.onNodeWithText("This is Home").assertIsDisplayed()
     }
 
     // UI-14: never for someone who already uses the app

@@ -41,6 +41,8 @@ data class RideUi(
     val otherFtp: Int? = null,
     /** The first start is over (UI-14). */
     val introduced: Boolean = false,
+    /** The tour is still to come (UI-18). */
+    val wantsTour: Boolean = false,
     val savedTrainer: SavedTrainer? = null,
     val scanning: Boolean = false,
     val found: List<SavedTrainer> = emptyList(),
@@ -87,6 +89,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
                 if (ftp.settle(state)) SyncWorker.soon(getApplication())
             }
         }
+        scope.launch { settings.wantsTour.collect { wants -> mutableUi.update { it.copy(wantsTour = wants) } } }
         scope.launch { settings.trainer.collect { saved -> mutableUi.update { it.copy(savedTrainer = saved) } } }
         scope.launch {
             store.unfinished.collect { found -> mutableUi.update { it.copy(unfinished = found, ridesRead = true) } }
@@ -140,7 +143,11 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun leaveFirstStart() {
-        scope.launch { settings.setIntroduced() }
+        scope.launch { settings.setIntroduced(withTour = true) }
+    }
+
+    fun wantTour(wants: Boolean) {
+        scope.launch { settings.setWantsTour(wants) }
     }
 
     fun useOtherFtp() {

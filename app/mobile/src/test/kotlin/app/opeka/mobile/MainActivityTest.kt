@@ -51,14 +51,18 @@ class MainActivityTest {
     fun `the first start ends on Home, which lists what a plan needs`() {
         waitFor("Start")
         press("Start")
+        press("Next")
         press("None of this applies")
         press("Beginner")
         press("Next")
         press("No race")
         press("Next")
+        press("This device")
         press("Next")
-        press("Use only this device")
         press("Later")
+        // UI-18
+        waitFor("Skip the tour")
+        compose.onNodeWithText("Skip the tour").performClick()
         waitFor("Your plan")
         waitFor("• Your time to train, all four values")
         // Both answers were saved, or this would be on the list too.

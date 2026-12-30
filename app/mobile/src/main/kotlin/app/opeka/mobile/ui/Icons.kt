@@ -40,6 +40,13 @@ object BrickIcons {
     val openWater = icon(
         circle(12f, 4f, 1.5f) + "M12 5.500v2M9 13l1.500-5.500h3L15 13M2 17c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M5 21c2-1.500 4-1.500 6 0s4 1.500 6 0",
     )
+    val shield = icon("M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5")
+    val heart = icon("M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20zM6 12h3l1.500-3 3 5 1.500-2h3")
+    val device = icon("M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2")
+    val server = icon("M5 4h14v6H5zM5 14h14v6H5zM8 7h1M8 17h1M12 10v4")
+    val clock = icon(circle(12f, 12f, 9f) + "M12 7v5l3.500 2")
+    val target = icon(circle(12f, 12f, 9f) + circle(12f, 12f, 4.5f) + "M12 12h.01")
+
     private val bike = icon(circle(6f, 16f, 4f) + circle(18f, 16f, 4f) + "M6 16l4-7h6l2 7M10 9l3 7h-7M15 6h2l-1 3M8.5 7h3")
     private val swim = icon(
         "M3 15c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M3 20c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M7 11l5-4 4 4" +

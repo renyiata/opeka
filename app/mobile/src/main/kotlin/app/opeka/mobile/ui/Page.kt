@@ -66,18 +66,19 @@ fun Page(
         content()
     }
 
-/** It stays in place while the page scrolls. */
+/** Like the border of a trading card. It stays in place while the page scrolls. */
 private fun Modifier.framed(sports: List<LoggedSport>): Modifier {
     if (sports.isEmpty()) return this
     val colors = sports.map(Brick::frameOf)
     val brush = if (colors.size == 1) SolidColor(colors.single()) else Brush.verticalGradient(colors)
-    return padding(4.dp).border(2.dp, brush, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
+    val shape = RoundedCornerShape(28.dp)
+    return padding(4.dp).border(7.dp, brush, shape).clip(shape).padding(7.dp)
 }
 
 @Composable
 fun MenuButton() {
     val open = LocalOpenMenu.current ?: return
-    IconButton(open) { Badged(LocalMenuBadge.current) { BrickIcon(BrickIcons.menu, "Menu") } }
+    IconButton(open, Modifier.tourSpot(TourSpot.MENU)) { Badged(LocalMenuBadge.current) { BrickIcon(BrickIcons.menu, "Menu") } }
 }
 
 /** Side by side on the tablet, one below the other on the phone. */

@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.opeka.mobile.data.InjuryIllness
 import java.time.Instant
@@ -108,11 +109,11 @@ private fun InjuryPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateField(label: String, day: String?, suggested: LocalDate = LocalDate.now(), change: (String) -> Unit) {
+fun DateField(label: String, day: String?, suggested: LocalDate = LocalDate.now(), minHeight: Dp = 48.dp, change: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Dim(label)
-        OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(day?.let { LocalDate.parse(it).asShortText() } ?: "Choose") }
+        OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = minHeight)) { Text(day?.let { LocalDate.parse(it).asShortText() } ?: "Choose") }
     }
     if (!open) return
     // The picker works in UTC.

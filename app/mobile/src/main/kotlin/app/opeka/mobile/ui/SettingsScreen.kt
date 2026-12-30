@@ -41,6 +41,7 @@ fun SettingsScreen(
     /** Null where there is no 3D view (VIEW-1). */
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
+    showTour: () -> Unit = {},
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -73,6 +74,10 @@ fun SettingsScreen(
             HorizontalDivider()
             BackupSection(log.today, backup, backupActions.save)
         }
+
+        HorizontalDivider()
+        SectionTitle("Help")
+        OutlinedButton(showTour) { Text("Show the tour again") }
 
         if (BuildConfig.DEBUG) {
             HorizontalDivider()
