@@ -52,6 +52,8 @@ data class RpeBase(
     val midpoint: Midpoints,
     val durationZones: List<String>,
     @SerialName("under_45_min") val under45: Double,
+    /** Null before version 1.21.0: all of [durationZones]. A plan can still be from then. */
+    @SerialName("under_45_min_zones") val under45Zones: List<String>? = null,
     @SerialName("from_45_to_119_min") val from45To119: Double,
     @SerialName("from_120_min") val from120: Double,
     val lowest: Double,

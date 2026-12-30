@@ -402,11 +402,12 @@ def expected_rpe(rules: Rules, main: Iterable[tuple[float, str]], minutes: float
         return None
     long = rule.from_45_to_119_min if minutes < 120 else rule.from_120_min
     change = rule.under_45_min if minutes < 45 else long
+    zones = rule.duration_zones if minutes >= 45 or rule.under_45_min_zones is None else rule.under_45_min_zones
     first, last = rule.position_weight.start, rule.position_weight.end
     before = weighted = weights = 0.0
     for length, zone in blocks:
         weight = length * (first + (last - first) * (before + length / 2) / total)
-        midpoint = getattr(rule.midpoint, zone) + (change if zone in rule.duration_zones else 0)
+        midpoint = getattr(rule.midpoint, zone) + (change if zone in zones else 0)
         weighted += weight * max(midpoint, rule.lowest)
         weights += weight
         before += length

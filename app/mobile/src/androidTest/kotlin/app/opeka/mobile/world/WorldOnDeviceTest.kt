@@ -140,6 +140,8 @@ class WorldOnDeviceTest {
             assertEquals(samples.indices.map { it.toLong() }, samples.map { it.seq })
             // The engine shares the main thread with the web view. Opening it must never take so long that the trainer's
             // data would count as lost (docs/trainer.md, section 7). The emulator is too slow to ask for less.
+            val longest = samples.zipWithNext { a, b -> b.tMs - a.tMs to b.tMs }.sortedByDescending { it.first }.take(5)
+            Log.i(TAG, "longest waits: ${longest.joinToString { (wait, at) -> "$wait ms before $at" }}")
             val late = samples.zipWithNext { a, b -> "${b.tMs - a.tMs} ms before ${b.tMs}".takeIf { b.tMs - a.tMs >= ReconnectTiming.SIGNAL_LOST_MS } }.filterNotNull()
             assertEquals("the ride never stood still. 3D was seen at $turnedOn", emptyList<String>(), late)
 

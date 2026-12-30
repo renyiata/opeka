@@ -976,13 +976,19 @@ class Planner(library: Library, private val inputs: PlanInputs) : Filler(library
         val layout = layout(week)
         val race = races[week]
         val water = rules.outdoors.values
+        // CAL-21: the rest day stays free, also if it is on the weekend.
+        val isRest = DAYS.indexOf(water.openWater.day) in Shape.restDays(layout) && "swim_2" in slots
+        val (waterDay, replaces) = if (isRest) "sunday" to "swim_2" else water.openWater.day to water.openWater.replaces
         if (week in water.openWaterWeeks && race == null && week !in recovery) {
-            slots.remove(water.openWater.replaces)?.let { slots["open_water"] = openWater(it.minutes.toDouble(), week) }
+            slots.remove(replaces)?.let { pool ->
+                slots["open_water"] = openWater(pool.minutes.toDouble(), week)
+                if ("upper_body_2" in layout.days[DAYS.indexOf(waterDay)].slots) slots.remove("upper_body_2")?.let { slots[replaces] = it }
+            }
         }
         for ((at, name) in DAYS.withIndex()) {
             val day = day(week, name)
             var sessions = layout.days[at].slots.mapNotNull { slots[it] }
-            if (name == water.openWater.day) sessions = sessions + listOfNotNull(slots["open_water"])
+            if (name == waterDay) sessions = sessions + listOfNotNull(slots["open_water"])
             if (race != null && (day == race.day || day == race.day.plusDays(1))) continue
             if (race != null && day > race.day) sessions = sessions.map { if (it.hard) easy(it.sport, it.minutes.toDouble(), week) else it }
             sessions.forEach { it.day = day }

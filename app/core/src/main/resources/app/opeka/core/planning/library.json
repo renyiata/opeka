@@ -1,7 +1,7 @@
 {
  "rules": {
   "schema": 1,
-  "version": "1.20.0",
+  "version": "1.21.0",
   "rules": {
    "ZONES-BIKE": {
     "status": "decided",
@@ -45,6 +45,10 @@
       "tempo"
      ],
      "under_45_min": -1.0,
+     "under_45_min_zones": [
+      "recovery",
+      "endurance"
+     ],
      "from_45_to_119_min": 0.0,
      "from_120_min": 1.0,
      "lowest": 1.5,
@@ -615,23 +619,23 @@
      "CAL-9",
      "CAL-11"
     ],
-    "evidence": "E-CONVENTION",
+    "evidence": "E-REST",
     "unit": null,
     "values": {
      "monday": {
       "morning": null,
-      "evening": "upper_body_2"
+      "evening": null
      },
      "tuesday": {
       "morning": "run_hard",
       "evening": "swim_2"
      },
      "wednesday": {
-      "morning": "bike_hard",
+      "morning": "run_3_easy",
       "evening": "upper_body"
      },
      "thursday": {
-      "morning": "run_3_easy",
+      "morning": "bike_hard",
       "evening": "lower_body"
      },
      "friday": {
@@ -640,7 +644,7 @@
      },
      "saturday": {
       "morning": "long_run",
-      "evening": null
+      "evening": "upper_body_2"
      },
      "sunday": {
       "morning": "long_ride_or_brick",
@@ -1560,7 +1564,7 @@
      "CAL-6",
      "CAL-21"
     ],
-    "evidence": "E-LEVELS",
+    "evidence": "E-REST",
     "unit": null,
     "values": {
      "weekend_is_shorter": {
@@ -1576,12 +1580,12 @@
        "evening": "swim_2"
       },
       "wednesday": {
-       "morning": "bike_hard",
-       "evening": "lower_body"
-      },
-      "thursday": {
        "morning": "run_3_easy",
        "evening": "bike_3_easy"
+      },
+      "thursday": {
+       "morning": "bike_hard",
+       "evening": "lower_body"
       },
       "friday": {
        "morning": null,
@@ -1595,7 +1599,7 @@
        "morning": "long_ride_or_brick",
        "evening": "swim_1"
       },
-      "single_strength_session": "wednesday",
+      "single_strength_session": "thursday",
       "brick_run": "replaces_run_3"
      }
     }

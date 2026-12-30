@@ -128,13 +128,14 @@ internal fun expectedRpe(rules: Rules, main: List<Pair<Double, String>>, minutes
     val total = main.sumOf { it.first }
     if (total == 0.0) return null
     val change = if (minutes < 45) rule.under45 else if (minutes < 120) rule.from45To119 else rule.from120
+    val zones = rule.under45Zones?.takeIf { minutes < 45 } ?: rule.durationZones
     val (first, last) = rule.positionWeight
     var before = 0.0
     var weighted = 0.0
     var weights = 0.0
     for ((length, zone) in main) {
         val weight = length * (first + (last - first) * (before + length / 2) / total)
-        val midpoint = rule.midpoint[zone] + (if (zone in rule.durationZones) change else 0.0)
+        val midpoint = rule.midpoint[zone] + (if (zone in zones) change else 0.0)
         weighted += weight * max(midpoint, rule.lowest)
         weights += weight
         before += length

@@ -42,6 +42,7 @@ def written(library: Library) -> list[Workout]:
     ("main", "minutes", "expected"),
     [
         ([(30, "endurance")], 30, 2.5),
+        ([(15, "tempo")], 30, 5.5),
         ([(60, "endurance")], 60, 3.5),
         ([(180, "endurance")], 180, 4.5),
         ([(10, "threshold")] * 3, 65, 7.5),

@@ -125,8 +125,8 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-3 | Fit sessions within daily limits; never fill time just because it is available | M |
 | CAL-4 | Let me add, move, edit or remove any workout from today on. To move one, I hold its card in the calendar for 1 second and drag it to another day, today or later, also in another week. A window then shows the old and new day, morning or evening, and every rule of the plan or limit of my time to train that this breaks. To remove one, its edit page has a trash can at the top right, which asks first; it can be put back. Both parts of a brick move and go together. A broken rule that I confirm is an approved exception: no other workout changes to make up for it, and neither a new plan nor the weekly adjustment undoes it | M |
 | CAL-5 | Never stack missed workouts onto later days. A missed workout can be logged, but not moved | M |
-| CAL-6 | Schedule recovery every 4th week† and rest on Mondays, or on the day of CAL-21; allow upper-body strength on that day from week 13†, but not in recovery or taper weeks | M |
-| CAL-7 | Avoid hard runs or rides the day after heavy leg work. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
+| CAL-6 | Schedule recovery every 4th week† and a full rest day on Mondays, or on the day of CAL-21. Nothing is planned on it, not even strength | M |
+| CAL-7 | Avoid hard runs or rides the day after heavy leg work, and keep an easy day between the hard run and the hard ride, except in the week of the A race, where both are short. The day before a hard or long run has no run, hard ride or lower-body strength, wherever the week allows it | M |
 | CAL-8 | Give the B race 3-5 easier days† beforehand; treat the C race as training; add recovery after both | M |
 | CAL-9 | Include bricks from Build, normally Sunday, with 10-20 minute runs†; long run on Saturday. Each part of a brick is logged and rated by itself. For a Sprint or Olympic, bricks are always easy, and 10-15 or 10-20 minutes† of a run of that week move behind the long ride, so the week has no more running (P57) | M |
 | CAL-10 | Include swim and run drills from the library | S |
@@ -140,7 +140,7 @@ Strength minutes are a guide. The real duration comes from the sets (STR-17).
 | CAL-18 | Each season builds on the fitness at the end of the one before and never starts from zero. It starts at 75% of the time of my last full week before the taper, and grows within the usual limits. Until I enter the next A race, and until week 1 of its plan, the time stays there, with one hard ride and one hard run a week. If the next A race is within 12 weeks, the recovery comes first and the taper has 2 weeks (P56) | M |
 | CAL-19 | Plan for my level and the distance of the A race. Levels: beginner, intermediate (used without a choice) and advanced. They set the first week, how fast workouts are added and how fast time increases (P50). Distances: Sprint, Olympic, 70.3 and 140.6. They set the highest week and the longest sessions (P49), the same for every level. The app fills in the usual course of a distance, and I can change it. A beginner has no hard work in the first 8 weeks†. The 70.3 plan at the intermediate level stays as it was, except for STR-21 | M |
 | CAL-20 | An A race is optional. Without one, I choose a distance or "No race". For a distance without a date, first build up to its longest sessions, then add speed. Without a race, increase as slowly as for a beginner, up to the time I have and at most the 70.3 week. Both go on without an end or a taper (P54). Another level, distance or kind of goal starts a new plan on the next Monday, from what I trained last | M |
-| CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, or none in weeks with 3 strength workouts; recovery and taper weeks keep at least 1. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
+| CAL-21 | Rest days: a beginner has at least 2 a week. The other levels have at least 1, in every week. They fall where I have the least time: if the weekend has less than a weekday, the rest day moves to Saturday and the long sessions to weekdays (P52) | M |
 | CAL-22 | Take the time zone from the phone, and the hemisphere from the time zone. Never ask for the location | M |
 | CAL-23 | If the A race is too close for its distance, never speed up. Say so, and show how long the longest ride and run get by race day. Too close is under 8 weeks for a Sprint, 12 for an Olympic, 20 for a 70.3 and 28 for a 140.6† | M |
 | CAL-24 | A plan needs only a goal, the four times to train and how I start. Without a workout logged in the week before, the app asks whether I trained about as much last week as my level's first week: yes starts with that week, no with a beginner's. A beginner is not asked. A logged week can only add to the answer, and the answer counts only for a plan that starts within a week of it. FTP, easy run pace and pool pace are optional: rides go by feel (RIDE-12), runs by time and effort, and swims use the pace of my first logged pool swim with a distance, before that 3:00 per 100 yd (P55). A value I enter always wins | M |
@@ -356,7 +356,7 @@ The same watts feel harder as a session gets longer, so the app calculates an ex
 
 | ID | Requirement | Priority |
 |---|---|---|
-| RPE-1 | **Duration.** For recovery, endurance and tempo work, adjust the base midpoint by total session time†: under 45 min, -1; 45-119 min, 0; 120 min or more, +1. Never go below 1.5 | M |
+| RPE-1 | **Duration.** For recovery, endurance and tempo work, adjust the base midpoint by total session time†: under 45 min, -1 for recovery and endurance; 45-119 min, 0; 120 min or more, +1. Never go below 1.5 | M |
 | RPE-2 | **Intervals in one zone.** Use that zone's midpoint. Ignore warm-up, cool-down and recovery between repeats | M |
 | RPE-3 | **Mixed zones.** Average the midpoints of the main-set blocks, weighted by minutes and by position. Position weight rises evenly from 1 at the start of the main set to 3 at the end†, so later work counts more | M |
 | RPE-4 | **Result.** Difference = reported RPE - expected RPE. Below -1 is easier than expected; -1 to +1 is as expected; above +1 is harder than expected† | M |
@@ -373,6 +373,7 @@ Worked examples:
 |---|---|---|---|
 | Easy ride, 30 min | 3.5 - 1 | 2.5 | 2-3 |
 | Easy ride, 60 min | 3.5 | 3.5 | 3-4 |
+| Steady tempo run, 30 min | 5.5 | 5.5 | 5-6 |
 | Easy ride, 3 h | 3.5 + 1 | 4.5 | 4-5 |
 | Threshold 3 × 10 min | 7.5 | 7.5 | 7-8 |
 | 20 min tempo, then 20 min threshold | position weights 1.5 and 2.5 | 6.75 | 6-7 |
@@ -517,7 +518,7 @@ A **break** is counted separately for each sport. It runs from the first missed 
 
 | ID | Requirement | Priority |
 |---|---|---|
-| REV-1 | Run the weekly adjustment and review as Monday begins, for the week that just ended; recalculate if I log late. Monday has only strength, so nothing is lost by waiting. Strength increases apply as Monday begins, so Monday's strength workout has them. If I approve a strength decrease before that workout is done, it changes too. One that is already done stays as I logged it. The rest of the week follows my answers | M |
+| REV-1 | Run the weekly adjustment and review as Monday begins, for the week that just ended; recalculate if I log late. Monday is a rest day, so nothing is lost by waiting. If the rest day is on the weekend, Monday's workouts are as planned until I answer. Strength increases apply as Monday begins. If I approve a strength decrease before the first strength workout of the week is done, it changes too. One that is already done stays as I logged it. The rest of the week follows my answers | M |
 | REV-2 | Open with a short overview: completed training time and stress, and one or two sentences on sleep, readiness, heart rate, weight, injury and effort, including any warning signs (P34). One more line, such as "3 notable workouts", opens the list of REV-8. Below it, show only changes that need my answer, or that applied without it and can be undone (ADJ-7), moved race targets (GOAL-7), a stall (PROG-6) and equipment to check (GEAR-5) | M |
 | REV-3 | Show slight over- and under-performance and how it led to each proposal | M |
 | REV-4 | Record every change of the week, also those the page doesn't show: strength increases and the planned steps in swim, bike and run. The monthly review counts them (REV-13) | M |
@@ -728,6 +729,9 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 ### 0.44
 
 **Decided by me**
+- One full rest day in every week. The third strength workout moves from Monday to Saturday evening (CAL-6, CAL-21, P12).
+- The hard ride moves to Thursday, so an easy day lies between it and the hard run (CAL-7, P12, P52).
+- A tempo session under 45 minutes no longer counts as easier (RPE-1).
 - The effort of each run step is the midpoint of its zone, shown as a range. Before, a short steady tempo run said RPE 6 where the app expected 4.5, and a run over 2 hours said 3 where it expected 4.5, so doing it as written counted as harder or easier than expected (section 7).
 - The sliders for effort have the colors of the graphs (UI-4, UI-11).
 - New: a light look (UI-16), and a frame in the color of the sport on workout pages (UI-17).

@@ -286,7 +286,7 @@ def test_a_recent_bike_test_is_not_repeated(library: Library) -> None:
 
 # Section 13: "A bike test 55 days after the last one still takes place."
 def test_a_bike_test_after_55_days(library: Library) -> None:
-    due = WEEK_1 + timedelta(weeks=12, days=2)
+    due = WEEK_1 + timedelta(weeks=12, days=3)
     for days, tested in ((55, True), (48, False)):
         result = plan(library, replace(NORMAL, ftp_tested=due - timedelta(days=days)))
         assert (due in [one.day for one in result.workouts if one.workout == "bike-test-ramp"]) is tested

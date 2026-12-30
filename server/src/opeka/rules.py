@@ -98,6 +98,8 @@ class RpeBase(Strict):
     midpoint: Midpoints
     duration_zones: tuple[Zone, ...]
     under_45_min: float
+    under_45_min_zones: tuple[Zone, ...] | None = None
+    """All of `duration_zones` before library version 1.21.0."""
     from_45_to_119_min: float
     from_120_min: float
     lowest: Rpe

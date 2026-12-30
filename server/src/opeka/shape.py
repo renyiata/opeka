@@ -403,7 +403,7 @@ def layout_of(rules: Rules, moves: bool) -> WeekLayout:
 
 
 def rest_days(layout: WeekLayout) -> list[int]:
-    """From 0 for Monday. A third strength workout for the upper body may be there (CAL-6)."""
+    """From 0 for Monday. In plans from before library version 1.21.0, a third strength workout may be there."""
     allowed = {None, "upper_body_2", "upper_body_from_week_19"}
     return [at for at, name in enumerate(DAYS) if {(day := getattr(layout, name)).morning, day.evening} <= allowed]
 

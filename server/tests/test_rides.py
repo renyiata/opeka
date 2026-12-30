@@ -286,8 +286,12 @@ def test_upcoming_rides_have_only_what_a_ride_needs(
 
 
 # CAL-4, CUST-6, SYS-5
-def test_upcoming_rides_follow_what_i_change_and_do(planned: tuple[TestClient, Phone, Phone]) -> None:
+def test_upcoming_rides_follow_what_i_change_and_do(
+    planned: tuple[TestClient, Phone, Phone], monkeypatch: pytest.MonkeyPatch
+) -> None:
     _, phone, tablet = planned
+    # From this day, two planned rides are within reach.
+    monkeypatch.setattr(plans, "home_today", lambda: TODAY + timedelta(days=1))
     first, second, *_ = upcoming(tablet)
     moved = {"name": "x", "local_date": "2027-02-06", "part": "morning", "removed": False, "deleted": False}
     phone.apply(put(moved, first["id"], type="plan_change"))

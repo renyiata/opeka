@@ -22,7 +22,18 @@ from opeka.library import (
     SwimWorkout,
 )
 from opeka.rules import LAST_WEEK, Milestone, Rules, WeekLayout
-from opeka.shape import DAYS, Distance, Goal, easier_weeks, is_between, is_weekend_shorter, last_day, layout_of, shape
+from opeka.shape import (
+    DAYS,
+    Distance,
+    Goal,
+    easier_weeks,
+    is_between,
+    is_weekend_shorter,
+    last_day,
+    layout_of,
+    rest_days,
+    shape,
+)
 from opeka.units import M_PER_YARD, pool_meters
 
 Part = Literal["morning", "evening"]
@@ -1338,7 +1349,6 @@ class _Planner(Filler):
             slots["lower_body"] = self.lift("lower", week, not full)
             slots["upper_body"] = self.lift(pair[self.uppers % 2], week, not full)
             self.uppers += 1
-            # CAL-6: Mondays stay free in recovery weeks.
             if count > 2 and full:
                 layout = self.rules.week_layout.values
                 old = layout.monday.evening == "upper_body_from_week_19"
@@ -1402,20 +1412,21 @@ class _Planner(Filler):
         layout = self.layout(week)
         race = self.races.get(week)
         water = self.rules.outdoors.values
-        if (
-            week in water.open_water_weeks
-            and race is None
-            and week not in self.recovery
-            and water.open_water.replaces in slots
-        ):
-            pool = slots.pop(water.open_water.replaces)
+        water_day, replaces = str(water.open_water.day), str(water.open_water.replaces)
+        # CAL-21: the rest day stays free, also if it is on the weekend.
+        if DAYS.index(water_day) in rest_days(layout) and "swim_2" in slots:
+            water_day, replaces = "sunday", "swim_2"
+        if week in water.open_water_weeks and race is None and week not in self.recovery and replaces in slots:
+            pool = slots.pop(replaces)
             swim = self.open_water(pool.minutes, week)
             slots["open_water"] = swim
+            if getattr(layout, water_day).evening == "upper_body_2" and "upper_body_2" in slots:
+                slots[replaces] = slots.pop("upper_body_2")
         for name in DAYS:
             day = self.day(week, name)
             here = [slot for part in ("morning", "evening") if (slot := getattr(getattr(layout, name), part)) in slots]
             sessions = [slots[slot] for slot in here]
-            if name == water.open_water.day and "open_water" in slots:
+            if name == water_day and "open_water" in slots:
                 sessions.append(slots["open_water"])
             if race is not None and day in (race.day, race.day + timedelta(days=1)):
                 continue
