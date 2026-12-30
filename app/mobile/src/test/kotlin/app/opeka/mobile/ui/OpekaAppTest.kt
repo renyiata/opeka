@@ -2091,12 +2091,13 @@ class OpekaAppTest {
         drag(swim, column = 5)
         compose.onNodeWithText("Move Open-water practice?").assertIsDisplayed()
         compose.onNodeWithText("Tuesday, January 5 → Saturday, January 9").assertIsDisplayed()
-        assertEquals("nothing before I agree", emptyList<Any>(), changes)
+        assertEquals("nothing before I agree", emptyList<Any>(), savedAll)
+        compose.onNodeWithText("Only this one").assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
-        assertEquals(emptyList<Any>(), changes)
+        assertEquals(emptyList<Any>(), savedAll)
         drag(swim, column = 5)
         compose.onNodeWithText("Move").performClick()
-        assertEquals(listOf("s" to PlanChange("Open-water practice", "2027-01-09", "evening")), changes)
+        assertEquals(listOf(RecordWork("s", PlanChange("Open-water practice", "2027-01-09", "evening"))), savedAll)
         compose.onNodeWithText("Move Open-water practice?").assertDoesNotExist()
     }
 
@@ -2144,7 +2145,7 @@ class OpekaAppTest {
         compose.onNodeWithText("Thursday is the day before a hard or long run.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Evening").performClick()
         compose.onNodeWithText("Move anyway").performClick()
-        assertEquals("nothing else changes", listOf("a" to PlanChange("Easy run with drills", "2027-01-07", "evening")), changes)
+        assertEquals("nothing else changes", listOf(RecordWork("a", PlanChange("Easy run with drills", "2027-01-07", "evening"))), savedAll)
     }
 
     // CAL-4, CAL-9
@@ -2154,7 +2155,7 @@ class OpekaAppTest {
         tab("Calendar")
         drag("Brick, easy run, Easy, 1 hr, 40 min", column = 2)
         compose.onNodeWithText("Move").performClick()
-        assertEquals(listOf("brick" to PlanChange("Brick, easy run", "2027-01-06", "morning")), changes)
+        assertEquals(listOf(RecordWork("brick", PlanChange("Brick, easy run", "2027-01-06", "morning"))), savedAll)
     }
 
     // CAL-4, UI-7
@@ -2541,6 +2542,92 @@ class OpekaAppTest {
         assertEquals(listOf("s" to 0, "r" to 1), savedAll.map { it.id to (it.record as PlanChange).place })
         assertEquals("below an evening workout it is one too", "evening", (savedAll.last().record as PlanChange).part)
         assertTrue(changes.isEmpty())
+    }
+
+    // CAL-31
+    @Test
+    fun `dragging one of a kind offers to move all of them`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-05"), TestPlans.run("b", "2027-01-12"), TestPlans.swim("s", "2027-01-07"))))
+        tab("Calendar")
+        val at = compose.onAllNodesWithContentDescription("Easy run with drills, Easy, 27 min")[0].getUnclippedBoundsInRoot()
+        val x = compose.onRoot().getUnclippedBoundsInRoot().right * (5.5f / 7)
+        compose.onRoot().performTouchInput { down(Offset((at.left + 6.dp).toPx(), (at.top + 6.dp).toPx())) }
+        compose.mainClock.advanceTimeBy(HOLD_MS + 100)
+        compose.onRoot().performTouchInput {
+            moveTo(Offset(x.toPx(), (at.top + 8.dp).toPx()))
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Move Easy run with drills?").assertIsDisplayed()
+        compose.onNodeWithText("All Tuesday runs").performClick()
+        compose.onNodeWithText("Move all Tuesday runs?").assertIsDisplayed()
+        compose.onNode(hasClickAction() and (hasText("Move") or hasText("Move anyway"))).performClick()
+        val moved = savedAll.mapNotNull { work -> (work.record as? PlanChange)?.let { work.id to it.newDay } }
+        assertEquals(listOf("a" to "2027-01-09", "b" to "2027-01-16"), moved)
+        assertEquals("2027-01-09", savedAll.firstNotNullOf { it.record as? WeeklySeries }.move()?.day)
+    }
+
+    // CAL-4: the cards show where it lands
+    @Test
+    fun `the other cards make room for the one I hold`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("r", "2027-01-05"), TestPlans.swim("s", "2027-01-05"), TestPlans.swim("t", "2027-01-07"), TestPlans.ride("b", "2027-01-07"))))
+        tab("Calendar")
+        val run = compose.onNodeWithContentDescription("Easy run with drills, Easy, 27 min").getUnclippedBoundsInRoot()
+        val swims = compose.onAllNodesWithContentDescription(swim)
+        val step = swims[0].getUnclippedBoundsInRoot().top - run.top
+        val second = swims[0].getUnclippedBoundsInRoot().top
+        val thursday = swims[1].getUnclippedBoundsInRoot()
+        compose.onRoot().performTouchInput { down(Offset((run.left + 6.dp).toPx(), (run.top + 6.dp).toPx())) }
+        compose.mainClock.advanceTimeBy(HOLD_MS + 300)
+        compose.waitForIdle()
+        assertEquals("nothing moves until I do", second.value, swims[0].getUnclippedBoundsInRoot().top.value, 1f)
+        // Past the middle of the one below, which takes its place.
+        compose.onRoot().performTouchInput { moveTo(Offset((run.left + 6.dp).toPx(), (run.top + 6.dp + step * 0.7f).toPx())) }
+        compose.mainClock.advanceTimeBy(400)
+        compose.waitForIdle()
+        assertEquals(run.top.value, swims[0].getUnclippedBoundsInRoot().top.value, 1f)
+        // On another day, above its first card.
+        compose.onRoot().performTouchInput { moveTo(Offset((thursday.left + 6.dp).toPx(), (thursday.top + 6.dp).toPx())) }
+        compose.mainClock.advanceTimeBy(400)
+        compose.waitForIdle()
+        assertEquals((thursday.top + step).value, swims[1].getUnclippedBoundsInRoot().top.value, 1f)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNode(hasClickAction() and (hasText("Move") or hasText("Move anyway"))).performClick()
+        assertEquals(listOf("r" to 0, "t" to 1, "b" to 2), savedAll.map { it.id to (it.record as PlanChange).place })
+        assertEquals("2027-01-07", (savedAll.first().record as PlanChange).newDay)
+    }
+
+    // CAL-31
+    @Test
+    fun `the pencil and the trash can also ask about all of a kind, but only from the calendar`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-05"), TestPlans.run("b", "2027-01-12"))))
+        val card = "Easy run with drills, Easy, 27 min"
+        compose.onAllNodes(hasText("Easy run with drills", substring = true))[0].performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Edit workout").performClick()
+        compose.onNodeWithText("Edit which workouts?").assertDoesNotExist()
+        tab("Calendar")
+        compose.onAllNodesWithContentDescription(card)[0].performClick()
+        compose.onNodeWithContentDescription("Delete workout").performClick()
+        compose.onNodeWithText("Delete all Tuesday runs").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Edit workout").performClick()
+        compose.onNodeWithText("All Tuesday runs").performClick()
+        compose.onNodeWithText("Edit all Tuesday runs").assertIsDisplayed()
+    }
+
+    // CAL-31
+    @Test
+    fun `a single workout can become one of every week`() {
+        show(TestRides.home, logOf(plan = TestPlans.of(TestPlans.run("a", "2027-01-06"))))
+        tab("Calendar")
+        hold("Easy run with drills, Easy, 27 min")
+        compose.onNodeWithText("Edit").performClick()
+        tap("Every Wednesday")
+        tap("Do this every week")
+        val series = savedAll.firstNotNullOf { it.record as? WeeklySeries }
+        assertEquals(listOf(WeeklySeries.Kind.ADD, "2027-01-06"), listOf(series.kind, series.day))
+        assertEquals("a", savedAll.firstNotNullOf { it.record as? CustomWorkout }.replacesId)
     }
 
     // LOG-6

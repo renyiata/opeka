@@ -22,6 +22,8 @@ Done in v1.0.0: a full rest day in every week, an easy day between the hard run 
 
 Done in v1.1.0: a swim, a bike, a run and a full-body strength workout in every week (CAL-27), a plan for a year ahead (CAL-28), advice when time, level and race don't fit (CAL-29), levels that grow (CAL-30), editing in the calendar, once or for every week (CAL-4, CAL-31), a shorter log on its own tab (LOG-2, LOG-6, UI-8), and a tour that runs and speaks by itself (UI-18).
 
+Done in v1.2.0: the calendar makes room for the workout you drag and shows where it lands (CAL-4), and dragging, the pencil and the trash can also offer all of a kind, or a repeat every week (CAL-31).
+
 ## Open
 
 Nothing is planned.

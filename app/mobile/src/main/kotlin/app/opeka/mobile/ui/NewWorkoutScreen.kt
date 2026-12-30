@@ -222,17 +222,21 @@ fun NewWorkoutScreen(
     /** Changes all of its kind (CAL-31). */
     all: Boolean = false,
     saveAll: (List<RecordWork>) -> Unit = {},
+    /** Whether the one I change can repeat from now on. */
+    offersWeekly: Boolean = false,
 ) {
     var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
     var chosen by rememberSaveable { mutableStateOf((instead?.day ?: firstDay ?: log.today).toString()) }
     var weekly by rememberSaveable { mutableStateOf(false) }
     var clash by remember { mutableStateOf<CustomWorkout?>(null) }
     var testWeekly by remember { mutableStateOf(false) }
+    // One that has no more of its kind can become one of every week.
+    val canRepeat = if (instead == null) firstDay != null else offersWeekly && !all && instead.brick == null && !log.hasMoreLike(listOf(instead))
     val title = if (all && instead != null) "Edit all ${instead.kindText}" else if (current == null) "New workout" else "Edit workout"
     Page(title, back, corner, listOf(input.sport)) {
     val day = maxOf(LocalDate.parse(chosen), log.today)
     fun addWeekly(made: CustomWorkout, conflicts: WeeklySeries.Conflicts?) = saveAll(
-        listOf(RecordWork(uuidV7().toString(), WeeklySeries(WeeklySeries.Kind.ADD, made.sport.plain(), made.day, SeriesPlanner.write(made), conflicts))),
+        if (instead != null) log.series.repeat(instead, made, conflicts, uuidV7().toString()) else listOf(RecordWork(uuidV7().toString(), WeeklySeries(WeeklySeries.Kind.ADD, made.sport.plain(), made.day, SeriesPlanner.write(made), conflicts))),
     )
     fun finish(made: CustomWorkout) {
         testWeekly = (weekly || all) && customDay("new", made).content?.test == true
@@ -240,14 +244,14 @@ fun NewWorkoutScreen(
             testWeekly -> Unit
             all && instead != null -> saveAll(log.series.changeAll(instead, made, uuidV7().toString()))
             !weekly -> save(made)
-            log.series.conflictsOf(made).isNotEmpty() -> clash = made
+            log.series.conflictsOf(made, instead).isNotEmpty() -> clash = made
             else -> addWeekly(made, null)
         }
     }
-    clash?.let { made -> ConflictDialog(made, log, { clash = null }) { addWeekly(made, it) } }
+    clash?.let { made -> ConflictDialog(made, instead, log, { clash = null }) { addWeekly(made, it) } }
     // The parts of a brick stay together.
     if (instead?.brick == null) DateField("Day", day.toString(), range = log.today..log.today.plusDays(DAYS_AHEAD)) { chosen = it }
-    if (current == null && firstDay != null) {
+    if (canRepeat) {
         Choice(listOf("once" to "Once", "weekly" to "Every ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"), if (weekly) "weekly" else "once") { weekly = (it ?: if (weekly) "weekly" else "once") == "weekly" }
     }
     if (weekly || all) Dim("Shorter in recovery and taper weeks, and none in the week of an A race or the recovery after it.")
@@ -282,7 +286,7 @@ fun NewWorkoutScreen(
             )
         }
         val whenText = if (day == log.today) "today" else day.format(BUTTON_DAY)
-        WideButton(if (weekly) "Add every week" else if (all) "Change all" else if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
+        WideButton(if (weekly) (if (instead == null) "Add every week" else "Do this every week") else if (all) "Change all" else if (current == null) "Add to $whenText" else if (day == log.today) "Use this today" else "Use this on $whenText") {
             val made = input.toCustom(day, pace)
             if (made == null) incomplete = true else check(made)
         }
