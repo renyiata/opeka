@@ -2,6 +2,7 @@ package app.opeka.mobile.data
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
@@ -15,6 +16,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.opeka.core.route.ViewPreset
 import app.opeka.core.route.ViewToggle
 import app.opeka.mobile.ble.SavedTrainer
+import app.opeka.mobile.sync.BundledRoot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -22,6 +24,7 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
     name = "settings",
     // Settings can be entered again, so an unreadable file must not stop the app from opening.
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+    produceMigrations = Settings::migrations,
 )
 
 /** Settings in the app's private storage (SYS-15). Personal values have no defaults (SYS-17). */
@@ -119,9 +122,8 @@ class Settings(context: Context) {
 
     /**
      * [withTour]: the tour of the app comes next (UI-18), and Home asks about the morning. Not after a restored backup,
-     * whose owner knows the app.
+     * whose owner knows the app. [isNew]: after the first start, so Home asks what to enter in the morning (WT-1).
      */
-    /** [isNew]: after the first start, so Home asks what to enter in the morning (WT-1). */
     suspend fun setIntroduced(withTour: Boolean, isNew: Boolean = withTour) {
         store.edit {
             it[INTRODUCED] = true
@@ -188,26 +190,29 @@ class Settings(context: Context) {
         store.edit { it.clear() }
     }
 
-    private companion object {
-        val FTP = intPreferencesKey("ftp_watts")
-        val TRAINER_ADDRESS = stringPreferencesKey("trainer_address")
-        val TRAINER_ADDRESS_TYPE = intPreferencesKey("trainer_address_type")
-        val TRAINER_NAME = stringPreferencesKey("trainer_name")
-        val DISMISSED = stringSetPreferencesKey("dismissed")
-        val INTRODUCED = booleanPreferencesKey("introduced")
-        val TOUR = booleanPreferencesKey("tour")
-        val MORNING_ASK = booleanPreferencesKey("morning_ask")
-        val MORNING_OFF = stringSetPreferencesKey("morning_off")
-        val REMINDERS = booleanPreferencesKey("reminders")
-        val LAST_BACKUP = stringPreferencesKey("last_backup")
-        val WORLD = booleanPreferencesKey("world")
-        val LIGHT = booleanPreferencesKey("light")
-        val VIEW_PRESET = stringPreferencesKey("view_preset")
-        val VIEW_OFF = stringSetPreferencesKey("view_off")
-        val LAST_THEME = stringPreferencesKey("last_theme")
-        val WORLD_SHOWN = booleanPreferencesKey("world_shown")
-        val SERVER_ADDRESS = stringPreferencesKey("server_address")
-        val SERVER_CERTIFICATE = stringPreferencesKey("server_certificate")
-        val SERVER_TOKEN = stringPreferencesKey("server_token")
+    companion object {
+        /** Changes to the saved settings after an update. They run before anything can read the settings. */
+        internal fun migrations(context: Context): List<DataMigration<Preferences>> = listOf(BundledRoot(context))
+
+        internal val SERVER_ADDRESS = stringPreferencesKey("server_address")
+        internal val SERVER_CERTIFICATE = stringPreferencesKey("server_certificate")
+        internal val SERVER_TOKEN = stringPreferencesKey("server_token")
+        private val FTP = intPreferencesKey("ftp_watts")
+        private val TRAINER_ADDRESS = stringPreferencesKey("trainer_address")
+        private val TRAINER_ADDRESS_TYPE = intPreferencesKey("trainer_address_type")
+        private val TRAINER_NAME = stringPreferencesKey("trainer_name")
+        private val DISMISSED = stringSetPreferencesKey("dismissed")
+        private val INTRODUCED = booleanPreferencesKey("introduced")
+        private val TOUR = booleanPreferencesKey("tour")
+        private val MORNING_ASK = booleanPreferencesKey("morning_ask")
+        private val MORNING_OFF = stringSetPreferencesKey("morning_off")
+        private val REMINDERS = booleanPreferencesKey("reminders")
+        private val LAST_BACKUP = stringPreferencesKey("last_backup")
+        private val WORLD = booleanPreferencesKey("world")
+        private val LIGHT = booleanPreferencesKey("light")
+        private val VIEW_PRESET = stringPreferencesKey("view_preset")
+        private val VIEW_OFF = stringSetPreferencesKey("view_off")
+        private val LAST_THEME = stringPreferencesKey("last_theme")
+        private val WORLD_SHOWN = booleanPreferencesKey("world_shown")
     }
 }

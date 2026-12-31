@@ -39,6 +39,17 @@ class RootCertificateTest {
         assertEquals(SyncProblem.CERTIFICATE, problem { api.login(server.address, "test", "Test phone") })
     }
 
+    // A sync with a saved certificate trusts nothing else.
+    @Test
+    fun `later requests use only the saved root`() = runBlocking {
+        val server = TlsServer("mine", withRoot = false, handsOut = null)
+        val (mine, other) = listOf("mine-root", "other-root").map { Base64.getEncoder().encodeToString(certificate(it).encoded) }
+        assertEquals("0", api.health(Server(server.address, "token-1", mine)).version)
+        val sent = server.requests.size
+        assertEquals(SyncProblem.CERTIFICATE, problem { api.health(Server(server.address, "token-1", other)) })
+        assertEquals(sent, server.requests.size)
+    }
+
     @Test
     fun `a root that the server shows itself is found without asking for it`() = runBlocking {
         val server = TlsServer("mine", withRoot = true, handsOut = null)

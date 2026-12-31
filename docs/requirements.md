@@ -704,7 +704,7 @@ It doesn't ask why. A ride that stopped early or has an unusual RPE is marked "r
 
 #### SYS-22: connection and privacy
 
-The app connects only to the server address entered at login, or when enrolling a ride-only device. Another address needs a new login there. If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once. After the user confirms it, the app trusts only that one for that address. The root certificate for `brickyard.home.arpa` is bundled in the app and counts only for that name.
+The app connects only to the server address entered at login, or when enrolling a ride-only device. Another address needs a new login there. If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once. After the user confirms it, the app saves it and trusts only that one for that address. Settings shows the fingerprint of the saved certificate, on both kinds of device. The root certificate for `brickyard.home.arpa` is bundled in the app and counts only for that name. A device that uses it saves it at the first start of Opeka 1.3.0 or later.
 
 There is no cleartext traffic, and certificates installed on the device are not trusted. There are no analytics, ads, crash reporting or Firebase. Only components that Android requires are exported. CI checks the permissions, exported components, dependencies, certificate and build settings of the release against a reviewed list.
 

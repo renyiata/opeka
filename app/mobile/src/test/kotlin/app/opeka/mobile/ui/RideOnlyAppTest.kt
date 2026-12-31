@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.route.ViewPreset
 import app.opeka.core.route.ViewSetup
@@ -28,6 +29,7 @@ import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.PlannedWorkout
 import app.opeka.mobile.data.RideAnswers
 import app.opeka.mobile.data.SeasonPlan
+import app.opeka.mobile.sync.BundledRoot
 import app.opeka.mobile.sync.RideOnlySwitch.Check
 import app.opeka.mobile.sync.RideOnlySwitch.Obstacle
 import app.opeka.mobile.sync.SyncProblem
@@ -131,6 +133,16 @@ class RideOnlyAppTest {
         assertEquals(ViewToggle.entries.toSet(), view.off)
         compose.onNodeWithText("On-target effect").performScrollTo().performClick()
         assertEquals(ViewToggle.entries.toSet() - ViewToggle.CUE, view.off)
+    }
+
+    // SYS-22
+    @Test
+    fun `the tablet shows its server and the fingerprint of the saved certificate`() {
+        val root = BundledRoot(ApplicationProvider.getApplicationContext()).certificate()
+        sync = connected.copy(certificate = root.encoded)
+        show()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText(root.fingerprint.take(23), substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

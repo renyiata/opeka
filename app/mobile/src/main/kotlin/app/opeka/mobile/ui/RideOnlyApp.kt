@@ -85,7 +85,7 @@ private fun RideOnlyHome(ui: RideUi, actions: RideActions, log: LogUi, rides: Li
     Page("Rides", corner = { IconButton({ open(SETTINGS) }) { BrickIcon(BrickIcons.settings, "Settings") } }) {
         ui.message?.let { Warning(it) }
         ui.unfinished?.let { Unfinished(it, actions) }
-        if (sync.needsLogin || sync.address == null) Warning("This tablet is not connected. Open Settings and enter a new code. Nothing is lost.")
+        if (sync.needsLogin || sync.address == null) Warning("This tablet is not connected. Open Settings and enter a new code. Rides that weren't sent yet are still on this tablet.")
         if (rides.isEmpty()) Text(if (sync.lastSyncAt == null) "Your rides appear after the first sync." else "No indoor ride today.")
         if (rides.isNotEmpty()) SectionTitle("Today")
         rides.forEach { WorkoutCard(it) { open(it.id) } }
@@ -127,6 +127,8 @@ private fun RideOnlySettings(
     }
     HorizontalDivider()
     SectionTitle("Server")
+    sync.address?.let { Text(it) }
+    Fingerprint(sync.certificate)
     Text("Last sync: ${sync.lastSyncAt?.asLocalText() ?: "never"}")
     Text(if (sync.unsynced == 0) "All rides are sent." else "Not sent yet: ${sync.unsynced}")
     Dim("This tablet is only for rides. A ride is removed from it once the server has it in a backup.")

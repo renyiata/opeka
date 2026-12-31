@@ -317,8 +317,8 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 - The server is reachable only on the home network or through a VPN into it. Never forward a port to it.
 - The user enters the server's address at login or enrollment (SYS-22). The app accepts only HTTPS and only a name with an optional port. A new address needs a new login, and a token is only ever sent to the server it came from.
 - Certificates that Android trusts, such as those of Let's Encrypt, work immediately. Certificates installed on the device are never trusted.
-- For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app asks once for the root certificate: the last one the server shows, or `GET /certificate`, because Caddy shows only its intermediate one, which changes every few days. The app checks that the server's own certificate comes from it and shows the SHA-256 fingerprint. That first connection is not protected, so it carries no personal data. Once the user confirms, `RootCertificate.kt` trusts only this root, for this address, and Android still checks the name. Certificate checks are never disabled anywhere else, and the server never gets `root.key`.
-- The root certificate for `brickyard.home.arpa` is bundled and trusted only for that name. `.github/caddy-root.sha256` holds its fingerprint, and CI fails 180 days before it ends.
+- For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app asks once for the root certificate: the last one the server shows, or `GET /certificate`, because Caddy shows only its intermediate one, which changes every few days. The app checks that the server's own certificate comes from it and shows the SHA-256 fingerprint. That first connection is not protected, so it carries no personal data. Once the user confirms, `RootCertificate.kt` trusts only this root, for this address, and Android still checks the name. The root is saved in the settings beside the address and token, and Settings shows its fingerprint. Certificate checks are never disabled anywhere else, and the server never gets `root.key`.
+- The root certificate for `brickyard.home.arpa` is bundled and trusted only for that name. `.github/caddy-root.sha256` holds its fingerprint, and CI fails 180 days before it ends. At the first start of Opeka 1.3.0 or later, `BundledRoot.kt` saves it on a device that uses this server. From then on the device trusts it like any other confirmed root certificate.
 - A token has the role `full` or `ride` (SYS-18). Anything else is refused. Tokens from before server 0.20.0 are full, because they came from the password.
 - An enrollment code is kept only in memory: a restart ends it, and it is in no backup.
 - After 5 wrong passwords, logins wait 1 minute†, doubling up to 15†. The limit counts all logins together, because behind Caddy they share one address. Devices that are logged in keep working.
@@ -403,6 +403,10 @@ volumes:
     read_only: true
     bind: {create_host_path: false}
 ```
+
+Without a reverse proxy, `compose.caddy.yaml` adds one: Caddy on port 443, which makes its own certificate and hands out only the public root certificate at `/api/v1/certificate`. `OPEKA_ADDRESS` in `.env` is its name, and `COMPOSE_FILE` turns it on. Its keys stay in Caddy's own volume, which the server can't read.
+
+`docker compose exec server python -m opeka address` prints the server's address and the fingerprint of its root certificate in the format that the app shows.
 
 ### Storage checks at startup
 

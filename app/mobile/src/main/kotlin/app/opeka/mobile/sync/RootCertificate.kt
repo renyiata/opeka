@@ -67,6 +67,9 @@ class RootCertificate private constructor(private val certificate: X509Certifica
 
         fun of(encoded: String) = RootCertificate(parse(Base64.getDecoder().decode(encoded)))
 
+        /** From the content of a certificate file. */
+        fun ofFile(content: ByteArray) = RootCertificate(parse(content))
+
         private fun parse(bytes: ByteArray) =
             CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(bytes)) as X509Certificate
 

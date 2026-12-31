@@ -156,7 +156,6 @@ class SyncEngine(
     private fun explained(e: SyncException) =
         if (e.problem == SyncProblem.OFFLINE && !mayUseNetwork()) SyncException(SyncProblem.NO_PERMISSION, e) else e
 
-    /** The server makes a new plan while it takes in the changes, so this comes after them. A failure keeps the last plan. */
     /**
      * Queues the time zone, only when it changed, and only for a server that knows it (CAL-22). True if there is
      * something to send.
@@ -177,6 +176,7 @@ class SyncEngine(
         return true
     }
 
+    /** The server makes a new plan while it takes in the changes, so this comes after them. A failure keeps the last plan. */
     private suspend fun fetchPlan(current: Server) = try {
         api.plan(current, dao.plan()?.tag)?.takeIf { SeasonPlan.read(it.json) != null }?.let { dao.savePlan(it) }
     } catch (_: SyncException) {

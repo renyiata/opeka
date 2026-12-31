@@ -2,6 +2,15 @@
 
 What users notice in each release of the app. Releases are on [GitHub](https://github.com/renyiata/opeka/releases).
 
+## 1.3.0 (2026-12-30)
+
+**If you use your own certificate authority, install this version before the next one.** Open the app once on each device and check that Settings shows a fingerprint under Server.
+
+- Settings shows the fingerprint of the server's certificate, so you can compare it at any time.
+- The app's messages are clearer. If you are logged out, or the server fails, they say what to do and where your data is.
+- A server can be set up without an existing reverse proxy: see the [setup guide](docs/setup.md).
+- The requirements, guides and sketches match the app again.
+
 ## 1.2.0 (2026-12-30)
 
 - The calendar makes room for the workout you drag and shows where it will land.
