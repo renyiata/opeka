@@ -98,10 +98,15 @@ class SyncEngine(
     }
 
     /** The user wants this device's training on [other]. Everything is queued for it, and what it has comes here. */
-    suspend fun move(other: OtherServer) = ONE_AT_A_TIME.withLock {
-        // In this order: after a stop in between, the next sync notices the other server and queues everything.
-        server.save(other.server)
-        dao.moveTo(other.serverId)
+    suspend fun move(other: OtherServer) {
+        val earlier = server.current()
+        ONE_AT_A_TIME.withLock {
+            // In this order: after a stop in between, the next sync notices the other server and queues everything.
+            server.save(other.server)
+            dao.moveTo(other.serverId)
+        }
+        // If the earlier server is gone, there is no login left to end.
+        earlier?.let { api.logOut(it) }
     }
 
     suspend fun sync(): Outcome = ONE_AT_A_TIME.withLock {

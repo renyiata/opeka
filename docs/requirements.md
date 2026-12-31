@@ -708,7 +708,7 @@ The app connects only to the server address entered at login, or when enrolling 
 
 If that is another server than before, also after a disconnect, and the device has any training, the app sends nothing there until the user has decided. It says how many entries that server has and how many of them are also on this device. If it has entries but shares none, it warns that the server may be someone else's. The choices are:
 
-- **Move:** everything on this device is sent there, and what it has comes here. This also works if the old server is gone.
+- **Move:** everything on this device is sent there, and what it has comes here. The login at the old server ends. This also works if the old server is gone.
 - **Replace:** the device's own copy is replaced. The app first makes sure, as before a tablet becomes ride-only (SYS-20), that the old server has everything in a verified backup. Otherwise it changes nothing and says why.
 - **Cancel:** the device stays with its server, and its login at the other one ends.
 

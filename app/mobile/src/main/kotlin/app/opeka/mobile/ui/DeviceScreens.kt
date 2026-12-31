@@ -56,7 +56,7 @@ fun BecomeRideOnlyScreen(device: DeviceUi, actions: DeviceActions, sync: SyncUi,
         }
         check !is Check.Safe -> Button(actions.check, enabled = !device.busy) { Text(if (device.busy) "Checking" else "Check this tablet") }
         !agreed && check.rides + check.records > 0 -> {
-            Text("Everything is safe: ${check.rides} rides and ${check.records} other entries are the same on the server, and a new backup has them.")
+            Text(check.text())
             Warning("The next step removes all of it from this tablet. It stays on the server and your phone.")
             Button({ agreed = true }) { Text("Remove it from this tablet") }
         }
@@ -95,7 +95,7 @@ fun EraseScreen(device: DeviceUi, actions: DeviceActions, hasServer: Boolean, ba
     device.message?.let { Warning(it) }
     if (check is Check.Blocked) Warning(check.text())
     if (check is Check.Safe) {
-        Text(if (check.rides + check.records > 0) "Everything is safe: ${check.rides} rides and ${check.records} other entries are the same on the server, and a new backup has them." else "Nothing on this device is missing on the server.")
+        Text(check.text())
         Button({ actions.erase(true) }, enabled = !device.busy) { Text("Erase this device now") }
         return@Page
     }
@@ -113,10 +113,22 @@ fun EraseScreen(device: DeviceUi, actions: DeviceActions, hasServer: Boolean, ba
     }
 }
 
+private fun counted(count: Int, one: String, more: String) = "$count ${if (count == 1) one else more}"
+
+private fun Check.Safe.text(): String {
+    if (rides + records == 0) return "Nothing on this device is missing on the server."
+    val parts = listOfNotNull(
+        counted(rides, "ride", "rides").takeIf { rides > 0 },
+        counted(records, "other entry", "other entries").takeIf { records > 0 },
+    )
+    return "Everything is safe. On the server and in a backup: ${parts.joinToString(" and ")}."
+}
+
 fun Check.Blocked.text(): String = when (obstacle) {
     Obstacle.UNFINISHED_RIDE -> "There is an unfinished ride. Resume it or save it first."
     Obstacle.NOT_CONNECTED -> "This device has data that was never sent to a server."
-    Obstacle.DECLINED -> "$count rides are only on this device, because you chose not to upload them. They would be lost."
-    Obstacle.UNSENT -> "$count entries are not on the server yet. Sync first."
-    Obstacle.DIFFERENT -> "$count entries are not the same on the server. Nothing was removed. Sync both devices, then check again."
+    Obstacle.DECLINED -> "Only on this device: ${counted(count, "ride", "rides")} that you chose not to upload. They would be lost."
+    Obstacle.UNSENT -> "Not on the server yet: ${counted(count, "entry", "entries")}. Sync first."
+    Obstacle.NOT_BACKED_UP -> "On the server, but not in a backup yet: ${counted(count, "ride", "rides")}. The server makes a backup every night, so check again tomorrow."
+    Obstacle.DIFFERENT -> "Not the same on the server: ${counted(count, "entry", "entries")}. Nothing was removed. Sync both devices, then check again."
 }

@@ -58,23 +58,39 @@ class RideOnlySync(
         api.logOut(other.server)
     }
 
+    /** What the server has of a ride. */
+    private enum class Sent { REFUSED, STORED, BACKED_UP }
+
     /** Whether the server has every ride of this device in a backup. Throws a [SyncException] if it can't be asked. */
     suspend fun check(): RideOnlySwitch.Check {
         if (rideIsOpen() || dao.activeRide().first() != null) return RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.UNFINISHED_RIDE)
         if (dao.allRideIds().isEmpty()) return RideOnlySwitch.Check.Safe(0, 0)
-        if (sync() == Outcome.TRY_LATER) throw SyncException(SyncProblem.entries.find { it.name == dao.syncState()?.problem } ?: SyncProblem.SERVER)
-        val left = dao.allRideIds().size
-        return if (left == 0) RideOnlySwitch.Check.Safe(0, 0) else RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.UNSENT, left)
+        val sent = mutableMapOf<String, Sent>()
+        if (sync(sent) == Outcome.TRY_LATER) throw SyncException(SyncProblem.entries.find { it.name == dao.syncState()?.problem } ?: SyncProblem.SERVER)
+        // A ride that just ended is still here, even if it is already in a backup.
+        val left = dao.allRideIds().map { sent[it] ?: Sent.REFUSED }
+        val unsent = left.count { it == Sent.REFUSED }
+        val waiting = left.count { it == Sent.STORED }
+        return when {
+            unsent > 0 -> RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.UNSENT, unsent)
+            waiting > 0 -> RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.NOT_BACKED_UP, waiting)
+            else -> RideOnlySwitch.Check.Safe(left.size, 0)
+        }
     }
 
-    suspend fun sync(): Outcome = SyncEngine.ONE_AT_A_TIME.withLock {
+    suspend fun sync(): Outcome = sync(mutableMapOf())
+
+    /** Notes in [sent] what the server has of each ride. */
+    private suspend fun sync(sent: MutableMap<String, Sent>): Outcome = SyncEngine.ONE_AT_A_TIME.withLock {
         try {
             val current = server.current() ?: throw SyncException(SyncProblem.LOGIN)
             // One ride that is refused must not hold up the others.
             var refused = 0
             for (id in dao.finishedRideIds()) {
                 if (rideIsOpen()) return Outcome.POSTPONED
-                if (!send(current, id)) refused++
+                val now = send(current, id)
+                sent[id] = now
+                if (now == Sent.REFUSED) refused++
             }
             if (rideIsOpen()) return Outcome.POSTPONED
             dao.saveUpcoming(api.upcoming(current), today())
@@ -87,26 +103,26 @@ class RideOnlySync(
         }
     }
 
-    /** False if the server refused it or holds something else. The ride then stays here. */
-    private suspend fun send(current: Server, id: String): Boolean {
-        val found = dao.rideNow(id) ?: return true
+    /** Refused also means that the server holds something else. The ride then stays here. */
+    private suspend fun send(current: Server, id: String): Sent {
+        val found = dao.rideNow(id) ?: return Sent.BACKED_UP
         val samples = dao.samples(id)
         val body = Outbox.rideOnly(found, dao.events(id), samples.size, isUnusual(found))
-        var receipt = api.sendRide(current, id, body) ?: return false
+        var receipt = api.sendRide(current, id, body) ?: return Sent.REFUSED
         val csv = SamplesCsv.write(samples)
         val mine = if (samples.isEmpty()) null else SamplesCsv.sha256(csv)
         if (mine != null && receipt.samplesSha256 == null) {
             api.sendRideSamples(current, id, csv)
             // Ask again, because only this answer says what is stored.
-            receipt = api.sendRide(current, id, body) ?: return false
+            receipt = api.sendRide(current, id, body) ?: return Sent.REFUSED
         }
-        if (receipt.samplesSha256 != mine) return false
+        if (receipt.samplesSha256 != mine) return Sent.REFUSED
         val ended = found.ride.endedAt?.let(Instant::parse) ?: now()
         val isSettled = ended < now() - STAYS
         if (receipt.backedUp && isSettled) dao.removeConfirmed(found.ride) else dao.confirmSent(found.ride)
         // Its workout can be ridden again. The data stays until it is in a backup, like that of every ride (LOG-9).
         if (receipt.deleted) dao.hideDeleted(id)
-        return true
+        return if (receipt.backedUp) Sent.BACKED_UP else Sent.STORED
     }
 
     /** Whether the RPE is unusual (RPE-5). The server passes it on, and the phone asks why (LOG-7, LOG-8). */

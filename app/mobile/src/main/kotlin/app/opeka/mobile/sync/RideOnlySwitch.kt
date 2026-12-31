@@ -52,6 +52,9 @@ class RideOnlySwitch(
         /** Not accepted, or not sent yet. */
         UNSENT,
 
+        /** On the server, but not in a backup yet. Only a full device can ask for one. */
+        NOT_BACKED_UP,
+
         /** On the server, but not the same. */
         DIFFERENT,
     }
