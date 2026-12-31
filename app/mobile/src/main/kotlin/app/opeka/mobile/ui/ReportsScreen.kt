@@ -334,7 +334,7 @@ internal fun AnsweredCard(item: Review.Item, enabled: Boolean, undo: () -> Unit)
     Closed("item-${item.id}", if (isApproved) "✓ $title" else "Rejected: $title", if (isApproved) Brick.ok else Brick.dim) {
         BeforeAndAfter(item)
         Dim(item.reason)
-        if (!isApproved) Text(if (item.edit != null || item.label != null) "It stays at ${item.before}." else "The plan goes on.")
+        if (!isApproved) Text(if (item.edit != null || item.label != null) "It stays at ${item.before}." else "The plan stays as it is.")
         OutlinedButton(undo, enabled = enabled) { Text("Undo") }
     }
 }

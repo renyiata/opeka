@@ -144,8 +144,8 @@ internal class Garage(private val book: Book, private val rules: Rules) {
         )
         val TIRE_SIGNS = listOf(
             "A center that is flat or smooth",
-            "Cuts, cracks or a bulge. Replace a tire with a bulge at once",
-            "Another color or threads showing through the rubber. Replace that tire at once",
+            "Cuts, cracks or a bulge. Replace a tire with a bulge immediately",
+            "Another color or threads showing through the rubber. Replace that tire immediately",
             "Flats more often than before",
         )
         const val GP5000_SIGN = "The two small holes in the middle of the tread. Once they are gone, the tire is worn out"

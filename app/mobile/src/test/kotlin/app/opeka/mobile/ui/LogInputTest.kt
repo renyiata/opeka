@@ -203,7 +203,7 @@ class LogInputTest {
         val lift = ExerciseDraft("Bench press", sets = "2", count = "8", weight = "100")
         assertEquals(Exercise("Bench press", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, step = 5.0), lift.toExercise())
         listOf(lift.copy(name = " "), lift.copy(sets = "0"), lift.copy(count = ""), lift.copy(weight = "")).forEach { assertNull(it.toExercise()) }
-        val hold = lift.copy(kind = ExerciseKind.TIMED, weight = "")
+        val hold = lift.copy(name = "Plank", kind = ExerciseKind.TIMED, weight = "")
         assertEquals(Exercise("Plank", ExerciseKind.TIMED, sets = 2, holdS = 8, step = 5.0), hold.toExercise())
         val placed = TestRides.lift.copy(lower = 3, step = 5.0)
         assertEquals("its places stay", placed, ExerciseDraft.of(placed).toExercise(placed))

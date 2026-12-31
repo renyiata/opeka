@@ -147,7 +147,7 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopped() {
-        mutableUi.update { it.copy(failed = true, notice = "The 3D view stopped. Your ride goes on.") }
+        mutableUi.update { it.copy(failed = true, notice = "The 3D view stopped. Your ride continues.") }
         lasting.launch { settings.markWorldShown(false) }
     }
 

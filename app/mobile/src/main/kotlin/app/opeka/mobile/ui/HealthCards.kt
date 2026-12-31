@@ -43,7 +43,7 @@ fun HealthCards(log: LogUi, actions: LogActions, openInjury: () -> Unit) {
     }
     health.toCheck.forEach { CheckCard(it, log.today, actions.add) }
     health.illnesses.forEach { (id, illness) ->
-        HealthCard("You are ill since ${LocalDate.parse(illness.day).format(MONTH_AND_DAY)}") {
+        HealthCard("You've been ill since ${LocalDate.parse(illness.day).format(MONTH_AND_DAY)}") {
             Text("Hard workouts are easy until you are well.")
             if (illness.fever == true) Warning(FEVER)
             WideButton("I'm well again") { actions.correct(id, illness.copy(endDay = log.today.toString()), illness) }
@@ -112,7 +112,7 @@ private fun CheckCard(injury: InjuryState, today: LocalDate, save: (LogRecord) -
 /** The way back after a break (P42, STR-9). */
 @Composable
 private fun BreakCard(one: SeasonPlan.Break, dismiss: () -> Unit) = HealthCard("Back to ${DOING[one.sport] ?: one.sport} after ${one.days} days") {
-    Text("Your other sports go on as planned.")
+    Text("Your other sports continue as planned.")
     one.stages.forEach {
         val (first, last) = listOf(it.first, it.last).map { day -> LocalDate.parse(day).format(MONTH_AND_DAY) }
         StageLine("$first to $last", "${it.percent.toInt()}%" + if (it.easy) ", easy" else "")

@@ -60,7 +60,7 @@ fun AdviceCard(advice: List<String>) {
         Column(Modifier.padding(18.dp), Arrangement.spacedBy(10.dp)) {
             SectionTitle("Good to know")
             advice.forEach { Text(it) }
-            Dim("You can go on anyway. The plan stays careful, and never goes over your time.")
+            Dim("You can continue anyway. The plan stays careful and never takes more than your available time.")
         }
     }
 }

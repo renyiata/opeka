@@ -168,7 +168,7 @@ fun NewRulesScreen(rules: NewRules?, saving: ServerSaving, approve: (String) -> 
         return@Page
     }
     saving.message?.let { Warning(it) }
-    Text("What you did stays as it is. If you don't approve the changes, your plan goes on with the earlier rules.")
+    Text("What you did stays as it is. If you don't approve the changes, your plan continues with the earlier rules.")
     WideButton("Approve all changes", enabled = !saving.busy) { approve(rules.id) }
     rules.days.forEach { (day, before, after) ->
         Column {

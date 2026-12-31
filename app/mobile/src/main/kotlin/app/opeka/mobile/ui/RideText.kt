@@ -57,7 +57,7 @@ fun RideState.notice(): Notice? = when (status) {
         Notice("Another app controls the trainer", "Close TrainerRoad, the Wahoo app and similar apps.")
     RideStatus.READY -> Notice("Ready", "Start pedaling.")
     // There is no button for it, and stopping is how a ramp ends (TEST-1).
-    RideStatus.RIDING -> if (step?.role == Role.TEST) Notice("Ramp test", "When you can't go on, stop pedaling. The resistance goes at once.") else null
+    RideStatus.RIDING -> if (step?.role == Role.TEST) Notice("Ramp test", "When you can't continue, stop pedaling. The resistance drops immediately.") else null
     RideStatus.RELEASED -> if (isTest && step?.role == Role.COOLDOWN) {
         Notice("The ramp is over", "Resistance released. The easy cool-down starts above 65 rpm.")
     } else {
@@ -105,7 +105,7 @@ fun RideState.warnings(): List<String> = listOfNotNull(
         .takeIf { savingFails },
     problem?.text(),
     "This trainer does not support power targets.".takeIf { supportsPowerTarget == false },
-    "The trainer sends no cadence, so resistance will not release by itself when you slow down."
+    "The trainer sends no cadence, so resistance will not release automatically when you slow down."
         .takeIf { readings.let { it?.powerWatts != null && !it.trainerSendsCadence } },
 )
 

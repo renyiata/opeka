@@ -49,7 +49,7 @@ fun HomeScreen(
 ) = Page(log.today.asLongText()) {
     ui.message?.let { Warning(it) }
     ui.unfinished?.let { Unfinished(it, actions) }
-    if (sync.needsLogin) Warning("Log in to the server again in Settings. Nothing is lost.")
+    if (sync.needsLogin) Warning("You've been logged out. Log in to the server again in Settings to keep syncing.")
     if (sync.conflicts.isNotEmpty()) {
         Warning("Your devices have different answers.")
         OutlinedButton(openConflicts) { Text("Choose what to keep") }

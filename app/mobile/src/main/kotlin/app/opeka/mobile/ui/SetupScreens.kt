@@ -230,7 +230,7 @@ fun RaceResultCard(race: Race, notStarted: () -> Unit, open: () -> Unit) = Card(
         Text(race.name)
         WideButton("Enter your times", onClick = open)
         OutlinedButton(notStarted, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I didn't start") }
-        if (race.priority == Race.A) Dim("Then your plan goes on without the recovery weeks after a race.")
+        if (race.priority == Race.A) Dim("Your plan then continues without the recovery weeks after a race.")
     }
 }
 

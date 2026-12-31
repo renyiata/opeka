@@ -221,7 +221,7 @@ class RideScreenTest {
     @Test
     @Config(qualifiers = "w1480dp-h924dp-xhdpi")
     fun `the standard screen says why it is back`() {
-        world = world(false, "The 3D view stopped. Your ride goes on.")
+        world = world(false, "The 3D view stopped. Your ride continues.")
         show(TestRides.riding)
         compose.onNodeWithText("The 3D view stopped.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("3D view").assertIsDisplayed()

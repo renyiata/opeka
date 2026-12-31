@@ -138,7 +138,7 @@ fun FirstStartScreen(
             Step.JOIN -> IntroPage("Connect to your server", "Your values, plan and workouts come from there. The app opens when they arrive.", back) {
                 Form {
                     ServerSection(sync, syncActions)
-                    if (sync.address != null && !sync.busy) Dim("If the app doesn't open by itself, the server has no FTP yet.")
+                    if (sync.address != null && !sync.busy) Dim("If the app doesn't open automatically, the server has no FTP yet.")
                 }
                 if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true, false) }
             }
@@ -157,7 +157,7 @@ fun FirstStartScreen(
                     }
                 }
                 if (mustAsk) {
-                    IntroText("⚠ See a doctor before you start or go on training. You can still set up the app.", Brick.warn)
+                    IntroText("⚠ See a doctor before you start or continue training. You can still set up the app.", Brick.warn)
                     BigButton("Continue", onClick = next)
                 } else {
                     BigButton("None of this applies", onClick = next)
@@ -250,7 +250,7 @@ fun FirstStartScreen(
                 BigButton(if (advice.isEmpty()) "Next" else "Continue anyway", times.any { it > 0 }, next)
                 IntroNote("The plan never goes above these times. You can change them later, in Settings.")
             }
-            Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts easy and finds them out with you in your first two weeks.", back, progress) {
+            Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts you off easy and works them out over the first two weeks.", back, progress) {
                 KNOWN_VALUES.forEachIndexed { at, value ->
                     Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
                         Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
@@ -452,14 +452,14 @@ private class DataPlace(val wire: String, val title: String, val text: String, v
 
 private val PLACES = listOf(
     DataPlace(
-        HERE, "This device", "Ready right away. No server or network needed.",
+        HERE, "This device", "Ready to use. No server or network needed.",
         listOf("Makes your season plan, with weekly and monthly reviews", "Nothing ever leaves this device"),
-        listOf("One device only", "No backup by itself: save an encrypted file now and then, in Settings"),
+        listOf("One device only", "No automatic backup: save an encrypted file now and then, in Settings"),
     ),
     DataPlace(
         AT_HOME, "My own server", "Keeps your phone and tablet the same. Takes some setup.",
         listOf("Makes the same season plan and reviews", "A tablet can be ride-only, with nothing personal on it", "Makes a checked backup every night"),
-        listOf("Needs a computer at home that is always on", "Its setup is explained in docs/setup.md", "Syncs only while Opeka can reach it. In between, Opeka works offline"),
+        listOf("Needs a computer at home that is always on", "Setup guide: https://github.com/renyiata/opeka/blob/main/docs/setup.md", "Syncs only while Opeka can reach it. In between, Opeka works offline"),
     ),
 )
 

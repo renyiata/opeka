@@ -86,7 +86,7 @@ enum class TourStop(
     /** The button that the tour presses to get here. Null if this is on the page before. */
     val tap: TourSpot? = null,
 ) {
-    HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts. The bars show how hard each part should feel: taller and warmer means harder.", TourSpot.HOME),
+    HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts. The bars show how hard each part should feel: taller bars and warmer colors mean harder.", TourSpot.HOME),
     WORKOUT(BrickIcons.of(LoggedSport.INDOOR_BIKE), "A workout", "Tap a workout to see what to do, step by step. The pencil changes it, and the trash can removes it.", TourSpot.HOME),
     LOG(BrickIcons.check, "Its log", "Afterwards, open the Log tab. The planned time is filled in. Correct it if you like, and rate how hard the session was.", TourSpot.HOME),
 

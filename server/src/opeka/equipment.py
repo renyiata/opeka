@@ -52,8 +52,8 @@ SHOE_SIGNS = [
 ]
 TIRE_SIGNS = [
     "A center that is flat or smooth",
-    "Cuts, cracks or a bulge. Replace a tire with a bulge at once",
-    "Another color or threads showing through the rubber. Replace that tire at once",
+    "Cuts, cracks or a bulge. Replace a tire with a bulge immediately",
+    "Another color or threads showing through the rubber. Replace that tire immediately",
     "Flats more often than before",
 ]
 GP5000_SIGN = "The two small holes in the middle of the tread. Once they are gone, the tire is worn out"
