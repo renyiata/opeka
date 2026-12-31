@@ -272,5 +272,14 @@ class OwnPlannerTest {
         assertEquals(listOf("from-the-server"), plan()!!.workouts.map { it.id })
         assertEquals(saved, dao.ownParts())
         assertTrue(runCatching { planner().useNewRules("one") }.exceptionOrNull() is Refusal)
+        val logged = dao.allLogRecords().map { it.id }.toSet()
+
+        // After disconnecting, this device plans from its log again.
+        database.serverChange().forgetServer()
+        assertTrue(planner().isInCharge())
+        assertTrue(planner().update())
+        val own = checkNotNull(plan()).workouts
+        assertTrue(own.size > 40 && own.none { it.id == "from-the-server" })
+        assertEquals(logged, dao.allLogRecords().map { it.id }.toSet())
     }
 }

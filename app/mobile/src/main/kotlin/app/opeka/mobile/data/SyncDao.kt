@@ -244,6 +244,13 @@ interface SyncDao : RideDao {
     private suspend fun waitingFields(recordId: String) =
         outboxOf(recordId).flatMap { Outbox.changedFields(it.bodyJson) }.toSet()
 
+    /** The user chose another server. The device may have been disconnected before. */
+    @Transaction
+    suspend fun moveTo(serverId: String) {
+        connect(SyncStateRow(serverId = serverId))
+        startOver(serverId)
+    }
+
     /**
      * The server was restored, or is a different one, so it may lack anything sent before. Queues every ride
      * and log record again as it is now, which includes all changes that were still waiting.

@@ -87,7 +87,7 @@ class AndroidGattLink(private val context: Context, private val device: Bluetoot
             Context.RECEIVER_NOT_EXPORTED,
         )
         watchingBluetooth = true
-        // The replacement needs a newer Android than our minimum version.
+        // The replacement needs a newer Android than the app's minimum version.
         @Suppress("DEPRECATION")
         val connecting: BluetoothGatt? = device.connectGatt(
             context,

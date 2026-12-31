@@ -29,6 +29,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -54,6 +55,9 @@ data class Health(val version: String, val library: String)
 
 @Serializable
 data class LoginAnswer(val token: String, @SerialName("server_id") val serverId: String)
+
+@Serializable
+private data class DeviceEntry(val id: String, @SerialName("this_device") val isThis: Boolean)
 
 @Serializable
 data class PushAnswer(@SerialName("server_id") val serverId: String, val results: List<Result>) {
@@ -173,6 +177,38 @@ class ServerApi(engine: HttpClientEngine? = null) {
         }
         if (answer.status.value == 401 || answer.status.value == 422) throw SyncException(SyncProblem.WRONG_CODE)
         return answer.ok().read()
+    }
+
+    /** Every record on the server, by its ID, requested from the start. Sends nothing. */
+    suspend fun everything(server: Server): Map<String, JsonObject> {
+        val found = mutableMapOf<String, JsonObject>()
+        var cursor = 0L
+        do {
+            val page = pull(server, cursor)
+            page.changes.filter { it.type != "conflict" }.forEach { found[it.id] = it.data }
+            cursor = page.cursor
+        } while (page.more)
+        return found
+    }
+
+    /**
+     * Ends this device's login there. False if the server can't be reached or refused, for example because the login
+     * had already ended.
+     */
+    suspend fun logOut(server: Server): Boolean = try {
+        withTimeoutOrNull(LOGOUT_MS) {
+            val answer = send(HttpMethod.Post, server, "/logout") { json(JsonObject(emptyMap())) }
+            if (answer.status.value == 404) {
+                // A server from before version 0.38. A full device can revoke itself there.
+                val devices: List<DeviceEntry> = send(HttpMethod.Get, server, "/devices").ok().read()
+                devices.filter { it.isThis }.forEach { send(HttpMethod.Delete, server, "/devices/${it.id}").ok() }
+            } else {
+                answer.ok()
+            }
+            true
+        } ?: false
+    } catch (_: SyncException) {
+        false
     }
 
     /** Makes a verified backup now. Throws if that did not work. */
@@ -370,6 +406,9 @@ class ServerApi(engine: HttpClientEngine? = null) {
     }
 
     private companion object {
+        /** Nobody has to wait long for a server that is gone. */
+        const val LOGOUT_MS = 10_000L
+
         const val CHECKSUM = "X-Content-SHA256"
         val REFUSED = setOf(404, 409, 413, 422)
 

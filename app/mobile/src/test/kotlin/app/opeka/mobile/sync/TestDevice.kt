@@ -27,7 +27,7 @@ object FakeCipher : TokenCipher {
 }
 
 /** One device with its own database. All devices in a test share one settings file, so log in to the same server. */
-class TestDevice(name: String, api: ServerApi) {
+class TestDevice(name: String, private val api: ServerApi) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val database = RideDatabase.open(context, "$name.db")
     private val startedAt = Instant.parse("2027-01-02T03:04:05.678Z")
@@ -46,6 +46,14 @@ class TestDevice(name: String, api: ServerApi) {
         database.rideOnly(), server, api, { rideIsOpen }, { now }, { LocalDate.parse("2027-01-05") },
     )
     val switch = RideOnlySwitch(context, dao, server, api, engine) { rideIsOpen }
+
+    var isErased = false
+    val changes = database.serverChange()
+
+    /** With another safety check. */
+    fun changeWith(check: suspend () -> RideOnlySwitch.Check) = ServerChange(changes, server, api, engine, { rideIsOpen }, check) { isErased = true }
+
+    val change = changeWith(switch::check)
 
     fun close() = database.close()
 

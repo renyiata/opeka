@@ -2,8 +2,11 @@ package app.opeka.mobile.sync
 
 import app.opeka.mobile.data.SamplesCsv
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -61,7 +64,16 @@ class FakeServer {
     val mutations = mutableListOf<JsonObject>()
     private val answered = mutableSetOf<String>()
 
-    val engine = MockEngine { request ->
+    /** How many devices ended their own login. */
+    var logouts = 0
+
+    /** False as on a server from before server version 0.38. */
+    var hasLogout = true
+    var refusePull = false
+
+    val engine = MockEngine { answer(it) }
+
+    suspend fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath.removePrefix("/api/v1")
         requests += "${request.method.value} $path"
         if (offline) throw IOException("No route to host")
@@ -80,6 +92,13 @@ class FakeServer {
                 HttpStatusCode.OK to json("token" to token, "server_id" to id)
             }
             request.headers[HttpHeaders.Authorization] != "Bearer $token" -> HttpStatusCode.Unauthorized to ByteArray(0)
+            path == "/devices" -> HttpStatusCode.OK to """[{"id":"other","this_device":false},{"id":"this-one","this_device":true}]""".encodeToByteArray()
+            path == "/sync/pull" && refusePull -> HttpStatusCode.InternalServerError to ByteArray(0)
+            path == "/logout" && hasLogout || path == "/devices/this-one" -> {
+                logouts++
+                token = "ended"
+                HttpStatusCode.NoContent to ByteArray(0)
+            }
             path == "/sync/push" -> HttpStatusCode.OK to push(Json.parseToJsonElement(body.decodeToString()).jsonObject)
             path == "/health" -> HttpStatusCode.OK to json("version" to version, "library" to "1.0.0")
             path == "/sync/pull" -> HttpStatusCode.OK to pull(request.url.parameters["cursor"]!!.toInt())
@@ -109,7 +128,7 @@ class FakeServer {
             else -> HttpStatusCode.NotFound to ByteArray(0)
         }
         if (loseAnswers) throw IOException("Connection reset")
-        respond(answer, status, headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.ETag to listOf(tag)))
+        return respond(answer, status, headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.ETag to listOf(tag)))
     }
 
     private fun push(body: JsonObject): ByteArray {

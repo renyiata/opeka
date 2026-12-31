@@ -2,7 +2,6 @@
 <!--
     HTTPS only (SYS-22). For the user's server, the app trusts Android's public certificate authorities, or only the
     root certificate that the user confirmed (RootCertificate.kt). It never trusts a certificate installed on the device.
-    brickyard.home.arpa is the first server the app was made for. It has its own root certificate, bundled here.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -10,10 +9,4 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-    <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="false">brickyard.home.arpa</domain>
-        <trust-anchors>
-            <certificates src="@raw/caddy_root" />
-        </trust-anchors>
-    </domain-config>
 </network-security-config>

@@ -51,16 +51,57 @@ class SyncEngine(
 ) {
     enum class Outcome { DONE, NOT_CONNECTED, POSTPONED, TRY_LATER, NEEDS_ME }
 
-    /** Throws a [SyncException] if it doesn't work. Then nothing has changed. */
-    suspend fun login(address: String, password: String, deviceName: String, certificate: String? = null) {
+    /**
+     * Another server than before (SYS-22). It has a login, but nothing was sent there and nothing is saved here until
+     * the user decided.
+     */
+    class OtherServer(
+        val server: Server,
+        val serverId: String,
+        /** How many entries it has. */
+        val records: Int,
+        /** How many of them are also on this device. */
+        val shared: Int,
+    ) {
+        val maybeSomeoneElses get() = records > 0 && shared == 0
+    }
+
+    /**
+     * Null if this device now uses the server. Otherwise [move] or [ServerChange] continues. Throws a [SyncException] if
+     * it doesn't work. Then nothing has changed.
+     */
+    suspend fun login(address: String, password: String, deviceName: String, certificate: String? = null): OtherServer? {
         val answer = try {
             api.login(address, password, deviceName, certificate)
         } catch (e: SyncException) {
             throw explained(e)
         }
-        server.save(Server(address, answer.token, certificate))
-        // If this is a different server than before, the next sync notices.
-        dao.connect(SyncStateRow(serverId = answer.serverId))
+        val new = Server(address, answer.token, certificate)
+        val before = dao.syncState()?.serverId ?: server.lastId()
+        if (before == null || before == answer.serverId) {
+            server.save(new)
+            dao.connect(SyncStateRow(serverId = answer.serverId))
+            return null
+        }
+        val mine = (dao.allRideIds() + dao.allLogRecords().map { it.id }).toSet()
+        if (mine.isEmpty()) {
+            move(OtherServer(new, answer.serverId, records = 0, shared = 0))
+            return null
+        }
+        val theirs = try {
+            api.everything(new).keys
+        } catch (e: SyncException) {
+            api.logOut(new)
+            throw explained(e)
+        }
+        return OtherServer(new, answer.serverId, theirs.size, theirs.count { it in mine })
+    }
+
+    /** The user wants this device's training on [other]. Everything is queued for it, and what it has comes here. */
+    suspend fun move(other: OtherServer) = ONE_AT_A_TIME.withLock {
+        // In this order: after a stop in between, the next sync notices the other server and queues everything.
+        server.save(other.server)
+        dao.moveTo(other.serverId)
     }
 
     suspend fun sync(): Outcome = ONE_AT_A_TIME.withLock {

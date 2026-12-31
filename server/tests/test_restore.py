@@ -72,7 +72,7 @@ def test_back_up_change_and_restore(ready: Config) -> None:
 
 
 def test_restore_onto_storage_without_a_database(ready: Config) -> None:
-    """After losing the NAS: only the backup folder was fetched."""
+    """After losing the server: only the backup folder was fetched."""
     made = make_backup(ready, NOON)
     ready.database.unlink()
     assert restore(ready, made.path.name) is None

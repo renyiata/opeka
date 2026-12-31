@@ -122,7 +122,7 @@ class SyncEngineTest {
         assertEquals(first, phone.dao.plan())
     }
 
-    // Section 13, SYS-5: "The plan changes on the NAS while my phone logs offline; both survive."
+    // Section 13, SYS-5: "The plan changes on the server while the phone logs offline; both survive."
     @Test
     fun `a log made offline and a new plan both survive`() = runBlocking {
         phone.logIn()

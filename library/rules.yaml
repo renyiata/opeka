@@ -86,7 +86,7 @@ rules:
     evidence: E-CONVENTION
     values: {swim: 1, bike: 2, run: 2}
 
-  # --- Values missing in the requirements, approved on 2026-12-23 ---
+  # --- Zones, tests and basic planning values ---
   - id: P1-ZONES-RUN
     status: decided
     requirements: [RPE-1, TEST-2]
@@ -102,7 +102,7 @@ rules:
       target: rpe
       focus: [distance, drills, sustained_effort]
       sustained_effort: {start: {yards: 500, rpe: 3}, end: {yards: 1000, rpe: 6}}
-      extra_time_from_ranking: true  # P35
+      extra_time_from_ranking: true  # Extra time follows the ranking, as in P35-TIME-SHIFT.
   - id: P3-BEFORE-FIRST-TEST
     status: decided
     requirements: [GOAL-8, CAL-12]
@@ -224,7 +224,7 @@ rules:
     evidence: E-CONVENTION
     values: {score: minutes_saved_by_1_percent_better_threshold / weekly_hours_now}
 
-  # --- Planner values, approved on 2026-12-23 ---
+  # --- Planner values ---
   - id: P20-WORKOUTS
     status: decided
     requirements: [CAL-1, CAL-10, LIB-3]
@@ -278,7 +278,7 @@ rules:
     evidence: E-RUN-SPIKES
     values: {replace: slot_workout, count_as_hard: true, run_limit_exempt_weeks: [9, 33], long_run_shortened_to_keep_total: true, third_strength_session_until_week: 34}
 
-  # --- Race estimate values, approved on 2026-12-24 ---
+  # --- Race estimate values ---
   - id: P27-RACE-CORRECTION
     status: decided
     requirements: [RACE-3]
@@ -325,7 +325,7 @@ rules:
     # Run LTHR minus this, until one for the bike is entered. Calculated in the app (HeartRate.kt).
     values: {bpm_below_run: 5}
 
-  # --- Weekly adjustment, approved on 2026-12-24 ---
+  # --- Weekly adjustment ---
   - id: P33-EXTRA-STEP
     status: decided
     requirements: [ADJ-1, ADJ-3]
@@ -424,7 +424,7 @@ rules:
         weeks: 1
       restart: {below_percent: 60, weeks: 2}  # Of the planned time, in normal weeks.
 
-  # --- Reviews, approved on 2026-12-24 ---
+  # --- Reviews ---
   - id: P43-NOTABLE
     status: decided
     requirements: [REV-8, RPE-6]
@@ -471,7 +471,7 @@ rules:
     # Indoor rides become miles with the formula of P17, on a flat road.
     values: {shoe_from_percent: 80, shoe_every_miles: 25, bike_from_miles: 2000, bike_every_miles: 100, chain_replace_percent: 0.5}
 
-  # --- Levels, distances and goals, approved on 2026-12-25 ---
+  # --- Levels, distances and goals ---
   - id: P49-DISTANCES
     status: decided
     requirements: [CAL-19, CAL-20, TIME-7]
@@ -604,7 +604,7 @@ rules:
       easier: {difference: 1, in_a_row: 2}
       ftp_from_percent: 75
 
-  # --- One of each, a year ahead and levels that grow, approved on 2026-12-30 ---
+  # --- One of each, a year ahead and levels that grow ---
   - id: P60-ONE-OF-EACH
     status: decided
     requirements: [CAL-27, STR-11, STR-21]

@@ -198,6 +198,7 @@ All routes are under `/api/v1` and use JSON. All but `/health`, `/certificate`, 
 | `POST /devices/code` | A code to enroll a ride-only device (SYS-19) |
 | `POST /enroll` | Code → token of a ride-only device. The device sends its earlier token along, which ends with it |
 | `POST /backup` | Make a verified backup now, before a device removes old data (SYS-20) |
+| `POST /logout` | End the login of the device that sends it. The only route for both roles |
 | `GET /devices` | List devices, also revoked ones |
 | `DELETE /devices/{id}` | Revoke a device |
 | `POST /sync/push` | Send queued changes |
@@ -315,10 +316,12 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 ## 6. Security
 
 - The server is reachable only on the home network or through a VPN into it. Never forward a port to it.
+- `SyncEngine.login` compares the server's ID with the one so far, which Settings keeps after a disconnect. For another one it only pulls, to count the entries, and returns an `OtherServer` with the new token in memory. `move` saves the address and then queues everything. `ServerChange` does the rest: replace, cancel, disconnect and erase. Each writes in an order that the next sync or a second try completes after a stop in between.
+- Erasing uses Android's `clearApplicationUserData`, which removes every file, setting and key of the app and ends it.
 - The user enters the server's address at login or enrollment (SYS-22). The app accepts only HTTPS and only a name with an optional port. A new address needs a new login, and a token is only ever sent to the server it came from.
 - Certificates that Android trusts, such as those of Let's Encrypt, work immediately. Certificates installed on the device are never trusted.
 - For a proxy with its own certificate authority, such as Caddy's `tls internal`, the app asks once for the root certificate: the last one the server shows, or `GET /certificate`, because Caddy shows only its intermediate one, which changes every few days. The app checks that the server's own certificate comes from it and shows the SHA-256 fingerprint. That first connection is not protected, so it carries no personal data. Once the user confirms, `RootCertificate.kt` trusts only this root, for this address, and Android still checks the name. The root is saved in the settings beside the address and token, and Settings shows its fingerprint. Certificate checks are never disabled anywhere else, and the server never gets `root.key`.
-- The root certificate for `brickyard.home.arpa` is bundled and trusted only for that name. `.github/caddy-root.sha256` holds its fingerprint, and CI fails 180 days before it ends. At the first start of Opeka 1.3.0 or later, `BundledRoot.kt` saves it on a device that uses this server. From then on the device trusts it like any other confirmed root certificate.
+- The app contains no certificate and names no host. `check-release.py` checks both.
 - A token has the role `full` or `ride` (SYS-18). Anything else is refused. Tokens from before server 0.20.0 are full, because they came from the password.
 - An enrollment code is kept only in memory: a restart ends it, and it is in no backup.
 - After 5 wrong passwords, logins wait 1 minute†, doubling up to 15†. The limit counts all logins together, because behind Caddy they share one address. Devices that are logged in keep working.
@@ -336,7 +339,7 @@ A ride-only device sends what it still has. What it removed was in a verified ba
 - The file `ride-only.db` makes a device ride-only. It holds only upcoming rides, the FTP and rides the server doesn't have in a backup yet. The server enforces the role in any case.
 - Before the switch (`RideOnlySwitch`) the app syncs, asks the server for every record again, compares each one and the checksum of each ride's samples with its own, and makes a backup. Unfinished, unsent, refused, declined or different data stops it. Then it asks the user. The old database is deleted at the next start, after the server accepted the code.
 - `RideOnlySync` removes a ride only if the record was accepted, the checksum is the same, a verified backup has both, and the ride ended over an hour ago, so the finish screen can't lose its ride. A refusal (404, 409, 413 or 422) never counts as delivered.
-- Only `RideOnlyDao` can erase a ride. The DAOs of a full device have no way to do it.
+- Only `RideOnlyDao` can erase a single ride. On a full device, only `ServerChangeDao` can remove rides, all at once, when the user changes to what another server has.
 - The window has `FLAG_SECURE`, and is excluded from autofill and content capture. Dialogs take the flag over; ride mode has none. Numbers are entered on `NumberPad`, never on the keyboard, which is another app. What is entered is marked as sensitive for accessibility services.
 - These protect against other apps, not against someone who has the unlocked tablet or controls Android itself.
 
@@ -450,7 +453,7 @@ The server plans at every start, soon after midnight, and after each sync that c
 
 - The plan always reaches 52 weeks ahead, and each finished week adds one (CAL-28). After an A race come the recovery (CAL-17, CAL-18) and the next season (`year.py`): to the next A race, or for the same distance without a date.
 - The level can go up automatically (CAL-30, `levels.py` and `LevelPath.kt`). That is the user stat `level_up` beside a new `level`, both dated that Monday. Undo writes the level before, and the months count from then on.
-- The level, the goal without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the rules to match, and the planner stays the same. The goal is saved with the plan's input, except for a 70.3 at the intermediate level, which was the only goal at first; this keeps those older plans unchanged.
+- The level, the goal without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the rules to match, and the planner stays the same. The goal is saved with the plan's input, except for a 70.3 at the intermediate level. Older plans have no saved goal and mean that one, so they stay unchanged.
 - Another level, distance or kind of goal starts a new plan on the next Monday, once a workout is logged that week. It uses the newest library without asking, because the user asked for the change. A plan without a race day has its last day in `a_race_date`.
 - The phone sends its time zone as the user stat `time_zone` when it changes (CAL-22), only to server 0.28 or newer. It decides when a day begins, also for backups. `OPEKA_TIMEZONE` counts until then.
 

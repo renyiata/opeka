@@ -13,12 +13,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.mobile.data.UnfinishedRide
-import app.opeka.mobile.sync.BundledRoot
 import app.opeka.mobile.sync.ChosenServer
+import app.opeka.mobile.sync.RideOnlySwitch.Check
+import app.opeka.mobile.sync.RideOnlySwitch.Obstacle
 import app.opeka.mobile.sync.SyncProblem
+import app.opeka.mobile.sync.TestRoot
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +50,9 @@ class SyncScreensTest {
             syncNow = { done += "sync" },
             uploadEarlier = { done += "upload $it" },
             settle = { conflict, keepOther -> done += "${conflict.id} $keepOther" },
+            moveTraining = { done += "move" },
+            useOther = { done += "use" },
+            disconnect = { done += "disconnect" },
         )
         compose.setContent { OpekaApp(ui, RideActions(), log, LogActions(), HistoryActions(), sync, actions) }
     }
@@ -93,7 +97,7 @@ class SyncScreensTest {
         openSettings()
         compose.onNodeWithText("Log in").assertDoesNotExist()
         compose.onNodeWithText("Change server").performScrollTo().performClick()
-        compose.onNodeWithText("also sent to a new server", substring = true).assertExists()
+        compose.onNodeWithText("asks what to do before it sends anything", substring = true).assertExists()
         compose.onNodeWithText("Sync now").assertDoesNotExist()
         sync = connected.copy(chosen = ChosenServer("https://other.test"))
         compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
@@ -103,11 +107,74 @@ class SyncScreensTest {
 
     // SYS-22
     @Test
-    fun `settings show the fingerprint of the saved certificate`() {
-        val root = BundledRoot(ApplicationProvider.getApplicationContext()).certificate()
-        show(connected.copy(certificate = root.encoded))
+    fun `another server is explained before anything is sent`() {
+        val question = OtherServerQuestion("https://other.test", records = 40, shared = 0, maybeSomeoneElses = true, canReplace = true)
+        show(connected.copy(chosen = ChosenServer("https://other.test"), other = question))
         openSettings()
-        compose.onNodeWithText(root.fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nothing was sent to it yet.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("It may belong to someone else.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Move my training there").performScrollTo().performClick()
+        compose.onNodeWithText("Use what is on that server").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        assertEquals(listOf("move", "use", "keep"), done)
+
+        sync = connected.copy(other = question.copy(shared = 39, maybeSomeoneElses = false))
+        compose.onNodeWithText("someone else", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("39 of its 40 entries", substring = true).performScrollTo().assertIsDisplayed()
+        sync = SyncUi(other = question.copy(canReplace = false))
+        compose.onNodeWithText("Use what is on that server").assertDoesNotExist()
+        compose.onNodeWithText("erase the device", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    // SYS-24
+    @Test
+    fun `disconnecting says first what happens to the plan`() {
+        show(connected.copy(unsynced = 3))
+        openSettings()
+        compose.onNodeWithText("Disconnect").performScrollTo().performClick()
+        compose.onNodeWithText("makes a new plan on this device", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not synced yet: 3. They stay", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Stay connected").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), done)
+        compose.onNodeWithText("Disconnect").performScrollTo().performClick()
+        compose.onNodeWithText("Disconnect from the server").performScrollTo().performClick()
+        assertEquals(listOf("disconnect"), done)
+        sync = SyncUi()
+        compose.onNodeWithText("Disconnect").assertDoesNotExist()
+    }
+
+    // SYS-24
+    @Test
+    fun `erasing without a safe check needs a second confirmation`() {
+        var device by mutableStateOf(DeviceUi())
+        val actions = DeviceActions(checkErase = { done += "check" }, erase = { done += "erase $it" })
+        var hasServer by mutableStateOf(true)
+        compose.setContent { EraseScreen(device, actions, hasServer) {} }
+        compose.onNodeWithText("Erase without a check").assertDoesNotExist()
+        compose.onNodeWithText("Check this device").performScrollTo().performClick()
+        device = DeviceUi(eraseCheck = Check.Blocked(Obstacle.DECLINED, 2))
+        compose.onNodeWithText("2 rides are only on this device", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Erase without a check").performScrollTo().performClick()
+        compose.onNodeWithText("lost for good", substring = true).performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("check"), done)
+        compose.onNodeWithText("Lose them and erase this device").performScrollTo().performClick()
+        device = DeviceUi(eraseCheck = Check.Safe(1, 2))
+        compose.onNodeWithText("Lose them and erase this device").assertDoesNotExist()
+        compose.onNodeWithText("Erase this device now").performScrollTo().performClick()
+        assertEquals(listOf("check", "erase false", "erase true"), done)
+
+        device = DeviceUi()
+        hasServer = false
+        compose.onNodeWithText("Check this device").assertDoesNotExist()
+        compose.onNodeWithText("Lose them and erase this device", substring = true).assertDoesNotExist()
+    }
+
+    // SYS-22
+    @Test
+    fun `settings show the fingerprint of the saved certificate`() {
+        show(connected.copy(certificate = TestRoot.ENCODED))
+        openSettings()
+        compose.onNodeWithText(TestRoot.FINGERPRINT.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }).performScrollTo().assertIsDisplayed()
         sync = connected
         compose.onNodeWithText("SHA-256 fingerprint", substring = true).assertDoesNotExist()
     }

@@ -47,7 +47,7 @@ class WorldHostTest {
     @Test
     fun `every address but its own files gets an empty answer`() {
         for (address in listOf(
-            "https://example.com/", "http://appassets.androidplatform.net/world/app.html", "https://brickyard.home.arpa/api",
+            "https://example.com/", "http://appassets.androidplatform.net/world/app.html", "https://opeka.example.com/api",
             "https://appassets.androidplatform.net/", "https://appassets.androidplatform.net/other.txt",
             "https://appassets.androidplatform.net/world/../app.opeka.mobile.data.RideDatabase/16.json",
             "https://appassets.androidplatform.net/world/missing.js", "file:///etc/hosts", "content://contacts",

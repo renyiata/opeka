@@ -162,6 +162,12 @@ sed -i "s/^OPEKA_ADDRESS=.*/OPEKA_ADDRESS=$name/; s/^#COMPOSE_FILE=/COMPOSE_FILE
 web() { curl -sS --max-time 10 --resolve "$name:443:127.0.0.1" "$@"; }
 
 step "The ready-made Caddy starts, and the offered root is enough to connect"
+# On GitHub's machine, something else can be on this port. Name it, because Docker doesn't, and wait a moment for it.
+for _ in {1..30}; do
+  [ -z "$(ss -Hltn 'sport = :443')" ] && break
+  sudo ss -Hltnp 'sport = :443'
+  sleep 2
+done
 docker compose up -d --wait
 for _ in $(seq 30); do
   if web --insecure --fail -o /tmp/offered.crt "https://$name/api/v1/certificate"; then break; fi

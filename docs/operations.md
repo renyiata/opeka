@@ -153,10 +153,10 @@ Devices that are logged in stay logged in. If someone else may know the old pass
 
 ## Devices
 
-This is how to see which devices are logged in, or to lock out a lost one. Use your server's name instead of `opeka.example.com`. Leave out the first line and `--cacert /tmp/caddy-root.crt` if your server has a public certificate. These commands log in as a device of their own:
+This is how to see which devices are logged in, or to lock out a lost one. Use your server's name instead of `opeka.example.com`. Leave out the first line and `--cacert /tmp/caddy-root.crt` if your server has a public certificate. `opeka-caddy-1` is the ready-made Caddy; if you use your own, write the name of its container, for example `caddy-caddy-1`. These commands log in as a device of their own:
 
 ```bash
-docker cp caddy-caddy-1:/data/caddy/pki/authorities/local/root.crt /tmp/caddy-root.crt
+docker cp opeka-caddy-1:/data/caddy/pki/authorities/local/root.crt /tmp/caddy-root.crt
 API=https://opeka.example.com/api/v1
 call() { curl -sS --cacert /tmp/caddy-root.crt "$@"; }
 auth() { call -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") "$@"; }

@@ -2,6 +2,15 @@
 
 What users notice in each release of the app. Releases are on [GitHub](https://github.com/renyiata/opeka/releases).
 
+## 1.4.0 (2026-12-30)
+
+**If you use your own certificate authority and skipped 1.3.0:** open Settings, tap "Change server", enter the same address, compare the fingerprint and log in again. Your data stays.
+
+- When you log in to another server, Opeka first shows what is on it and asks what to do. Nothing is sent before you decide.
+- "Disconnect" in Settings ends the use of a server. Your log stays, and Opeka plans on the device again.
+- "Erase this device" in Settings removes everything, after a check that nothing gets lost.
+- The app no longer contains a certificate of its own.
+
 ## 1.3.0 (2026-12-30)
 
 **If you use your own certificate authority, install this version before the next one.** Open the app once on each device and check that Settings shows a fingerprint under Server.
