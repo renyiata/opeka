@@ -1,4 +1,4 @@
-"""The weekly review for the app: what asks me, and my answers (ADJ-6, ADJ-7, REV-9)."""
+"""The weekly review for the app: the changes that need an answer, and the user's answers (ADJ-6, ADJ-7, REV-9)."""
 
 import json
 from datetime import date, timedelta
@@ -35,15 +35,15 @@ from opeka.tables import Equipment, Exercise, MonthlyReview, WeeklyAdjustment, W
 router = APIRouter(prefix="/api/v1")
 
 ORDER = ("recovery", "restart", "less", "same", "more", "value")
-"""The most careful first."""
+"""The most careful change comes first."""
 
 
 class Edit(BaseModel):
-    """How I can change a strength decrease before I approve it (ADJ-6)."""
+    """How a strength decrease can be edited before it is approved (ADJ-6)."""
 
     value: float
     most: float
-    """What it is now."""
+    """The highest value, which is the current one."""
     step: float
     unit: str
 
@@ -71,13 +71,13 @@ class Item(BaseModel):
 
 
 Cause = Literal["sleep", "food", "illness", "stress", "other"]
-"""PROG-6"""
+"""What may explain a stall (PROG-6)."""
 
 
 class Stall(BaseModel):
     flat: list[str]
     causes: list[Cause] | None
-    """Null until I answer. Empty if I said that none applies."""
+    """Null until the user answers. Empty if none of the causes applies."""
 
 
 class Target(BaseModel):
@@ -93,26 +93,26 @@ class Review(BaseModel):
     id: str
     monday: str
     open: bool
-    """Whether I can still answer: until the end of Monday."""
+    """Whether answers are still possible: until the end of Monday."""
     can_undo: bool
-    """Whether I can take back what applied without my answer: during its week."""
+    """Whether changes that applied without an answer can be undone: during their week."""
     training_s: int
     text: list[str]
     items: list[Item]
-    """Only what asks me. The rest is recorded but not shown (REV-2, STR-14)."""
+    """Only the changes that need an answer. The others are recorded but not shown (REV-2, STR-14)."""
     notable: list[Note]
-    """REV-8"""
+    """Notable workouts (REV-8)."""
     stall: Stall | None
     """Null if there is none. It never waits for an answer (PROG-6)."""
     weight: WeightTrend | None
     targets: list[Target]
     equipment: list[Check]
-    """GEAR-5. It never waits for an answer longer than the week."""
+    """Equipment to check (GEAR-5). It never waits for an answer longer than the week."""
 
 
 class MonthOut(Month):
     month: str
-    """The one it ended in, for example 2027-01. Version 0.21 of the app and older only know this one."""
+    """The month in which the block ended, for example 2027-01. The app before Opeka 0.1.0 only knows this one."""
 
 
 class Causes(BaseModel):
@@ -130,7 +130,7 @@ class Answer(BaseModel):
     answer: Literal["approve", "reject", "none"]
     """`none` takes back an earlier answer."""
     value: float | None = Field(default=None, ge=0, lt=10_000, allow_inf_nan=False)
-    """Of a strength decrease that I edited."""
+    """The new value of a strength decrease that was edited."""
 
 
 class Answers(BaseModel):
@@ -198,7 +198,7 @@ def _edit(session: Session, one: WeeklyAdjustment) -> Edit | None:
 
 @router.get("/reviews")
 def reviews(server: ServerDep, device_id: DeviceDep) -> list[Review]:
-    """The newest first. All of them, because I can read any on any day (REV-9)."""
+    """Every review, the newest first. All of them can be read on any day (REV-9)."""
     update(server.engine, server.library.active)
     with Session(server.engine) as session:
         return _shown(session, plans.home_today())
@@ -206,7 +206,7 @@ def reviews(server: ServerDep, device_id: DeviceDep) -> list[Review]:
 
 @router.post("/reviews/{review_id}/stall")
 def explain_stall(review_id: str, body: Causes, server: ServerDep, device_id: DeviceDep) -> list[Review]:
-    """What may explain it, on any day. It is only recorded (PROG-6)."""
+    """Saves what may explain a stall, on any day. It is only recorded (PROG-6)."""
     with Session(server.engine) as session, session.begin():
         review = session.get(WeeklyReview, review_id)
         if review is None or not Facts.model_validate_json(review.facts_json).stall:
@@ -219,7 +219,8 @@ def explain_stall(review_id: str, body: Causes, server: ServerDep, device_id: De
 
 @router.post("/reviews/{review_id}/equipment")
 def answer_equipment(review_id: str, body: EquipmentAnswer, server: ServerDep, device_id: DeviceDep) -> list[Review]:
-    """GEAR-6, on any day of its week. 409 if it was answered or the part changed. Then nothing is saved."""
+    """Answers an equipment check, on any day of its week (GEAR-6). 409 if it was answered or the part changed. Then
+    nothing is saved."""
     today = plans.home_today()
     with Session(server.engine) as session, session.begin():
         review = session.get(WeeklyReview, review_id)

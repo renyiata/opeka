@@ -1,4 +1,4 @@
-"""The seasons after the one I am in (CAL-28), the order of a day (CAL-4), and workouts that repeat (CAL-31)."""
+"""The seasons after the current one (CAL-28), the order of a day (CAL-4), and workouts that repeat (CAL-31)."""
 
 import sqlalchemy as sa
 from alembic import op

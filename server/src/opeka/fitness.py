@@ -1,5 +1,5 @@
-"""FTP, easy pace and heart rate from what I did (FTP-1 to FTP-5, TEST-6, P34, P38 to P40). Nothing here applies by
-itself: the weekly review offers it."""
+"""FTP, easy pace and heart rate from the logged training (FTP-1 to FTP-5, TEST-6, P34, P38 to P40). These values are
+only offered: the weekly review asks before one applies."""
 
 import json
 from collections.abc import Iterable
@@ -40,7 +40,7 @@ def history(session: Session, name: str, until: date, without: Iterable[str] = (
 
 
 def lowered(session: Session, ride: CompletedWorkout) -> bool:
-    """The ride ended below its planned intensity. By feel there is none."""
+    """The ride ended below its planned intensity. A ride by feel has none."""
     if without_ftp(ride):
         return False
     query = select(WorkoutEvent).where(WorkoutEvent.workout_id == ride.id, WorkoutEvent.type == "intensity")
@@ -55,7 +55,7 @@ def lowered(session: Session, ride: CompletedWorkout) -> bool:
 
 
 def rises(session: Session, started: date, today: date) -> tuple[Rise, ...]:
-    """Every increase of the FTP this season, also from a test, with the hard blocks I had finished by then (FTP-4)."""
+    """Every increase of the FTP this season, also from a test, with the hard blocks finished by then (FTP-4)."""
     values = history(session, FTP, today)
     found = []
     for before, after in zip(values, values[1:], strict=False):
@@ -94,7 +94,7 @@ def without_ftp(ride: CompletedWorkout) -> bool:
 def _blocks(workout_json: str) -> set[float]:
     try:
         content = json.loads(workout_json)
-        # A test is no level that I could repeat.
+        # A test is an effort that can't be repeated in training.
         steps = [] if content.get("test") else content["steps"]
         flat = [one for step in steps for one in step.get("steps", [step])]
         return {float(one["pct"]) for one in flat if one.get("role") == "work" and "pct" in one}
@@ -110,11 +110,11 @@ class HardRide:
     easier: bool
     """Finished at full intensity, and easier than expected (RPE-4)."""
     failed: bool
-    """Cut short or lowered as too hard."""
+    """The ride was cut short or lowered as too hard."""
 
 
 def new_ftp(rule: FtpSteps, ftp: float, rides: list[HardRide]) -> int | None:
-    """FTP-1 to FTP-3, in whole watts. The [rides] since the last change, oldest first."""
+    """Calculates a new FTP in whole watts (FTP-1 to FTP-3). The [rides] since the last change, oldest first."""
 
     def last(count: int) -> list[HardRide]:
         return rides[-count:] if len(rides) >= count else []
@@ -145,13 +145,13 @@ class Effort:
 def is_similar(rule: SimilarHeartRate, sport: str, one: Effort, other: Effort) -> bool:
     apart = abs(one.amount - other.amount)
     near = rule.run_pace_s_per_mi if sport == "run" else one.amount * rule.ride_power_percent / 100
-    # The heart rate drifts up over time.
+    # A much longer workout isn't similar, because the heart rate drifts up over time.
     return apart <= near and one.seconds <= rule.longest_times * other.seconds
 
 
 def hr_change(rule: SimilarHeartRate, sport: str, efforts: list[Effort], week: date) -> float | None:
-    """P38: how much higher the heart rate was in the week from [week], in %, or null if there is too little to
-    compare. [efforts] has only one sport, from `earlier_days` before that week to its end."""
+    """How much higher the heart rate was in the week from [week], in %, or null if there is too little to compare
+    (P38). [efforts] has only one sport, from `earlier_days` before that week to its end."""
 
     changes = []
     for one in efforts:

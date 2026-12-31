@@ -57,7 +57,7 @@ def create_app(opener: Callable[[], AbstractContextManager[Server]]) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
-        # Nothing about requests may leave the server, whatever the environment says.
+        # No data about requests may leave the server, whatever the environment says.
         telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False},
     )
     app.state.login_limit = auth.LoginLimit()

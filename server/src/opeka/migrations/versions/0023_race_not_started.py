@@ -1,4 +1,4 @@
-"""Whether I started a race (CAL-17)."""
+"""Whether the user started a race (CAL-17)."""
 
 import sqlalchemy as sa
 from alembic import op

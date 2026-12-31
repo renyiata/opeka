@@ -1,4 +1,4 @@
-"""The first days of someone new (CAL-25, CAL-26, P59), from what they said and logged. The planner makes a plan of
+"""The first days of a new user (CAL-25, CAL-26, P59), from the first start and the logs. The planner makes a plan of
 it."""
 
 from collections.abc import Iterable
@@ -18,16 +18,16 @@ from opeka.rules import SettlingIn as Rule
 from opeka.tables import UserStat
 
 SETTLING = "settling_in"
-"""The sports whose value I didn't know at the first start, on that day. `none` if I knew them all."""
+"""The sports whose value was unknown at the first start, on that day. `none` if every value was known."""
 KEPT = "settling_kept"
-"""The logged workout whose change to the plan I took back."""
+"""ID of the logged workout whose plan change the user undid."""
 VALUES = {"swim": "pool_pace_s_per_100yd", "bike": fitness.FTP, "run": fitness.EASY_PACE}
 
 
 @dataclass(frozen=True)
 class Newcomer:
     opening: date | None
-    """CAL-25: only for the very first plan."""
+    """The day of the first start, only for the very first plan (CAL-25)."""
     settling: Settling | None
 
 
@@ -42,7 +42,7 @@ def newcomer(session: Session, rules: Rules, started: date, carried: bool) -> Ne
     opening = since if monday == started and not carried else None
     if until <= started:
         return Newcomer(opening, None)
-    # A value I entered meanwhile ends it. One that came after it changes nothing about these weeks.
+    # A value that was entered in these weeks ends them. One that was entered later doesn't change them.
     unknown = (answers[-1].text or "").split()
     last = until - timedelta(days=1)
     sports = tuple(one for one in ENDURANCE if one in unknown and not fitness.history(session, VALUES[one], last))
@@ -57,7 +57,7 @@ def newcomer(session: Session, rules: Rules, started: date, carried: bool) -> Ne
 
 
 def felt(rule: Rule, rated: list[Rated], sports: Iterable[str], kept: set[str | None]) -> Iterable[Felt]:
-    """What the workouts change, by sport. Without a rating, nothing."""
+    """What the workouts change, by sport. A workout without a rating changes nothing."""
     for sport in sports:
         easier = 0
         for one in rated:

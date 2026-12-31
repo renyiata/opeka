@@ -1,4 +1,4 @@
-"""Push, pull and conflicts, docs/architecture.md section 5."""
+"""Push, pull and conflicts (docs/architecture.md section 5)."""
 
 import hashlib
 import json
@@ -104,7 +104,7 @@ PAGE = 100
 class Kind:
     table: type[Record]
     whole: type[Fields]
-    """Enough to create the record."""
+    """The fields that are enough to create the record."""
     part: type[Fields]
 
 
@@ -134,7 +134,7 @@ class Mutation(BaseModel):
     type: str
     record_id: Id
     action: str
-    """`put`: the whole record as this device has it, new or sent again. `edit`: only what I changed."""
+    """`put`: the whole record as this device has it, new or sent again. `edit`: only the fields that changed."""
     base_revision: str | None
     """The newest revision this device had pulled when the change was made, or null if it never pulled the record."""
     fields: dict[str, Any]
@@ -179,7 +179,7 @@ class ConflictAnswer(BaseModel):
     record_id: str
     field: str
     current: Any
-    """What the record holds now."""
+    """The value the record has now."""
     other: Any
     revision_id: str
     created_at: str
@@ -260,7 +260,7 @@ def _apply(session: Session, device_id: str, mutation: Mutation) -> Result:
         return Result(mutation_id=mutation.mutation_id, status="applied", revision_id=record.revision_id)
 
     if isinstance(record, Equipment) and record.deleted:
-        # Nothing of it is left to change (GEAR-6).
+        # A discarded part has no fields left to change (GEAR-6).
         return Result(mutation_id=mutation.mutation_id, status="applied", revision_id=record.revision_id)
     if isinstance(record, CompletedWorkout):
         _check_facts(session, record, fields, events, whole=whole)
@@ -312,7 +312,7 @@ def create(session: Session, kind: Kind, record_id: str, fields: dict[str, Any],
 def _check_facts(
     session: Session, workout: CompletedWorkout, fields: dict[str, Any], events: Sequence[Event], *, whole: bool
 ) -> None:
-    """What a trainer recorded never changes. The same facts may be sent again."""
+    """Refuses changes to what a trainer recorded. The same facts may be sent again."""
     allowed = changeable(workout)
     if any(getattr(workout, name) != value for name, value in fields.items() if name not in allowed):
         raise Rejected("recorded_data_differs")
@@ -326,7 +326,7 @@ def _history(session: Session, record_id: str) -> list[Revision]:
     rows = session.scalars(
         select(RecordRevision).where(RecordRevision.record_id == record_id).order_by(RecordRevision.seq)
     )
-    # Revisions from before version 0.4 don't mention `deleted`.
+    # Revisions from before server 0.4 don't mention `deleted`.
     return [
         Revision(row.id, {"deleted": False} | json.loads(row.fields_json), row.device_id, row.mutation_id is None)
         for row in rows
@@ -364,7 +364,7 @@ def _save_merge(
             ids.append(already.id)
             continue
         if not whole:
-            # My later answer on the same device takes the place of the earlier one.
+            # A later answer on the same device replaces the earlier one.
             for found in same_field:
                 if found.device_id == source:
                     _settle(session, found, "replaced")
@@ -442,7 +442,7 @@ def _data(session: Session, record_type: str, record_id: str) -> dict[str, Any]:
 
 @router.get("/conflicts")
 def conflicts(server: ServerDep, device_id: DeviceDep) -> list[ConflictAnswer]:
-    """Those I still have to settle, oldest first."""
+    """The conflicts that still have to be settled, oldest first."""
     with Session(server.engine) as session, session.begin():
         answers = []
         for found in session.scalars(select(Conflict).where(Conflict.settled_at.is_(None)).order_by(Conflict.id)):
@@ -470,7 +470,7 @@ def resolve(conflict_id: str, body: Settlement, server: ServerDep, device_id: De
             raise HTTPException(404, "There is no such conflict.")
         if conflict.settled_at is not None:
             if conflict.outcome == body.keep:
-                return  # The answer to the first request was lost.
+                return  # This choice was already saved, but the answer to that request was lost.
             raise HTTPException(409, "This was already settled.")
         record = _get(session, conflict.record_type, conflict.record_id)
         if record.revision_id != body.revision_id:

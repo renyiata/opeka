@@ -13,7 +13,7 @@ class Config:
     data_dir: Path
     backup_dir: Path
     ntfy_url: str | None = None
-    """The full address, with the topic."""
+    """The full ntfy address, with the topic."""
     ntfy_token: str | None = field(default=None, repr=False)
     library_dir: Path = Path("/library")
     """The rules, workouts and drills from the repository, read only."""

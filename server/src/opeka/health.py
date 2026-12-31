@@ -1,6 +1,6 @@
 """Injury, illness and breaks: what they change in the plan (PAIN-1 to PAIN-4, STR-9, P41 and P42).
 
-Only calculations. absence.py reads the records.
+This module only calculates. absence.py reads the records.
 """
 
 from dataclasses import dataclass
@@ -14,12 +14,13 @@ from opeka.rules import Injury as InjuryRule
 @dataclass(frozen=True)
 class Injury:
     name: str
-    """As in "because of your left knee"."""
+    """The name in a sentence, as in "because of your left knee"."""
     location: str | None
     ratings: tuple[tuple[date, int], ...]
-    """Oldest first, one a day, from the day it was logged for. A day without one keeps the last."""
+    """The ratings, oldest first, one a day, from the day it was logged for. A day without a rating keeps the last one.
+    """
     stopped: tuple[tuple[str, date], ...] = ()
-    """The sports I cut short because of it, and when."""
+    """The sports that were cut short because of it, and when."""
     cleared: date | None = None
 
 
@@ -28,13 +29,13 @@ class Illness:
     start: date
     well: date | None = None
     fever: bool = False
-    """Or chest symptoms. Then I have to be cleared too."""
+    """A fever or chest symptoms. Then the user has to be cleared too."""
     cleared: date | None = None
 
 
 @dataclass(frozen=True)
 class Stop:
-    """I stopped for an injury or illness that I haven't logged yet."""
+    """A workout was stopped for an injury or illness that isn't logged yet."""
 
     sport: str
     day: date
@@ -52,7 +53,7 @@ class Health:
 
 @dataclass(frozen=True)
 class Away:
-    """A break in one sport: from the first missed workout to the day I trained it again, or to today."""
+    """A break in one sport: from the first missed workout to the day of the next training, or to today."""
 
     sport: str
     missed: date
@@ -66,12 +67,12 @@ class Away:
 @dataclass(frozen=True)
 class Span:
     kind: str
-    """`hard`: no hard workouts. `growth`: no increases. `test`: no test."""
+    """`hard` stops hard workouts, `growth` stops increases, and `test` stops tests."""
     sport: str
-    """Or `all`."""
+    """A sport, or `all`."""
     start: date
     until: date
-    """Not included."""
+    """The first day after the span."""
     reason: str
 
     def covers(self, kind: str, sport: str, first: date, end: date) -> bool:
@@ -80,7 +81,7 @@ class Span:
 
 @dataclass(frozen=True)
 class Stage:
-    """Part of the way back after a break."""
+    """One stage of the way back after a break."""
 
     sport: str
     start: date
@@ -91,7 +92,7 @@ class Stage:
 
 
 def low_since(injury: Injury, rule: InjuryRule) -> date | None:
-    """Since when it has been low enough without a higher rating. Null if it isn't."""
+    """The day since which it has been low enough without a higher rating. Null if it isn't."""
     found = None
     for day, rating in injury.ratings:
         found = None if rating > rule.healed_at_most else found or day
@@ -99,7 +100,8 @@ def low_since(injury: Injury, rule: InjuryRule) -> date | None:
 
 
 def healed(injury: Injury, rule: InjuryRule) -> date | None:
-    """PAIN-4: the day it was low for long enough. It needs a rating on that day or later: no answer heals nothing."""
+    """The day it had been low for long enough (PAIN-4). This needs a rating on that day or later: an injury never heals
+    because nobody answered."""
     found = None
     for day, rating in injury.ratings:
         found = None if rating > rule.healed_at_most else found or day
@@ -137,7 +139,7 @@ def is_long(away: Away, rule: Break) -> bool:
 
 
 def is_real(away: Away, rule: Break) -> bool:
-    """More than a few days, so it changes the volume."""
+    """Whether the break was long enough to change the volume."""
     return away.days > rule.full_volume_days
 
 
@@ -146,7 +148,7 @@ def slower(away: Away, rule: Break) -> float:
 
 
 def stages(away: Away, rule: Break) -> list[Stage]:
-    """The table in "Returning from a break"."""
+    """The stages in "Returning from a break"."""
     if not is_real(away, rule):
         return [Stage(away.sport, away.back, away.back + timedelta(days=away.days), 100, easy=True, slower=0)]
     part = rule.long if is_long(away, rule) else rule.medium
@@ -157,7 +159,7 @@ def stages(away: Away, rule: Break) -> list[Stage]:
     start = away.back
     for percent in part.volume_percent:
         until = start + timedelta(days=length)
-        # After a long one, hard work waits for the test.
+        # After a long break, hard work waits for the test.
         easy = is_long(away, rule) or percent < rule.hard_from_volume_percent
         result.append(Stage(away.sport, start, until, percent, easy, slower(away, rule)))
         start = until

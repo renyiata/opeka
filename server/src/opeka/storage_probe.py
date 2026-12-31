@@ -1,4 +1,4 @@
-"""The second process of the storage test. Prints what it was able to do."""
+"""The second process of the storage test. It prints what it was able to do."""
 
 import fcntl
 import json

@@ -99,7 +99,7 @@ class RpeBase(Strict):
     duration_zones: tuple[Zone, ...]
     under_45_min: float
     under_45_min_zones: tuple[Zone, ...] | None = None
-    """All of `duration_zones` before library version 1.21.0."""
+    """Null before library version 1.21.0, when `duration_zones` had all of them."""
     from_45_to_119_min: float
     from_120_min: float
     lowest: Rpe
@@ -136,7 +136,7 @@ class LongestSessions(Strict):
 
 
 class Phases(Strict):
-    """The first and last week of each."""
+    """The first and last week of each phase."""
 
     base: tuple[Week, Week]
     build: tuple[Week, Week]
@@ -194,7 +194,7 @@ class Calendar(Strict):
 
 
 class Milestone(Strict):
-    """Sessions and minutes are for swim, bike, run and strength."""
+    """A row of the season. Sessions and minutes are for swim, bike, run and strength."""
 
     sessions: tuple[Count, Count, Count, Count]
     minutes: tuple[float, float, float, float]
@@ -357,7 +357,7 @@ class AddingSessions(Strict):
 
 
 class LevelStart(Strict):
-    """P50. Sessions and minutes of week 1 are for swim, bike, run and strength."""
+    """Where a level starts (P50). Sessions and minutes of week 1 are for swim, bike, run and strength."""
 
     sessions: tuple[Count, Count, Count, Count]
     minutes: tuple[float, float, float, float]
@@ -373,7 +373,7 @@ class Levels(Strict):
 
 
 class RaceDistance(Strict):
-    """P49. Sessions are for swim, bike and run."""
+    """The highest week and longest sessions of a distance (P49). Sessions are for swim, bike and run."""
 
     race_bike_km: Annotated[float, Field(gt=0)]
     hours: Annotated[float, Field(gt=0, le=20)]
@@ -409,7 +409,7 @@ Month = Annotated[int, Field(ge=1, le=12)]
 
 
 class Winter(Strict):
-    """The first and last month of each."""
+    """The first and last month of winter, in each hemisphere."""
 
     north: tuple[Month, Month]
     south: tuple[Month, Month]
@@ -431,7 +431,7 @@ class WithoutDate(Strict):
 
 
 class FirstTest(Strict):
-    """Run by the app, so only here to be the one place for its numbers."""
+    """The app runs this test. The rule is here so that its numbers are in one place only."""
 
     start_watts: Annotated[int, Field(gt=0)]
     add_watts: Annotated[int, Field(gt=0)]
@@ -445,7 +445,7 @@ class ByFeel(Strict):
 
 
 class WithoutValues(Strict):
-    """P55"""
+    """What applies while a value is unknown (P55)."""
 
     pool_pace_s_per_100yd: Annotated[float, Field(gt=0)]
     gentle_test: FirstTest
@@ -474,7 +474,7 @@ class CloseRace(Strict):
 
 
 class AfterRace(Strict):
-    """P56"""
+    """The recovery after an A race (P56)."""
 
     sprint: AfterDistance
     olympic: AfterDistance
@@ -488,7 +488,7 @@ class AfterRace(Strict):
 
 
 class ShortBricks(Strict):
-    """P57"""
+    """Bricks for the short distances (P57)."""
 
     workout: str
     sprint: tuple[Minutes, Minutes]
@@ -497,7 +497,7 @@ class ShortBricks(Strict):
 
 
 class Metric(Strict):
-    """P58"""
+    """Swims in meters (P58)."""
 
     swim_round_m: Annotated[int, Field(gt=0, multiple_of=25)]
     drill_m: Literal[25]
@@ -514,7 +514,7 @@ class EasierInARow(Strict):
 
 
 class SettlingIn(Strict):
-    """P59"""
+    """The careful first weeks of a new user (P59)."""
 
     weeks: Annotated[int, Field(ge=1, le=4)]
     start_percent: Percent
@@ -619,9 +619,9 @@ class Workouts(Strict):
     bike_hard: Schedule
     run_hard: Schedule
     long_ride: Schedule
-    """An unlisted week has a steady one."""
+    """A week that isn't listed has a steady ride."""
     swim_1: Schedule
-    """From each of these weeks on."""
+    """Each workout applies from its week on."""
     swim_2: Schedule
     sustained_effort_max_rpe: Rpe
     race_effort_from_week: Week
@@ -651,7 +651,7 @@ class PlannedSession(Strict):
 
 
 class RaceWeek(Strict):
-    """The other days are free."""
+    """A day that isn't listed is free."""
 
     tuesday: PlannedSession
     wednesday: PlannedSession
@@ -733,7 +733,7 @@ class EasyRunPace(Strict):
 
 
 class Injury(Strict):
-    """Ratings from 0 to 10."""
+    """Limits for injuries. Ratings go from 0 to 10."""
 
     other_sport_from: Annotated[int, Field(ge=0, le=10)]
     other_sport_locations: tuple[Literal["foot", "knee", "hip", "back", "shoulder", "other"], ...]
@@ -782,7 +782,7 @@ class Break(Strict):
     long: LongBreak
     hard_from_volume_percent: Percent
     slower_percent_from_days: ByWeek[Percent]
-    """By the days of the break."""
+    """By the number of days of the break."""
     strength: StrengthBreak
     restart: Restart
 
@@ -823,7 +823,7 @@ class WeightPhases(Strict):
     gain_at_most: Percent
     cut_at_most: Percent
     cut_weeks: tuple[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1)]]
-    """The shortest and the longest."""
+    """The shortest and the longest cut."""
     switch_after_weeks: Annotated[int, Field(ge=1)]
     hold_from_week: Week
     cut_if: CutIf
@@ -846,7 +846,7 @@ class MonthlyReview(Strict):
     short_weeks: Annotated[int, Field(ge=1)] = 4
     long_weeks: Annotated[int, Field(ge=1)] = 12
     day_of_month: Annotated[int, Field(ge=1, le=28)] | None = None
-    """Only in files from before 1.17.0, when it was made on the 1st."""
+    """Only in files from before 1.17.0, when the review was made on the 1st."""
 
 
 class EquipmentChecks(Strict):
@@ -893,7 +893,7 @@ class StrengthSteps(Strict):
 class OneOfEach(Strict):
     at_least: Literal[1]
     least_sets: Annotated[int, Field(ge=1)]
-    """Of each exercise, when strength has to fit into a short time."""
+    """Sets of each exercise, when strength has to fit into a short time."""
 
 
 class YearAhead(Strict):
@@ -919,7 +919,7 @@ class LevelMonths(Strict):
 
 class LevelUp(Strict):
     months: LevelMonths
-    """By the level I have."""
+    """By the current level."""
     trained_percent: Percent
     missed_weeks: Annotated[int, Field(ge=0, le=4)]
     new_session_every_weeks: Annotated[int, Field(ge=1)]
@@ -975,7 +975,7 @@ class Rules(Strict):
     race_correction: Annotated[Rule[RaceCorrection], Field(alias="P27-RACE-CORRECTION")]
     pace_before_test: Annotated[Rule[PaceBeforeTest], Field(alias="P28-PACE-BEFORE-TEST")]
     zones_bike_hr: Annotated[Rule[HeartRateZones] | None, Field(alias="P29-ZONES-BIKE-HR")] = None
-    """Null in a library stored before version 1.8.0, which plans of that time still read."""
+    """Null in a library stored before version 1.8.0, which plans of that time still use."""
     pool_pace: Annotated[Rule[PoolPace] | None, Field(alias="P30-POOL-PACE")] = None
     """Null before version 1.9.0, like the next one."""
     max_hr_estimate: Annotated[Rule[MaxHrEstimate] | None, Field(alias="P31-MAX-HR-ESTIMATE")] = None

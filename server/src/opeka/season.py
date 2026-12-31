@@ -1,6 +1,6 @@
 """The plan as the app shows it (SYS-2, UI-2 to UI-7): every workout with its instructions, effort and drills.
 
-It is written out from the saved plan and the library that made it. Nothing here chooses a training value.
+It is written from the saved plan and the library that made it. This module chooses no training values.
 """
 
 import hashlib
@@ -35,11 +35,11 @@ ROLES = {"warmup": " warm-up", "cooldown": " cool-down"}
 RAMP_TOP = 200
 """TEST-1: the highest target of the ramp test in % of FTP. The app has the same limit in TargetGuard."""
 LAST_MINUTES = 20
-"""P5: the threshold HR is the average of the last 20 minutes."""
+"""The threshold heart rate is the average of the last 20 minutes (P5)."""
 DRAWN = {"drill": 2.0, "drills": 3.0, "stride": 5.0, "float": 1.0}
-"""UI-4: roughly expected RPE, only for the graph. The library gives these steps none."""
+"""Roughly the expected RPE, only for the graph (UI-4). The library has no RPE for these steps."""
 TEST_EFFORT = {"warmup": 3.0, "test": 9.0, "easy": 2.0, "cooldown": 3.0}
-"""UI-4: the same for the parts of a run or swim test. A test still has no expected RPE to compare mine with."""
+"""The same for the parts of a run or swim test (UI-4). A test still has no expected RPE to compare with."""
 
 
 class BrickInfo(BaseModel):
@@ -51,7 +51,7 @@ class BrickInfo(BaseModel):
 
 
 class Pace(BaseModel):
-    """P1, in % of the threshold pace in time per mile, so more is slower."""
+    """A pace zone in % of the threshold pace, as time per mile, so more is slower (P1)."""
 
     effort: str
     fast: float
@@ -60,7 +60,7 @@ class Pace(BaseModel):
 
 
 class HeartRate(BaseModel):
-    """P29, in % of the threshold heart rate on the bike."""
+    """A heart rate zone in % of the threshold heart rate on the bike (P29)."""
 
     effort: str
     low: float
@@ -68,7 +68,7 @@ class HeartRate(BaseModel):
 
 
 class Workout(BaseModel):
-    """The run of a brick is a workout of its own, so that each part is logged and rated by itself."""
+    """One workout. The run of a brick is a workout of its own, so that each part is logged and rated separately."""
 
     id: str
     """The same in every version of the plan: the day, the sport and which one of that day (SYS-5)."""
@@ -76,37 +76,37 @@ class Workout(BaseModel):
     week: int
     part: str
     sport: str
-    """As in a logged workout."""
+    """The same names as in a logged workout."""
     name: str
     purpose: str | None = None
     how: str | None = None
     minutes: int
     rpe: float | None = None
-    """What it is designed for (RPE-1 to RPE-3). Null for a test, and for strength, whose sets give it."""
+    """The RPE it is designed for (RPE-1 to RPE-3). Null for a test, and for strength, whose sets give it."""
     test: bool = False
     test_values: dict[str, float] = {}
     """What the app needs to calculate the result of a test (TEST-1 to TEST-3)."""
     hard: bool = False
     long_run: bool = False
-    """Both are for the warnings when I move something (CAL-7)."""
+    """`hard` and `long_run` are for the warnings when a workout is moved (CAL-7)."""
     place: str | None = None
     lines: list[str] = []
-    """What to do. Empty for an indoor ride, which the app shows in watts."""
+    """The instructions. Empty for an indoor ride, which the app shows in watts."""
     blocks: list[tuple[int, float]] = []
     """Seconds and RPE, for the graph. Empty for a ride, which is drawn from its steps."""
     ride: dict[str, Any] | None = None
     """The steps in % of FTP, in the format of docs/architecture.md section 3."""
     easy_pace: bool = False
-    """Whether part of the run is at my easy pace."""
+    """Whether part of the run is at the easy pace."""
     paces: list[Pace] = []
-    """Of a run, for once a test gave my threshold pace."""
+    """The pace zones of a run, for when a test has given a threshold pace."""
     heart_rates: list[HeartRate] = []
     """Of an outdoor ride (BIKE-3)."""
     drills: list[str] = []
     strength: list[str] = []
     half_sets: bool = False
     fewer_sets: int | None = None
-    """STR-9: this many sets less of each exercise."""
+    """This many sets less of each exercise (STR-9)."""
     slower_percent: float | None = None
     """How much slower every pace is after a break (P42)."""
     note: str | None = None
@@ -115,7 +115,7 @@ class Workout(BaseModel):
 
 
 class WeekLimits(BaseModel):
-    """For the warnings when I move something. The planner keeps to the same limits."""
+    """For the warnings when a workout is moved. The planner keeps to the same limits."""
 
     monday: str
     hard: int | None = None
@@ -144,18 +144,18 @@ class BreakInfo(BaseModel):
     sport: str
     days: int
     back: str
-    """The day I trained again, or today."""
+    """The day of the next training, or today."""
     stages: list[BreakStage]
     slower_percent: float = 0
     lighter_percent: float | None = None
-    """Of strength (STR-9)."""
+    """How much lighter the weights are (STR-9)."""
     expected_s: int | None = None
-    """The A race with this sport as much slower. Null if something is missing for the estimate."""
+    """The estimate for the A race with this sport as much slower. Null if something is missing for it."""
     slower_s: int | None = None
 
 
 class InjuryRules(BaseModel):
-    """P41, for the questions the app asks by itself, also offline."""
+    """The limits for the questions the app asks about an injury, also offline (P41)."""
 
     other_sport_from: int
     other_sport_locations: list[str]
@@ -165,13 +165,13 @@ class InjuryRules(BaseModel):
 
 
 class Reach(BaseModel):
-    """How far the plan can safely get by race day (CAL-23). It never speeds up for a race that is close."""
+    """How far the plan can safely get by race day (CAL-23). It never builds up faster because a race is close."""
 
     distance: str
     weeks: int
     """From the start of the plan to the race, both weeks included."""
     least_weeks: int
-    """What this distance needs at least (P49)."""
+    """The weeks this distance needs at least (P49)."""
     ride_min: int
     run_min: int
     full_ride_min: int
@@ -214,7 +214,7 @@ class Settled(BaseModel):
     """What a workout of the first weeks changed, for the note on Home (CAL-26)."""
 
     id: str
-    """Of the logged workout. A user stat with it takes the change back."""
+    """The ID of the logged workout. A user stat with this ID undoes the change."""
     sport: str
     until: str
     """The day of the next workout in this sport."""
@@ -227,16 +227,16 @@ class Season(BaseModel):
     started: str | None = None
     """The first day of the season's plan. An injury from before it counts as over."""
     breaks: list[BreakInfo] = []
-    """Those I am still coming back from."""
+    """Breaks that are still on the way back."""
     injury: InjuryRules | None = None
     weeks: list[WeekLimits] = []
-    """Of the newest plan, from its first week to the last one that is planned."""
+    """The weeks of the newest plan, from its first to the last one that is planned."""
     settled: list[Settled] = []
     drills: dict[str, dict[str, Any]] = {}
-    """What the workouts' drills need, by ID."""
+    """The content of the drills used in the workouts, by ID."""
     drill_rules: dict[str, list[str]] = {}
     templates: list[Workout] = []
-    """What I can choose for an extra workout (CUST-2). The ID is that of the library, and there is no day."""
+    """The templates for an extra workout (CUST-2). The ID is that of the library, and there is no day."""
 
 
 def season(session: Session) -> Season:
@@ -264,7 +264,7 @@ def season(session: Session) -> Season:
             result.injury = InjuryRules.model_validate(injury.values.model_dump(include=set(InjuryRules.model_fields)))
         seen: dict[tuple[str, str], int] = {}
         for row in planned:
-            if row.sport == "race":  # The app has my races.
+            if row.sport == "race":  # The app has the races itself.
                 continue
             result.workouts += writer.write(row, slot_of(row, seen))
         for sport, file in (("swim", library.drills.swim), ("run", library.drills.run)):
@@ -306,7 +306,7 @@ def _settled(rules: Rules, version: PlanVersion, planned: list[PlannedWorkout]) 
 
 
 def is_metric(version: PlanVersion) -> bool:
-    """Whether its swims are in meters."""
+    """Whether the swims of this plan are in meters."""
     return bool(json.loads(version.inputs_json).get("metric_pool"))
 
 
@@ -357,7 +357,7 @@ def week_limits(rules: Rules, version: PlanVersion) -> list[WeekLimits]:
 
 
 def _limits(rules: Rules, inputs_json: str, started: str, first_day: str, end: str) -> list[WeekLimits]:
-    """Of one season."""
+    """The limits for the weeks of one season."""
     goal, inputs = goal_of(inputs_json), json.loads(inputs_json)
     made = shape(rules, goal, date.fromisoformat(end))
     rules, week_1 = made.rules, made.week_1
@@ -379,7 +379,7 @@ def _limits(rules: Rules, inputs_json: str, started: str, first_day: str, end: s
     easier = easier_weeks(rules, goal, start, after and after["distance"], not (after and after["skipped"]))
     calendar, hard = rules.calendar.values, rules.hard_sessions.values.max_per_week
     entered = [(week_of(date.fromisoformat(race["day"])), race["priority"]) for race in inputs["races"]]
-    # Recovery weeks I approved in a weekly review.
+    # Recovery weeks that were approved in a weekly review.
     recovery = (
         easier.scheduled
         | easier.after_race.keys()
@@ -389,7 +389,7 @@ def _limits(rules: Rules, inputs_json: str, started: str, first_day: str, end: s
             if one["change"] == "recovery"
         }
     )
-    # Those of this season (CAL-16).
+    # The races of this season (CAL-16).
     races = [(week, priority) for week, priority in entered if 1 <= week <= made.last_week]
 
     def most(week: int) -> int | None:
@@ -402,7 +402,7 @@ def _limits(rules: Rules, inputs_json: str, started: str, first_day: str, end: s
         if week in recovery:
             return hard.recovery
         if is_between(rules, goal, week):
-            return 2  # One ride and one run (P56).
+            return 2  # One hard ride and one hard run (P56).
         if week < easy_until:
             return None
         return hard.weeks_9_to_12 if week < 13 else hard.weeks_13_to_16 if week < 17 else hard.build_and_peak
@@ -449,7 +449,7 @@ def _drill(drill: Drill, metric: Metric | None) -> dict[str, Any]:
 
 
 def _in_meters(value: Any, metric: Metric) -> Any:
-    """The texts of a swim drill. Those of a run drill have no yards."""
+    """Changes the texts of a swim drill to meters. Those of a run drill have no yards."""
     if isinstance(value, str):
         return in_meters(value, metric.swim_round_m)
     if isinstance(value, list):
@@ -460,7 +460,8 @@ def _in_meters(value: Any, metric: Metric) -> Any:
 
 
 def expected_rpe(rules: Rules, main: Iterable[tuple[float, str]], minutes: float) -> float | None:
-    """RPE-1 to RPE-3, from the minutes and zone of each main-set block and the length of the whole session."""
+    """The expected RPE, from the minutes and zone of each main-set block and the length of the whole session (RPE-1 to
+    RPE-3)."""
     rule = rules.rpe_base.values
     blocks = list(main)
     total = sum(length for length, _ in blocks)
@@ -563,7 +564,7 @@ class _Writer:
         result = []
         for sport, name in (("bike", "Brick ride"), ("run", "Brick run")):
             mine = [{"role": "steady"} | step for step in steps if step["sport"] == sport]
-            # RPE-1 goes by the whole session, and the parts of a brick are one.
+            # The expected RPE depends on the whole session, and the parts of a brick are one session (RPE-1).
             content = self.content(sport, mine, row, row.minutes, name)
             part_id, kind = slot_id(f"{slot}:{sport}"), self.sport(row, sport)
             result.append(
@@ -599,7 +600,7 @@ class _Writer:
         return content
 
     def pace(self, zone: str) -> Pace:
-        """P1 has the slow end of each zone, and the next zone begins there."""
+        """P1 has the slow end of each zone. The next zone begins there."""
         zones = self.rules.zones_run.values
         names = list(type(zones).model_fields)
         faster = names[names.index(zone) + 1]
@@ -645,7 +646,7 @@ class _Writer:
             "rpe": expected_rpe(self.rules, main, session),
             "lines": lines,
             "heart_rates": self.heart_rates(zone(step) for step in expand(steps)) if row.place == "outdoor" else [],
-            # The ID of the row, because another version of the plan can have other steps for the same day.
+            # Uses the ID of the row, because another version of the plan can have other steps for the same day.
             "ride": {
                 "schema": 1,
                 "id": row.id,
@@ -703,7 +704,7 @@ class _Writer:
         return f"{length}{ROLES.get(step['role'], '')}{effort} at RPE {shown}"
 
     def next_drills(self, sport: str, week: int, count: int | None) -> list[str]:
-        """In turn, from the stage the plan has reached. A run has all of them."""
+        """The drills take turns, from the stage the plan has reached. A run has all of them."""
         file = self.files[sport]
         stages = [stage for stage in file.stages if stage.from_week <= week]
         if not stages:
@@ -732,7 +733,7 @@ class _Writer:
         return [(round(seconds), step.get("rpe") or DRAWN[step["type"]])]
 
     def test(self, row: PlannedWorkout) -> dict[str, Any]:
-        """TEST-1 to TEST-3, as written in the rules."""
+        """The content of a test, as written in the rules (TEST-1 to TEST-3)."""
         content: dict[str, Any] = {"place": row.place}
         if row.sport == "bike":
             ramp = self.rules.test_bike.values
@@ -783,7 +784,7 @@ class _Writer:
         return content | {"lines": lines}
 
     def ramp_test(self, row: PlannedWorkout) -> dict[str, Any]:
-        """Up to the highest target the app allows. I stop long before that."""
+        """The steps of the ramp test, up to the highest target the app allows. Riders stop long before that."""
         ramp = self.rules.test_bike.values
 
         def step(role: str, seconds: float, percent: float) -> dict[str, Any]:
@@ -802,11 +803,11 @@ class _Writer:
 # --- Templates ---
 
 FITNESS_DAYS = 14
-"""UI-9: the days that say how long my swims, rides and runs are now."""
+"""The days that show how long swims, rides and runs are now (UI-9)."""
 LONG = frozenset({"bike-long", "bike-long-tempo", "bike-race-effort", "run-long", "swim-long"})
-"""These are as long as my longest one now, all others as my average."""
+"""These templates are as long as the longest recent workout, all others as the average."""
 HARD = frozenset({"tempo", "threshold", "vo2max"})
-"""P11, as in the planner."""
+"""The hard zones, as in the planner (P11)."""
 
 
 @dataclass(frozen=True)
@@ -816,7 +817,8 @@ class _Fitness:
 
 
 def add_templates(session: Session, result: Season, today: date) -> None:
-    """Every library workout, with the values of my newest planned one of its kind, or else what suits me now."""
+    """Adds every library workout, with the values of the newest planned one of its kind, or else values that suit the
+    user now."""
     versions = rows(session)
     if not versions:
         return
@@ -828,7 +830,7 @@ def add_templates(session: Session, result: Season, today: date) -> None:
     for version, planned in versions:
         # The values only fit the library they were chosen from.
         if version.library_version_id == newest.library_version_id:
-            # A swim in the other unit is made again.
+            # A swim in the other unit is written again.
             fits = is_metric(version) == is_metric(newest)
             done = [row for row in planned if row.local_date <= today.isoformat()]
             last |= {row.workout: row for row in done if fits or row.sport != "swim"}
@@ -848,7 +850,8 @@ def add_templates(session: Session, result: Season, today: date) -> None:
 
 
 def _fitness(session: Session, today: date, planned: list[PlannedWorkout]) -> dict[str, _Fitness]:
-    """From what I did in the last days. A sport I didn't do then goes by the current week of the plan."""
+    """The usual and the longest time of each sport in the last days. A sport without any goes by the current week of
+    the plan."""
     done: dict[str, list[float]] = {sport: [] for sport in ENDURANCE}
     query = select(CompletedWorkout).where(
         CompletedWorkout.deleted.is_(False),
@@ -919,7 +922,7 @@ def _templates(
             half_sets=False,
             steps_json=steps,
         )
-        # Its own turns, so the drills of the plan stay as they are.
+        # Counts the drill turns separately, so the drills of the plan stay as they are.
         (written,) = _Writer(library, pool_pace_s / 100, {"swim": 0, "run": 0}, metric).write(row, "")
         if not written.minutes:
             written.minutes = ceil(sum(seconds for seconds, _ in written.blocks) / 60)
@@ -929,7 +932,7 @@ def _templates(
 def _filled(
     filler: Filler, item: BikeWorkout | RunWorkout | SwimWorkout, minutes: float
 ) -> tuple[list[dict[str, Any]], int]:
-    """Blocks as in the first one of the plan (P21), the whole as near to my usual length as its range allows."""
+    """Blocks as in the first one of the plan (P21), and the whole as close to the usual length as its range allows."""
     if isinstance(item, SwimWorkout):
         if "open_water" in item.places:
             made = filler.open_water(minutes, 0)

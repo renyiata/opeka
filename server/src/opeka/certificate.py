@@ -65,7 +65,7 @@ def what_to_enter(config: Config) -> str:
 
 
 def fingerprint(der: bytes) -> str:
-    """Written in the same lines as the app shows it."""
+    """The fingerprint in the same four lines as in the app."""
     parts = hashlib.sha256(der).digest().hex(":").upper().split(":")
     return "\n".join(":".join(parts[start : start + 8]) for start in range(0, len(parts), 8))
 

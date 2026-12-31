@@ -1,4 +1,4 @@
-"""Monthly reviews, and what I said about a stall (REV-9, PROG-6)."""
+"""Monthly reviews, and the user's answers about a stall (REV-9, PROG-6)."""
 
 import sqlalchemy as sa
 from alembic import op

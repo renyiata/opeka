@@ -1,7 +1,7 @@
-"""The plan goes on after the A race, so that there is always a year of it (CAL-28, P61). Pure, like the planner.
+"""Continues the plan after the A race, so that it always covers a year (CAL-28, P61). A pure module, like the planner.
 
-What comes after the race is planned from what the plan has before it. On the Monday after the race a new season takes
-its place, planned from what I really did.
+What comes after the race is planned from what the plan has before it. On the Monday after the race a new season
+replaces it, planned from the training that was really done.
 """
 
 from dataclasses import dataclass, replace
@@ -28,7 +28,7 @@ class Part:
 class Year:
     plan: Plan
     parts: list[Part]
-    """In order. The first is the season I am in."""
+    """The seasons in order. The first is the current one."""
 
 
 def plan_year(library: Library, inputs: Inputs) -> Year:
@@ -38,8 +38,8 @@ def plan_year(library: Library, inputs: Inputs) -> Year:
     while True:
         parts.append(Part(now, end_of(now)))
         if now.goal.kind != "race" or now.until is None or parts[-1].end >= now.until - timedelta(days=1):
-            # Without a race day, the rounds of P54 are planned as a whole, so that a week more changes none before it.
-            # A race further away keeps its whole season.
+            # Without a race day, the rounds of P54 are planned as a whole, so that one more week changes nothing before
+            # it. A race further away keeps its whole season.
             last = parts[-1].end if now.until is None or now.goal.kind == "race" else now.until - timedelta(days=1)
             return Year(Plan([one for one in workouts if one.day <= last], notes), parts)
         now = _following(library.rules.rules, now, made.workouts, parts[-1].end)
@@ -55,7 +55,7 @@ def end_of(inputs: Inputs) -> date:
 
 
 def _following(rules: Rules, before: Inputs, workouts: list[Planned], raced: date) -> Inputs:
-    """The season after this race, as if I do what is planned."""
+    """The season after this race, assuming that everything planned before it is done."""
     assert rules.after_race is not None and before.until is not None
     goal = before.goal
     made = shape(rules, goal, raced, before.before)

@@ -1,4 +1,4 @@
-"""Every change to a record is kept as a revision, and tells the devices to pull it (LOG-3, SYS-4)."""
+"""Keeps every change to a record as a revision, and tells the devices to pull it (LOG-3, SYS-4)."""
 
 import json
 from typing import Any

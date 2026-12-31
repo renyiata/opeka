@@ -1,7 +1,7 @@
-"""How worn my shoes, chain and tires are, and when to check them (GEAR-1 to GEAR-6).
+"""The wear of shoes, chain and tires, and when to check them (GEAR-1 to GEAR-6).
 
-Every distance comes from the logs each time, so a corrected or deleted workout corrects the wear too. Nothing here
-changes a workout or the plan. The values are in P48 of docs/rules.md.
+Every distance is calculated from the logs each time, so a corrected or deleted workout corrects the wear too. This
+changes no workout and no plan. The values are in P48 of docs/rules.md.
 """
 
 import csv
@@ -41,7 +41,7 @@ ANSWERS: dict[str, tuple[Reply, ...]] = {
     "chain": ("good", "replaced"),
     "tires": ("good", "replaced"),
 }
-"""Brakes are looked at together with the tires and have no miles of their own."""
+"""Brakes are checked together with the tires and have no miles of their own."""
 
 SHOE_SIGNS = [
     "New aches that you only get in these shoes",
@@ -65,7 +65,7 @@ PAD_SIGNS = {
 
 
 class Check(BaseModel):
-    """One part to look at, as a weekly review shows it."""
+    """One part to check, as a weekly review shows it."""
 
     id: str
     kind: str
@@ -80,11 +80,11 @@ class Wear(BaseModel):
     id: str
     wear_m: float
     needs_weight: bool = False
-    """Indoor rides count for the chain only once I entered a body weight."""
+    """Indoor rides count for the chain only once a body weight was entered."""
 
 
 _watts: dict[str, Counter[int]] = {}
-"""Seconds at each power, by the checksum of the samples. Samples never change, so once is enough."""
+"""Seconds at each power, by the checksum of the samples. Samples never change, so one calculation is enough."""
 
 
 def _power(session: Session, ride_id: str) -> Counter[int]:
@@ -113,7 +113,7 @@ def _day(workout: CompletedWorkout) -> str:
 
 
 def wear(session: Session, rules: Rules, part: Equipment) -> Wear:
-    """GEAR-3, GEAR-4. A workout without a distance adds nothing."""
+    """The wear of each part in meters (GEAR-3, GEAR-4). A workout without a distance adds nothing."""
     done = select(CompletedWorkout).where(CompletedWorkout.deleted.is_(False))
     if part.kind == "shoe":
         runs = session.scalars(done.where(CompletedWorkout.shoe_id == part.id, CompletedWorkout.sport == "run"))
@@ -136,7 +136,7 @@ def wear(session: Session, rules: Rules, part: Equipment) -> Wear:
 
 
 def _is_due(rule: EquipmentChecks, part: Equipment, wear_m: float) -> bool:
-    """GEAR-5"""
+    """Whether a part is due for a check (GEAR-5)."""
     miles = wear_m / M_PER_MILE
     if part.kind == "shoe":
         if part.lifespan_m is None:
@@ -183,7 +183,7 @@ def _save(review: WeeklyReview, checks: list[Check]) -> None:
 
 
 def add_checks(session: Session, rules: Rules, today: date) -> None:
-    """Follows the logs until Monday is over. What I answered stays."""
+    """Follows the logs until Monday is over. Answered checks stay."""
     monday = date.fromordinal(today.toordinal() - today.weekday()).isoformat()
     review = session.scalar(select(WeeklyReview).where(WeeklyReview.monday == monday))
     rule = rules.equipment
@@ -201,7 +201,7 @@ def add_checks(session: Session, rules: Rules, today: date) -> None:
 
 
 def answer(session: Session, rules: Rules, review: WeeklyReview, part: Equipment, reply: Reply, today: date) -> None:
-    """GEAR-6. The caller saves the revision."""
+    """Applies the answer to a check (GEAR-6). The caller saves the revision."""
     if reply == "good":
         part.checked_m = wear(session, rules, part).wear_m
     elif reply == "replaced":
@@ -212,7 +212,8 @@ def answer(session: Session, rules: Rules, review: WeeklyReview, part: Equipment
 
 
 def erase(session: Session, part: Equipment) -> None:
-    """GEAR-6: only an ID and that it is deleted stay, so that the devices remove it too. Nothing says what it was."""
+    """Keeps only the ID and the deletion mark, so that the devices remove the part too (GEAR-6). Its name and values
+    are erased."""
     part.name = ""
     part.start_m = 0
     part.lifespan_m = part.start_date = part.brake_type = part.checked_m = None
@@ -233,7 +234,7 @@ def rules_now(session: Session) -> Rules | None:
 
 @router.get("/equipment")
 def equipment(server: ServerDep, device_id: DeviceDep) -> list[Wear]:
-    """The miles of today, for User stats."""
+    """The miles as of today, for User stats."""
     with Session(server.engine) as session:
         rules = rules_now(session)
         return [] if rules is None else [wear(session, rules, one) for one in _parts(session) if one.kind in ANSWERS]
