@@ -98,7 +98,7 @@ class RideOnlyTest {
 
     // LOG-9, SYS-20: its workout is open again, and nothing is lost before the backup
     @Test
-    fun `a ride I deleted on the Pixel no longer counts here`() = runBlocking {
+    fun `a ride I deleted on the phone no longer counts here`() = runBlocking {
         enrolled()
         val id = tablet.ride()
         assertEquals("a server that doesn't say", Outcome.DONE, tablet.rideOnly.sync())

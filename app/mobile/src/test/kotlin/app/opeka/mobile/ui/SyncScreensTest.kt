@@ -13,12 +13,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.mobile.data.UnfinishedRide
-import app.opeka.mobile.sync.BundledRoot
 import app.opeka.mobile.sync.ChosenServer
 import app.opeka.mobile.sync.SyncProblem
+import app.opeka.mobile.sync.TestRoot
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -104,10 +103,9 @@ class SyncScreensTest {
     // SYS-22
     @Test
     fun `settings show the fingerprint of the saved certificate`() {
-        val root = BundledRoot(ApplicationProvider.getApplicationContext()).certificate()
-        show(connected.copy(certificate = root.encoded))
+        show(connected.copy(certificate = TestRoot.ENCODED))
         openSettings()
-        compose.onNodeWithText(root.fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(TestRoot.FINGERPRINT.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }).performScrollTo().assertIsDisplayed()
         sync = connected
         compose.onNodeWithText("SHA-256 fingerprint", substring = true).assertDoesNotExist()
     }

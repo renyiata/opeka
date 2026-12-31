@@ -102,7 +102,7 @@ rules:
       target: rpe
       focus: [distance, drills, sustained_effort]
       sustained_effort: {start: {yards: 500, rpe: 3}, end: {yards: 1000, rpe: 6}}
-      extra_time_from_ranking: true  # P35
+      extra_time_from_ranking: true  # Extra time follows the ranking, as in P35-TIME-SHIFT.
   - id: P3-BEFORE-FIRST-TEST
     status: decided
     requirements: [GOAL-8, CAL-12]

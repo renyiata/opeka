@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Checks comments and documents against "Writing style" in docs/development.md, as far as a script can judge.
 
-Run it from anywhere in the repository. Known cases are in check-text-known.txt, and only new ones fail.
-`--accept` rewrites that list. It should only ever get shorter.
+Run it from anywhere in the repository.
 """
 
 import io
@@ -10,13 +9,12 @@ import re
 import subprocess
 import sys
 import tokenize
-from collections import Counter, defaultdict
+from collections import defaultdict
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-KNOWN = Path(__file__).with_name("check-text-known.txt")
-SELF = {".github/scripts/check-text.py", ".github/scripts/check-text-known.txt"}
+SELF = {".github/scripts/check-text.py"}
 DEFINED_IN = ("docs/requirements.md", "docs/rules.md", "docs/evidence.md")
 
 C_LIKE = {".kt", ".kts", ".ts", ".js"}
@@ -169,18 +167,7 @@ for name, text in files.items():
                 pass
         problems += [(name, number, f"Home network name {found}") for found in HOME.findall(line)]
 
-# Without line numbers, so that moving a line is no new problem.
-now = Counter(f"{name}: {what}" for name, _, what in problems)
-if "--accept" in sys.argv:
-    KNOWN.write_text("".join(f"{one}\n" for one in sorted(now.elements())))
-known = Counter(KNOWN.read_text().splitlines()) if KNOWN.exists() else Counter()
-fresh = now - known
-gone = known - now
 for name, number, what in problems:
-    if fresh[f"{name}: {what}"] > 0:
-        fresh[f"{name}: {what}"] -= 1
-        print(f"::error file={name},line={number}::{name}:{number} {what}")
-if gone:
-    print(f"{gone.total()} known cases are fixed. Take them off the list with --accept.")
-print(f"{(now - known).total()} new, {(now & known).total()} known.")
-sys.exit(1 if now - known or gone else 0)
+    print(f"::error file={name},line={number}::{name}:{number} {what}")
+print(f"{len(problems)} problems.")
+sys.exit(1 if problems else 0)

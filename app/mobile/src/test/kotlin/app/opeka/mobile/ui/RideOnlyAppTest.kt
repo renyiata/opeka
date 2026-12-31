@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.opeka.core.route.ViewPreset
 import app.opeka.core.route.ViewSetup
@@ -29,10 +28,10 @@ import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.data.PlannedWorkout
 import app.opeka.mobile.data.RideAnswers
 import app.opeka.mobile.data.SeasonPlan
-import app.opeka.mobile.sync.BundledRoot
 import app.opeka.mobile.sync.RideOnlySwitch.Check
 import app.opeka.mobile.sync.RideOnlySwitch.Obstacle
 import app.opeka.mobile.sync.SyncProblem
+import app.opeka.mobile.sync.TestRoot
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -57,7 +56,7 @@ class RideOnlyAppTest {
             PlannedWorkout(id = name, day = day, part = "evening", sport = LoggedSport.INDOOR_BIKE, name = name, minutes = 45, rpe = 3.5, ride = steps)
         },
     )
-    private val connected = SyncUi(address = "https://brickyard.home.arpa", lastSyncAt = Instant.parse("2027-01-05T12:00:00Z"))
+    private val connected = SyncUi(address = "https://opeka.example.com", lastSyncAt = Instant.parse("2027-01-05T12:00:00Z"))
     private var ui by mutableStateOf(TestRides.home)
     private var sync by mutableStateOf(connected)
     private var device by mutableStateOf(DeviceUi())
@@ -138,11 +137,10 @@ class RideOnlyAppTest {
     // SYS-22
     @Test
     fun `the tablet shows its server and the fingerprint of the saved certificate`() {
-        val root = BundledRoot(ApplicationProvider.getApplicationContext()).certificate()
-        sync = connected.copy(certificate = root.encoded)
+        sync = connected.copy(certificate = TestRoot.ENCODED)
         show()
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText(root.fingerprint.take(23), substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(TestRoot.FINGERPRINT.take(23), substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -164,7 +162,7 @@ class RideOnlyAppTest {
         compose.onNodeWithText("Connect").performScrollTo().assertIsNotEnabled()
         "12345678".forEach { tap(it.toString()) }
         tap("Connect")
-        assertEquals(listOf("code 12345678 at https://brickyard.home.arpa"), done)
+        assertEquals(listOf("code 12345678 at https://opeka.example.com"), done)
     }
 
     // SYS-20

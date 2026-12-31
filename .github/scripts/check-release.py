@@ -12,11 +12,9 @@ Review its diff: everything in it runs with the user's health data. docs/archite
 """
 
 import re
-import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
-from datetime import datetime, timedelta
 from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
@@ -24,8 +22,6 @@ MANIFEST = Path("mobile/build/intermediates/merged_manifests/release/processRele
 RESOLVED = Path("build/dependencies.txt")
 REVIEWED = Path("../.github/release-dependencies.txt")
 WORLD = Path("../world/dist/app")
-CERTIFICATE = Path("mobile/src/main/res/raw/caddy_root.pem")
-FINGERPRINT = Path("../.github/caddy-root.sha256")
 
 PERMISSIONS = {
     "android.permission.BLUETOOTH_SCAN",
@@ -95,8 +91,15 @@ def check_manifest() -> None:
 def check_resources() -> None:
     config = ET.parse("mobile/src/main/res/xml/network_security_config.xml").getroot()
     expect(all(e.get("cleartextTrafficPermitted") == "false" for e in config), "Cleartext is allowed")
-    expect([c.get("src") for c in config.iter("certificates")] == ["system", "@raw/caddy_root"], "Another certificate is trusted")
-    expect([d.text for d in config.iter("domain")] == ["brickyard.home.arpa"], "Another host is trusted")
+    expect([c.get("src") for c in config.iter("certificates")] == ["system"], "Another certificate is trusted")
+    expect(not list(config.iter("domain")), "A host is named")
+    # The app ships no certificate. It saves the root certificate that the user confirms (SYS-22).
+    expect(not Path("mobile/src/main/res/raw").exists(), "There are raw files")
+    for file in Path("mobile/src/main").rglob("*"):
+        if file.is_file():
+            content = file.read_bytes()
+            is_certificate = file.suffix in {".pem", ".crt", ".cer", ".der"} or b"-----BEGIN " in content
+            expect(not is_certificate, f"{file} is or has a certificate")
     expect(config.find("debug-overrides") is None, "There are debug overrides")
     rules = ET.parse("mobile/src/main/res/xml/data_extraction_rules.xml").getroot()
     for way in ("cloud-backup", "device-transfer"):
@@ -141,26 +144,7 @@ def check_dependencies() -> None:
     expect(not any(watched.search(d) for d in found), "There is a tracking, advertising or crash reporting library")
 
 
-def check_certificate() -> None:
-    text = CERTIFICATE.read_text()
-    expect("PRIVATE KEY" not in text and text.count("-----BEGIN ") == 1, "Only one public certificate may be bundled")
-    raw = [p.name for p in CERTIFICATE.parent.iterdir()]
-    expect(raw == [CERTIFICATE.name], f"Other raw files: {raw}")
-    shown = subprocess.run(
-        ["keytool", "-J-Duser.language=en", "-J-Duser.timezone=UTC", "-printcert", "-file", str(CERTIFICATE)],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    expect("CA:true" in shown, "The certificate is not a root")
-    until = re.search(r"until: \w+ (\w+ \d+ [\d:]+) \w+ (\d+)", shown)
-    sha = re.search(r"SHA256: ([0-9A-F:]+)", shown)
-    assert until and sha
-    ends = datetime.strptime(f"{until[1]} {until[2]}", "%b %d %H:%M:%S %Y")
-    expect(ends > datetime.now() + timedelta(days=180), f"The certificate ends on {ends:%Y-%m-%d}")
-    known = FINGERPRINT.read_text().strip() if FINGERPRINT.exists() else "none"
-    expect(sha[1] == known, f"The bundled certificate is {sha[1]}, but .github/caddy-root.sha256 says {known}")
-
-
-for check in (check_manifest, check_resources, check_world, check_code, check_dependencies, check_certificate):
+for check in (check_manifest, check_resources, check_world, check_code, check_dependencies):
     check()
 for problem in problems:
     print(f"::error::{problem}")
