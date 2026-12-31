@@ -34,7 +34,7 @@ test("the drawn road climbs as steeply as the route says", () => {
   assert.deepEqual([450, 660, 870, 1200].map(slope), [7, -1, 12, -2]);
 });
 
-// The approved rising land and sea
+// The land and the sea rise with the road.
 test("land and sea stay just below the road that can be seen", () => {
   const road = new Road();
   const long = [step("STEADY", 5400, 75), step("RECOVER", 600, 40), step("WORK", 600, 130)];
@@ -89,7 +89,7 @@ test("the bends stay where they are", () => {
   assert.ok(Math.abs(now.x - x) < 1e-6 && Math.abs(now.z - z) < 1e-6);
 });
 
-/** Drives like the tablet: 60 pictures and 4 messages a second. */
+/** Drives like the tablet: 60 frames and 4 messages a second. */
 function drive(motion: Motion, fromM: number, seconds: number, moving: boolean) {
   let last = motion.m;
   let m = fromM;

@@ -14,7 +14,7 @@ import { newAir } from "../src/air.ts";
 import type { ThemeName } from "../src/messages.ts";
 import { THEMES } from "../src/themes.ts";
 
-/** The times of the pictures that are drawn in `seconds` of a display with `hz`. `late` is how much a call may come too late. */
+/** The times of the drawn frames in `seconds` of a display with `hz`. `late` is how late a call may come. */
 function pictures(hz: number, seconds: number, late: number, isCapped = true) {
   const pacer = new Pacer();
   pacer.isCapped = isCapped;
@@ -63,7 +63,7 @@ test("a picture that takes too long at 120 Hz is followed by the next one at onc
   assert.ok(count > 59 * 20, `${count / 20} fps`);
 });
 
-// VIEW-14: the table in docs/architecture.md section 10
+// This is the table in docs/architecture.md section 10 (VIEW-14).
 test("fog ends before the last thing that is drawn, in all weather and both presets", () => {
   for (const preset of Object.values(PRESETS)) {
     const scene = new THREE.Scene();

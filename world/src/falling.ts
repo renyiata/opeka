@@ -3,21 +3,24 @@ import type { Weather } from "./messages.ts";
 import { mulberry } from "./random.ts";
 
 const MOST = 1300;
-/** Of the drops or flakes, for each level of quality.ts. They get fewer before anything else does (VIEW-14). */
+/**
+ * The part of the drops or flakes that is drawn, for each level of quality.ts. They are reduced before anything else
+ * (VIEW-14).
+ */
 const PARTS = [1, 0.5, 0.25, 0.25, 0.2];
-/** They fall in this box, which goes along with the camera. */
+/** They fall in this box, which moves with the camera. */
 const BOX = new THREE.Vector3(30, 15, 34);
-/** How fast they fall, and how fast the wind takes them to the side. */
+/** The speed at which they fall, and the sideways speed from the wind. */
 const RAIN = { fall: 13, wind: 1.6 };
 const SNOW = { fall: 1.5, wind: 0.7 };
-/** A drop is drawn as long as it moves in this time. */
+/** A drop is drawn as long as the distance it moves in this time. */
 const STREAK_S = 0.034;
 
-/** Rain and snow (VIEW-12). Everything moves on the graphics chip, in one drawing. */
+/** Rain and snow (VIEW-12). The GPU moves everything, in one draw call. */
 export class Falling {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private weather: Weather = "clear";
-  /** How far they have moved, in boxes. Only the part after the point counts, so it never grows. */
+  /** The distance they have moved, in boxes. Only the fraction is kept, so it never grows. */
   private readonly moved = new THREE.Vector3();
   private readonly speed = new THREE.Vector3();
 
@@ -90,18 +93,18 @@ export class Falling {
     strength!.value = weather === "snow" ? 0.9 : isDark ? 0.3 : 0.42;
   }
 
-  /** How many are drawn. */
+  /** The number that is drawn. */
   get count() {
     return this.mesh.visible ? this.mesh.geometry.drawRange.count / 6 : 0;
   }
 
-  /** `most` is what the preset allows. */
+  /** `most` is the limit of the preset. */
   thin(level: number, most = MOST) {
-    // Always the same ones, so none of the others jumps.
+    // Always draws the same ones, so none of them jumps.
     this.mesh.geometry.setDrawRange(0, Math.floor(Math.min(MOST, most) * PARTS[level]!) * 6);
   }
 
-  /** The world moves back by `dx, dy, dz`, and they fall in it. `ahead` is where the camera looks. */
+  /** The world moves back by `dx, dy, dz`, and they fall in it. `ahead` is the view direction. */
   update(seconds: number, dx: number, dy: number, dz: number, camera: THREE.Vector3, heading: number) {
     if (!this.mesh.visible) return;
     const { fall, wind } = this.weather === "snow" ? SNOW : RAIN;
@@ -110,7 +113,7 @@ export class Falling {
       const { moved } = this;
       const part = (value: number) => value - Math.floor(value);
       moved.set(part(moved.x + (wind * seconds - dx) / BOX.x), part(moved.y - (fall * seconds + dy) / BOX.y), part(moved.z - dz / BOX.z));
-      // A jump to another place, as when a ride starts, is no speed.
+      // A jump to another place, for example at the start of a ride, doesn't count as speed.
       if (Math.hypot(dx, dz) < 60 * seconds) this.speed.set(dx, dy, dz).divideScalar(seconds);
       time!.value = (time!.value + seconds) % 3600;
     }

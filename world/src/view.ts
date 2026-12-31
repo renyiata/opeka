@@ -20,30 +20,38 @@ import { Vehicle } from "./vehicle.ts";
 
 const BEHIND_M = 40;
 const chunksFor = (viewM: number) => Math.ceil((viewM + BEHIND_M) / CHUNK_M) + 1;
-/** Never catch up a long break in one step. */
+/** The longest time for one step, so a long break is never caught up in one frame. */
 const LONGEST_FRAME_S = 0.1;
 const REPORT_S = 5;
-/** Of the pixels in each direction, for each level of quality.ts. */
+/** The resolution in each direction, for each level of quality.ts. */
 const RESOLUTION = [1, 1, 1, 0.75, 0.55];
-/** But never fewer than this along the longer side. */
+/** The lowest number of pixels along the longer side. */
 const LEAST_PIXELS = 1000;
-/** More are never in view at once. */
+/** The most boosts that are visible at the same time. */
 const BOOSTS = 6;
-/** A layer for what is prepared. After one of each kind, all shapes follow, so many at once. */
+/**
+ * A layer for the objects that are being prepared. After one of each kind, all geometries follow, this many at once.
+ */
 const PREPARING = 31;
 const SHAPES_AT_ONCE = 10;
 const REFLECTED_PIXELS = 128;
-/** So many pictures may wait for the graphics chip. Once one took it longer than this, only one, until enough in a row were quick. */
+/**
+ * This many frames may wait for the GPU. Once a frame took longer than this, only one may wait, until enough in a row
+ * were quick.
+ */
 const MOST_WAITING = 3;
 const SLOW_CHIP_MS = 150;
 const QUICK_IN_A_ROW = 30;
 const HIDDEN_BEHIND_M = 60;
-/** Just beyond the square of the shadows, which lies ahead of the vehicle. */
+/** Just beyond the square of the shadow map, which lies ahead of the vehicle. */
 const SHADOWS_TO_M = 74;
-/** Tall buildings that are not in it yet throw their shadows into it. */
+/** Tall buildings outside the shadow map can throw shadows into it. */
 const TALL_SHADOWS_TO_M = 150;
 
-/** Draws the road it is given. It decides nothing about the workout and only sends ready, error and frame times (VIEW-2). */
+/**
+ * Draws the road it receives. It decides nothing about the workout and only sends ready, error and frame times
+ * (VIEW-2).
+ */
 export class View {
   readonly road = new Road();
   motion = new Motion();
@@ -55,9 +63,12 @@ export class View {
   private preset: Preset = PRESETS.high;
   private off: ReadonlySet<Toggle> = new Set();
   private many = chunksFor(PRESETS.high.viewM);
-  /** What still has to be drawn once, step by step: one of each kind, then every shape. Null before the first picture of a world. */
+  /**
+   * Objects that still have to be drawn once, step by step: one of each kind, then every geometry. Null before the
+   * first frame of a world.
+   */
   private toPrepare: THREE.Object3D[][] | null = null;
-  /** For each picture on its way: the graphics chip's sign that it is done, and since when. */
+  /** For each frame that the GPU is working on: its fence, and the time it was sent. */
   private readonly waiting: { done: WebGLSync; sinceMs: number }[] = [];
   private quickOnes = 0;
   private readonly gpu: GpuClock;
@@ -72,7 +83,7 @@ export class View {
   private reflected: THREE.WebGLRenderTarget | null = null;
   private readonly start: THREE.Object3D;
   private readonly finish: THREE.Object3D;
-  /** Where intervals start, only in the kart world and only to look at. */
+  /** The places where intervals start, only in the kart world and only as decoration. */
   private readonly boosts: THREE.Object3D[];
   private boosted = 0;
   private readonly send: (message: FromView) => void;
@@ -118,7 +129,7 @@ export class View {
     this.setWorld("mountain", "midday", "clear");
   }
 
-  /** How much is drawn at most, and what I turned off. */
+  /** Sets the limits of the preset, and the parts that were turned off. */
   setOptions(name: PresetName, off: readonly Toggle[]) {
     const preset = PRESETS[name];
     if (preset === this.preset && off.length === this.off.size && off.every((one) => this.off.has(one))) return;
@@ -138,7 +149,7 @@ export class View {
     this.vehicle.showLights(this.has("lights"));
     this.shown = -1;
     if (this.hasSize) this.applySize();
-    // The sky and the light are worked out again.
+    // The sky and the light are calculated again.
     const { theme, time, weather } = this;
     this.theme = null;
     if (theme && time && weather) this.setWorld(theme, time, weather);
@@ -162,7 +173,7 @@ export class View {
     around.wet.value = weather === "rain" ? 1 : 0;
     around.clouds.value = theme === "kart" ? 1 : 0;
     around.mud.value = theme === "forest" ? 1 : 0;
-    // Under a grey sky and at night there is less to keep away.
+    // Under a gray sky and at night there is less light to block.
     around.shade.value = this.sky.isDark ? 0.42 : weather === "clear" ? 0.55 : 0.5;
     around.sheen.value.copy(this.sky.horizon).lerp(this.sky.top, 0.3);
     around.skyTop.value.copy(this.sky.top);
@@ -178,7 +189,7 @@ export class View {
     if (isOther) for (const chunk of this.chunks) chunk.index = Number.NaN;
   }
 
-  /** `most` is how many pixels of the display there are for each of the page. */
+  /** `most` is the number of display pixels for each CSS pixel. */
   resize(width: number, height: number, most: number) {
     this.hasSize = width > 0 && height > 0;
     if (!this.hasSize) return;
@@ -191,13 +202,13 @@ export class View {
   private applySize() {
     const { width, height, most } = this.size;
     const long = Math.max(width, height);
-    // Below the tablet's own resolution (VIEW-14).
+    // This can be lower than the tablet's own resolution (VIEW-14).
     const full = Math.min(most, this.preset.longSide / long);
     this.renderer.setPixelRatio(Math.max(full * RESOLUTION[this.quality.level]!, Math.min(full, LEAST_PIXELS / long)));
     this.renderer.setSize(width, height, false);
   }
 
-  /** VIEW-14 */
+  /** Applies the level of detail (VIEW-14). */
   private applyQuality() {
     const { level } = this.quality;
     if (level === this.shown) return;
@@ -219,15 +230,14 @@ export class View {
   }
 
   /**
-   * Before the ride, everything is drawn once, also what is not in view yet, so that no shader has to be prepared and no
-   * picture sent to the graphics chip in the middle of it. That takes a second or two on a tablet, so it is done in
-   * small steps, one for each picture: see `hasRoom`.
-   * True while there is more to do.
+   * Before the ride, everything is drawn once, also objects that are not visible yet, so that no shader has to be
+   * compiled and no texture uploaded during it. That takes a second or two on a tablet, so it is done in small steps,
+   * one for each frame: see `hasRoom`. Returns true while there is more to do.
    */
   private prepare(): boolean {
     const isFirst = !this.toPrepare;
     if (!this.toPrepare) {
-      // First, the sky that the paint reflects. It is work for the graphics chip, so only for a world that is shown.
+      // First, the environment map for the paint. It is work for the GPU, so only for a world that is shown.
       this.reflected?.dispose();
       this.reflected = this.mirror.fromScene(this.sky.picture(), 0, 1, 1000, { size: REFLECTED_PIXELS });
       this.vehicle.setSky(this.reflected.texture, this.sky.isDark ? 0.9 : 0.7);
@@ -248,7 +258,7 @@ export class View {
     if (!now) return false;
     const hidden: THREE.Object3D[] = [];
     const culled = now.filter((one) => one.frustumCulled);
-    // Lights stay as they are, because their number is part of the shaders.
+    // Lights stay unchanged, because their number is part of the shaders.
     const lights: THREE.Object3D[] = [];
     this.scene.traverse((one) => {
       if (one instanceof THREE.Light) lights.push(one);
@@ -258,7 +268,7 @@ export class View {
     for (const one of culled) one.frustumCulled = false;
     for (const one of [...now, ...lights]) one.layers.enable(PREPARING);
     this.camera.layers.set(PREPARING);
-    // Of one dot, or slow devices would take long for what nobody sees.
+    // Draws a single pixel, or slow devices would take long for an invisible frame.
     this.renderer.setScissor(0, 0, 1, 1);
     this.renderer.setScissorTest(true);
     this.renderer.render(this.scene, this.camera);
@@ -271,8 +281,8 @@ export class View {
   }
 
   /**
-   * False while the graphics chip has enough to do. The browser would let pictures pile up on a slow one, and the app draws its
-   * own screen with the same chip: it would stand still for seconds, and take the trainer's signal for lost.
+   * False while the GPU has enough to do. The browser would let frames pile up on a slow one, and the app draws its own
+   * screen with the same GPU: it would freeze for seconds, and mistake that for a lost trainer signal.
    */
   private hasRoom(nowMs: number): boolean {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -307,7 +317,7 @@ export class View {
       case "state":
         this.motion.tell(message.m, message.moving, this.road.route?.speedMps ?? config.speedMps);
         this.onTarget = message.onTarget;
-        // A new page doesn't fade in what was on already.
+        // A new page shows the effect immediately if the rider is already on target.
         if (!this.hasState && message.onTarget) this.vehicle.glowAtOnce();
         this.hasState = true;
         break;
@@ -315,12 +325,12 @@ export class View {
   }
 
   private setRoute(route: Route) {
-    // Another ride starts at its own place.
+    // Another ride starts at its own position.
     if (this.road.route?.seed !== route.seed) {
       this.motion = new Motion();
       for (const chunk of this.chunks) chunk.index = Number.NaN;
     }
-    // Else the land and its plants stay, and only follow the new heights while the road blends.
+    // Otherwise the land and its plants stay, and only follow the new heights while the road blends.
     this.road.setRoute(route, this.motion.m);
   }
 
@@ -329,26 +339,27 @@ export class View {
     return this.toPrepare?.length === 0;
   }
 
-  /** After a break in the background, which is not a slow picture. */
+  /** Call this after a break in the background, which doesn't count as a slow frame. */
   rest() {
     this.lastMs = null;
     this.pacer.rest();
     this.quality.rest();
   }
 
-  /** Call it for every refresh of the display. `speedUp` is only for the preview. */
+  /** Call this for every refresh of the display. `speedUp` is only for the preview. */
   frame(nowMs: number, speedUp = 1) {
     if (!this.pacer.isDue(nowMs) || !this.hasRoom(nowMs)) return;
     const beganMs = performance.now();
     const tookMs = this.lastMs === null ? 0 : nowMs - this.lastMs;
     this.lastMs = nowMs;
-    // Without a picture there is nothing to report. The app takes the silence for a failure and shows the standard screen.
+    // Without a frame there is nothing to report. The app treats the silence as a failure and shows the standard
+    // screen.
     if (!this.draw(Math.min(tookMs / 1000, LONGEST_FRAME_S), speedUp)) return;
     this.markSent(nowMs);
     this.measure(tookMs, performance.now() - beganMs);
   }
 
-  /** False if there is no road yet, or no room to draw it. */
+  /** Returns false if there is no road yet, or the GPU is busy. */
   draw(seconds: number, speedUp = 1): boolean {
     const route = this.road.route;
     if (!route || !this.hasSize) return false;
@@ -364,7 +375,7 @@ export class View {
     this.sky.update(seconds, this.here.heading, this.here.x, this.here.y, this.here.z);
     this.far.update(seconds, this.here.x, this.here.z);
     this.foamS += seconds;
-    // Starts again after a while, or it would get too large for the graphics chip.
+    // Starts again after a while, or the number would get too large for the GPU.
     this.shapes.around.seconds.value = this.foamS % 3600;
     // The waves run up the sand and back.
     this.shapes.foam.map!.offset.set(0.09 * Math.sin(this.foamS * 0.55), 0);
@@ -406,7 +417,8 @@ export class View {
       } else if (isBlending) {
         chunk.settle(this.road, kind, before, !this.road.isBlending);
       }
-      // What rain, snow or fog hides completely is not drawn. The road bends, so the straight way is a little shorter.
+      // Objects that rain, snow or fog hide completely are not drawn. The road bends, so the straight distance is a
+      // little shorter.
       chunk.group.visible = index * CHUNK_M - m < this.sky.seenM + HIDDEN_BEHIND_M;
       chunk.showSoft(this.has("blobs"), this.sky.isDark && this.has("lights"));
       chunk.fade(index * CHUNK_M - m, this.sky.seenM);
@@ -415,7 +427,10 @@ export class View {
     }
   }
 
-  /** The middle of a few places on the road. It is straight for 4 m at a time, and what follows it exactly nods where two parts meet. */
+  /**
+   * The average of a few places on the road. The road is straight for 4 m at a time, and a camera that follows it
+   * exactly would jerk where two parts meet.
+   */
   private smoothAt(m: number) {
     const sum = { x: 0, y: 0, z: 0 };
     for (let i = -2; i <= 2; i++) {
@@ -425,7 +440,7 @@ export class View {
     return sum;
   }
 
-  /** It stands on its front and rear wheels. The slope of the road at one place would change in jumps. */
+  /** The vehicle stands on its front and rear wheels. The slope of the road at a single place would change in jumps. */
   private poseVehicle(m: number) {
     const half = Math.max(1.4, this.vehicle.frame.long * 0.36);
     const [front, back] = [this.smoothAt(m + half), this.smoothAt(m - half)];
@@ -434,7 +449,7 @@ export class View {
     this.vehicle.group.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), -Math.atan2(dx, -dz), 0, "YXZ");
   }
 
-  /** Those that shine on the wet road. */
+  /** Chooses the lamps that a wet road reflects. */
   private showLamps(m: number) {
     const { lampAt, lampTint, bearing } = this.shapes.around;
     const first = Math.floor((m - BEHIND_M) / CHUNK_M);
@@ -460,7 +475,10 @@ export class View {
     gate.rotation.y = -this.there.heading;
   }
 
-  /** They change nothing: speed and place come from the workout alone (VIEW-5). They shrink away while a new road blends in. */
+  /**
+   * The boosts change nothing: speed and position come only from the workout (VIEW-5). They shrink away while a new
+   * road blends in.
+   */
   private putBoosts(route: Route, seconds: number) {
     const isShown = this.theme === "kart" && !this.road.isBlending;
     this.boosted = Math.min(1, Math.max(0, this.boosted + (isShown ? 2 : -8) * seconds));
@@ -480,7 +498,7 @@ export class View {
 
   private measure(tookMs: number, cpuMs: number) {
     if (tookMs <= 0) return;
-    // A new road costs time by itself. That says nothing about the detail.
+    // A new road takes time to build, which says nothing about the level of detail.
     if (this.road.isBlending || !this.toPrepare || this.toPrepare.length > 0) this.quality.rest();
     else this.quality.tell(tookMs, this.pacer.aimMs);
     this.frames++;

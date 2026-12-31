@@ -8,7 +8,7 @@ const NAMES: Record<string, string> = { POSITION: "position", NORMAL: "normal", 
 
 /**
  * The shapes in models/models.glb by their names. It reads only what tools/make-models.ts writes: one mesh for each
- * name, with its colors in the corners. Everything else of the format isn't needed, so there is no large loader here.
+ * name, with vertex colors. The rest of the format isn't needed, so there is no large loader here.
  */
 export function readModels(data: ArrayBuffer): Models {
   const long = new DataView(data).getUint32(12, true);
@@ -18,7 +18,7 @@ export function readModels(data: ArrayBuffer): Models {
     const { bufferView, componentType, count, type, normalized = false } = json.accessors[which];
     const { byteOffset, byteStride } = json.bufferViews[bufferView];
     const Kind = ({ 5126: Float32Array, 5123: Uint16Array, 5121: Uint8Array, 5120: Int8Array } as const)[componentType as 5126]!;
-    // Corners are filled up to 4 bytes, and the rest is never read.
+    // Vertices are padded to 4 bytes, and the padding is never read.
     const step = byteStride ? byteStride / Kind.BYTES_PER_ELEMENT : PARTS[type]!;
     const values = new Kind(data, start + byteOffset, count * step);
     if (step === PARTS[type]) return new THREE.BufferAttribute(values, step, normalized);

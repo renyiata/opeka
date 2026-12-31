@@ -1,13 +1,13 @@
-/** The most pictures in a second. */
+/** The highest frame rate. */
 const MOST_FPS = 60;
 const SEEN = 32;
 
 /**
- * Says at which refreshes of the display a picture is drawn: at every one up to 70 Hz, and at every second one at 120 Hz.
- * A late timer never skips a picture on a 60 Hz display.
+ * Decides at which refreshes of the display a frame is drawn: at every one up to 70 Hz, and at every second one at 120
+ * Hz. A late timer never skips a frame on a 60 Hz display.
  */
 export class Pacer {
-  /** Between two refreshes, as seen lately. */
+  /** The recent time between two refreshes. */
   refreshMs = 1000 / 60;
   isCapped = true;
   private readonly gaps: number[] = [];
@@ -15,7 +15,7 @@ export class Pacer {
   private lastMs: number | null = null;
   private dueMs = 0;
 
-  /** Between two pictures, if all goes well. */
+  /** The target time between two frames. */
   get aimMs() {
     return this.refreshMs * this.every;
   }
@@ -24,7 +24,7 @@ export class Pacer {
     return this.isCapped ? Math.max(1, Math.ceil(1000 / this.refreshMs / MOST_FPS - 0.17)) : 1;
   }
 
-  /** Call it at every refresh. */
+  /** Call this at every refresh. */
   isDue(nowMs: number): boolean {
     const gap = this.lastMs === null ? 0 : nowMs - this.lastMs;
     this.lastMs = nowMs;
@@ -39,12 +39,15 @@ export class Pacer {
     }
     if (nowMs < this.dueMs - this.refreshMs / 2) return false;
     const late = nowMs - this.dueMs;
-    // It follows the display slowly, so one late call doesn't move all that come after it.
+    // It follows the display slowly, so one late call doesn't shift all later ones.
     this.dueMs = late > this.aimMs ? nowMs + this.aimMs : this.dueMs + this.aimMs + 0.1 * late;
     return true;
   }
 
-  /** The average, because late calls and the early ones after them even out. Without the gaps in which a refresh was missed. */
+  /**
+   * The average, because late calls and the early ones after them cancel out. Intervals with a missed refresh are left
+   * out.
+   */
   private look() {
     const middle = [...this.gaps].sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
     const usual = this.gaps.filter((gap) => gap < 1.6 * middle);

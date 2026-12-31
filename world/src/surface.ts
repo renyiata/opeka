@@ -3,10 +3,10 @@ import { type Air, inAir, newAir } from "./air.ts";
 import type { SoftStrength } from "./soft.ts";
 import { LAND_PICTURE_M } from "./textures.ts";
 
-/** What moves or shines on the things beside the road, the same for all of them. */
+/** Shared uniforms for the wind, light and weather on everything beside the road. */
 export interface Surroundings extends SoftStrength {
   air: Air;
-  /** 0 or 1, to find out what they cost: soft dark corners, and the drawn ground. */
+  /** 0 or 1, to measure their cost: ambient occlusion, and the ground texture. */
   corners: { value: number };
   ground: { value: number };
   /** 1: the land is a sea of clouds. */
@@ -14,38 +14,39 @@ export interface Surroundings extends SoftStrength {
   seconds: { value: number };
   /** 0 by day, 1 at night: how much light comes from windows and lamps. */
   night: { value: number };
-  /** 0: warm windows. 1: many colors, for the neon city. */
+  /** 0: warm windows. 1: windows in many colors, for the neon city. */
   neon: { value: number };
-  /** Of the day, for clouds. */
+  /** The brightness of the day, for clouds. */
   brightness: { value: number };
-  /** 0 or 1: snow lies on all that looks up. */
+  /** 0 or 1: snow lies on all surfaces that face up. */
   snow: { value: number };
-  /** 0 or 1: the road is dark and shines. */
+  /** 0 or 1: the road is dark and reflects. */
   wet: { value: number };
-  /** What a wet road shows of the sky, low and high, and how much of the lamps beside it. */
+  /** The sky colors that a wet road reflects, low and high, and the strength of the lamp reflections. */
   sheen: { value: THREE.Color };
   skyTop: { value: THREE.Color };
   streaks: { value: number };
-  /** The lamps ahead: where they are from the vehicle, and how high above the road. Their colors. */
+  /** The lamps ahead: their position relative to the vehicle, their height above the road, and their colors. */
   lampAt: { value: THREE.Vector4[] };
   lampTint: { value: THREE.Color[] };
-  /** Which way the vehicle goes, and how far it has come. */
+  /** The direction of the vehicle, and the distance it has traveled. */
   bearing: { value: THREE.Vector3 };
-  /** 0 or 1: the road is a track of earth. */
+  /** 0 or 1: the road is a dirt track. */
   mud: { value: number };
-  /** The picture of the land, for the edges of such a track. */
+  /** The land texture, for the edges of a dirt track. */
   soil: { value: THREE.Texture | null };
-  /** The height of the sea and the far land now. */
+  /** The current height of the sea and the distant land. */
   tide: { value: number };
-  /** Random numbers, see diceTable. */
+  /** A texture with random numbers, see diceTable. */
   dice: { value: THREE.Texture };
 }
-/** So many lamps shine on a wet road at once. */
+/** The most lamps that a wet road reflects at once. */
 export const LAMPS = 12;
 
 /**
- * Lifts what is on the land. Every place was worked out with the height that the sea has when the vehicle gets there. `lift` is how much it
- * follows the sea, and that times the height it was worked out with. So the shore meets the sea everywhere, however the road climbs.
+ * Lifts vertices on the land. Every vertex was calculated with the height that the sea has when the vehicle gets there.
+ * `lift` is how much it follows the sea, and that value times the height it was calculated with. So the shore meets the
+ * sea everywhere, however the road climbs.
  */
 const LIFT = "(lift.x * tide - lift.y)";
 const LIFT_PARS = "attribute vec2 lift; uniform float tide;";
@@ -58,13 +59,14 @@ export const newSurroundings = (): Surroundings => ({
   air: newAir(), corners: { value: 1 }, ground: { value: 1 }, clouds: { value: 0 }, shade: { value: 1 }, shine: { value: 1 },
 });
 
-/** The same white everywhere. A little blue, and not so bright that the panels over it are hard to read (VIEW-8). */
+/** The color of snow. A little blue, and not so bright that the panels over it are hard to read (VIEW-8). */
 const WHITE = "vec3(0.78, 0.83, 0.90)";
 
 /**
- * One material for all that stands beside the road. Its colors are in the corners. The corners also have four numbers more (`extra`):
- * what shines (1 a pane of glass, 0.75 a lamp, 0.5 a plain wall on which rows of windows are drawn here, 0.2 a cloud), the number of the pane
- * or the row of windows, how much the shape itself keeps the light away, and the column of windows. So a tall building costs a few triangles.
+ * One material for everything beside the road, with vertex colors. Each vertex also has four extra numbers (`extra`):
+ * the light (1 a window pane, 0.75 a lamp, 0.5 a plain wall on which rows of windows are drawn here, 0.2 a cloud), the
+ * number of the pane or the row of windows, the ambient occlusion, and the column of windows. So a tall building needs
+ * only a few triangles.
  */
 export function standingMaterial(around: Surroundings) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -152,7 +154,7 @@ export function standingMaterial(around: Surroundings) {
   return inAir(material, around.air);
 }
 
-/** Grass and grain that the wind moves: more at the top, and in waves over the land. */
+/** Grass and grain in the wind: they move more at the top, and in waves over the land. */
 export function swayingMaterial(around: Surroundings) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
@@ -178,7 +180,7 @@ export function swayingMaterial(around: Surroundings) {
   return inAir(material, around.air);
 }
 
-/** Rain and snow on what has one plain material: the land, rails, the edges of a deck, and the road itself. */
+/** Rain and snow on surfaces with one plain material: the land, rails, the edges of a deck, and the road itself. */
 export function weathered<M extends THREE.MeshLambertMaterial>(material: M, around: Surroundings, isRoad = false): M {
   material.onBeforeCompile = (shader) => {
     const { seconds, snow, wet, sheen, skyTop, streaks, neon, ground, clouds, lampAt, lampTint, bearing, mud, soil, tide, dice } = around;
@@ -195,16 +197,16 @@ export function weathered<M extends THREE.MeshLambertMaterial>(material: M, arou
     if (isLand) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "").replace("#include <color_fragment>", GROUND);
     if (isRoad) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `${ROAD_SHINE}\n#include <opaque_fragment>`);
   };
-  // Else both kinds would share one program.
+  // Without this key, both kinds would share one shader program.
   material.customProgramCacheKey = () => (isRoad ? "road" : material.vertexColors ? "land" : "plain");
   return inAir(material, around.air);
 }
 
-/** So many cells across and along the road until the random numbers repeat. */
+/** The number of cells across and along the road until the random numbers repeat. */
 const [DICE_X, DICE_Y] = [128, 32];
 /**
- * Random numbers for `cloudy`: for each cell those of its four corners. Worked out in the shader, they made it so large that a slow device
- * took seconds to prepare it, and the app stood still for that long.
+ * Random numbers for `cloudy`: for each cell those of its four corners. Calculating them in the shader made it so large
+ * that a slow device needed seconds to compile it, and the app froze during that time.
  */
 function diceTable() {
   const at = (x: number, y: number) => {
@@ -218,7 +220,7 @@ function diceTable() {
   return table;
 }
 
-/** The road's shader has only the parts that this weather and world need. */
+/** The road shader has only the parts that this weather and world need. */
 export function roadIn(material: THREE.Material, around: Surroundings) {
   const { snow, wet, mud, streaks } = around;
   const needs = { HAS_SNOW: snow.value > 0, HAS_RAIN: wet.value > 0, HAS_MUD: mud.value > 0, HAS_STREAKS: wet.value > 0 && streaks.value > 0 };
@@ -228,7 +230,7 @@ export function roadIn(material: THREE.Material, around: Surroundings) {
   material.needsUpdate = true;
 }
 
-/** Repeats after 32 cells along the road, which is 100 m, so it has no seams. */
+/** The pattern repeats after 32 cells along the road, which is 100 m, so it has no seams. */
 const NOISE = `
   uniform vec4 lampAt[${LAMPS}]; uniform vec3 lampTint[${LAMPS}]; uniform vec3 bearing; uniform sampler2D soil; varying vec3 vAhead;
   uniform sampler2D dice;
@@ -249,8 +251,9 @@ const NOISE = `
     return from / max(far, 0.01) * ring;
   }`;
 /**
- * The land. Its picture has three patterns, see landTexture: grass, bare ground and clouds. The last number of a corner's color says how
- * much grass is there. Each is laid twice in different sizes and turned, so no tiles are seen. Both fit 8 times into 100 m, or there would be seams.
+ * The land. Its texture has three patterns, see landTexture: grass, bare ground and clouds. The alpha of the vertex
+ * color is the amount of grass. Each pattern is sampled twice with different sizes and rotations, so no tiles are
+ * visible. Both fit 8 times into 100 m, or there would be seams.
  */
 const GROUND = `
   vec2 wide = vec2(vMapUv.x * 0.37 + vMapUv.y * 0.25, vMapUv.y * 0.375 - vMapUv.x * 0.21);
@@ -281,7 +284,10 @@ const GROUND = `
 const LAND_COLOR = `
   diffuseColor.rgb *= 1.0 - (0.25 + 0.12 * mud) * wet;
   diffuseColor.rgb = mix(diffuseColor.rgb, ${WHITE}, snow * 0.96 * smoothstep(0.55, 0.85, vUp));`;
-/** `across` and `along` are in meters. The plow left snow at the edges, and wheels keep two tracks clear. In rain all of the road is dark, and water stands in the dips. */
+/**
+ * `across` and `along` are in meters. The plow left snow at the edges, and wheels keep two tracks clear. In rain all of
+ * the road is dark, and water stands in the dips.
+ */
 const ROAD_COLOR = `
   float across = (vMapUv.x - 0.5) * 8.0;
   float along = vMapUv.y * 12.5;
@@ -322,9 +328,9 @@ const ROAD_COLOR = `
   diffuseColor.rgb = mix(diffuseColor.rgb, ${WHITE}, snow * 0.95 * lying);
   #endif`;
 /**
- * No real mirror: the sky, the lamps and the lit walls are looked up where a mirrored ray would meet them. All of it is worked out as seen
- * from the camera and not along the road, so reflections stay upright in a bend. Puddles are smooth, and the wet road around
- * them is rough, so it shows the same light longer and weaker.
+ * A cheap reflection instead of a real mirror: the sky, the lamps and the lit walls are looked up where a reflected ray
+ * would hit them. It is calculated from the view of the camera and not along the road, so reflections stay upright in a
+ * bend. Puddles are smooth. The wet road around them is rough, so its reflections are longer and weaker.
  */
 const ROAD_SHINE = `
   #ifdef HAS_RAIN
@@ -371,7 +377,7 @@ const ROAD_SHINE = `
   }
   #endif`;
 
-/** Shadows are drawn with a material of their own, which has to lift things too. */
+/** Shadows are drawn with a depth material of their own, which has to lift the vertices too. */
 export function shadowMaterial(around: Surroundings) {
   const material = new THREE.MeshDepthMaterial();
   material.onBeforeCompile = (shader) => {

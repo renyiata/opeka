@@ -13,7 +13,10 @@ import { type PlantName, type Planting, SCENERY, type Scenery, SMALL } from "./t
 
 export const CHUNK_M = 100;
 const ROWS = CHUNK_M / CELL_M + 1;
-/** Vertices from left to right, closer together near the road. The bends are wide enough that the outer ones never cross. */
+/**
+ * The positions of the vertices across the road, closer together near it. The bends are wide enough that the outer ones
+ * never cross.
+ */
 const ACROSS = [
   -125, -108, -92, -78, -66, -55, -45, -36, -28, -21, -15, -10.5, -7.5, -5.4, -HALF_ROAD_M,
   HALF_ROAD_M, 5.4, 7.5, 10.5, 15, 21, 28, 36, 45, 55, 66, 78, 92, 108, 125,
@@ -22,18 +25,18 @@ const ACROSS = [
 const LAST_M = 107;
 const RAIL_M = 5;
 const RAILS = CHUNK_M / RAIL_M;
-/** Across the edge of the water: where the foam begins and ends, seen from the shore line. */
+/** The edge of the water: where the foam begins and ends, measured from the shore line. */
 const FOAM = [-9, 5];
-/** Pictures on the side of a deck repeat every so many meters. */
+/** The texture on the side of a deck repeats after this many meters. */
 const DECK_PICTURE_M = 4;
-/** Larger where the wall has a pattern that would flicker far away. 100 m must be a whole number of them. */
+/** Larger where the wall has a pattern that would flicker in the distance. 100 m must be a multiple of it. */
 const WALL_PICTURE_M = 10;
-/** The walls of a deck go down so far below the sea, because further ahead it can be that much lower than where they are. */
+/** How far the walls of a deck reach below the sea, because the sea ahead can be that much lower. */
 const WALL_BELOW_M = 90;
 
 const kindsOf = ({ plant }: Planting): readonly PlantName[] => (typeof plant === "string" ? [plant] : plant);
 
-/** The most of each plant in any scenery of a theme, so every chunk has room for them. */
+/** The highest count of each plant in any scenery of a theme, so every chunk has room for them. */
 function makeCounts(theme: ThemeName): Map<PlantName, number> {
   const most = new Map<PlantName, number>();
   for (const scenery of SCENERY[theme]) {
@@ -47,33 +50,33 @@ function makeCounts(theme: ThemeName): Map<PlantName, number> {
 interface Rail {
   shape: THREE.BufferGeometry;
   material: THREE.Material;
-  /** One after the other: left, right, left, and so on. */
+  /** Used in turn: left, right, left, and so on. */
   colors: readonly number[];
   isAt: (m: number, side: number, phase: number) => boolean;
 }
 
-/** What one world needs beside its plants. Made when it is first shown. */
+/** What one world needs beside its plants. Created when it is first shown. */
 interface Ways {
   road: THREE.Material;
-  /** The top and the sides of the deck, if the road has one. */
+  /** The materials for the top and the sides of the deck, if the road has one. */
   deck?: { top: THREE.Material; side: THREE.Material };
   rail?: Rail;
 }
 
-/** What all chunks share. */
+/** Geometries and materials that all chunks share. */
 export interface Shapes {
   land: THREE.Material;
   foam: THREE.MeshBasicMaterial;
   plants: Record<PlantName, THREE.BufferGeometry>;
   standing: THREE.Material;
-  /** Grass and grain in the wind. */
+  /** The material for grass and grain in the wind. */
   swaying: THREE.Material;
-  /** Dark spots under things, and the light of lamps. */
+  /** The material for contact shadows and lamp light. */
   soft: THREE.ShaderMaterial;
   around: Surroundings;
-  /** For shadows of what stands on the land. */
+  /** The shadow material for objects on the land. */
   shadow: THREE.Material;
-  /** The same material again, but fading in at the end of the view. Costs more, so only for what is far away. */
+  /** The same material with fading at the end of the view. It costs more, so it is only used far away. */
   fading: Map<THREE.Material, THREE.Material>;
   ways: (theme: ThemeName) => Ways;
 }
@@ -105,7 +108,7 @@ export function makeShapes(models: Models): Shapes {
 function twiceIn<M extends THREE.Material>(fading: Map<THREE.Material, THREE.Material>, make: () => M): M {
   const [near, far] = [make(), make()];
   far.alphaToCoverage = true;
-  // Only the coverage comes from alpha. The picture itself must stay opaque, or the page behind it would shine through.
+  // Alpha only controls the coverage. The picture itself must stay opaque, or the page behind it would shine through.
   Object.assign(far, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
   fading.set(near, far);
   return near;
@@ -133,7 +136,7 @@ function makeWays(theme: ThemeName, around: Surroundings, twice: <M extends THRE
   return { road, rail: rails[theme], deck: { top: plain(top), side: twice(() => inAir(new THREE.MeshLambertMaterial({ map: wall }), around.air)) } };
 }
 
-/** One piece of a guard rail or of a low wall: a beam and its post. */
+/** One piece of a guard rail or a low wall: a beam and its post. */
 function rail(height: number, tall: number, thick: number, post: number) {
   const beam = new THREE.BoxGeometry(thick, tall, RAIL_M + 0.15).translate(0, height - tall / 2, -RAIL_M / 2);
   const foot = new THREE.BoxGeometry(post, height, post * 1.4).translate(0, height / 2 - 0.1, 0);
@@ -145,40 +148,42 @@ function rail(height: number, tall: number, thick: number, post: number) {
   return both;
 }
 
-/** Corners in the ground on which they stand. All else that is large is round. */
+/** Plants that get a rectangular contact shadow. All other large ones get a round one. */
 const HAS_CORNERS = /^(shop|tower|block|home|house|chalet|bigBarn|smallBarn|openBarn|silo|windmill|waterTower|neonTower|grassBlock|tallBlock|crate|hedge|logStack|tent)/;
-/** Too thin for a dark spot, or in the air. */
+/** Plants that are too thin for a contact shadow, or in the air. */
 const HAS_NO_SPOT = new Set<PlantName>(["lamp", "neonLamp", "neonSign", "pylon", "cloud", "island", "woodFence", "flag", "mushroom", "flowers", "loop"]);
-/** Where the light of a lamp or sign is in its shape, how large it looks, and how much of the road it lights. */
+/**
+ * The position of the light in the shape of a lamp or sign, the size of its halo, and how much of the road it lights.
+ */
 const SHINES: Partial<Record<PlantName, { y: number; z: number; size: number; pool: number; strength: number }>> = {
   lamp: { y: 6.45, z: -1.45, size: 1.7, pool: 5, strength: 0.75 },
   neonLamp: { y: 6.45, z: -0.85, size: 1.5, pool: 4.4, strength: 0.6 },
   neonSign: { y: 5.7, z: 0.3, size: 4.2, pool: 0, strength: 0.34 },
   pylon: { y: 2, z: 0, size: 1.9, pool: 0, strength: 0.5 },
 };
-/** A pool of light is laid over the road in so many pieces, so it follows a slope. */
+/** The number of segments of a light pool on the road, so that it follows a slope. */
 const POOL_PARTS = 3;
-/** Long things on the deck that lie on the road, however steep it is. All else stands upright. */
+/** Long objects on the deck that lie on the road at any slope. All others stand upright. */
 const LIES = new Set<PlantName>(["hedge", "crate", "spring"]);
-/** The road has a hem that hides the gap to the land below it. */
+/** The strip at the edge of the road that hides the gap to the land below. */
 const HEM_M = 0.5;
 const ROAD_COLUMNS = [[-HALF_ROAD_M, HEM_M], [-HALF_ROAD_M, 0], [HALF_ROAD_M, 0], [HALF_ROAD_M, HEM_M]] as const;
 const WARM = new THREE.Color(1, 0.7, 0.38);
 
-/** Where a plant stands. Kept, so that a road that blends into another only moves them up and down (VIEW-9). */
+/** The place of a plant. It is kept, so that blending to another road only changes the height (VIEW-9). */
 interface Standing {
   m: number;
   side: number;
   size: number;
   turn: number;
   sink: number;
-  /** For what floats, it says how high above the road. */
+  /** For a floating object, the height above the road. */
   ground: Ground;
-  /** Else it is on the deck of the road or in the air. */
+  /** If false, it is on the deck of the road or in the air. */
   isOnLand: boolean;
   isInAir: boolean;
 }
-/** Of what shines on the road (VIEW-14: no real lights). */
+/** A light that shines on the road. It is drawn without real lights (VIEW-14). */
 export interface Lamp {
   m: number;
   side: number;
@@ -203,34 +208,34 @@ export class Chunk {
   readonly group = new THREE.Group();
   index = Number.NaN;
   scenery = 0;
-  /** Where the group belongs, in the meters of the road. */
+  /** The origin of the group along the road, in meters. */
   readonly origin = newPlace();
   private theme: ThemeName = "mountain";
   private phase = 0;
   private casts = true;
   private fades = false;
-  /** Of each plant, with the numbers for its lift, which every chunk has for itself. */
+  /** One instanced mesh for each plant. The numbers for its lift belong to the chunk. */
   private readonly own = new Map<PlantName, THREE.BufferGeometry>();
-  /** From near to far. */
+  /** The lamps, from near to far. */
   readonly lamps: Lamp[] = [];
   private readonly road: THREE.BufferGeometry;
   private readonly roadMesh: THREE.Mesh;
-  /** The two edges of a deck beside the road, and what is below them. */
+  /** The top and the sides of a deck beside the road. */
   private readonly deckTop: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly deckSide: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly land: THREE.BufferGeometry;
   private readonly foam: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly rails: THREE.InstancedMesh;
-  /** Only those of the theme. */
+  /** Only the plants of the theme. */
   private readonly plants = new Map<PlantName, THREE.InstancedMesh>();
   private readonly standing = new Map<PlantName, Standing[]>();
   private soft: Soft | null = null;
   private readonly shapes: Shapes;
   private railing: { m: number; side: number }[] = [];
   private hasGrass = true;
-  /** With a row before and one after it, for the light on the first and the last. */
+  /** Has one more row before and after it, for correct normals at both ends. */
   private readonly heights = new Float32Array((ROWS + 2) * ACROSS.length);
-  /** How much each place follows the sea, and that times the height of the sea it was worked out with. */
+  /** For each vertex: how much it follows the sea, and that value times the height of the sea when it was built. */
   private readonly follows = new Float32Array((ROWS + 2) * ACROSS.length);
   private readonly seas = new Float32Array((ROWS + 2) * ACROSS.length);
   private grounds: Ground[] = [];
@@ -242,7 +247,7 @@ export class Chunk {
     this.land.setAttribute("color", new THREE.BufferAttribute(new Float32Array(ROWS * ACROSS.length * 4), 4));
     this.land.setAttribute("lift", new THREE.BufferAttribute(new Float32Array(ROWS * ACROSS.length * 2), 2));
     pictures(this.road, [0, 0, 1, 1], ROAD_PICTURE_M);
-    // Where the road goes and how steep it is, for what a wet road reflects.
+    // The direction and slope of the road, for the reflections on a wet road.
     this.road.setAttribute("ahead", new THREE.BufferAttribute(new Float32Array(ROWS * ROAD_COLUMNS.length * 3), 3));
     pictures(this.land, ACROSS.map((side) => side / LAND_PICTURE_M), LAND_PICTURE_M);
     this.foam = new THREE.Mesh(strip(FOAM.length, []), shapes.foam);
@@ -252,7 +257,8 @@ export class Chunk {
 
     this.rails = new THREE.InstancedMesh(new THREE.BufferGeometry(), shapes.land, RAILS * 2);
     this.roadMesh = new THREE.Mesh(this.road, shapes.land);
-    // Seen from behind, clockwise: up the left side, over the top, down the right side, and back below.
+    // The outline of the deck, clockwise from behind: up the left side, over the top, down the right side, and back
+    // below.
     this.deckTop = new THREE.Mesh(strip(4, [1]), shapes.land);
     pictures(this.deckTop.geometry, [0, 1, 0, 1], DECK_PICTURE_M);
     this.deckSide = new THREE.Mesh(strip(6, [1, 3]), shapes.land);
@@ -263,12 +269,12 @@ export class Chunk {
   }
 
   private add(...all: THREE.Mesh[]) {
-    // The whole chunk is hidden by distance, so its parts need no check of their own.
+    // The whole chunk is hidden by distance, so its parts need no frustum culling of their own.
     for (const mesh of all) mesh.frustumCulled = false;
     this.group.add(...all);
   }
 
-  /** Before a ride, as the world can't change during it. */
+  /** Called before a ride, because the world can't change during it. */
   private setTheme(theme: ThemeName) {
     this.theme = theme;
     for (const mesh of this.plants.values()) {
@@ -310,7 +316,7 @@ export class Chunk {
     this.fades = false;
   }
 
-  /** The numbers of the plant are shared by all chunks, but not its lift. */
+  /** All chunks share the vertex data of the plant, but not its lift. */
   private shapeOf(name: PlantName, count: number) {
     const known = this.own.get(name);
     if (known && known.getAttribute("lift").count >= count) return known;
@@ -322,7 +328,10 @@ export class Chunk {
     return shape;
   }
 
-  /** `aheadM` is where it begins, and `farM` where nothing is seen any more. What is near is drawn without fading, which costs less. */
+  /**
+   * `aheadM` is where the chunk begins, and `farM` the distance beyond which nothing is visible. Near chunks are drawn
+   * without fading, which costs less.
+   */
   fade(aheadM: number, farM: number) {
     const on = Math.hypot(aheadM + CHUNK_M, ACROSS.at(-1)! + 10) > farM * FADE_FROM;
     if (on === this.fades) return;
@@ -332,13 +341,13 @@ export class Chunk {
     }
   }
 
-  /** Grass is the first thing to go (VIEW-14). */
+  /** Grass is the first thing to be left out (VIEW-14). */
   showGrass(on: boolean) {
     this.hasGrass = on;
     for (const [name, mesh] of this.plants) mesh.visible = mesh.count > 0 && (on || !SMALL.has(name));
   }
 
-  /** The dark spots under things, and at night the light of lamps. */
+  /** Shows the contact shadows and, at night, the light of lamps. */
   showSoft(hasShade: boolean, hasLight: boolean) {
     this.soft?.show(hasShade, hasLight);
   }
@@ -364,7 +373,10 @@ export class Chunk {
     this.move(road, SCENERY[theme][scenery]!, SCENERY[theme][before]!, true);
   }
 
-  /** The same land and plants on a road whose height has changed. Called for every picture meanwhile, and at last with `isDone`. */
+  /**
+   * Updates the same land and plants for a road whose height has changed. Called for every frame of the blend, and with
+   * `isDone` for the last one.
+   */
   settle(road: Road, scenery: number, before: number, isDone: boolean) {
     this.move(road, SCENERY[this.theme][scenery]!, SCENERY[this.theme][before]!, isDone);
   }
@@ -397,16 +409,16 @@ export class Chunk {
     this.fillSoft(road);
   }
 
-  /** Those on the land stand on what is drawn, or they would float where it is round. */
+  /** Plants on the land stand on the drawn surface, or they would float where it is curved. */
   private standsAt({ m, side, ground, isOnLand }: Standing) {
     return isOnLand ? this.landAt(m, side) : heightOf(ground, place);
   }
 
-  /** On a slope they stand a little deeper, so that no edge is in the air. */
+  /** Plants on a slope are a little lower, so that no edge is in the air. */
   private steepAt({ m, side, size, isOnLand }: Standing, name: PlantName) {
     if (!isOnLand) return 0;
     if (DECKS[this.theme]) {
-      // Houses are large and their streets climb with the road: the lowest edge has to reach the ground.
+      // Houses are large and their streets climb with the road, so the lowest edge has to reach the ground.
       const shape = this.shapes.plants[name];
       if (!shape.boundingBox) shape.computeBoundingBox();
       const { min, max } = shape.boundingBox!;
@@ -420,7 +432,7 @@ export class Chunk {
     return Math.min(0.5, 0.25 * Math.hypot(across, ahead / 2));
   }
 
-  /** The height of the land as it is drawn, which is not quite the one it should have. */
+  /** The height of the land as drawn, which differs a little from the exact one. */
   private landAt(m: number, side: number) {
     return this.between(this.heights, m, side);
   }
@@ -447,7 +459,7 @@ export class Chunk {
     const { origin } = this;
     const deck = DECKS[this.theme];
     soft.begin();
-    /** To the right and ahead of `place`, in the meters of the chunk. */
+    /** Adds a point to the right and ahead of `place`, in the coordinates of the chunk. */
     const put = (into: number[], right: number, ahead: number, y: number) => {
       const [cos, sin] = [Math.cos(place.heading), Math.sin(place.heading)];
       into.push(place.x - origin.x + cos * right + sin * ahead, y - origin.y, place.z - origin.z + sin * right - cos * ahead);
@@ -497,7 +509,7 @@ export class Chunk {
             soft.halo(spot[0]!, spot[1]!, spot[2]!, shine.size * size, color.r, color.g, color.b, one.isOnLand ? this.liftAt(m, side) : undefined);
             return;
           }
-          // On the road and its deck, but not in the air beside them.
+          // Light falls on the road and its deck, but not in the air beside them.
           const edge = deck?.half ?? right + shine.pool;
           const [from, to] = [Math.max(-edge, right - shine.pool), Math.min(edge, right + shine.pool)];
           const u = [(from - right) / shine.pool, (to - right) / shine.pool] as const;
@@ -556,7 +568,7 @@ export class Chunk {
         const at = row * columns + i;
         const isEdge = i === 0 || i === columns - 1;
         lands.setXYZ(at, dx + rightX * side, (isEdge ? place.level - 80 : y) - this.origin.y, dz + rightZ * side);
-        // The edge goes down with the sea, or it would be seen from the side.
+        // The edge goes down with the sea, or it would be visible from the side.
         if (isEdge) lifts.setXY(at, 1, place.level);
         else lifts.setXY(at, this.follows[cell]!, this.seas[cell]!);
         const [nx, nz] = [-rightX * slopeAcross - aheadX * slopeAhead, -rightZ * slopeAcross - aheadZ * slopeAhead];
@@ -590,14 +602,17 @@ export class Chunk {
         const at = row * 6 + i;
         sides.setXYZ(at, dx + rightX * side * half, top - (up ? 0 : deep), dz + rightZ * side * half);
         normals.setXYZ(at, rightX * face, face === 0 ? -1 : 0, rightZ * face);
-        // From the top down, so the pattern hangs on the edge of the road.
+        // From the top down, so the pattern starts at the edge of the road.
         uvs.setXY(at, along, face === 0 ? side : up ? 0 : -deep / size);
       }
     }
     for (const one of [tops, sides, uvs, normals]) one.needsUpdate = true;
   }
 
-  /** Into `color`, and into `grassy` how much of it is grass: gravel beside the road, rock where it is steep, sand by the sea, else grass. */
+  /**
+   * Writes the ground color into `color`, and the amount of grass into `grassy`: gravel beside the road, rock where it
+   * is steep, sand by the sea, otherwise grass.
+   */
   private paint(m: number, side: number, above: number, steep: number, scenery: Scenery, before: Scenery, newer: number) {
     const far = Math.abs(side);
     const patch = 0.5 + 0.28 * Math.sin(m * 0.071 + side * 0.19) + 0.22 * Math.sin(m * 0.031 - side * 0.11);
@@ -607,8 +622,7 @@ export class Chunk {
     color.lerp(other.setHex(before.rock).lerp(shade.setHex(scenery.rock), newer), rock);
     grassy = this.theme === "city" || this.theme === "neon" ? 0 : 1 - rock;
     if (DECKS[this.theme]) {
-      // The sand where the meadow ends in the water.
-      // Clouds are brighter than any ground.
+      // The sand where the meadow meets the water. Clouds are brighter than any ground.
       if (this.theme === "kart") color.multiplyScalar(1.45);
       if (this.theme === "platformer") {
         const sand = 1 - ease((above - 0.45) / 0.5);
@@ -653,14 +667,14 @@ export class Chunk {
     at.needsUpdate = lifts.needsUpdate = true;
   }
 
-  /** The same for a chunk every time, so Resume finds the same trees (VIEW-13). */
+  /** Uses the same random numbers for a chunk every time, so Resume finds the same trees (VIEW-13). */
   private choosePlants(seed: number, scenery: Scenery) {
     const random = mulberry(Math.imul(seed ^ 0x51ed27, 31) + this.index * 7919);
     for (const all of this.standing.values()) all.length = 0;
     for (const planting of scenery.plants) {
       const { count, from, to, size, colors, where, inRow, floats, onDeck } = planting;
       const kinds = kindsOf(planting);
-      // Less than one in 100 m: in some of them.
+      // A count below one means that only some chunks have the plant.
       const many = Number.isInteger(count) ? count : Math.floor(count + random());
       for (let i = 0; i < many; i++) {
         const plant = kinds.length === 1 ? kinds[0]! : kinds[Math.floor(random() * kinds.length)]!;
@@ -673,7 +687,7 @@ export class Chunk {
         const turned = random() * 2 * Math.PI;
         const tint = colors[Math.floor(random() * colors.length)]!;
         const light = 0.88 + 0.24 * random();
-        // Beyond this the land falls away: it is the edge of what is drawn.
+        // Beyond this distance the land falls away, because it is the edge of the drawn area.
         let side = isLeft ? -Math.min(far, floats ? far : LAST_M) : Math.min(far, floats ? far : LAST_M);
         if (this.theme === "coast") {
           const shore = shoreAt(m, this.phase);
@@ -700,7 +714,7 @@ export class Chunk {
     }
   }
 
-  /** For the wet road: those in rows beside it. */
+  /** Chooses the lamps in rows beside the road, for the reflections on a wet road. */
   private chooseLamps() {
     this.lamps.length = 0;
     for (const [name, all] of this.standing) {
@@ -715,7 +729,7 @@ export class Chunk {
     }
   }
 
-  /** Mostly only where the land goes down beside the road. */
+  /** Places rails mostly where the land goes down beside the road. */
   private chooseRails() {
     this.railing = [];
     const { rail } = this.shapes.ways(this.theme);
@@ -732,21 +746,21 @@ export class Chunk {
   }
 }
 
-/** Of a deck: left or right, top or bottom, and where the face looks (0 is down). In the order of its columns. */
+/** The columns of a deck: left or right, top or bottom, and the direction of the face (0 is down). */
 const DECK_CORNERS = [[-1, false, -1], [-1, true, -1], [1, true, 1], [1, false, 1], [1, false, 0], [-1, false, 0]] as const;
 const shade = new THREE.Color();
 let grassy = 0;
 const heightOf = (ground: Ground, at: Place) => ground.y * at.y + ground.level * at.level + ground.own;
 const attribute = (shape: THREE.BufferGeometry, name: string) => shape.getAttribute(name) as THREE.BufferAttribute;
 
-/** Lays a picture over a strip that repeats every `long` meters. */
+/** Maps a texture onto a strip that repeats every `long` meters. */
 function pictures(shape: THREE.BufferGeometry, across: number[], long: number) {
   const at = new Float32Array(ROWS * across.length * 2);
   for (let row = 0; row < ROWS; row++) across.forEach((u, i) => at.set([u, (row * CELL_M) / long], (row * across.length + i) * 2));
   shape.setAttribute("uv", new THREE.BufferAttribute(at, 2));
 }
 
-/** Rows of vertices joined to a surface, without the columns in `gaps`. */
+/** Joins rows of vertices to a surface, without the columns in `gaps`. */
 function strip(columns: number, gaps: number[]) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ROWS * columns * 3), 3));

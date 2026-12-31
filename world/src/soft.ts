@@ -2,17 +2,17 @@ import * as THREE from "three";
 import type { Air } from "./air.ts";
 
 export interface SoftStrength {
-  /** Of the dark spots under things, 0 to 1. */
+  /** The strength of the contact shadows, 0 to 1. */
   shade: { value: number };
-  /** Of the light around lamps. */
+  /** The strength of the light around lamps. */
   shine: { value: number };
 }
-/** What a soft patch looks like. The last two are light. */
+/** The kinds of soft patches. The last two are light. */
 export const [ROUND, SQUARE, POOL, HALO] = [0, 1, 2, 3];
 
 /**
- * One material for soft spots: shadows under things, light on the road and light around lamps. Shadows only cover and
- * light only adds, so one drawing does both. No real lights (VIEW-14).
+ * One material for soft patches: contact shadows, light on the road and halos around lamps. Shadows only cover and
+ * light only adds, so one draw call does both. There are no real lights (VIEW-14).
  */
 export function softMaterial(air: Air, strength: SoftStrength, tide = { value: 0 }) {
   return new THREE.ShaderMaterial({
@@ -54,7 +54,7 @@ export function softMaterial(air: Air, strength: SoftStrength, tide = { value: 0
   });
 }
 
-/** Many soft spots in one drawing. Dark ones first, then the light, so by day the light can be left out. */
+/** Many soft patches in one draw call. The dark ones come first, so by day the light can be left out. */
 export class Soft {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private used = 0;
@@ -80,7 +80,10 @@ export class Soft {
     this.used = this.dark = 0;
   }
 
-  /** `corners` are four places: -u -v, +u -v, -u +v, +u +v. `uv` are the ends of the part of the spot that is drawn. `lifts` are two numbers for each corner: see LIFT in surface.ts. */
+  /**
+   * `corners` are four places: -u -v, +u -v, -u +v, +u +v. `uv` is the range of the patch that is drawn. `lifts` are
+   * two numbers for each vertex: see LIFT in surface.ts.
+   */
   flat(kind: number, corners: readonly number[], uv: readonly [number, number, number, number], r: number, g: number, b: number, lifts?: readonly number[]) {
     if (this.used >= this.most) return;
     const { position, patch_, tint, lift } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;

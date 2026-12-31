@@ -1,4 +1,4 @@
-/** Mulberry32, the same as in RouteGenerator.kt. Gives numbers from 0 to below 1. */
+/** The Mulberry32 random number generator, the same as in RouteGenerator.kt. Returns numbers from 0 to below 1. */
 export function mulberry(seed: number): () => number {
   let state = seed | 0;
   return () => {

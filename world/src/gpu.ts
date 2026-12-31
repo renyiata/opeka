@@ -1,6 +1,6 @@
 const EVERY = 15;
 
-/** Measures how long the graphics chip takes for a picture, for one in 15, where the browser can say it. */
+/** Measures the GPU time of one frame in 15, where the browser supports it. */
 export class GpuClock {
   private readonly gl: WebGL2RenderingContext;
   private readonly kind: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;

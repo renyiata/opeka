@@ -1,41 +1,44 @@
 import * as THREE from "three";
 import type { ThemeName } from "./messages.ts";
 
-/** What flies. A streak and a flame lie along their way, and all others face the camera. A flame begins at its place and never reaches in front of it. */
+/**
+ * The shapes of particles. Streaks and flames are aligned with their direction, and all others face the camera. A flame
+ * begins at its origin and never reaches in front of it.
+ */
 const [PUFF, STREAK, STAR, LEAF, RING, FLAME] = [0, 1, 2, 3, 4, 5];
 
-/** Some of the things that fly from one or two places on a vehicle. Meters and seconds; +z is behind it. */
+/** A group of particles from one or two places on a vehicle. In meters and seconds; +z is behind it. */
 interface Jet {
   what: number;
   count: number;
-  /** With a second one on the other side if `x` is not 0. */
+  /** The origin. Mirrored on the other side if `x` is not 0. */
   from: readonly [number, number, number];
-  /** How far around it they start. */
+  /** How far around the origin they start. */
   around?: number;
   way: readonly [number, number, number];
-  /** How much each one's way differs. */
+  /** How much the direction of each particle varies. */
   loose?: number;
   falls?: number;
   life: number;
   size: readonly [number, number];
-  /** How many times longer than wide. */
+  /** The length, as a multiple of the width. */
   long?: number;
   colors: readonly [number, number];
-  /** 1 adds light, 0 covers what is behind it. */
+  /** 1 adds light, and 0 covers the background. */
   light: number;
-  /** They turn over and sway in the wind. */
+  /** How much they tumble and sway in the wind. */
   sways?: number;
-  /** How much of what is behind it they cover, if less than all. */
+  /** The opacity, if it is less than 1. */
   faint?: number;
 }
 
-/** Each vehicle has its own small sign of being on target (VIEW-10), and the color of the faint light under it. */
+/** Each vehicle has its own small effect for being on target (VIEW-10), and a color for the faint light under it. */
 export const CUES: Record<ThemeName, { glow: number; jets: readonly Jet[] }> = {
-  // Small steady flames from a rally car's two pipes.
+  // Small steady flames from the two exhaust pipes of a rally car.
   mountain: { glow: 0xff9a3c, jets: [
     { what: FLAME, count: 16, from: [0.5, 0.38, 2.03], around: 0.01, way: [0, 0, 1.6], loose: 0.1, life: 0.17, size: [0.13, 0.07], long: 3.4, colors: [0xffb23c, 0xf0480c], light: 0.35 },
   ] },
-  // A sports car's four pipes: steady blue jets with a violet end.
+  // The four exhaust pipes of a sports car: steady blue jets with a violet end.
   coast: { glow: 0x5a8cff, jets: [0.36, 0.5].map((x) => (
     { what: FLAME, count: 16, from: [x, 0.38, 2.15], around: 0.01, way: [0, 0, 1.6], loose: 0.1, life: 0.17, size: [0.12, 0.06], long: 4.5, colors: [0x3a94f8, 0x7a34e8], light: 0.3 } as const)) },
   // The buggy whirls up leaves.
@@ -43,16 +46,16 @@ export const CUES: Record<ThemeName, { glow: number; jets: readonly Jet[] }> = {
     { what: LEAF, count: 26, from: [0.98, 0.15, 1.6], around: 0.35, way: [0.3, 2.3, 4], loose: 1.6, falls: 2.6, life: 1.3, size: [0.2, 0.16], colors: [0xe8a01e, 0xc8501a], light: 0, sways: 0.35 },
     { what: LEAF, count: 14, from: [0.98, 0.15, 1.6], around: 0.35, way: [0.3, 1.9, 4.4], loose: 1.6, falls: 2.4, life: 1.2, size: [0.18, 0.14], colors: [0xa8c832, 0x6a9a24], light: 0, sways: 0.35 },
   ] },
-  // The toy lets stars tumble out beside its key.
+  // Stars fall out of the toy beside its key.
   platformer: { glow: 0xffd23c, jets: [
     { what: STAR, count: 9, from: [0.34, 1.05, 1.75], around: 0.1, way: [0.7, 2.5, 2.2], loose: 1, falls: 5.5, life: 1.1, size: [0.12, 0.3], colors: [0xffd23c, 0xffb020], light: 0.1 },
     { what: STAR, count: 7, from: [0.34, 1.05, 1.75], around: 0.1, way: [0.8, 2.2, 2.4], loose: 1, falls: 5.5, life: 1.1, size: [0.1, 0.24], colors: [0xff7ab8, 0xf0509a], light: 0.1 },
   ] },
-  // Flames from the two pipes at the top of the kart, the way the pipes point: up and back.
+  // Flames from the two pipes at the top of the kart, in the direction of the pipes: up and back.
   kart: { glow: 0xff9a2c, jets: [
     { what: FLAME, count: 22, from: [0.455, 1.18, 1.34], around: 0.02, way: [0, 0.8, 0.8], loose: 0.15, life: 0.22, size: [0.34, 0.24], long: 1.6, colors: [0xffb23c, 0xf0480c], light: 0.35 },
   ] },
-  // Rings of plasma leave the car of the future.
+  // Rings of plasma behind the futuristic car.
   neon: { glow: 0x30d8ff, jets: [
     { what: RING, count: 5, from: [0, 0.62, 2.45], way: [0, 0, 5], life: 0.95, size: [0.45, 1.5], colors: [0x28d8ff, 0xf02cc0], light: 0.9 },
   ] },
@@ -153,7 +156,7 @@ const FRAGMENT = `
     gl_FragColor = vec4(color * full, full * (1.0 - vLight));
   }`;
 
-/** All that flies off a vehicle, in one drawing and moved by the graphics chip. */
+/** All particles of a vehicle, in one draw call and moved by the GPU. */
 export class Cue {
   readonly mesh: THREE.Mesh;
   private readonly shape = new THREE.InstancedBufferGeometry();
@@ -176,7 +179,7 @@ export class Cue {
 
   setTheme(theme: ThemeName) {
     const put = (name: string, i: number, ...values: number[]) => (this.shape.getAttribute(name) as THREE.BufferAttribute).set(values, i * values.length);
-    // The shader writes to the screen directly, so the colors stay as they are written.
+    // The shader writes to the screen directly, so the colors are not converted.
     const parts = (hex: number) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
     const chance = (i: number, k: number) => Math.abs(Math.sin(i * 91.7 + k * 47.3) * 9301.7) % 1;
     let i = 0;

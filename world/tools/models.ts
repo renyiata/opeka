@@ -2,12 +2,12 @@
 export interface Source {
   pack: string;
   file: string;
-  /** Meters: how long its longest side on the ground is, or how high it is. Packs use units of their own. */
+  /** Meters: the length of its longest side on the ground, or its height. The packs use units of their own. */
   size: number;
   by?: "ground" | "height";
-  /** Quarter turns to the left, so that its front is at -z (a vehicle) or towards the road (+z). */
+  /** Quarter turns to the left, so that its front is at -z (a vehicle) or toward the road (+z). */
   turns?: number;
-  /** Nodes that are left out. */
+  /** Nodes to leave out. */
   without?: string[];
   /** Keep the wheels as models of their own, so that they can turn. */
   wheels?: boolean;

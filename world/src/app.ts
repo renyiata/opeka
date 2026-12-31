@@ -3,7 +3,7 @@ import { type Models, readModels } from "./models.ts";
 import { View } from "./view.ts";
 import modelsUrl from "../models/models.glb?url";
 
-/** The page inside the app. WorldView.kt puts `opeka` there, for this page only. */
+/** The page inside the app. WorldView.kt adds the `opeka` object, only for this page. */
 declare global {
   interface Window {
     opeka: { postMessage(message: string): void; onmessage: ((event: MessageEvent<string>) => void) | null };
@@ -30,10 +30,10 @@ function start(models: Models): View | null {
   }
 }
 
-// From the app itself, like the page. A failure is reported as "script" above.
+// Loaded from the app itself, like the page. A failure is reported as "script" above.
 const view = start(readModels(await (await fetch(modelsUrl)).arrayBuffer()));
 if (view) {
-  // The size of the canvas and not of the window: only the canvas is seen.
+  // Uses the size of the canvas and not of the window, because only the canvas is visible.
   const resize = () => {
     const [width, height] = [canvas.clientWidth, canvas.clientHeight];
     view.resize(width, height, devicePixelRatio);

@@ -1,7 +1,7 @@
 /**
- * Writes models/models.glb from the unpacked asset packs: `node tools/make-models.ts <folder of the packs>`. Only needed
- * when tools/models.ts or src/bake.ts changes. The colors of the packs' small palette pictures go into the corners of the models, so
- * the view needs no pictures, and one material and one light serve them all.
+ * Writes models/models.glb from the unpacked asset packs: `node tools/make-models.ts <folder of the packs>`. Only
+ * needed when tools/models.ts or src/bake.ts changes. The colors of the packs' small palette textures become vertex
+ * colors, so the view needs no textures, and one material serves all models.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -10,13 +10,13 @@ import { islands, occlusion, PARTS, windowsOf } from "../src/bake.ts";
 import { MODELS, type Source } from "./models.ts";
 
 interface Shape {
-  /** 3 numbers for each corner. Colors are linear. */
+  /** 3 numbers for each vertex. Colors are linear. */
   positions: number[];
   normals: number[];
   colors: number[];
   /** 1 where a window or lamp shines at night. */
   glow: number[];
-  /** Written by [bake]: 4 bytes for each corner, as surface.ts reads them. */
+  /** Written by [bake]: 4 bytes for each vertex, as surface.ts reads them. */
   extra: number[];
   index: number[];
 }
@@ -28,7 +28,7 @@ if (!packs) throw new Error("Which folder has the unpacked packs?");
 const newShape = (): Shape => ({ positions: [], normals: [], colors: [], glow: [], extra: [], index: [] });
 const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
-/** PNG with 8 bits for each part, which is all that the packs have. */
+/** Reads a PNG with 8 bits per channel, the only kind in the packs. */
 function readPng(file: string): Picture {
   const bytes = readFileSync(file);
   const [width, height, depth, kind, interlaced] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20), bytes[24]!, bytes[25]!, bytes[28]!];
@@ -77,13 +77,19 @@ function matrixOf(node: Node): Matrix {
   ];
 }
 
-/** 1 for the glass in the buildings, which is bright blue. Frames are a bluish gray and doors a bluish green, and those must not light up. 0.5 for plain walls, on which the view draws rows of windows (see surface.ts). */
+/**
+ * 1 for the glass in the buildings, which is bright blue. Frames are a bluish gray and doors a bluish green, and those
+ * must not light up. 0.5 for plain walls, on which the view draws rows of windows (see surface.ts).
+ */
 function shines(name: string, [r, g, b]: readonly number[], normalY: number) {
   if (/^block/.test(name)) return Math.abs(normalY) < 0.3 ? 0.5 : 0;
   return /^(shop|tower|home)/.test(name) && b! > r! * 1.2 && b! > 0.8 && normalY < 0.5 ? 1 : 0;
 }
 
-/** What takes the color of the instance: leaves, grass and stone. The packs with plain colors have names for them. */
+/**
+ * The parts that take the color of the instance: leaves, grass and stone. The packs with plain colors have names for
+ * them.
+ */
 const TINTED = /^(leafs|stone|dirt)/;
 /** One set of colors for everything that grows or is made of wood, in every world. */
 const OURS: Record<string, number> = {
@@ -91,7 +97,7 @@ const OURS: Record<string, number> = {
 };
 const light = (hex: number) => [hex >> 16, (hex >> 8) & 255, hex & 255].map((value) => linear(value / 255));
 
-/** A GLB as shapes: "" is the whole model, and with `wheels` each wheel is one more. */
+/** Reads a GLB: "" is the whole model, and with `wheels` each wheel is a shape of its own. */
 function readGlb(file: string, name: string, source: Source): Map<string, Shape> {
   const bytes = readFileSync(file);
   const long = bytes.readUInt32LE(12);
@@ -122,7 +128,7 @@ function readGlb(file: string, name: string, source: Source): Map<string, Shape>
     const [positions, normals] = [read(one.attributes.POSITION!), read(one.attributes.NORMAL!)];
     const uvs = one.attributes.TEXCOORD_0 === undefined ? null : read(one.attributes.TEXCOORD_0);
     const plain = json.materials[one.material].pbrMetallicRoughness ?? {};
-    // These packs wrote the colors as they look, and not as light.
+    // These packs store colors in sRGB instead of linear values.
     const isTinted = /^(tree|stone|plant)/.test(source.file) && TINTED.test(json.materials[one.material].name);
     const ours = source.pack === "nature" ? OURS[json.materials[one.material].name] : undefined;
     const factor: number[] = isTinted ? [1, 1, 1] : ours !== undefined ? light(ours) : (plain.baseColorFactor ?? [1, 1, 1]).map(plain.baseColorTexture ? Number : linear);
@@ -151,7 +157,7 @@ function readGlb(file: string, name: string, source: Source): Map<string, Shape>
   return shapes;
 }
 
-/** OBJ with one color for each material, as in the farm pack. */
+/** Reads an OBJ with one color for each material, as in the farm pack. */
 function readObj(file: string): Map<string, Shape> {
   const colors = new Map<string, number[]>();
   let material = "";
@@ -199,7 +205,7 @@ function fit(shapes: Map<string, Shape>, { size, by = "ground", turns = 0 }: Sou
   return sides.map((value) => value * scale);
 }
 
-/** Works out what the corners say about light: which pane or window they belong to, and how much the shape covers them. */
+/** Bakes the lighting data into the vertices: the pane or window of each one, and its ambient occlusion. */
 function bake(shape: Shape): Shape {
   const list = (from: number[]) => shape.index.flatMap((i) => from.slice(i * 3, i * 3 + 3));
   const out: Shape = { positions: list(shape.positions), normals: list(shape.normals), colors: list(shape.colors), glow: shape.index.map((i) => shape.glow[i]!), extra: [], index: shape.index.map((_, i) => i) };
@@ -219,7 +225,7 @@ function bake(shape: Shape): Shape {
   return out;
 }
 
-/** The same corner only once. */
+/** Merges identical vertices. */
 function joined(shape: Shape): Shape {
   const out = newShape();
   const seen = new Map<string, number>();

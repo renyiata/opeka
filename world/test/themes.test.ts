@@ -25,7 +25,7 @@ const file = readFileSync(new URL("../models/models.glb", import.meta.url));
 const models = readModels(new Uint8Array(file).buffer);
 const shapes = makeShapes(models);
 
-// VIEW-6: only the workout makes hills
+// Only the workout makes hills (VIEW-6).
 test("the land never covers the road or its edges", () => {
   const road = roadOf(7);
   const place = newPlace();
@@ -62,7 +62,7 @@ test("the land follows any road without being worked out again", () => {
   }
 });
 
-// VIEW-17: the packs' drivers stay out
+// The drivers in the packs are left out (VIEW-17).
 test("every model of a world is in the file, and nothing else", () => {
   const used = new Set(themes.flatMap((theme) => SCENERY[theme].flatMap(({ plants }) => plants.flatMap(({ plant }) => plant))));
   for (const plant of used) assert.ok(shapes.plants[plant]?.getAttribute("position").count > 0, plant);
@@ -71,7 +71,7 @@ test("every model of a world is in the file, and nothing else", () => {
   assert.ok(![...models.keys()].some((name) => name.includes("character")));
 });
 
-// VIEW-6: no part of the land beside a deck is above the road
+// No part of the land beside a deck is above the road (VIEW-6).
 test("a raised road stands clear of the land below it", () => {
   const road = roadOf(7);
   const place = newPlace();
@@ -85,7 +85,7 @@ test("a raised road stands clear of the land below it", () => {
   }
 });
 
-// Else the houses would rise beside the road during a climb, as if it sank
+// Otherwise the houses would rise beside the road during a climb.
 test("streets and houses near the road climb with it, and far land blends into the country", () => {
   for (const theme of ["neon", "city"] as const) {
     for (const side of [-45, -20, 12, 30, 55]) assert.deepEqual([groundAt(theme, 500, side, 2).y, groundAt(theme, 500, side, 2).level], [1, 0], `${theme} ${side}`);
@@ -94,7 +94,7 @@ test("streets and houses near the road climb with it, and far land blends into t
   for (const side of [-12, 12]) assert.equal(groundAt("platformer", 500, side, 2).level, 0);
 });
 
-/** Every number that a chunk gives to the graphics chip. */
+/** Every number that a chunk sends to the GPU. */
 function numbers(chunk: Chunk) {
   const all: number[][] = [];
   chunk.group.traverse((one) => {
@@ -108,7 +108,7 @@ function numbers(chunk: Chunk) {
 test("the same seed gives the same land and plants, and another seed others", () => {
   for (const theme of themes) {
     const [a, b, other] = [new Chunk(shapes), new Chunk(shapes), new Chunk(shapes)];
-    // One of them was used elsewhere before.
+    // This chunk was used elsewhere before.
     b.fill(31, roadOf(7), theme, 7, 3, 2);
     for (const chunk of [a, b]) chunk.fill(12, roadOf(7), theme, 7, 1, 0);
     other.fill(12, roadOf(8), theme, 8, 1, 0);
@@ -117,7 +117,7 @@ test("the same seed gives the same land and plants, and another seed others", ()
   }
 });
 
-// VIEW-9: only the heights change while a new road blends in
+// Only the heights change while a new road blends in (VIEW-9).
 test("a new road leaves every plant beside it where it was", () => {
   const chunk = new Chunk(shapes);
   chunk.fill(60, roadOf(7), "mountain", 7, 0, 0);
@@ -155,7 +155,7 @@ test("all numbers are real, in every theme and scenery", () => {
   }
 });
 
-/** `seconds` of pictures that each take `ms`. */
+/** `seconds` of frames that each take `ms`. */
 function show(quality: Quality, seconds: number, ms: number) {
   for (let left = seconds * 1000; left > 0; left -= ms) quality.tell(ms);
 }
@@ -219,7 +219,7 @@ test("a tablet that gets warm again and again changes its detail only a few time
   let last = 0;
   let heat = 0;
   for (let second = 0; second < 90 * 60; second++) {
-    // It warms up with all detail and cools without it.
+    // The device warms up with all detail and cools without it.
     heat += quality.level === 0 ? 1 : -1.5;
     if (heat > 120) quality.warm(2);
     if (heat < 60) quality.warm(0);
@@ -239,7 +239,7 @@ test("a break in the background is not a slow picture", () => {
   assert.equal(quality.level, 0);
 });
 
-// VIEW-12: the table in requirements section 6
+// This is the table in requirements section 6 (VIEW-12).
 test("rain and snow fall only where a theme allows them", () => {
   const allowing = (weather: "rain" | "snow") => themes.filter((theme) => THEMES[theme].weathers.includes(weather)).sort();
   assert.deepEqual(allowing("snow"), ["city", "forest", "kart", "mountain", "plains", "platformer"]);
@@ -262,7 +262,7 @@ test("less detail means fewer drops and flakes, but never none", () => {
   }
 });
 
-// VIEW-9: they fall on while the vehicle stands still, and 90 minutes change nothing
+// They keep falling while the vehicle stands still, and 90 minutes change nothing (VIEW-9).
 test("rain keeps falling at a stop, and its numbers stay small on a long ride", () => {
   const falling = new Falling();
   falling.set("rain", new THREE.Color(0x888888), true);

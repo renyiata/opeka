@@ -16,14 +16,14 @@ import { Sky } from "../src/sky.ts";
 import { SCENERY, THEMES } from "../src/themes.ts";
 import { Vehicle } from "../src/vehicle.ts";
 
-// Not a limit of the tablet, only a warning when something grows by accident.
+// This is not a limit of the tablet, only a warning when something grows by accident.
 const [MOST_CALLS, MOST_TRIANGLES] = [200, 520_000];
 const steps: Step[] = [{ role: "WARMUP", seconds: 300, fromPct: 50, toPct: 75 }, { role: "WORK", seconds: 1500, fromPct: 95, toPct: 95 }];
 const models = readModels(new Uint8Array(readFileSync(new URL("../models/models.glb", import.meta.url))).buffer);
 const shapes = makeShapes(models);
 
 interface Cost { calls: number; triangles: number }
-/** What the graphics chip gets for this, once for the picture and once more for its shadows. */
+/** The GPU's work for this object, once for the picture and once more for its shadows. */
 function costOf(all: THREE.Object3D, withShadows = false): Cost {
   const cost = { calls: 0, triangles: 0 };
   all.traverseVisible((one) => {
@@ -39,7 +39,7 @@ function costOf(all: THREE.Object3D, withShadows = false): Cost {
   return cost;
 }
 
-// VIEW-14: the heaviest place anywhere, with both gates, on High
+// The most expensive place anywhere, with both gates, on High (VIEW-14).
 test("no place in any world costs far more to draw than today, with shadows", () => {
   const seeds = 3;
   for (const theme of Object.keys(THEMES) as ThemeName[]) {

@@ -5,10 +5,10 @@ import { makeRoute } from "./generator.ts";
 
 export type Status = "Ready" | "Riding" | "Paused" | "Cadence too low" | "Reconnecting" | "Ride ended";
 
-/** The app's tick, so the preview gets messages as often as the tablet. */
+/** The app's tick length, so the preview gets messages as often as the tablet. */
 const TICK_MS = 250;
 
-/** A ride without a trainer. It sends the view what the app will send, and nothing more. */
+/** A ride without a trainer. It sends the view the same messages as the app. */
 export class FakeRide {
   readonly clock: Clock;
   readonly seed: number;

@@ -16,7 +16,7 @@ export const THEMES: Record<ThemeName, { times: readonly TimeOfDay[]; weathers: 
 export type MadeName =
   | "pine" | "tree" | "rock" | "grass" | "flower" | "palm" | "bush" | "cypress" | "house" | "chalet" | "parasol"
   | "lamp" | "neonLamp" | "island" | "cloud" | "neonTower" | "neonSign" | "pylon" | "wheat" | "corn" | "ledge" | "standBase";
-/** From the asset packs: the names in tools/models.ts. */
+/** Models from the asset packs: the names in tools/models.ts. */
 export type ModelName =
   | "oak" | "broadTree" | "fatTree" | "tallTree" | "tallPine" | "roundPine" | "smallPine" | "boulder" | "slab" | "tallStone" | "log" | "logStack"
   | "stump" | "mushroom" | "leafBush" | "fern" | "tent" | "woodFence" | "bigBarn" | "smallBarn" | "openBarn" | "silo" | "siloHouse"
@@ -26,14 +26,14 @@ export type ModelName =
   | "flag" | "loop" | "grandStand" | "banner";
 export type PlantName = MadeName | ModelName;
 
-/** The wind moves them, and they are the first to be left out (VIEW-14). */
+/** Small plants that move in the wind. They are the first to be left out (VIEW-14). */
 export const SMALL: ReadonlySet<PlantName> = new Set<PlantName>(["grass", "flower", "wheat", "corn", "fern"]);
 
-/** Where a plant stands. `beach` is the sand beside the sea, `land` all else. */
+/** Where a plant stands. `beach` is the sand beside the sea, and `land` is everything else. */
 export interface Planting {
-  /** One of them for each place, if there are more. */
+  /** If there is more than one, each place gets one of them. */
   plant: PlantName | readonly PlantName[];
-  /** For each 100 m. */
+  /** The number for each 100 m. */
   count: number;
   from: number;
   to: number;
@@ -42,7 +42,7 @@ export interface Planting {
   where?: "beach" | "land";
   /** In a row along the road and facing it, as houses and lamps do. */
   inRow?: true;
-  /** In the air: how far above the road, or below it. */
+  /** For floating objects: the range of heights above the road, or below it. */
   floats?: readonly [number, number];
   /** On the edge of a raised road and not on the land below. */
   onDeck?: true;
@@ -52,7 +52,7 @@ export interface Planting {
 export interface Scenery {
   grass: number;
   rock: number;
-  /** 0 to 1: how much of the flat land is bare rock. */
+  /** The share of the flat land that is bare rock, 0 to 1. */
   bare: number;
   plants: readonly Planting[];
 }
@@ -201,7 +201,7 @@ export const SCENERY: Record<ThemeName, readonly [Scenery, Scenery, Scenery, Sce
       ],
     },
   ],
-  // The land is a sea of clouds far below, so only what floats is near.
+  // The land is a sea of clouds far below, so only floating objects are near.
   kart: [
     // Islands with trees
     {
@@ -280,7 +280,7 @@ export const SCENERY: Record<ThemeName, readonly [Scenery, Scenery, Scenery, Sce
         { plant: "flower", count: 40, from: 4.9, to: 8.4, size: [0.8, 1.2], colors: FLOWERS, onDeck: true },
       ],
     },
-    // Loops, which are only scenery
+    // Loops that are only scenery
     {
       grass: 0x66bd74, rock: 0xc78a56, bare: 0,
       plants: [
