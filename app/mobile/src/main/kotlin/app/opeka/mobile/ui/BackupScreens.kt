@@ -19,7 +19,7 @@ import java.time.LocalDate
 
 private const val ANY_FILE = "application/octet-stream"
 
-/** SYS-23: in Settings, only without a server. */
+/** The backup in Settings, only without a server (SYS-23). */
 @Composable
 fun BackupSection(today: LocalDate, ui: BackupUi, save: (Uri, String) -> Unit) {
     // Not saveable: Android would write it to disk.
@@ -51,7 +51,7 @@ fun BackupSection(today: LocalDate, ui: BackupUi, save: (Uri, String) -> Unit) {
     ui.message?.let { Text(it) }
 }
 
-/** At the first start, so nothing on this device can be overwritten. */
+/** Restores a backup at the first start, so nothing on this device can be overwritten. */
 @Composable
 fun RestoreSection(ui: BackupUi, restore: (Uri, String) -> Unit) {
     val password = remember { TextFieldState() }

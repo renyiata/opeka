@@ -54,7 +54,7 @@ data class RideRow(
     @ColumnInfo(name = "workout_json") val workoutJson: String? = null,
     @ColumnInfo(name = "workout_ms") val workoutMs: Long? = null,
     @ColumnInfo(name = "sample_count") val sampleCount: Int? = null,
-    /** The day it was started, where I was. Null for rides from before database version 3. */
+    /** The local date on which it was started. Null for rides from before database version 3. */
     @ColumnInfo(name = "local_date") val localDate: String? = null,
     @ColumnInfo(name = "rpe_reason") val rpeReason: String? = null,
     @ColumnInfo(name = "rpe_confirmed") val rpeConfirmed: Boolean? = null,
@@ -62,7 +62,7 @@ data class RideRow(
     @ColumnInfo(name = "fluids_ml") val fluidsMl: Int? = null,
     @ColumnInfo(name = "sodium_mg") val sodiumMg: Int? = null,
     @ColumnInfo(name = "fuel_notes") val fuelNotes: String? = null,
-    /** I deleted it (LOG-9). It is no longer shown or counted, but its data stays. */
+    /** The user deleted it (LOG-9). It is no longer shown or counted, but its data stays. */
     @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
     /** The planned or custom workout it was ridden for, and a copy of that (SYS-5). */
     @ColumnInfo(name = "plan_id") val planId: String? = null,
@@ -75,7 +75,7 @@ data class RideRow(
         const val ASK = "ask"
         const val YES = "yes"
 
-        /** I declined, and that is final: such a ride is never offered or sent. */
+        /** The user declined, and that is final: such a ride is never offered or sent. */
         const val NEVER = "never"
 
         const val ACTIVE = "active"
@@ -148,7 +148,7 @@ data class RideWorldRow(
     val time: String,
     val weather: String,
     val seed: Int,
-    /** Of the RouteGenerator that made its road. */
+    /** The version of the RouteGenerator that made its road. */
     @ColumnInfo(name = "generator_version") val generatorVersion: Int,
 )
 
@@ -173,7 +173,10 @@ data class LogRow(
     }
 }
 
-/** What a record or a ride's answers were before I corrected them on this device (LOG-3). Removed only for discarded equipment (GEAR-6). */
+/**
+ * A record or the answers of a ride before they were corrected on this device (LOG-3). Removed only for discarded
+ * equipment (GEAR-6).
+ */
 @Entity(tableName = "earlier_version", indices = [Index("record_id")])
 data class EarlierVersionRow(
     @PrimaryKey(autoGenerate = true) val seq: Long = 0,
@@ -203,26 +206,26 @@ data class SyncStateRow(
     @ColumnInfo(name = "last_sync_at") val lastSyncAt: String? = null,
     /** Why the last try failed: a [SyncProblem] name. */
     val problem: String? = null,
-    /** The newest [RaceEstimate] from the server, as it came. */
+    /** The newest [RaceEstimate] from the server, unchanged. */
     @ColumnInfo(name = "estimate_json") val estimateJson: String? = null,
-    /** Every weekly [Review] from the server, as they came. */
+    /** Every weekly [Review] from the server, unchanged. */
     @ColumnInfo(name = "reviews_json") val reviewsJson: String? = null,
-    /** Every [MonthReview] from the server, as they came. */
+    /** Every [MonthReview] from the server, unchanged. */
     @ColumnInfo(name = "months_json") val monthsJson: String? = null,
-    /** The [Wear] of my equipment from the server, as it came. */
+    /** The [Wear] of the equipment from the server, unchanged. */
     @ColumnInfo(name = "equipment_json") val equipmentJson: String? = null,
 )
 
-/** The newest [SeasonPlan], as it came. One row. The server has every version. */
+/** The newest [SeasonPlan], as the server sent it. One row. The server has every version. */
 @Entity(tableName = "season_plan")
 data class PlanRow(
     @PrimaryKey val id: Int = 1,
-    /** What the server calls this content, so it is sent only when it changed. */
+    /** The server's name for this content, so it is sent only when it changed. */
     val tag: String,
     val json: String,
 )
 
-/** A conflict I still have to settle (SYS-6). No foreign key: it may arrive before its record. */
+/** A conflict that the user still has to settle (SYS-6). No foreign key: it may arrive before its record. */
 @Entity(tableName = "conflict")
 data class ConflictRow(
     @PrimaryKey val id: String,
@@ -241,13 +244,15 @@ data class RideWithWorkout(
 )
 
 /**
- * SYS-24: a part of what this device decided for my plan and my reviews while it has no server, as
- * [app.opeka.core.planning.SavedState] writes it. Not a record of mine: those are in [LogRow].
+ * A part of the plan and reviews that this device made while it has no server, as [app.opeka.core.planning.SavedState]
+ * writes it (SYS-24). This is not a record of the user: those are in [LogRow].
  */
 @Entity(tableName = "own_part", primaryKeys = ["kind", "id"])
 data class OwnPartRow(val kind: String, val id: String, val json: String)
 
-/** SYS-24: what the app shows of it. Like the columns of [SyncStateRow], which count as soon as there is a server. */
+/**
+ * What the app shows of them (SYS-24). Like the columns of [SyncStateRow], which count as soon as there is a server.
+ */
 @Entity(tableName = "own_shown")
 data class OwnShownRow(
     @PrimaryKey val id: Int = 1,
@@ -255,6 +260,6 @@ data class OwnShownRow(
     @ColumnInfo(name = "reviews_json") val reviewsJson: String,
     @ColumnInfo(name = "months_json") val monthsJson: String,
     @ColumnInfo(name = "equipment_json") val equipmentJson: String,
-    /** LIB-7: what the rules of a new version of the app would change. Null if nothing waits for my yes. */
+    /** What the rules of a new version of the app would change (LIB-7). Null if nothing waits for approval. */
     @ColumnInfo(name = "new_rules_json") val newRulesJson: String? = null,
 )

@@ -28,7 +28,7 @@ data class RideSummary(
     val endReason: EndReason? = null,
     /** From another device, so its samples arrive separately. */
     val samplesFollow: Boolean = false,
-    /** I chose not to upload it. */
+    /** The user chose not to upload it. */
     val onlyHere: Boolean = false,
     val rpeReason: String? = null,
     val rpeConfirmed: Boolean? = null,
@@ -36,7 +36,7 @@ data class RideSummary(
     val fluidsMl: Int? = null,
     val sodiumMg: Int? = null,
     val fuelNotes: String? = null,
-    /** The day it was started, where I was. Null for rides from before the app stored it. */
+    /** The local date on which it was started. Null for rides from before the app stored it. */
     val localDate: LocalDate? = null,
     /** The planned or custom workout it was ridden for, and a copy of that. */
     val planId: String? = null,
@@ -44,7 +44,7 @@ data class RideSummary(
     /** Null if it can't be read. */
     val workout: Workout? = null,
     val maxHr: Int? = null,
-    /** From the ride-only tablet, and still to be answered here (SYS-21). */
+    /** The ride is from the ride-only tablet, and its questions still have to be answered here (SYS-21). */
     val reasonNeeded: Boolean = false,
 ) {
     /** Null if it was ridden by feel or as a first test: [ftpUsed] is then only what the steps are a percentage of. */
@@ -55,8 +55,8 @@ data class RideSummary(
     val answers get() = RideAnswers(rpe, avgHr, notes, endReason, rpeReason, rpeConfirmed, carbsG, fluidsMl, sodiumMg, fuelNotes, maxHr)
 
     /**
-     * For what I rode, not for what was planned. The parts I skipped or added on the way are not taken into account:
-     * the ridden time is counted from the start.
+     * The expected RPE for the part that was ridden, not for the plan. Skipped or added parts are not taken into
+     * account: the ridden time is counted from the start.
      */
     val expected: ExpectedRpe? by lazy {
         // Without an FTP the steps don't say how hard it should feel (P55).
@@ -82,7 +82,7 @@ data class RideDetail(val summary: RideSummary, val samples: List<SampleRow>, va
     val averagePower: Double? = average { it.powerW?.toDouble() }
     val averageCadence: Double? = average { it.cadenceRpm }
 
-    /** Requirements section 8. Null while the samples haven't arrived. */
+    /** Stress and best averages of the ride (requirements section 8). Null while the samples haven't arrived. */
     fun metric(): RideMetricRow? {
         if (samples.isEmpty()) return null
         val ridden = samples.filter { it.state in CLOCK_RUNS }
@@ -148,7 +148,7 @@ data class RideAnswers(
     }
 
     companion object {
-        /** Requirements section 7. */
+        /** The RPE scale (requirements section 7). */
         val RPE_RANGE = 1..10
     }
 }

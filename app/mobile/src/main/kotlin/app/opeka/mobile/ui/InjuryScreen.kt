@@ -32,12 +32,12 @@ private val LOCATIONS =
     listOf("foot" to "Foot", "knee" to "Knee", "hip" to "Hip", "back" to "Back", "shoulder" to "Shoulder", "other" to "Other")
 private val SIDES = listOf("left" to "Left", "right" to "Right", "both" to "Both")
 
-/** LOG-4. [current] is the entry to correct, or null for a new one. */
+/** The form for an injury, an illness or travel (LOG-4). [current] is the entry to correct, or null for a new one. */
 @Composable
 fun InjuryScreen(current: InjuryIllness?, today: LocalDate, save: (InjuryIllness) -> Unit, back: () -> Unit, first: LocalDate = today) =
     InjuryPage(LOG_INJURY, current, today, save, back, first = first)
 
-/** For the injury log (UI-9). With a [note] from before there was one, nobody knows the date yet. */
+/** For the injury log (UI-9). With a [note] from before there was a log, the date is still unknown. */
 @Composable
 fun AddInjuryScreen(note: String?, today: LocalDate, save: (InjuryIllness) -> Unit, back: () -> Unit) =
     InjuryPage("Injury", null, today, save, back, forLog = true, note)
@@ -51,7 +51,7 @@ private fun InjuryPage(
     back: () -> Unit,
     forLog: Boolean = false,
     note: String? = null,
-    /** Where I tapped the calendar. */
+    /** The day that was tapped in the calendar. */
     first: LocalDate = today,
 ) = Page(title, back) {
     var kind by rememberSaveable { mutableStateOf(current?.kind ?: "injury") }
@@ -97,7 +97,7 @@ private fun InjuryPage(
     WideButton("Save", enabled = problem == null && start != null && (!forLog || location != null)) {
         val text = notes.trim().ifEmpty { null }
         val from = start ?: return@WideButton
-        // What Home asked meanwhile stays.
+        // Answers that Home got meanwhile stay.
         val before = current ?: InjuryIllness(kind, from)
         save(
             when (kind) {
@@ -116,7 +116,7 @@ fun DateField(
     day: String?,
     suggested: LocalDate = LocalDate.now(),
     minHeight: Dp = 48.dp,
-    /** The days I can choose. Null is any. */
+    /** The days that can be chosen. Null allows any day. */
     range: ClosedRange<LocalDate>? = null,
     change: (String) -> Unit,
 ) {

@@ -21,16 +21,16 @@ import kotlinx.serialization.json.Json
 
 /**
  * The same workout on one weekday, from a day on (CAL-31). Each of its workouts is an ordinary [CustomWorkout] or
- * [PlanChange]. This says how to make those of the weeks that the plan gets later.
+ * [PlanChange]. This record says how to make those of the weeks that the plan gets later.
  */
 @Serializable
 data class WeeklySeries(
     val kind: Kind,
     /** `swim`, `bike`, `run` or `strength`: a bike ride is the same sport indoors and outdoors. */
     val sport: String,
-    /** The first one. Of a change, the day the plan has it on. */
+    /** The day of the first one. For a change, the day on which the plan has it. */
     @SerialName("local_date") override val day: String,
-    /** What to add, or to do instead of the first one, with its day. Null if they are only removed. */
+    /** The workout to add, or to do instead of the first one, with its day. Null if they are only removed. */
     @SerialName("custom_json") val customJson: String? = null,
     val conflicts: Conflicts? = null,
     override val deleted: Boolean = false,
@@ -46,7 +46,7 @@ data class WeeklySeries(
         null
     }
 
-    /** Null if they become another workout, too. */
+    /** Null if they also become another workout. */
     fun move(): SeriesMove? = try {
         customJson?.takeIf { kind == Kind.CHANGE }?.let { Json.decodeFromString<SeriesMove>(it) }
     } catch (_: SerializationException) {
@@ -65,7 +65,7 @@ data class WeeklySeries(
         REMOVE,
     }
 
-    /** What to do on a day that already has a workout. */
+    /** What happens on a day that already has a workout. */
     @Serializable
     enum class Conflicts {
         @SerialName("add")
@@ -79,37 +79,39 @@ data class WeeklySeries(
     }
 }
 
-/** What [WeeklySeries.customJson] says if the workouts only move and otherwise stay as the plan has them (CAL-31). */
+/**
+ * The content of [WeeklySeries.customJson] if the workouts only move and otherwise stay as the plan has them (CAL-31).
+ */
 @Serializable
 data class SeriesMove(
-    /** Where the first one goes. The others move by as many days. */
+    /** The new day of the first one. The others move by as many days. */
     @SerialName("moved_to") val day: String,
     /** Null keeps the part of the day of each. */
     val part: String? = null,
 )
 
-/** What a record should be: a new one, or the one with this ID as it is from now on. */
+/** A record to write: a new one, or a new state for the one with this ID. */
 data class RecordWork(val id: String, val record: LogRecord)
 
-/** As the server names a sport. */
+/** The server's name for a sport. */
 fun LoggedSport.plain() = when (this) {
     LoggedSport.INDOOR_BIKE, LoggedSport.OUTDOOR_BIKE -> "bike"
     else -> name.lowercase()
 }
 
-/** The same on every device, so two of them never make a workout twice. */
+/** The same ID on every device, so two of them never make a workout twice. */
 private fun idOf(vararg parts: Any) = UUID.nameUUIDFromBytes(parts.joinToString("/").toByteArray()).toString()
 
 fun LocalDate.monday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-/** Applies the [WeeklySeries] to the calendar. Everything here only says what to write. */
+/** Applies the [WeeklySeries] to the calendar. Everything here only returns what to write. */
 class SeriesPlanner(
     private val entries: List<LogEntry>,
-    /** As the calendar shows them. */
+    /** The workouts as the calendar shows them. */
     private val workouts: List<DayWorkout>,
     private val plan: SeasonPlan?,
     private val today: LocalDate,
-    /** To a distance that I would enter myself, in my unit. */
+    /** Rounds to a distance that the user would enter, in their unit. */
     private val rounded: (meters: Double, LoggedSport) -> Double = { meters, _ -> meters },
 ) {
     private val shares = plan?.weeks.orEmpty().associate { it.monday to it.share }
@@ -120,14 +122,17 @@ class SeriesPlanner(
     private val races = entries.mapNotNull { (it.record as? Race)?.day }.toSet()
     private val all = entries.mapNotNull { entry -> (entry.record as? WeeklySeries)?.let { entry.id to it } }.sortedBy { it.first }
 
-    /** In percent of a normal week. 0: the week of an A race or the recovery after it. */
+    /** The length in percent of a normal week. 0 in the week of an A race and the recovery after it. */
     private fun shareOn(day: LocalDate) = shares[day.monday().toString()] ?: 100.0
 
     private val lastMonday: LocalDate get() = plan?.weeks?.lastOrNull()?.let { LocalDate.parse(it.monday) } ?: today.monday().plusWeeks(YEAR)
 
     val isNeeded get() = all.isNotEmpty()
 
-    /** What is missing, or no longer as long as its week allows. Empty once it is written. What I deleted, [gone], stays away. */
+    /**
+     * Workouts that are missing, or whose length no longer fits their week. Empty once they are written. Deleted ones
+     * ([gone]) are not made again.
+     */
     fun due(gone: Set<String>): List<RecordWork> = all.flatMap { (id, series) ->
         when (series.kind) {
             WeeklySeries.Kind.ADD -> added(id, series, gone)
@@ -143,7 +148,7 @@ class SeriesPlanner(
             it.brick == null && it.id !in done && it.id !in replaced
     }
 
-    /** Whether I moved it, removed it or put it back. Its place in the day alone says nothing. */
+    /** Whether the user moved it, removed it or put it back. A new place in the day alone doesn't count. */
     private fun isMine(planned: PlannedWorkout) = changes[planned.id]?.let { it.removed || it.newDay != null || it.place == null } == true
 
     private fun added(id: String, series: WeeklySeries, gone: Set<String>): List<RecordWork> {
@@ -196,7 +201,7 @@ class SeriesPlanner(
         return kept + new
     }
 
-    /** After the plan changed, for example for a new race. What I changed myself stays. */
+    /** Adapts the workouts after the plan changed, for example for a new race. The user's own changes stay. */
     private fun refreshed(id: String, now: CustomWorkout, base: CustomWorkout, day: LocalDate): RecordWork? {
         if (day < today || now.day != day.toString()) return null
         val wanted = base.on(day).copy(replacesId = now.replacesId)
@@ -211,13 +216,16 @@ class SeriesPlanner(
     private fun CustomWorkout.on(day: LocalDate, share: Double = shareOn(day)) =
         copy(day = day.toString(), replacesId = null).let { if (share == 0.0) it else it.shortened(share, rounded) }
 
-    /** What is of the same kind as [one] from its day on, in the order of the days: the same sport on that weekday. */
+    /** Workouts of the same kind as [one] from its day on, in the order of the days: the same sport on that weekday. */
     fun sameKind(one: DayWorkout): List<DayWorkout> = workouts.filter {
         !it.isDone && it.day >= one.day && it.day >= today && it.day.dayOfWeek == one.day.dayOfWeek &&
             it.sport.plain() == one.sport.plain() && it.brick == null
     }
 
-    /** Whether a new one of every week meets a workout somewhere, other than the one [without] that becomes the first of them. */
+    /**
+     * Whether a new weekly workout meets another workout somewhere, except the one [without] that becomes the first of
+     * them.
+     */
     fun conflictsOf(custom: CustomWorkout, without: DayWorkout? = null): List<DayWorkout> {
         val first = LocalDate.parse(custom.day)
         return workouts.filter { it.id != without?.id && !it.isDone && it.day >= first && it.day.dayOfWeek == first.dayOfWeek && shareOn(it.day) > 0 && it.day.toString() !in races }
@@ -226,7 +234,7 @@ class SeriesPlanner(
     /** Changes [one] and all of its kind to [made], or removes them if that is null. [newId] is for a new [WeeklySeries]. */
     fun changeAll(one: DayWorkout, made: CustomWorkout?, newId: String): List<RecordWork> {
         val shift = made?.let { ChronoUnit.DAYS.between(one.day, LocalDate.parse(it.day)) } ?: 0
-        // A series that is already on this weekday goes on with the new content.
+        // A series that is already on this weekday continues with the new content.
         val before = shownWith(one)
         val native = before.find { (_, it) -> it.kind != WeeklySeries.Kind.ADD && it.first.dayOfWeek == one.day.dayOfWeek }
         val id = native?.first ?: newId
@@ -247,7 +255,9 @@ class SeriesPlanner(
         return listOfNotNull(RecordWork(id, whole).takeIf { native != null || !isClaimed(one) }) + earlier + each
     }
 
-    /** Moves [one] to [day] and all of its kind by as many days. Each stays what it is. [part] is for those of the plan. */
+    /**
+     * Moves [one] to [day] and all of its kind by as many days. Their content stays. [part] is for those of the plan.
+     */
     fun moveAll(one: DayWorkout, day: LocalDate, part: String?, newId: String): List<RecordWork> {
         val shift = ChronoUnit.DAYS.between(one.day, day)
         val series = shownWith(one).filter { (_, it) -> it.kind != WeeklySeries.Kind.REMOVE }.map { (own, it) ->
@@ -279,11 +289,13 @@ class SeriesPlanner(
         )
     }
 
-    /** The series that put something on the weekday of [one], in its sport. */
+    /** The series that added something on the weekday of [one], in its sport. */
     private fun shownWith(one: DayWorkout) =
         all.filter { (_, it) -> it.shownDay()?.dayOfWeek == one.day.dayOfWeek && (it.custom()?.sport?.plain() ?: it.sport) == one.sport.plain() }
 
-    /** Whether a series already says what becomes of the workouts that the plan has on this weekday. A second one would do it twice. */
+    /**
+     * Whether a series already changes the workouts that the plan has on this weekday. A second one would do it twice.
+     */
     private fun isClaimed(one: DayWorkout) =
         all.any { (_, it) -> it.kind != WeeklySeries.Kind.ADD && it.first.dayOfWeek == one.day.dayOfWeek && it.sport == one.sport.plain() }
 
@@ -293,7 +305,7 @@ class SeriesPlanner(
     private fun WeeklySeries.shownDay(): LocalDate? =
         if (kind == WeeklySeries.Kind.REMOVE) first else (custom()?.day ?: move()?.day)?.let(LocalDate::parse)
 
-    /** The week of an A race, and a day that is over, stay as they are. */
+    /** The week of an A race and past days stay as they are. */
     private fun canHave(day: LocalDate) = day >= today && shareOn(day) != 0.0 && day.toString() !in races
 
     private fun moved(planned: PlannedWorkout, day: LocalDate, part: String?): RecordWork? {
@@ -319,17 +331,20 @@ class SeriesPlanner(
     }
 
     companion object {
-        /** SYS-2 */
+        /** The plan covers at most a year (SYS-2). */
         private const val YEAR = 52L
 
-        /** Also before the plan had an easier week there. */
+        /** A full week is always included, even before the plan has an easier one there. */
         private val SHARES = listOf(100.0)
 
         fun write(custom: CustomWorkout) = RecordType.write(custom).toString()
     }
 }
 
-/** For an easier week with [percent] of a normal one: strength has half the sets, everything else less time or distance. */
+/**
+ * The workout for an easier week with [percent] of a normal one: strength has half the sets, everything else less time
+ * or distance.
+ */
 fun CustomWorkout.shortened(percent: Double, rounded: (meters: Double, LoggedSport) -> Double): CustomWorkout {
     if (percent >= 100) return this
     val share = percent / 100
@@ -362,7 +377,7 @@ private fun Workout.shortened(share: Double): Workout {
         }
     }
     return copy(
-        // A new one: a ride keeps pointing to the steps it was ridden with.
+        // A new ID, because a ride keeps pointing to the steps it was ridden with.
         id = idOf(id, share),
         steps = steps.map { part ->
             when (part) {
@@ -375,5 +390,5 @@ private fun Workout.shortened(share: Double): Workout {
 
 private const val FIVE_MINUTES = 300L
 
-/** Seconds. */
+/** In seconds. */
 private const val STEP = 30

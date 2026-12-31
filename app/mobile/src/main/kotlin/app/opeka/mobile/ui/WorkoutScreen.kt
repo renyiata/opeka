@@ -43,12 +43,12 @@ class WorkoutPageActions(
     val change: () -> Unit,
     val openInjury: () -> Unit,
     val save: (LoggedWorkout) -> Unit,
-    /** Also saves the values I accepted (TEST-2, TEST-3). */
+    /** Also saves the accepted results of a test (TEST-2, TEST-3). */
     val saveTest: (LoggedWorkout, List<UserStat>) -> Unit,
     val useFtp: (Int) -> Unit,
     val edit: () -> Unit,
     val delete: () -> Unit,
-    /** The trash can of a workout that isn't done. */
+    /** The remove button of a workout that isn't done. */
     val remove: @Composable () -> Unit = {},
 )
 
@@ -73,7 +73,7 @@ fun WorkoutScreen(workout: DayWorkout, ui: RideUi, log: LogUi, detail: RideDetai
         }
     }
 
-/** At the top right (UI-7): what I can do with this workout. */
+/** The buttons at the top right (UI-7). */
 @Composable
 private fun Corner(workout: DayWorkout, log: LogUi, actions: WorkoutPageActions) {
     var deleting by rememberSaveable(workout.id) { mutableStateOf(false) }
@@ -85,7 +85,7 @@ private fun Corner(workout: DayWorkout, log: LogUi, actions: WorkoutPageActions)
         actions.remove()
     }
     if (deleting) {
-        // LOG-9
+        // Deletes a log after a confirmation (LOG-9).
         DeleteDialog(
             "Delete this workout?",
             "What you logged is removed from both devices and all totals. Opeka can't bring it back.",
@@ -160,7 +160,7 @@ fun StartRide(workout: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> 
     if (ui.unfinished != null) Text("Resume or save the unfinished ride on Home first.")
     val isReady = ui.savedTrainer != null && ui.unfinished == null
     when {
-        // A first test that I added says itself which one it is.
+        // A first test that the user added already says which one it is.
         ui.ftpWatts != null || workout.workout?.referenceWatts != null -> WideButton("Ride", enabled = isReady) { ride(null) }
         !workout.isRampTest -> WideButton("Ride by feel", enabled = isReady) { ride(null) }
         !log.firstTestIsDue -> Text(TOO_EARLY)
@@ -171,7 +171,7 @@ fun StartRide(workout: DayWorkout, ui: RideUi, log: LogUi, chooseTrainer: () -> 
     }
 }
 
-/** TEST-8 */
+/** Shown to a beginner instead of the first test (TEST-8). */
 const val TOO_EARLY = "Your first FTP test comes after 4 weeks of training. Until then, ride by feel. If you know your FTP, enter it in User stats."
 
 fun FirstTest.buttonText() = if (this == FirstTest.GENTLE) "Ride the gentle test" else "Ride the standard test"
@@ -181,7 +181,10 @@ fun FirstTest.shownText() = when (this) {
     FirstTest.STANDARD -> "Standard, if you ride regularly: "
 } + "starts at $startWatts W and adds $stepWatts W each minute, up to $mostWatts W. Stop when you can't hold it. Your FTP is 75% of the best minute."
 
-/** LOG-2: the time and distance as planned, which count as real once I save them, where I swim, which is nearly always the pool, and the sets as planned, without ticks. */
+/**
+ * A new log with the planned values (LOG-2). Time and distance count as real once they are saved. A swim is in the
+ * pool, which is nearly always right, and the sets have no ticks yet.
+ */
 fun DayWorkout.newLog() = LoggedWorkout(
     sport = sport,
     day = day.toString(),
@@ -193,7 +196,7 @@ fun DayWorkout.newLog() = LoggedWorkout(
     setsJson = exercises.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
 )
 
-/** LOG-6: what it was compared with, also once it is logged. */
+/** The plan that the log was compared with, also once it is saved (LOG-6). */
 val DayWorkout.plannedForLog: LogForm.Planned? get() = when {
     log == null -> LogForm.Planned(seconds, custom?.distanceM)
     custom != null -> LogForm.Planned(custom.durationS, custom.distanceM)

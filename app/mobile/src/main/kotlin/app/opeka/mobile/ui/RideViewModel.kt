@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 
 data class RideUi(
     val ftpWatts: Int? = null,
-    /** The FTP of the other device, while I have to say which one is right. */
+    /** The FTP of the other device, while the user has to choose which one is right. */
     val otherFtp: Int? = null,
     /** The first start is over (UI-14). */
     val introduced: Boolean = false,
@@ -46,7 +46,7 @@ data class RideUi(
     val savedTrainer: SavedTrainer? = null,
     val scanning: Boolean = false,
     val found: List<SavedTrainer> = emptyList(),
-    /** False until settings have been read. */
+    /** False until the settings have been read. */
     val settingsRead: Boolean = false,
     /** False until the database has said whether a ride was interrupted. */
     val ridesRead: Boolean = false,
@@ -123,7 +123,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
             val new = try {
                 RideDatabase.get(getApplication()).rides().samplesAfter(engine.rideId, last)
             } catch (_: SQLException) {
-                return@collect // The ride goes on, and the next second tries again.
+                return@collect // The ride continues, and the next second tries again.
             }
             if (new.isEmpty()) return@collect
             last = new.last().seq
@@ -216,7 +216,7 @@ class RideViewModel(app: Application) : AndroidViewModel(app) {
 
     fun leaveFinish() = mutableUi.update { it.copy(finished = null) }
 
-    /** Does something to the ride in progress, if there is one. */
+    /** Runs [action] on the ride in progress, if there is one. */
     fun onRide(action: RideEngine.() -> Unit) {
         RideService.active.value?.engine?.action()
     }

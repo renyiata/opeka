@@ -6,15 +6,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** [other] is set while I have to choose: the FTP the other device already saved. */
+/** [other] is set while the user has to choose: the FTP the other device already saved. */
 data class FtpState(val watts: Int?, val other: Int? = null, val next: Next = Next.NOTHING) {
-    /** What is left to do with the FTP from before version 0.5, which had no history. */
+    /** What is left to do with the FTP from before database version 5, which had no history. */
     enum class Next { NOTHING, ADD, FORGET }
 
     companion object {
         /**
-         * [old] is the FTP from before version 0.5, and [saved] the newest one in User stats. [ready] once everything
-         * from the other device is here, or if there is no server. Until then the old one stays in use.
+         * [old] is the FTP from before database version 5, and [saved] the newest one in User stats. [ready] once
+         * everything from the other device is here, or if there is no server. Until then the old one stays in use.
          */
         fun of(old: Int?, saved: Int?, ready: Boolean) = when {
             old == null -> FtpState(saved)
@@ -31,7 +31,7 @@ class FtpStore(private val settings: Settings, private val dao: SyncDao, private
     private val log = LogStore(dao, today)
 
     val state: Flow<FtpState> = combine(settings.oldFtpWatts, saved(), dao.watchState()) { old, saved, sync ->
-        // The database update cleared the time of the last sync, so there was a whole one since.
+        // The database update cleared the time of the last sync, so there has been a complete one since.
         FtpState.of(old, saved, ready = sync == null || sync.lastSyncAt != null)
     }.distinctUntilChanged()
 
@@ -42,7 +42,7 @@ class FtpStore(private val settings: Settings, private val dao: SyncDao, private
     suspend fun save(watts: Int) {
         require(watts > 0) { "FTP must be above 0" }
         log.add(UserStat(Stat.FTP.wire, today().toString(), watts.toDouble()))
-        // Only now, so a stop in between can't lose it.
+        // Removed only now, so a stop in between can't lose it.
         settings.forgetOldFtp()
     }
 
@@ -56,6 +56,6 @@ class FtpStore(private val settings: Settings, private val dao: SyncDao, private
         return state.next == FtpState.Next.ADD
     }
 
-    /** I chose the one from the other device. */
+    /** The user chose the FTP from the other device. */
     suspend fun useOther() = settings.forgetOldFtp()
 }

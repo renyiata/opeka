@@ -98,7 +98,7 @@ private inline fun <reified T : LogRecord> List<LogEntry>.only(): List<Saved<T>>
 
 data class LogUi(
     val today: LocalDate,
-    /** Oldest first: everything done, and everything planned that isn't. */
+    /** Oldest first: every completed workout, and every planned one that isn't done. */
     val workouts: List<DayWorkout> = emptyList(),
     val marks: List<Mark> = emptyList(),
     /** Every reading, oldest first. If a day has two, from two devices, the last one counts. */
@@ -110,63 +110,69 @@ data class LogUi(
     val stats: List<Saved<UserStat>> = emptyList(),
     val phases: List<Saved<WeightPhase>> = emptyList(),
     val races: List<Saved<Race>> = emptyList(),
-    /** SYS-24: this device never had a server, so it plans by itself. */
+    /** This device never had a server, so it makes the plan itself (SYS-24). */
     val plansItself: Boolean = false,
-    /** SYS-24: the last try to update the plan failed. */
+    /** The last try to update the plan failed (SYS-24). */
     val planFailed: Boolean = false,
-    /** LIB-7: what a new version of the app would change in my plan. Only without a server. */
+    /** What a new version of the app would change in the plan (LIB-7). Only without a server. */
     val newRules: NewRules? = null,
     /** Null until the server has sent one. */
     val estimate: RaceEstimate? = null,
     /** Every weekly review, newest first (REV-9). */
     val reviews: List<Review> = emptyList(),
     val months: List<MonthReview> = emptyList(),
-    /** GEAR-1, oldest first. */
+    /** All equipment, oldest first (GEAR-1). */
     val equipment: List<Saved<Equipment>> = emptyList(),
-    /** By the ID of the equipment. */
+    /** The wear by the ID of the equipment. */
     val wear: Map<String, Wear> = emptyMap(),
     /** Null until the server has sent one. Its workouts are in [workouts]. */
     val plan: SeasonPlan? = null,
-    /** What I took out of the plan from today on, and my changes by the ID they belong to (CAL-4). */
+    /** Workouts that were removed from today on, and all plan changes by the ID they belong to (CAL-4). */
     val removed: List<DayWorkout> = emptyList(),
     val changes: Map<String, PlanChange> = emptyMap(),
     val checks: List<Saved<InjuryCheck>> = emptyList(),
-    /** Cards on Home that I answered. */
+    /** Cards on Home that were answered. */
     val dismissed: Set<String> = emptySet(),
-    /** Until a new user chose what to enter in the morning. */
+    /** True until a new user has chosen what to enter in the morning. */
     val asksMorning: Boolean = false,
     val series: SeriesPlanner = SeriesPlanner(emptyList(), workouts, plan, today),
     val morningOff: Set<Reading> = emptySet(),
-    /** What was calculated from the samples of each ride. */
+    /** The values calculated from the samples of each ride. */
     val metrics: Map<String, RideMetricRow> = emptyMap(),
     /** False until the database has answered. */
     val loaded: Boolean = false,
 ) {
-    /** UI-2. A brick stays until both parts are done. */
+    /** The sessions left today (UI-2). A brick stays until both parts are done. */
     val left get() = workouts.filter { it.day == today }.sessions().filter { session -> session.any { !it.isDone } }
 
     val health by lazy { Health(today, marks.map { it.id to it.record }, checks.map { it.record }, workouts, plan) }
 
-    /** PAIN-2: an injury and today's run, which another sport can replace. */
+    /** An injury and today's run, which another sport can replace (PAIN-2). */
     val runOffer get() = health.otherSport?.takeIf { (_, run) -> keepKey(run.id) !in dismissed }
 
-    /** From the first day back. During the break the server counts as if I trained today, so only if that sport is planned. */
+    /**
+     * Shown from the first day back. During the break the server counts as if there was training today, so only if that
+     * sport is planned.
+     */
     val breaks get() = plan?.breaks.orEmpty().filter { one ->
         one.key !in dismissed && (one.back < today.toString() || workouts.any { it.day == today && it.sport.plain() == one.sport })
     }
 
-    /** CAL-26: what my last workouts changed, until the changed one is over, or I took it back or read it. */
+    /**
+     * Plan changes after the last workouts (CAL-26). Shown until the changed workout is over, or the user has read or
+     * undone them.
+     */
     val settled: List<SeasonPlan.Settled> get() {
         val kept = stats.filter { it.record.name == SETTLING_KEPT }.map { it.record.text }.toSet()
         return plan?.settled.orEmpty().filter { it.until >= today.toString() && it.id !in kept && settledKey(it.id) !in dismissed }
     }
 
-    /** CAL-30: my level went up by itself in the last weeks, until I read it or took it back. */
+    /** The level went up automatically in the last weeks (CAL-30). Shown until the user has read or undone it. */
     val levelUp: Saved<UserStat>? get() = stats.lastOrNull { it.record.name == LEVEL_UP }?.takeIf {
         LocalDate.parse(it.record.day) > today.minusWeeks(LEVEL_SHOWN_WEEKS) && history(Stat.LEVEL).lastOrNull()?.record?.text == it.record.text && levelKey(it.id) !in dismissed
     }
 
-    /** CAL-25: the plan begins on the day of the first start, not on a Monday. */
+    /** The plan begins on the day of the first start, not on a Monday (CAL-25). */
     val startsAtOnce get() = stats.any { it.record.name == SETTLING_IN }
 
     /** Rides from the ride-only tablet that were cut short or felt unusual (SYS-21), oldest first. */
@@ -178,19 +184,19 @@ data class LogUi(
             history(Stat.FTP).lastOrNull()?.let { LocalDate.parse(it.record.day) < one.day } != false
     }
 
-    /** Rules that it would break to have [added] instead of [instead] (CAL-4). */
+    /** Rules that would be broken by having [added] instead of [instead] (CAL-4). */
     fun warnings(added: List<DayWorkout>, instead: List<DayWorkout>): List<String> {
         val gone = instead.map { it.id }.toSet()
-        // What I missed puts no load on a day or a week.
+        // A missed workout puts no load on a day or a week.
         val now = workouts.filter { it.isDone || it.day >= today }
         val time = TimeToTrain(stats.map { it.record })
-        // P3
+        // No hard run in the first weeks (P3).
         val tooEarly = added.any { it.sport == LoggedSport.RUN && it.isHard && it.content?.test != true } && history(Stat.RUN_THRESHOLD).isEmpty()
         return listOfNotNull("Until your first run test, all runs should be easy.".takeIf { tooEarly }) +
             newWarnings(now, now.filter { it.id !in gone } + added, races.map { it.record }, time, plan?.weeks.orEmpty())
     }
 
-    /** CAL-16: the plan needs an A race or something else to train for, or has one race too many. */
+    /** The plan needs an A race or another goal, or has one race too many (CAL-16). */
     val racesNeedMe: Boolean get() {
         val coming = Race.comingARaces(races.map { it.record }, today).size
         return loaded && (coming > 1 || coming == 0 && history(Stat.TRAINING_FOR).isEmpty())
@@ -198,21 +204,24 @@ data class LogUi(
 
     private val isBeginner get() = history(Stat.LEVEL).lastOrNull()?.record?.text == "beginner"
 
-    /** TEST-8: a beginner trains for 4 weeks first. Anyone can still enter an FTP or use a test they know. */
+    /**
+     * A beginner trains for 4 weeks before the first test (TEST-8). Everyone can still enter an FTP or use a test they
+     * know.
+     */
     val firstTestIsDue: Boolean get() {
         if (!isBeginner) return true
         val first = workouts.firstOrNull { it.isDone && it.sport != LoggedSport.STRENGTH }?.day ?: return false
         return first <= today.minusWeeks(BEGINNER_FIRST_TEST_WEEKS)
     }
 
-    /** UI-14: what is missing before the first plan. Null if there is one, or I hid it. */
+    /** What is missing before the first plan (UI-14). Null if there is one, or if the card was hidden. */
     val planNeeds: List<String>? get() {
         if (!loaded || plan?.workouts?.isNotEmpty() == true || PLAN_NEEDS in dismissed) return null
         val trained = workouts.filter { it.isDone && it.sport != LoggedSport.STRENGTH }.map { it.day }
         return PlanNeeds.missing(today, stats.mapNotNull { it.record.stat }.toSet(), races.map { it.record }, trained, history(Stat.FIRST_WEEK).map { LocalDate.parse(it.record.day) }, isBeginner)
     }
 
-    /** REV-9: until I answered everything, or Monday is over. */
+    /** Whether a review still needs an answer (REV-9): until everything is answered, or Monday is over. */
     val reviewNeedsMe get() = reviews.any { it.needsMe(today) }
 
     val shoes get() = equipment.filter { it.record.kind == Equipment.SHOE }
@@ -220,10 +229,10 @@ data class LogUi(
     /** The newest, should two devices have entered one. */
     fun part(kind: String) = equipment.lastOrNull { it.record.kind == kind }
 
-    /** Until the first sync, what I entered. */
+    /** Until the first sync, the wear that was entered. */
     fun wearOf(id: String, part: Equipment) = wear[id]?.wearM ?: part.startM
 
-    /** What the workouts of the week before this Monday cost. Null if none of them has a value. */
+    /** The total stress of the workouts in the week before this Monday. Null if none of them has a value. */
     fun stressBefore(monday: LocalDate): Double? =
         workouts.filter { it.isDone && it.day >= monday.minusWeeks(1) && it.day < monday }.mapNotNull { it.stress }.takeIf { it.isNotEmpty() }?.sum()
 
@@ -242,18 +251,18 @@ data class LogUi(
     val maxHr get() = MaxHr(stats.map { it.record }, today)
     val bikeLthr get() = BikeLthr(stats.map { it.record })
 
-    /** UI-9: newest first. */
+    /** All injuries, newest first (UI-9). */
     val injuries get() = marks.filter { it.record.kind == "injury" }.sortedByDescending { it.first }
 
-    /** UI-9: every swim in open water I logged, newest first. */
+    /** Every logged swim in open water, newest first (UI-9). */
     val openWaterSwims get() = workouts.filter { it.log != null && it.isOpenWater }.asReversed()
 
     /** Every value of one kind, oldest first. */
     fun history(stat: Stat) = stats.filter { it.record.stat == stat }
 
     /**
-     * To turn a distance into time (CUST-7): my easy run pace, or my pool pace as the plan finds it (P55). Null for a run
-     * without a pace, and for every other sport.
+     * Seconds per meter, to turn a distance into time (CUST-7): the easy run pace, or the pool pace as the plan finds
+     * it (P55). Null for a run without a pace, and for every other sport.
      */
     fun secondsPerMeter(sport: LoggedSport): Double? = when (sport) {
         LoggedSport.RUN -> history(Stat.RUN_PACE).lastOrNull()?.record?.value?.let { it / DisplayUnit.MILES.toStored(1.0) }
@@ -266,7 +275,10 @@ data class LogUi(
         else -> null
     }
 
-    /** P2: my swim target over the distance of the next A race. Only a reference, because RPE decides. Null if either is missing. */
+    /**
+     * The target swim pace for the distance of the next A race (P2). Only a reference, because RPE decides. Null if
+     * either is missing.
+     */
     val raceSwimPace: UserStat? get() {
         val target = history(Stat.TARGET_SWIM).lastOrNull()?.record?.value ?: return null
         val meters = Race.comingARaces(races.map { it.record }, today).minByOrNull { it.day }?.swimM?.takeIf { it > 0 } ?: return null
@@ -278,10 +290,10 @@ data class LogUi(
         exercises.filter { it.record.position(workout) != null }.sortedWith(compareBy({ it.record.position(workout) }, { it.id }))
 
     companion object {
-        /** Like the times of a race (RACE-1). */
+        /** As many days as the times of a race (RACE-1). */
         private const val TEST_SHOWN_DAYS = 3L
 
-        /** P55 */
+        /** The weeks of training before a beginner's first test (P55). */
         private const val BEGINNER_FIRST_TEST_WEEKS = 4L
         private const val LEVEL_SHOWN_WEEKS = 4L
 
@@ -321,7 +333,7 @@ class LogActions(
     val add: (LogRecord) -> Unit = {},
     /** Saves what differs between the record and the one that was shown. */
     val correct: (id: String, record: LogRecord, shown: LogRecord) -> Unit = { _, _, _ -> },
-    /** Only after I confirmed it (LOG-9). */
+    /** Call this only after the user confirmed it (LOG-9). */
     val delete: (String) -> Unit = {},
     /** With the ID of a planned workout or a whole brick. */
     val changePlan: (id: String, change: PlanChange) -> Unit = { _, _ -> },
@@ -329,7 +341,7 @@ class LogActions(
     val saveAll: (List<RecordWork>) -> Unit = {},
     /** Saves a new record and removes the one with this ID. */
     val replace: (id: String, record: LogRecord) -> Unit = { _, _ -> },
-    /** Permanent, so only with the server. Calls back once it is saved there. */
+    /** A permanent change, so it needs the server if there is one. Calls [saved] once it is saved there. */
     val saveExercises: (List<ExerciseChange>, saved: () -> Unit) -> Unit = { _, _ -> },
     /** Needs the server too. */
     val answerReview: (reviewId: String, List<ReviewAnswer>) -> Unit = { _, _ -> },
@@ -337,15 +349,15 @@ class LogActions(
     val dismiss: (String) -> Unit = {},
     /** What may explain a stall, or null to take that back. */
     val explainStall: (reviewId: String, causes: List<String>?) -> Unit = { _, _ -> },
-    /** GEAR-6: `good`, `replaced` or `discarded`. */
+    /** Answers an equipment check with `good`, `replaced` or `discarded` (GEAR-6). */
     val answerCheck: (reviewId: String, equipmentId: String, answer: String) -> Unit = { _, _, _ -> },
-    /** LIB-7: the ID of the [NewRules] I saw. */
+    /** Applies new rules (LIB-7), with the ID of the [NewRules] on the screen. */
     val useNewRules: (id: String) -> Unit = {},
     /** What Home should not ask for in the morning (WT-1). */
     val chooseMorning: (off: Set<Reading>) -> Unit = {},
 )
 
-/** What Home remembers once I hid what the plan needs. */
+/** Saved when the card with what the plan needs was hidden. */
 const val PLAN_NEEDS = "plan-needs"
 
 /** The same for a note about a workout of the first weeks. */
@@ -353,7 +365,7 @@ fun settledKey(id: String) = "settled-$id"
 
 fun levelKey(id: String) = "level-$id"
 
-/** The user stat with the level that I reached by training (CAL-30). */
+/** The user stat with the level that was reached by training (CAL-30). */
 const val LEVEL_UP = "level_up"
 
 /** Everything logged and everything to do today. */
@@ -380,7 +392,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         scope.launch {
-            // From the server, or from this device if there never was one (SYS-24).
+            // A value from the server, or from this device if there never was one (SYS-24).
             fun <T> made(server: (SyncStateRow) -> T, here: (OwnShownRow) -> T): Flow<T?> =
                 combine(dao.watchState(), dao.watchOwn()) { state, own -> if (state != null) server(state) else own?.let(here) }.distinctUntilChanged()
             val estimate = made({ it.estimateJson }, { it.estimateJson }).map(RaceEstimate::read)
@@ -397,7 +409,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 .combine(planFailed) { all, failed -> all.copy(planFailed = failed) }
                 .combine(made({ null }, { it.newRulesJson })) { all, found -> all.copy(newRules = readNewRules(found)) }.flowOn(Dispatchers.Default).collect { mutableUi.value = it }
         }
-        // CAL-31: what a workout of every week still lacks, for example after the plan got a week more. Not during a ride.
+        // Adds what a weekly workout still lacks, for example after the plan got a week more (CAL-31). Not during a
+        // ride.
         scope.launch(Dispatchers.Default) {
             combine(ui, RideService.active.map { it == null }.distinctUntilChanged()) { shown, isFree -> shown.series.takeIf { isFree && shown.loaded && it.isNeeded } }
                 .filterNotNull().distinctUntilChanged().conflate().collect { series ->
@@ -408,7 +421,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch(Dispatchers.Default) { PlanAdvice.prepare() }
         // Again after every change, because samples from the other device can arrive later.
         scope.launch(Dispatchers.Default) { rides.history.collect(rides::calculateMetrics) }
-        // SYS-24: at the start, after every change, on a new day and after a ride. With a server it does nothing.
+        // Updates the plan of this device (SYS-24): at the start, after every change, on a new day and after a ride.
+        // With a server it does nothing.
         scope.launch(Dispatchers.Default) {
             if (planner.isInCharge()) PlanWorker.regularly(app)
             combine(log.entries.distinctUntilChanged(), rides.history.distinctUntilChanged(), days(), RideService.active.map { it == null }.distinctUntilChanged()) { _, _, _, _ -> }
@@ -495,7 +509,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Null also if an earlier version of the app wrote it in another way. It is written again at once. */
+    /** Null also if an earlier version of the app wrote it in another way. It is then written again. */
     private fun readNewRules(json: String?): NewRules? = try {
         json?.let { Json.decodeFromString<NewRules>(it) }
     } catch (_: IllegalArgumentException) {

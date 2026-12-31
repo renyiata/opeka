@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.toSize
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** How long I hold a card to pick it up (CAL-4). */
+/** How long to hold a card to pick it up (CAL-4). */
 const val HOLD_MS = 200L
 
 /** How long the other cards take to make room. */
@@ -59,10 +59,10 @@ private const val PUSH_MS = 160
 /** Above the first card, and between two. */
 val CARD_GAP = 4.dp
 
-/** A place between the cards of a day: above the card [before], or below the last one that I can move. */
+/** A place between the cards of a day: above the card [before], or below the last one that can move. */
 data class Gap(val day: LocalDate, val before: String?)
 
-/** Where I let go of a card. */
+/** The place where a card was dropped. */
 data class Drop(
     val session: String,
     val day: LocalDate,
@@ -70,23 +70,26 @@ data class Drop(
     val before: String?,
 )
 
-/** Where the days and the cards of the calendar are, and which card I hold. All places are in the whole window. */
+/** Where the days and the cards of the calendar are, and which card is held. All places are in the whole window. */
 class DragBoard {
-    /** What is seen of a day, and all of it. */
+    /** The visible part of each day, and all of it. */
     private val days = mutableMapOf<LocalDate, Pair<Rect, Rect>>()
     private val cards = mutableMapOf<String, Rect>()
 
-    /** The open gaps, and what is left of the place of the card I hold. Without them, a gap would push away the card that decides where it is. */
+    /**
+     * The open gaps, and the rest of the place that the held card left. Without them, a gap would push away the card
+     * that decides where it is.
+     */
     private val fillers = mutableMapOf<Any, Rect>()
     private var grabbedAt = Offset.Zero
     private var pickedUpAt = Offset.Zero
     private var home: Gap? = null
 
-    /** Whether I took it anywhere. If not, I only held it. */
+    /** Whether the card was moved. If not, it was only held. */
     var isMoved = false
         private set
 
-    /** Still set after I let go, until the calendar shows it at its new place. */
+    /** Still set after the card was dropped, until the calendar shows it at its new place. */
     var held by mutableStateOf<String?>(null)
         private set
     var isDown by mutableStateOf(false)
@@ -106,7 +109,7 @@ class DragBoard {
     private var isInstant by mutableStateOf(false)
     val motion: AnimationSpec<Float> get() = if (isInstant) snap() else tween(PUSH_MS)
 
-    /** The top left corner of the card I hold. */
+    /** The top left corner of the held card. */
     val corner get() = pointer - grabbedAt
 
     fun place(day: LocalDate, seen: Rect?, whole: Rect = Rect.Zero) = days.put(day, seen?.let { it to whole })
@@ -139,16 +142,16 @@ class DragBoard {
         findDay(first)
     }
 
-    /** Also after the weeks scrolled under a finger that stands still. */
+    /** Also called when the weeks scroll under a finger that stands still. */
     fun findDay(first: LocalDate) {
         if (!isDown) return
         val day = days.entries.find { pointer in it.value.first }?.key
         over = day
-        // Everywhere else it goes back.
+        // Dropped anywhere else, the card goes back.
         gap = if (day != null && day >= first) gapOn(day) else home
     }
 
-    /** A card makes way once the one I hold covers half of it. */
+    /** A card moves aside once the held one covers half of it. */
     private fun gapOn(day: LocalDate): Gap {
         val area = days.getValue(day).second
         val middle = corner.y + size.height / 2
@@ -186,7 +189,7 @@ fun Modifier.isDay(board: DragBoard, day: LocalDate): Modifier {
     return onGloballyPositioned { board.place(day, it.boundsInRoot(), it.whole()) }
 }
 
-/** Tells the [board] where a card is that I can pick up. */
+/** Tells the [board] where a movable card is. */
 @Composable
 fun Modifier.isMovable(board: DragBoard, session: String): Modifier {
     DisposableEffect(session) { onDispose { board.place(session, null) } }
@@ -199,7 +202,10 @@ private fun Modifier.isFiller(board: DragBoard, key: Any): Modifier {
     return onGloballyPositioned { board.placeFiller(key, it.whole()) }
 }
 
-/** Opens where the card I hold would land, and pushes the cards below it down (CAL-4). [content] is the card, once I let it go. */
+/**
+ * Opens a gap where the held card would land, and pushes the cards below it down (CAL-4). [content] is the card, once
+ * it is dropped.
+ */
 @Composable
 fun GapHere(board: DragBoard, gap: Gap, content: @Composable () -> Unit) {
     val share by animateFloatAsState(if (board.gap == gap) 1f else 0f, board.motion, label = "gap")
@@ -215,7 +221,7 @@ fun GapHere(board: DragBoard, gap: Gap, content: @Composable () -> Unit) {
     }
 }
 
-/** The place of a card, which closes while I hold it. */
+/** The place of a card, which closes while the card is held. */
 @Composable
 fun CardPlace(board: DragBoard, session: String, content: @Composable () -> Unit) {
     val isHeld = board.held == session
@@ -231,8 +237,9 @@ fun CardPlace(board: DragBoard, session: String, content: @Composable () -> Unit
 }
 
 /**
- * Picks up a card after [HOLD_MS]. If I let it go where it was, I only held it. This is on the whole calendar and not on the card, because the card leaves the screen
- * when I drag it to another week. A tap still opens a card, and a swipe still scrolls.
+ * Picks up a card after [HOLD_MS]. A card that is released where it was counts as held. This is on the whole calendar
+ * and not on the card, because the card leaves the screen when it is dragged to another week. A tap still opens a card,
+ * and a swipe still scrolls.
  */
 fun Modifier.dragsCards(board: DragBoard, first: LocalDate, hold: (session: String) -> Unit = {}, drop: (Drop) -> Unit): Modifier = composed {
     val haptics = LocalHapticFeedback.current
@@ -268,7 +275,7 @@ fun Modifier.dragsCards(board: DragBoard, first: LocalDate, hold: (session: Stri
                     }
                 }
             } finally {
-                // Also if something else took the finger away: then the card stays where it was.
+                // Also if something else interrupted the touch: then the card stays where it was.
                 if (result == null) board.release(instant = false)
             }
             result?.let {
@@ -283,7 +290,7 @@ fun Modifier.dragsCards(board: DragBoard, first: LocalDate, hold: (session: Stri
     }
 }
 
-/** Scrolls while I hold a card near the top or bottom of the weeks, but not above [first]: those days are over. */
+/** Scrolls while a card is held near the top or bottom of the weeks, but not above [first]: earlier days are over. */
 @Composable
 fun ScrollAtEdges(board: DragBoard, list: LazyListState, first: Int, today: LocalDate, bounds: () -> Rect) {
     val (edge, speed) = with(LocalDensity.current) { 72.dp.toPx() to 480.dp.toPx() }

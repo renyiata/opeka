@@ -34,10 +34,10 @@ val LocalIsTablet = staticCompositionLocalOf { false }
 /** Opens the menu. Null where there is none: on the phone, and wherever something has to be answered first. */
 val LocalOpenMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Whether something behind the tablet's menu needs me. */
+/** Whether something behind the tablet's menu needs the user. */
 val LocalMenuBadge = staticCompositionLocalOf { false }
 
-/** With a (!) on its corner if something there needs me. */
+/** Shows a (!) on its corner if something there needs the user. */
 @Composable
 fun Badged(isShown: Boolean, icon: @Composable () -> Unit) =
     BadgedBox({ if (isShown) Badge { Text("!") } }) { icon() }
@@ -66,7 +66,7 @@ fun Page(
         content()
     }
 
-/** Like the border of a trading card. It stays in place while the page scrolls. */
+/** A frame like the border of a trading card. It stays in place while the page scrolls. */
 private fun Modifier.framed(sports: List<LoggedSport>): Modifier {
     if (sports.isEmpty()) return this
     val colors = sports.map(Brick::frameOf)

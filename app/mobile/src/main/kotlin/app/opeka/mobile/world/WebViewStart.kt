@@ -11,16 +11,16 @@ import kotlinx.coroutines.asExecutor
 
 /**
  * Loads Android's web view before a ride. The first one in an app takes long, and part of that blocks the main thread,
- * on which the ride engine runs. So it must not happen when I turn on the 3D view during a ride (VIEW-4).
+ * on which the ride engine runs. So it must not happen when the user turns on the 3D view during a ride (VIEW-4).
  */
 internal object WebViewStart {
-    /** Also after a failure: then the 3D view fails by itself later, and the standard screen stays. */
+    /** Also true after a failure. The 3D view then fails later, and the standard screen stays. */
     @Volatile
     var isOver = false
         private set
     private var hasBegun = false
 
-    /** Only on the main thread. Again does nothing. */
+    /** Call this only on the main thread. A second call does nothing. */
     fun begin(context: Context) {
         if (hasBegun) return
         hasBegun = true

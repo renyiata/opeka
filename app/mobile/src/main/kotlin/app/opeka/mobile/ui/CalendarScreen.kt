@@ -102,13 +102,13 @@ fun CalendarScreen(
 
     val board = remember { DragBoard() }
     var area by remember { mutableStateOf(Rect.Zero) }
-    // The workout I dropped, the day, and the card below it: null at the end, empty if nobody said.
+    // The dropped workout, the day, and the card below it: null at the end, empty if the place is not decided.
     var moving by rememberSaveable { mutableStateOf<Triple<String, String, String?>?>(null) }
     var held by rememberSaveable { mutableStateOf<String?>(null) }
     var tapped by rememberSaveable { mutableStateOf<String?>(null) }
     fun move(session: String, day: LocalDate, before: String? = ""): Boolean {
         val from = log.workouts.find { it.sessionId == session }?.day
-        // CAL-5: never to a day that is over.
+        // Never to a past day (CAL-5).
         if (from == null || day == from || day < log.today) return false
         moving = Triple(session, day.toString(), before)
         return true
@@ -123,7 +123,7 @@ fun CalendarScreen(
         return true
     }
     ScrollAtEdges(board, list, WEEKS_EACH_WAY, log.today) { area }
-    // What I dropped stays there until the calendar has it at its new place, so it never jumps back.
+    // A dropped workout stays at its new place until the calendar has saved it, so it never jumps back.
     var before by remember { mutableStateOf(log.workouts) }
     val isDropped = board.held != null && !board.isDown
     LaunchedEffect(isDropped, moving, ordering, log.workouts) {
@@ -134,7 +134,7 @@ fun CalendarScreen(
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         MenuButton()
-        // While I hold a card, the day under my finger, because the finger hides it.
+        // While a card is held, the day under the finger, because the finger hides it.
         Text(board.over?.format(HELD_OVER) ?: month, Modifier.weight(1f).semantics { heading() }, maxLines = 1, style = MaterialTheme.typography.headlineSmall)
         TextButton({ scope.launch { list.animateScrollToItem(WEEKS_EACH_WAY) } }) { Text("Today", color = Brick.text) }
         IconButton(add) { BrickIcon(BrickIcons.plus, "Add") }
@@ -159,7 +159,7 @@ fun CalendarScreen(
                 days.forEach { day -> Day(day, log, byDay[day].orEmpty(), board, { id, to -> move(id, to) }, { held = it }, open, openRace) { tapped = it.toString() } }
             }
             val all = days.flatMap { byDay[it].orEmpty() }
-            // A coming week shows what is planned. After that, only what I did counts.
+            // A coming week shows what is planned. After that, only completed workouts count.
             if (days.first() > log.today) WeekTotal("Planned", all) else WeekTotal("Week total", all.filter { it.isDone })
             HorizontalDivider()
         }
@@ -181,7 +181,7 @@ fun CalendarScreen(
     }
 }
 
-/** The card under my finger. */
+/** The card under the finger. */
 @Composable
 private fun HeldCard(board: DragBoard, log: LogUi, origin: Offset) {
     val session = board.held?.takeIf { board.isDown }?.let { id -> log.workouts.filter { it.sessionId == id } }.orEmpty()
@@ -254,7 +254,7 @@ private fun RowScope.Day(
             }
             if (isMovable && id != board.held) gap(id)
             key(id) { CardPlace(board, id) { SessionEvent(session, tablet, missed, show) { open(session.sessionId()) } } }
-            // Below all that I can move, also if something done comes after it.
+            // Below all cards that can move, also if a completed one comes after it.
             if (id == (last ?: board.held)) gap(null)
         }
         if (last == null && sessions.none { it.sessionId() == board.held }) gap(null)
@@ -312,7 +312,7 @@ private fun BrickEvent(parts: List<DayWorkout>, tablet: Boolean, missed: Boolean
         modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).sportEdge(parts.last().sport, RoundedCornerShape(7.dp)).clickable(onClick = open).heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
-        // Not seen: it makes the card exactly as high as that of a single workout.
+        // Invisible: it makes the card exactly as high as that of a single workout.
         EventText(parts.first(), tablet, Modifier.padding(vertical = 5.dp).alpha(0f).clearAndSetSemantics { })
         Column(Modifier.matchParentSize()) { parts.forEach { Box(Modifier.fillMaxWidth().weight(1f).background(Brick.of(it.sport))) } }
         Row(
@@ -351,7 +351,7 @@ private fun RaceEvent(name: String, tablet: Boolean, open: () -> Unit) = Row(
     }
 }
 
-/** UI-6 */
+/** The totals of a week (UI-6). */
 @Composable
 private fun WeekTotal(name: String, workouts: List<DayWorkout>) {
     if (workouts.isEmpty()) return
@@ -381,7 +381,7 @@ private fun Total(name: String, workouts: List<DayWorkout>, modifier: Modifier) 
 
 /** How long to wait for a saved change, at most. */
 private const val SAVING_MS = 1_000L
-/** How much is left to see of a missed workout. */
+/** The opacity of a missed workout. */
 private const val FADED = 0.45f
 /** Short, so that the title stays on one line and the days stay where they are. */
 private val HELD_OVER = DateTimeFormatter.ofPattern("EEE, MMM d")

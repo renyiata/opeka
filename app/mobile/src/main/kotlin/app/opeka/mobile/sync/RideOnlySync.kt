@@ -28,7 +28,7 @@ class RideOnlySync(
 ) {
     private val store = RideStore(dao)
 
-    /** SYS-19: again, after the token stopped working. The rides that are still here stay. */
+    /** Enrolls again after the token stopped working (SYS-19). The rides that are still here stay. */
     suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String) {
         val answer = api.enroll(chosen, code, deviceName, server.current())
         server.save(Server(chosen.address, answer.token, chosen.certificate))
@@ -65,19 +65,19 @@ class RideOnlySync(
         val mine = if (samples.isEmpty()) null else SamplesCsv.sha256(csv)
         if (mine != null && receipt.samplesSha256 == null) {
             api.sendRideSamples(current, id, csv)
-            // Asked again, because only this answer says what is stored.
+            // Ask again, because only this answer says what is stored.
             receipt = api.sendRide(current, id, body) ?: return false
         }
         if (receipt.samplesSha256 != mine) return false
         val ended = found.ride.endedAt?.let(Instant::parse) ?: now()
         val isSettled = ended < now() - STAYS
         if (receipt.backedUp && isSettled) dao.removeConfirmed(found.ride) else dao.confirmSent(found.ride)
-        // Its workout is then open again. The data stays until it is in a backup, like that of every ride (LOG-9).
+        // Its workout can be ridden again. The data stays until it is in a backup, like that of every ride (LOG-9).
         if (receipt.deleted) dao.hideDeleted(id)
         return true
     }
 
-    /** RPE-5: the server passes it on, and the Pixel asks why (LOG-7, LOG-8). */
+    /** Whether the RPE is unusual (RPE-5). The server passes it on, and the phone asks why (LOG-7, LOG-8). */
     private fun isUnusual(found: RideWithWorkout): Boolean {
         val rpe = found.ride.rpe ?: return false
         return (store.summaryOf(found).expected?.check(rpe) ?: RpeCheck.USUAL) != RpeCheck.USUAL

@@ -69,7 +69,7 @@ fun ColumnScope.LogTest(workout: DayWorkout, planned: PlannedWorkout, log: LogUi
     val first = minutesParsed(one, two).takeIf { !isRun }
     val second = minutesParsed(three, four).takeIf { !isRun }
     val found = if (isRun) planned.runResult(one.toDoubleOrNull()?.let(Shown.units.road::toStored), two.toIntOrNull()) else planned.swimResult(first, second)
-    // The exact entries go with the log, because User stats keeps only what follows from them.
+    // The exact entries stay in the log, because User stats keeps only the results.
     val note = if (isRun) {
         listOfNotNull(
             one.toDoubleOrNull()?.let { "$one ${Shown.units.road.label} in ${whole("minutes")} min" },
@@ -92,7 +92,7 @@ fun ColumnScope.LogTest(workout: DayWorkout, planned: PlannedWorkout, log: LogUi
             title = { Text("Use the new values?") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 values.forEach { Text(it.changeText(log)) }
-                // It follows from the new one for running, unless I entered my own (P32).
+                // It follows from the new value for running, unless the user entered their own (P32).
                 values.find { it.stat == Stat.RUN_HR }?.takeIf { log.bikeLthr.entered == null }?.let { run ->
                     BikeLthr.estimateFrom(run.value.roundToInt())?.let { Text("${Stat.BIKE_HR.title}: $it bpm (estimated)") }
                 }
@@ -105,7 +105,10 @@ fun ColumnScope.LogTest(workout: DayWorkout, planned: PlannedWorkout, log: LogUi
 
 private fun clock(seconds: Double) = minutesTyped(seconds).joinToString(":")
 
-/** The FTP from a ramp test. It applies only after I tap the button (TEST-1). With [ask], it also asks at once. */
+/**
+ * The FTP from a ramp test. It applies only after a tap on the button (TEST-1). With [ask], a dialog also asks when the
+ * page opens.
+ */
 @Composable
 fun FtpResult(ride: RideDetail, log: LogUi, ask: Boolean = false, use: (Int) -> Unit) {
     var answered by rememberSaveable(ride.summary.id) { mutableStateOf(false) }
@@ -115,7 +118,7 @@ fun FtpResult(ride: RideDetail, log: LogUi, ask: Boolean = false, use: (Int) -> 
     val day = ride.summary.localDate
     if (current != null && day != null && LocalDate.parse(current.day) > day) return
     val isNew = current?.value != found.value
-    // TEST-8
+    // The test ended at its highest target (TEST-8).
     val limit = "You reached the highest target, so your FTP may be higher. Ride the normal ramp test next.".takeIf { ride.reachedLimit }
     if (ask && isNew && !answered) {
         AlertDialog(

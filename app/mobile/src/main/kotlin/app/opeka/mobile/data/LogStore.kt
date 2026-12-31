@@ -11,15 +11,15 @@ import kotlinx.serialization.json.jsonObject
 
 data class LogEntry(val id: String, val record: LogRecord)
 
-/** What I log by hand. Works offline: every change is saved with its outbox entry (SYS-4). */
+/** Everything that is logged by hand. It works offline: every change is saved with its outbox entry (SYS-4). */
 class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = LocalDate::now) {
     /** Everything that isn't deleted, oldest day first, and in the order it was logged within a day. */
     val entries: Flow<List<LogEntry>> = dao.logRecords().map { rows ->
-        // Older versions saved a type that is gone (training_week).
+        // Older versions saved a type that no longer exists (training_week).
         rows.filter { RecordType.of(it.type) != null }.map { LogEntry(it.id, it.record()) }
     }
 
-    /** Null if there is none with this ID, or I deleted it. */
+    /** Null if there is none with this ID, or it was deleted. */
     suspend fun custom(id: String): CustomWorkout? =
         (dao.logRecord(id)?.record() as? CustomWorkout)?.takeIf { !it.deleted }
 
@@ -38,19 +38,22 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
         if (shown == null) dao.addAndQueue(LogRow.of(id, change)) else correct(id, change, shown)
     }
 
-    /** CAL-31: all of them or none, so a stop in between leaves no half of a series. */
+    /** Saves all of them or none, so a stop in between never leaves a part of a series (CAL-31). */
     suspend fun saveAll(work: List<RecordWork>) {
         if (work.isNotEmpty()) dao.saveAll(work)
     }
 
-    /** What a series must not make again. */
+    /** Deleted IDs, which a series must not create again. */
     suspend fun deletedIds(): Set<String> = dao.deletedLogIds().toSet()
 
     /** A permanent change to an exercise, or a new one, on a device without a server (STR-2, SYS-24). */
     suspend fun saveExercise(id: String, exercise: Exercise) =
         if (dao.logRecord(id) == null) dao.addAndQueue(LogRow.of(id, exercise)) else dao.correctAndQueue(id, RecordType.write(exercise))
 
-    /** An exercise I typed in for one workout gets a record of its own, so it can be tracked and used again (STR-6). */
+    /**
+     * A new exercise that was typed in for one workout gets a record of its own, so it can be tracked and used again
+     * (STR-6).
+     */
     private suspend fun addNewExercises(workout: LoggedWorkout) = workout.exercises().forEach {
         if (dao.logRecord(it.exerciseId) != null) return@forEach
         val exercise = Exercise(it.name, it.kind, it.perSide, it.targetSets, it.targetReps, it.targetHoldS, it.targetWeight, it.weightUnit)
@@ -59,7 +62,7 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
 
     /**
      * Saves the fields that differ from the record that was [shown]. The others may have changed meanwhile, by a sync,
-     * and stay. The version before stays in the history (LOG-3).
+     * and stay. The earlier version stays in the history (LOG-3).
      */
     suspend fun correct(id: String, record: LogRecord, shown: LogRecord) {
         if (record !is CustomWorkout) checkDay(record)
@@ -70,13 +73,15 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
         dao.correctAndQueue(id, JsonObject(Json.parseToJsonElement(current.fieldsJson).jsonObject + changed))
     }
 
-    /** A note from before there were logs becomes a real entry (UI-9). The note goes only once the entry is saved. */
+    /**
+     * A note from before there were logs becomes a real entry (UI-9). The note is removed only once the entry is saved.
+     */
     suspend fun replace(id: String, record: LogRecord) {
         add(record)
         delete(id)
     }
 
-    /** Only after I confirmed it (LOG-9). */
+    /** Call this only after the user confirmed it (LOG-9). */
     suspend fun delete(id: String) {
         val record = dao.logRecord(id)?.record() ?: return
         if (record is Equipment) return dao.discard(id, record)
@@ -108,11 +113,11 @@ class LogStore(private val dao: SyncDao, private val today: () -> LocalDate = Lo
     private suspend fun aRaceDays() = Race.aRaceDays(entries.first().mapNotNull { it.record as? Race })
 
     private suspend fun checkDay(record: LogRecord) = when (record) {
-        is LoggedWorkout -> require(day(record) <= today()) { FUTURE } // LOG-3
-        is CustomWorkout -> require(day(record) >= today()) { "A custom workout can't be for a past day" } // CUST-5
+        is LoggedWorkout -> require(day(record) <= today()) { FUTURE } // A workout can't be logged for a future day (LOG-3).
+        is CustomWorkout -> require(day(record) >= today()) { "A custom workout can't be for a past day" } // A custom workout can't be added to a past day (CUST-5).
         is BodyWeight, is SleepScore, is TrainingReadiness, is InjuryCheck -> require(day(record) <= today()) { "A future day has no reading" }
         is UserStat -> require(day(record) <= today()) { "A value can't start in the future" }
-        is WeightPhase -> require(record.problem(emptyList(), aRaceDays()) == null) { "This phase is not possible" } // WT-6
+        is WeightPhase -> require(record.problem(emptyList(), aRaceDays()) == null) { "This phase is not possible" } // Phases can't overlap, and there is no cut close to the A race (WT-6).
         is InjuryIllness, is Exercise, is Race, is PlanChange, is WeeklySeries, is Equipment -> Unit
     }
 

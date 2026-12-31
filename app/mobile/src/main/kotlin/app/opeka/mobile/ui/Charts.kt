@@ -264,7 +264,7 @@ fun VolumeCard(bars: List<VolumeBar>, unit: String, show: Volume, choose: (Volum
     }
 }
 
-/** LOAD-3 */
+/** The time at each difficulty (LOAD-3). */
 @Composable
 fun DifficultyCard(shares: Map<Difficulty, Double>) = ChartCard("Time by difficulty", "Share of training time") {
     if (shares.isEmpty()) {

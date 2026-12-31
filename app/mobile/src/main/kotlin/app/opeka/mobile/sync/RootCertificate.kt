@@ -16,9 +16,9 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/** A server's own root certificate, which I confirm once by its fingerprint (SYS-22). */
+/** A server's own root certificate, which the user confirms once by its fingerprint (SYS-22). */
 class RootCertificate private constructor(private val certificate: X509Certificate) {
-    /** To save it, or to pass it to [ServerApi]. */
+    /** The text form, to save it or to pass it to [ServerApi]. */
     val encoded: String = Base64.getEncoder().encodeToString(certificate.encoded)
 
     /** SHA-256, as certificate tools show it. */
@@ -43,7 +43,10 @@ class RootCertificate private constructor(private val certificate: X509Certifica
         false
     }
 
-    /** Remembers what a server shows, and accepts it. Only for [offeredBy], which sends and believes nothing. */
+    /**
+     * Remembers the certificates a server shows, and accepts them. Only for [offeredBy], which sends nothing private
+     * and trusts no answer.
+     */
     @SuppressLint("CustomX509TrustManager")
     private class Witness : X509TrustManager {
         var chain = emptyList<X509Certificate>()
@@ -71,7 +74,7 @@ class RootCertificate private constructor(private val certificate: X509Certifica
          * Asks a server that Android doesn't trust for its root certificate: the last one it shows, or the one the
          * Opeka server hands out. Null if there is none, or if the server's own certificate doesn't come from it.
          *
-         * This one connection is not protected, so it carries nothing of mine, and nothing is trusted before I
+         * This one connection is not protected, so it carries nothing private, and nothing is trusted before the user
          * compared the fingerprint. The login then uses a new connection that trusts only this certificate.
          */
         fun offeredBy(address: String): RootCertificate? {

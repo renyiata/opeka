@@ -100,7 +100,7 @@ fun RatingSlider(
             drawRoundRect(Brick.line, Offset(0f, top), Size(size.width, track), round)
             if (value != null) drawRoundRect(Brick.brick, Offset(0f, top), Size(end, track), round)
         } else {
-            // Each number has its part of the line, up to halfway to the next one. What I haven't reached is pale.
+            // Each number has its part of the line, up to halfway to the next one. The parts above the value are pale.
             fun parts(alpha: Float) = range.forEach { at ->
                 val from = if (at == range.first) 0f else (x(at - 1) + x(at)) / 2
                 val to = if (at == range.last) size.width else (x(at) + x(at + 1)) / 2

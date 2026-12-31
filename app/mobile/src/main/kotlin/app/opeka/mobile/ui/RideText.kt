@@ -48,7 +48,7 @@ fun RideState.nextStepText(): String {
     return "Next: ${next.role.name.lowercase()} ${(next.seconds * 1000L).asClock()} $watts"
 }
 
-/** What the message bar says. Null while there is nothing to say. */
+/** The text of the message bar. Null while there is nothing to say. */
 data class Notice(val title: String, val detail: String? = null)
 
 fun RideState.notice(): Notice? = when (status) {
@@ -83,11 +83,16 @@ fun RideState.notice(): Notice? = when (status) {
     RideStatus.FINISHED -> Notice("Ride saved")
 }
 
-/** A trainer without cadence can't tell that I spin up again, and a pause of another kind ends only by a tap. */
+/**
+ * A trainer without cadence can't show that the rider spins up again, and a pause of another kind ends only by a tap.
+ */
 val RideState.needsResume get() = status == RideStatus.PAUSED_BY_RIDER ||
     (status == RideStatus.PAUSED && (withoutTrainer || readings?.trainerSendsCadence == false))
 
-/** The workout stands still, or there is no trainer that could tell that I stopped (RIDE-4). */
+/**
+ * Whether the ride can be ended (RIDE-4): the workout stands still, or there is no trainer that could show that the
+ * rider stopped.
+ */
 val RideState.canEnd get() = started && (withoutTrainer || status in STILL)
 
 private val STILL = setOf(
@@ -115,7 +120,7 @@ fun TrainerProblem.text() = when (this) {
 
 fun EndReason.text() = when (this) {
     EndReason.TOO_HARD -> "Too hard"
-    // Saved as "pain" since version 0.1.
+    // The saved name is "pain", from the first version of the app.
     EndReason.PAIN -> "Injury"
     EndReason.ILLNESS -> "Illness"
     EndReason.TIME -> "Time"
@@ -123,7 +128,7 @@ fun EndReason.text() = when (this) {
 }
 
 /** The names are those of RideEvent.Type, as saved. */
-/** RIDE-12: by feel, the percentages are 5 W steps around the start. */
+/** In a ride by feel, the percentages are 5 W steps around the start (RIDE-12). */
 private fun byFeelWatts(percent: String?) = percent?.toDoubleOrNull()?.let { "${ByFeel.START_WATTS + it.roundToInt() - 100} W" } ?: "--"
 
 fun RideDetail.Event.text(byFeel: Boolean = false): String = when (type) {

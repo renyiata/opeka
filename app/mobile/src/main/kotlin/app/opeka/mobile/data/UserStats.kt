@@ -13,7 +13,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     HEIGHT("height_m", "Height", Type.HEIGHT, Group.ABOUT),
     TARGET_WEIGHT("target_weight", "Target weight", Type.WEIGHT, Group.ABOUT),
 
-    /** WT-9 */
+    /** Measured once a week (WT-9). */
     WAIST("waist_m", "Waist", Type.GIRTH, Group.ABOUT),
 
     FTP("ftp", "FTP", Type.WATTS, Group.FITNESS),
@@ -27,19 +27,19 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     LONGEST_SWIM("longest_swim_m", "Longest recent swim", Type.SWIM_DISTANCE, Group.FITNESS),
     LONGEST_RUN("longest_run_m", "Longest recent run", Type.ROAD_DISTANCE, Group.FITNESS),
 
-    /** CAL-19 */
+    /** The level (CAL-19). */
     LEVEL("level", "Experience", Type.CHOICE, Group.TRAINING),
 
     /** CAL-20. Counts while no A race is coming. */
     TRAINING_FOR("training_for", "Training for", Type.CHOICE, Group.TRAINING),
 
-    /** BIKE-4 */
+    /** Whether rides are indoors in winter (BIKE-4). */
     WINTER("winter", "Winter", Type.CHOICE, Group.TRAINING),
 
-    /** CAL-24 */
+    /** Which first week the plan starts from (CAL-24). */
     FIRST_WEEK("first_week", "Trained last week", Type.CHOICE, Group.TRAINING),
 
-    // CAL-3
+    // The available time to train (CAL-3)
     WEEKDAY_MORNING("available_weekday_morning_s", "Weekday morning", Type.LIMIT, Group.AVAILABILITY),
     WEEKDAY_EVENING("available_weekday_evening_s", "Weekday evening", Type.LIMIT, Group.AVAILABILITY),
     WEEKEND_MORNING("available_weekend_morning_s", "Weekend morning", Type.LIMIT, Group.AVAILABILITY),
@@ -61,7 +61,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     TARGET_RUN("target_run_s", "Run", Type.DURATION, Group.TARGETS),
     TARGET_TRANSITIONS("target_transitions_s", "Transitions", Type.DURATION, Group.TARGETS),
 
-    /** UI-15 */
+    /** The units for display and entry (UI-15). */
     UNITS("units", "Units", Type.CHOICE, Group.UNITS),
     POOL("pool", "Pool", Type.CHOICE, Group.UNITS),
     ;
@@ -98,7 +98,7 @@ enum class Stat(val wire: String, val title: String, val type: Type, val group: 
     }
 
     companion object {
-        /** CAL-22. Sent by itself and never shown. It is not a location. */
+        /** The time zone (CAL-22). It is sent automatically and never shown. It is not a location. */
         const val TIME_ZONE = "time_zone"
         const val US = "us"
         const val METRIC = "metric"
@@ -116,7 +116,7 @@ data class UserStat(
     val name: String,
     @SerialName("local_date") override val day: String,
     val value: Double? = null,
-    /** Only for a weight, which is kept as entered. */
+    /** Only set for a weight, which is kept as entered. */
     @SerialName("weight_unit") val unit: WeightUnit? = null,
     val text: String? = null,
     override val deleted: Boolean = false,
@@ -132,7 +132,7 @@ data class WeightPhase(
     val kind: String,
     @SerialName("start_date") override val day: String,
     @SerialName("end_date") val endDay: String,
-    /** As entered, without a sign. Null if I didn't choose one, and always for `hold`. */
+    /** The change as entered, without a sign. Null if none was chosen, and always for `hold`. */
     @SerialName("weekly_change") val weeklyChange: Double? = null,
     @SerialName("weight_unit") val unit: WeightUnit? = null,
     override val deleted: Boolean = false,
@@ -145,7 +145,7 @@ data class WeightPhase(
     fun problem(others: List<WeightPhase>, aRaces: List<LocalDate>): String? = when {
         last < first -> "The end date is before the start date."
         kind == CUT && aRaces.isEmpty() -> "Enter your A race first, so that a cut stays clear of it."
-        kind == CUT && aRaces.any { first <= it && Season.noCutFrom(it) <= last } -> "No cut in the last 10 weeks before the A race." // WT-6
+        kind == CUT && aRaces.any { first <= it && Season.noCutFrom(it) <= last } -> "No cut in the last 10 weeks before the A race." // No cut close to the A race (WT-6).
         others.any { first <= it.last && it.first <= last } -> "These dates overlap another phase."
         else -> null
     }

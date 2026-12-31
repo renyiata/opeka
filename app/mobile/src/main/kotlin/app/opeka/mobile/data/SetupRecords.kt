@@ -5,7 +5,7 @@ import java.time.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** CAL-19. The usual course, in meters. */
+/** The race distances with their usual course, in meters (CAL-19). */
 enum class RaceDistance(val wire: String, val title: String, val swimM: Double, val bikeM: Double, val runM: Double) {
     SPRINT("sprint", "Sprint", 750.0, 20_000.0, 5_000.0),
     OLYMPIC("olympic", "Olympic", 1_500.0, 40_000.0, 10_000.0),
@@ -28,15 +28,15 @@ data class Race(
     @SerialName("swim_m") val swimM: Double? = null,
     @SerialName("bike_m") val bikeM: Double? = null,
     @SerialName("run_m") val runM: Double? = null,
-    /** Of the bike course. */
+    /** The climb of the bike course. */
     @SerialName("climb_m") val climbM: Double? = null,
-    /** RACE-1: how it went. Blank before the race, and for a part I don't know. */
+    /** The times of the finished race (RACE-1). Blank before the race, and for a part without a known time. */
     @SerialName("swim_s") val swimS: Long? = null,
     @SerialName("t1_s") val t1S: Long? = null,
     @SerialName("bike_s") val bikeS: Long? = null,
     @SerialName("t2_s") val t2S: Long? = null,
     @SerialName("run_s") val runS: Long? = null,
-    /** CAL-17: I was not at the start, so the plan needs no recovery. Null is that I was. */
+    /** The user was not at the start, so the plan needs no recovery (CAL-17). Null means they were. */
     @SerialName("not_started") val notStarted: Boolean? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
@@ -47,7 +47,7 @@ data class Race(
     val splits get() = listOf(swimS, t1S, bikeS, t2S, runS)
     val hasResult get() = splits.any { it != null }
 
-    /** RACE-1: Home asks for the splits on race day and for 3 days after it. */
+    /** Home asks for the splits on race day and for 3 days after it (RACE-1). */
     fun asksForSplits(today: LocalDate) = !hasResult && notStarted != true && today in LocalDate.parse(day)..LocalDate.parse(day).plusDays(ASK_DAYS)
 
     companion object {
@@ -57,8 +57,8 @@ data class Race(
         private const val ASK_DAYS = 3L
 
         /**
-         * The A races still to come, today included. A season ends on the day of its A race, and the next one starts the
-         * day after, so there should be exactly one (CAL-16).
+         * The coming A races, today included. A season ends on the day of its A race, and the next one starts the day
+         * after, so there should be exactly one (CAL-16).
          */
         fun comingARaces(races: List<Race>, today: LocalDate): List<Race> =
             races.filter { it.priority == A && !it.deleted && LocalDate.parse(it.day) >= today }

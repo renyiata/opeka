@@ -8,10 +8,13 @@ import java.time.temporal.TemporalAdjusters
 object PlanNeeds {
     private val TIMES = listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING)
 
-    /** All stats of a line are needed. */
+    /** Every value of a line is needed. */
     val VALUES = listOf(TIMES to "Your time to train, all four values")
 
-    /** [trained]: the days of my swims, rides and runs. [answered]: when I said how I trained last week. A beginner starts with the smallest week without being asked (CAL-24). */
+    /**
+     * [trained]: the days of the logged swims, rides and runs. [answered]: when the user said how they trained last
+     * week. A beginner starts with the smallest week without being asked (CAL-24).
+     */
     fun missing(today: LocalDate, stats: Set<Stat>, races: List<Race>, trained: List<LocalDate>, answered: List<LocalDate>, isBeginner: Boolean): List<String> {
         val hasGoal = Race.comingARaces(races, today).isNotEmpty() || Stat.TRAINING_FOR in stats
         // The plan starts on the next Monday, which is today on a Monday.

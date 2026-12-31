@@ -31,7 +31,7 @@ import java.time.format.DateTimeFormatter
 
 private const val ADVICE = "Consider having it looked at by a professional."
 
-/** What Home asks and says about injuries, illnesses and breaks (PAIN-1 to PAIN-5, P42). */
+/** The questions and notes on Home about injuries, illnesses and breaks (PAIN-1 to PAIN-5, P42). */
 @Composable
 fun HealthCards(log: LogUi, actions: LogActions, openInjury: () -> Unit) {
     val health = log.health
@@ -76,7 +76,7 @@ fun HealthCards(log: LogUi, actions: LogActions, openInjury: () -> Unit) {
 
 const val FEVER = "Don't train with a fever or chest symptoms."
 
-/** What is remembered when I keep a run that an injury offers to replace. */
+/** Saved when the user keeps a run that an injury offers to replace. */
 fun keepKey(runId: String) = "keep:$runId"
 
 /** For example "left knee". */
@@ -93,7 +93,7 @@ private fun HealthCard(title: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
-/** PAIN-4, PAIN-5 */
+/** Asks for the rating of an injury (PAIN-4, PAIN-5). */
 @Composable
 private fun CheckCard(injury: InjuryState, today: LocalDate, save: (LogRecord) -> Unit) = HealthCard("How is your ${injury.record.place()} today?") {
     var rating by rememberSaveable(injury.id, today) { mutableStateOf(injury.latest) }

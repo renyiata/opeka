@@ -3,7 +3,7 @@ package app.opeka.mobile.data
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** My longest recent workout of one sport, from what I logged. It is never saved, so it is always up to date (UI-9). */
+/** The longest recent workout of one sport, from the logs. It is never saved, so it is always up to date (UI-9). */
 data class Longest(val seconds: Long, val distanceM: Double?, val lastDay: LocalDate) {
     /** Null while it is recent. */
     fun daysAgo(today: LocalDate): Long? = ChronoUnit.DAYS.between(lastDay, today).takeIf { it >= DAYS }
@@ -11,7 +11,10 @@ data class Longest(val seconds: Long, val distanceM: Double?, val lastDay: Local
     companion object {
         const val DAYS = 14L
 
-        /** Within the last [DAYS], or before the last one if that is longer ago. A brick counts for both its sports. */
+        /**
+         * The longest one within the last [DAYS], or the last one if that is longer ago. A brick counts for both its
+         * sports.
+         */
         fun of(workouts: List<DayWorkout>, today: LocalDate, vararg sports: LoggedSport): Longest? {
             val done = workouts.filter { it.isDone && it.sport in sports && it.day <= today }
             val last = done.maxOfOrNull { it.day } ?: return null

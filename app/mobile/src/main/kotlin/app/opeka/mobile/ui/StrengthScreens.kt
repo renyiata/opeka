@@ -136,7 +136,7 @@ private fun SetRow(input: ExerciseInput, index: Int, set: SetInput, change: (Set
     ) { if (set.done) BrickIcon(BrickIcons.check, null) }
 }
 
-/** For today only. A new exercise is saved with the workout. */
+/** A substitute for today only. A new exercise is saved with the workout. */
 @Composable
 private fun Substitute(
     others: List<Saved<Exercise>>,
@@ -166,10 +166,10 @@ private fun Substitute(
 
 private const val NEW = "new"
 
-/** Pounds or seconds (STR-3). */
+/** The usual step in pounds or seconds (STR-3). */
 private const val USUAL_STEP = "5"
 
-// Kilograms (P36)
+// The usual steps in kilograms (P36).
 private const val USUAL_KG = 2.5
 private const val USUAL_LIGHT_KG = 1.0
 private const val LIGHT_BELOW_KG = 25
@@ -200,7 +200,7 @@ data class ExerciseDraft(
     /** Reps or seconds. */
     val count: String = "",
     val weight: String = "",
-    /** STR-10. Blank is the usual step of its kind. */
+    /** How much to change at a time (STR-10). Blank is the usual step of its kind. */
     val step: String = usualStep(ExerciseKind.WEIGHT, Shown.units.weight),
 ) {
     /** Null if something is missing. [old] keeps its places and its unit. */
@@ -257,7 +257,7 @@ private fun ExerciseFields(draft: ExerciseDraft, unit: WeightUnit, change: (Exer
         }
     }
 
-/** My three workouts and what else I have done (STR-1). Saved only with the server (STR-2). */
+/** The three workouts and other exercises that were done (STR-1). Saved only with the server (STR-2). */
 @Composable
 fun ExercisesScreen(
     log: LogUi,
@@ -322,7 +322,7 @@ fun TemplateCard(title: String, summary: String, blocks: List<EffortBlock>, use:
     }
 }
 
-/** An exercise of a custom workout while I type it. */
+/** An exercise of a custom workout while it is being typed. */
 @Serializable
 data class OpenExercise(val id: String, val isNew: Boolean, val draft: ExerciseDraft = ExerciseDraft(), val lower: Boolean = false) {
     /** Null if something is missing. Another name or kind makes it another exercise, so it never counts for the old one. */
@@ -392,12 +392,12 @@ fun ExerciseBuilder(exercises: List<WorkoutExercise>, open: OpenExercise?, chang
     }
 }
 
-/** The exercises of a workout in their order. I drag one by its handle to another place. */
+/** The exercises of a workout in order. They are dragged by their handles. */
 @Composable
 private fun ExerciseOrder(exercises: List<Saved<Exercise>>, saving: ServerSaving, open: (String) -> Unit, save: (List<Saved<Exercise>>) -> Unit) {
     val saved = exercises.map { it.id }
     var order by remember(saved) { mutableStateOf(saved) }
-    // It wasn't saved, so it is as before.
+    // It wasn't saved, so the old order returns.
     LaunchedEffect(saving) { if (!saving.busy && saving.message != null) order = saved }
     var held by remember { mutableStateOf<String?>(null) }
     var moved by remember { mutableFloatStateOf(0f) }
@@ -440,7 +440,7 @@ private fun ExerciseOrder(exercises: List<Saved<Exercise>>, saving: ServerSaving
                         ) { change, by ->
                             change.consume()
                             moved += by
-                            // Past the middle of the next one, they change places.
+                            // Past the middle of the next one, the two change places.
                             val way = if (moved > 0) 1 else -1
                             val next = order.getOrNull(order.indexOf(id) + way)?.let { heights[it] }
                             if (next != null && abs(moved) > (next + gap) / 2 && swap(id, way)) moved -= way * (next + gap)
@@ -462,7 +462,7 @@ private fun ExerciseRow(exercise: Saved<Exercise>, modifier: Modifier, open: (St
     }
 }
 
-/** A new exercise, also in place of another one, or one to change. It keeps its history either way. */
+/** The page of an exercise: a new one, one that replaces another, or one to change. The history stays in every case. */
 @Composable
 fun ExerciseScreen(
     exercise: Saved<Exercise>?,

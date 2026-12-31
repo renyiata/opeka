@@ -72,7 +72,7 @@ class RideService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping the app away must not end a ride, but there is no reason to go on waiting for one to start.
+        // Swiping the app away must not end a ride, but there is no reason to keep waiting for one to start.
         val engine = active.value?.engine ?: return
         if (!engine.state.value.started) engine.end()
     }
@@ -162,11 +162,13 @@ class RideService : Service() {
         @VisibleForTesting
         internal var newTrainer: (Context, SavedTrainer, CoroutineScope) -> FtmsTrainer? = ::bluetoothTrainer
 
-        /** For an indoor ride of today, planned or added by me. */
+        /** For an indoor ride of today, planned or added by the user. */
         fun startIntent(context: Context, workoutId: String, firstTest: FirstTest? = null): Intent =
             Intent(context, RideService::class.java).putExtra(EXTRA_WORKOUT_ID, workoutId).putExtra(EXTRA_FIRST_TEST, firstTest?.name)
 
-        /** RIDE-12, TEST-8: what I ride instead if there is no FTP. Null for a ramp test without a choice of the first test. */
+        /**
+         * What to ride if there is no FTP (RIDE-12, TEST-8). Null for a ramp test without a choice of the first test.
+         */
         internal fun withoutFtp(workout: Workout, ftp: Int?, test: FirstTest?): Workout? = when {
             ftp != null || workout.referenceWatts != null -> workout
             workout.isTest -> test?.workout(uuidV7().toString())

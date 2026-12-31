@@ -20,14 +20,14 @@ import app.opeka.core.load.durationText
 import app.opeka.mobile.data.DayWorkout
 import app.opeka.mobile.data.LoggedSport
 
-/** UI-3 */
+/** A workout on Home and in lists (UI-3). */
 @Composable
 fun WorkoutCard(workout: DayWorkout, open: () -> Unit) = WorkoutCard(
     workout.name, workout.sport, listOfNotNull(workout.partOfDay(), durationText(workout.seconds)).joinToString(" · "),
     workout.difficulty, workout.blocks, { PlaceIcon(workout) }, workout.planned?.note, open,
 )
 
-/** "Morning" or "Evening". Null for a workout I added. */
+/** "Morning" or "Evening". Null for a workout the user added. */
 fun DayWorkout.partOfDay() = planned?.part?.replaceFirstChar { it.uppercase() }
 
 @Composable
@@ -57,7 +57,7 @@ private fun WorkoutCard(
     }
 }
 
-/** The effort graph of a card, on Home and for templates. Nothing if there is no expected effort. */
+/** The effort graph of a card, on Home and for templates. Empty if there is no expected effort. */
 @Composable
 fun CardGraph(blocks: List<EffortBlock>, modifier: Modifier = Modifier) {
     if (blocks.isEmpty()) return
@@ -79,7 +79,7 @@ fun PlaceIcon(sport: LoggedSport, size: Dp = 26.dp) = when (sport) {
     else -> Unit
 }
 
-/** The four sports as I choose between them. A bike ride is then indoors or outdoors. */
+/** The four sports to choose from. A bike ride is then indoors or outdoors. */
 enum class SportKind(val text: String, val sport: LoggedSport) {
     SWIM("Swim", LoggedSport.SWIM),
     BIKE("Bike", LoggedSport.INDOOR_BIKE),

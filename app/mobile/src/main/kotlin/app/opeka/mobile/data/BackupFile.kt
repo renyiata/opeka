@@ -14,15 +14,15 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /**
- * SYS-23: everything in the database as one encrypted file, for a device without a server. The copies made on the way
- * stay in the app's private storage and are removed at once.
+ * Everything in the database as one encrypted file, for a device without a server (SYS-23). The temporary copies stay
+ * in the app's private storage and are removed as soon as possible.
  */
 class BackupFile(private val context: Context, private val settings: Settings = Settings(context)) {
     enum class Problem { HAS_SERVER, NOT_EMPTY, NO_ACCESS, NOT_A_BACKUP, TOO_NEW, WRONG_PASSWORD, DAMAGED }
 
     class Failed(val problem: Problem) : Exception(problem.name)
 
-    /** Writes the file, then reads it back and compares it, because a backup that can't be opened is none. */
+    /** Writes the file, then reads it back and compares it, because a backup that can't be opened is useless. */
     suspend fun save(file: Uri, password: CharArray, today: LocalDate = LocalDate.now()) {
         if (settings.server.first() != null) throw Failed(Problem.HAS_SERVER)
         // Opens the database if it isn't yet, so that it exists.
@@ -59,7 +59,10 @@ class BackupFile(private val context: Context, private val settings: Settings = 
         }
     }
 
-    /** Only on a device that has nothing yet. The data is used from the next start of the app, see [RideDatabase]. */
+    /**
+     * Restores a backup, only on a device that has nothing yet. The data is used from the next start of the app, see
+     * [RideDatabase].
+     */
     suspend fun restore(file: Uri, password: CharArray) {
         if (settings.server.first() != null) throw Failed(Problem.HAS_SERVER)
         if (!RideDatabase.isEmpty(context)) throw Failed(Problem.NOT_EMPTY)
@@ -81,7 +84,7 @@ class BackupFile(private val context: Context, private val settings: Settings = 
         }
     }
 
-    /** Opens it as the app will, which also brings an older one up to date. */
+    /** Opens the file as the app will, which also updates an older one. */
     private suspend fun check(target: File) {
         try {
             SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
@@ -98,7 +101,7 @@ class BackupFile(private val context: Context, private val settings: Settings = 
         } catch (_: SQLiteException) {
             throw Failed(Problem.DAMAGED)
         } catch (_: IllegalStateException) {
-            // Room: these are not the app's tables.
+            // Room throws this when these are not the app's tables.
             throw Failed(Problem.DAMAGED)
         }
     }

@@ -52,18 +52,18 @@ import kotlin.math.roundToInt
 
 internal val REVIEW_DAY = DateTimeFormatter.ofPattern("MMMM d", Locale.US)
 
-/** The week it is about, which is the one before the Monday it was made. */
+/** The week that the review is about, which is the one before the Monday it was made. */
 private val Review.title get() = "Week of ${firstDay.minusWeeks(1).format(REVIEW_DAY)}"
 
-/** PROG-6: what the server calls it, and what I read. */
+/** The causes of a stall (PROG-6): the server's name and the shown text. */
 private val CAUSES = listOf(
     "sleep" to "Poor sleep", "food" to "Eating too little", "illness" to "Illness", "stress" to "Stress", "other" to "Something else",
 )
 
-/** REV-9: weekly and monthly reviews have a page each. [change] switches to the monthly one, or back. */
+/** Weekly and monthly reviews have a page each (REV-9). [change] switches between them. */
 @Composable
 fun ReportsScreen(log: LogUi, answering: ServerSaving, actions: LogActions, isMonthly: Boolean, change: (isMonthly: Boolean) -> Unit) =
-    key(isMonthly) { // Each starts at its top.
+    key(isMonthly) { // Each page starts at its top.
         Page("Reports") {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Weekly", "Monthly").forEachIndexed { index, text ->
@@ -77,7 +77,10 @@ fun ReportsScreen(log: LogUi, answering: ServerSaving, actions: LogActions, isMo
         }
     }
 
-/** REV-1, REV-2: the overview, what waits for my answer, what I answered, then information, and earlier reviews closed below it. */
+/**
+ * The weekly review (REV-1, REV-2): the overview, changes that need an answer, answered ones, then information, and the
+ * earlier reviews closed below it.
+ */
 @Composable
 private fun Weeks(log: LogUi, answering: ServerSaving, actions: LogActions) {
     val newest = log.reviews.firstOrNull()
@@ -105,7 +108,7 @@ private fun Months(log: LogUi) {
     earlier.forEach { Earlier(it.id, it.title) { MonthPage(it, log) } }
 }
 
-/** Its last day, or the month it was about. */
+/** The last day of the block, or the month it was about. */
 private val MonthReview.title get() = until?.let { "Up to ${LocalDate.parse(it).minusDays(1).format(REVIEW_DAY)}" }
     ?: firstDay.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
 
@@ -151,7 +154,7 @@ private fun NewestReview(review: Review, log: LogUi, answering: ServerSaving, ex
     Information(review)
 }
 
-/** GEAR-5, GEAR-6 */
+/** Equipment to check (GEAR-5, GEAR-6). */
 @Composable
 private fun CheckCard(check: Review.Check, enabled: Boolean, answer: (String) -> Unit) = Card(Modifier.fillMaxWidth()) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +189,7 @@ private fun AnsweredCheck(check: Review.Check) = Closed("check-${check.id}", "�
     Text(check.text)
 }
 
-/** PROG-4, PROG-6 */
+/** A stall, with the question what may explain it (PROG-4, PROG-6). */
 @Composable
 private fun StallCard(stall: Review.Stall, enabled: Boolean, save: (List<String>) -> Unit) = Card(Modifier.fillMaxWidth()) {
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -237,7 +240,7 @@ internal fun Closed(id: String, title: String, color: Color = Color.Unspecified,
     }
 }
 
-/** What needs no answer: WT-5, GOAL-7, REV-8. */
+/** The parts that need no answer (WT-5, GOAL-7, REV-8). */
 @Composable
 private fun Information(review: Review) {
     review.weight?.let { weight ->
@@ -276,7 +279,7 @@ internal fun ReviewNotes(notes: List<Note>, day: DateTimeFormatter) = notes.forE
     }
 }
 
-/** REV-2 */
+/** The overview (REV-2). */
 @Composable
 private fun Overview(review: Review, log: LogUi) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp)) {
@@ -292,7 +295,7 @@ internal fun ReviewFact(name: String, value: String) = Row(Modifier.fillMaxWidth
     Text(value, fontWeight = FontWeight.Bold)
 }
 
-/** Its direction by color, and always in words too. */
+/** The direction of a change, shown by color and always in words too. */
 private fun Review.Item.direction(): Pair<Color, String> = when (change) {
     "more" -> Brick.ok to (label ?: "▲ Larger step than planned")
     "same" -> Brick.warn to "■ Same as last week"
@@ -301,7 +304,7 @@ private fun Review.Item.direction(): Pair<Color, String> = when (change) {
     else -> Brick.less to (label ?: "▼ Decrease")
 }
 
-/** ADJ-6 */
+/** A change that needs an answer (ADJ-6). */
 @Composable
 internal fun ItemCard(item: Review.Item, enabled: Boolean, answer: (String, Double?) -> Unit) = Card(Modifier.fillMaxWidth()) {
     val (color, direction) = item.direction()
@@ -323,7 +326,7 @@ private fun BeforeAndAfter(item: Review.Item) {
     Text("After: ${item.after}", fontWeight = FontWeight.Bold)
 }
 
-/** An answered one is only a line, until I open it. */
+/** An answered change is a single line until it is opened. */
 @Composable
 internal fun AnsweredCard(item: Review.Item, enabled: Boolean, undo: () -> Unit) {
     val isApproved = item.status == "approved"
@@ -338,7 +341,7 @@ internal fun AnsweredCard(item: Review.Item, enabled: Boolean, undo: () -> Unit)
 
 @Composable
 private fun Choices(item: Review.Item, enabled: Boolean, answer: (String, Double?) -> Unit) {
-    // By the amount, so a review that changed starts again from the new one.
+    // The key has the amount, so a review that changed starts again from the new one.
     var edited by rememberSaveable(item.id, item.after) { mutableStateOf<Double?>(null) }
     val value = edited
     val edit = item.edit
@@ -371,7 +374,7 @@ private fun Choice(text: String, enabled: Boolean, modifier: Modifier, onClick: 
 private fun Step(text: String, description: String, enabled: Boolean, onClick: () -> Unit) =
     OutlinedButton(onClick, Modifier.heightIn(min = 48.dp).semantics { contentDescription = description }, enabled) { Text(text) }
 
-/** What became of each change once Monday was over (ADJ-7). */
+/** The result of each change once Monday was over (ADJ-7). */
 @Composable
 private fun Outcome(review: Review) {
     val groups = listOf(

@@ -20,8 +20,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Turns this device into a ride-only one (SYS-18 to SYS-20). What it holds is removed only after each piece was
- * compared with the server, a verified backup was made, and I agreed.
+ * Turns this device into a ride-only one (SYS-18 to SYS-20). Its data is removed only after each piece was compared
+ * with the server, a verified backup was made, and the user agreed.
  */
 class RideOnlySwitch(
     private val context: Context,
@@ -35,7 +35,7 @@ class RideOnlySwitch(
         /** Nothing may be removed yet. */
         data class Blocked(val obstacle: Obstacle, val count: Int = 0) : Check
 
-        /** All of it is on the server and in a new backup. */
+        /** Everything is on the server and in a new backup. */
         data class Safe(val rides: Int, val records: Int) : Check
     }
 
@@ -43,10 +43,10 @@ class RideOnlySwitch(
         /** Being ridden, or interrupted and neither resumed nor saved. */
         UNFINISHED_RIDE,
 
-        /** From before the first login, or never logged in at all. */
+        /** Rides from before the first login, or a device that never logged in. */
         NOT_CONNECTED,
 
-        /** Rides I chose not to upload. */
+        /** Rides that the user chose not to upload. */
         DECLINED,
 
         /** Not accepted, or not sent yet. */
@@ -83,12 +83,12 @@ class RideOnlySwitch(
         }
     }
 
-    /** I changed my mind about rides that I had declined to upload. */
+    /** The user wants to upload the declined rides after all. */
     suspend fun uploadDeclined() = dao.uploadDeclined()
 
     /**
-     * Only after [check] was safe and I agreed. The old data is deleted when the app starts again, which has to be
-     * right after this. Returns the obstacle if something was added meanwhile.
+     * Call this only after [check] was safe and the user agreed. The old data is deleted when the app starts again,
+     * which has to be right after this. Returns the obstacle if something was added meanwhile.
      */
     suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String): Check.Blocked? = SyncEngine.ONE_AT_A_TIME.withLock {
         obstacle()?.let { return it }
@@ -115,7 +115,7 @@ class RideOnlySwitch(
         return null
     }
 
-    /** Every record the server has, asked for anew and not taken from what this device believes. */
+    /** Every record on the server, requested again instead of trusting what this device believes. */
     private suspend fun everything(current: Server): Map<String, JsonObject> {
         val found = mutableMapOf<String, JsonObject>()
         var cursor = 0L
@@ -136,7 +136,7 @@ class RideOnlySwitch(
         val fieldsAreSame = sent.getValue("fields").jsonObject.all { (name, value) -> (stored[name] ?: JsonNull) == value }
         val events = (sent.getValue("events") as JsonArray).toSet()
         if (!fieldsAreSame || events != (stored["events"] as? JsonArray)?.toSet()) return false
-        // A ride from the other device may be here without its samples. Then there is nothing to lose.
+        // A ride from the other device may be here without its samples. Then nothing can be lost.
         return samples.isEmpty() || stored["samples_sha256"]?.jsonPrimitive?.contentOrNull == SamplesCsv.sha256(SamplesCsv.write(samples))
     }
 

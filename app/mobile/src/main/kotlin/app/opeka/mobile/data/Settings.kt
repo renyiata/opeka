@@ -28,7 +28,7 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 class Settings(context: Context) {
     private val store = context.applicationContext.settingsStore
 
-    /** From before version 0.5, until [FtpStore] has moved it to User stats. */
+    /** The FTP from before database version 5, until [FtpStore] has moved it to User stats. */
     val oldFtpWatts: Flow<Int?> = store.data.map { it[FTP] }
 
     val trainer: Flow<SavedTrainer?> = store.data.map { saved ->
@@ -52,7 +52,7 @@ class Settings(context: Context) {
         }
     }
 
-    /** What I answered on Home with "Keep the run" or "OK", so it isn't shown again on this device. */
+    /** Cards on Home that were answered with "Keep the run" or "OK", so they aren't shown again on this device. */
     val dismissed: Flow<Set<String>> = store.data.map { it[DISMISSED].orEmpty() }
 
     suspend fun dismiss(key: String) {
@@ -66,21 +66,21 @@ class Settings(context: Context) {
         store.edit { it[WORLD] = wanted }
     }
 
-    /** Dark until I choose otherwise (UI-16). */
+    /** Dark until the user chooses otherwise (UI-16). */
     val light: Flow<Boolean> = store.data.map { it[LIGHT] == true }
 
     suspend fun setLight(light: Boolean) {
         store.edit { it[LIGHT] = light }
     }
 
-    /** Null until I choose one. */
+    /** Null until the user chooses one. */
     val viewPreset: Flow<ViewPreset?> = store.data.map { ViewPreset.of(it[VIEW_PRESET]) }
 
     suspend fun setViewPreset(preset: ViewPreset) {
         store.edit { it[VIEW_PRESET] = preset.wire }
     }
 
-    /** Parts of the 3D view that I turned off to compare. */
+    /** Parts of the 3D view that were turned off to compare. */
     val viewOff: Flow<Set<ViewToggle>> = store.data.map { saved -> ViewToggle.entries.filter { it.wire in saved[VIEW_OFF].orEmpty() }.toSet() }
 
     suspend fun setViewOff(toggle: ViewToggle, off: Boolean) {
@@ -99,7 +99,10 @@ class Settings(context: Context) {
         store.edit { if (shown) it[WORLD_SHOWN] = true else it.remove(WORLD_SHOWN) }
     }
 
-    /** After such an end the standard screen comes first, until I turn 3D on again (VIEW-4). True if it was needed. */
+    /**
+     * After such an end the standard screen comes first, until the user turns 3D on again (VIEW-4). True if it was
+     * needed.
+     */
     suspend fun turnWorldOffAfterCrash(): Boolean {
         var crashed = false
         store.edit {
@@ -111,10 +114,13 @@ class Settings(context: Context) {
         return crashed
     }
 
-    /** I finished or left the first start (UI-14). */
+    /** The user finished or left the first start (UI-14). */
     val introduced: Flow<Boolean> = store.data.map { it[INTRODUCED] == true }
 
-    /** [withTour]: the tour of the app comes next (UI-18), and Home asks about the morning. Not after a restored backup, whose owner knows the app. */
+    /**
+     * [withTour]: the tour of the app comes next (UI-18), and Home asks about the morning. Not after a restored backup,
+     * whose owner knows the app.
+     */
     /** [isNew]: after the first start, so Home asks what to enter in the morning (WT-1). */
     suspend fun setIntroduced(withTour: Boolean, isNew: Boolean = withTour) {
         store.edit {
@@ -124,17 +130,17 @@ class Settings(context: Context) {
         }
     }
 
-    /** Whether Home should show the tour. False for whoever used the app before there was one. */
+    /** Whether Home should show the tour. False for users from before there was one. */
     val wantsTour: Flow<Boolean> = store.data.map { it[TOUR] == true }
 
     suspend fun setWantsTour(wants: Boolean) {
         store.edit { it[TOUR] = wants }
     }
 
-    /** Home asks whether I want to enter something in the morning. False for whoever used the app before it asked (WT-1). */
+    /** Whether Home asks for the morning values (WT-1). False for users from before it asked. */
     val asksMorning: Flow<Boolean> = store.data.map { it[MORNING_ASK] == true }
 
-    /** What Home does not ask for in the morning. */
+    /** The morning values that Home does not ask for. */
     val morningOff: Flow<Set<String>> = store.data.map { it[MORNING_OFF].orEmpty() }
 
     suspend fun setMorningOff(off: Set<String>) {
@@ -144,14 +150,14 @@ class Settings(context: Context) {
         }
     }
 
-    /** UI-19. Null until I chose. */
+    /** Whether reminders are on (UI-19). Null until the user chooses. */
     val reminders: Flow<Boolean?> = store.data.map { it[REMINDERS] }
 
     suspend fun setReminders(on: Boolean) {
         store.edit { it[REMINDERS] = on }
     }
 
-    /** The day of my last backup file (SYS-23). */
+    /** The day of the last backup file (SYS-23). */
     val lastBackup: Flow<String?> = store.data.map { it[LAST_BACKUP] }
 
     suspend fun setLastBackup(day: String) {
@@ -162,7 +168,7 @@ class Settings(context: Context) {
         store.edit { it.remove(FTP) }
     }
 
-    /** As version 0.4 did. */
+    /** Saves the FTP as the app did before database version 5. Only for tests. */
     @VisibleForTesting
     internal suspend fun setOldFtp(watts: Int) {
         store.edit { it[FTP] = watts }

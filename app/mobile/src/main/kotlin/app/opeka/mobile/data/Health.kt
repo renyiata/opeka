@@ -10,13 +10,13 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** How an injury is on one day (PAIN-4). */
+/** The rating of an injury on one day (PAIN-4). */
 @Serializable
 data class InjuryCheck(
     @SerialName("injury_id") val injuryId: String,
     @SerialName("local_date") override val day: String,
     val severity: Int,
-    /** Whether it affects walking (PAIN-5). Null if I didn't say. */
+    /** Whether it affects walking (PAIN-5). Null if it wasn't answered. */
     val walking: Boolean? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
@@ -29,13 +29,16 @@ class InjuryState(
     val record: InjuryIllness,
     /** Oldest first, one for each day. */
     val ratings: List<Pair<LocalDate, Int>>,
-    /** Whether I stopped a workout for it. */
+    /** Whether a workout was stopped because of it. */
     private val stopped: Boolean,
     private val rules: SeasonPlan.InjuryRules,
 ) {
     val latest get() = ratings.lastOrNull()?.second
 
-    /** PAIN-4: low for a week without a higher rating in between. No answer heals nothing. */
+    /**
+     * Whether it was low for a week without a higher rating in between (PAIN-4). A missing answer doesn't count as
+     * healed.
+     */
     val isHealed: Boolean get() {
         var low: LocalDate? = null
         return ratings.any { (day, rating) ->
@@ -44,12 +47,15 @@ class InjuryState(
         }
     }
 
-    /** Whether hard workouts wait for me to say that I am cleared. */
+    /** Whether hard workouts wait until the user is cleared. */
     val heldHardWorkouts get() = stopped || (isLeg && ratings.any { it.second > rules.healedAtMost })
 
     private val isLeg get() = record.location in rules.otherSportLocations
 
-    /** PAIN-2: too high, or higher after each of the last two [runs]. */
+    /**
+     * Whether to offer another sport (PAIN-2): the rating is too high, or it was higher after each of the last two
+     * [runs].
+     */
     fun wantsOtherSport(runs: List<LocalDate>): Boolean {
         val now = latest ?: return false
         if (isLeg && now >= rules.otherSportFrom) return true
@@ -60,11 +66,11 @@ class InjuryState(
         return before < between && between < now
     }
 
-    /** PAIN-5 */
+    /** Whether to suggest medical advice (PAIN-5). */
     fun needsAdvice(today: LocalDate) = ChronoUnit.DAYS.between(LocalDate.parse(record.day), today) > rules.adviceAfterDays
 }
 
-/** What the plan needs to know from me about injuries and illnesses, for the cards on Home (PAIN-1 to PAIN-5). */
+/** The questions about injuries and illnesses for the cards on Home (PAIN-1 to PAIN-5). */
 class Health(
     private val today: LocalDate,
     marks: List<Pair<String, InjuryIllness>>,
@@ -80,7 +86,7 @@ class Health(
         marks.filter { (_, it) -> it.kind != "travel" && LocalDate.parse(it.day) in season..today }.sortedWith(compareBy({ it.second.day }, { it.first }))
     }
 
-    /** The kind, sport and day of each workout that I stopped, or rated far too hard, for one. */
+    /** The kind, sport and day of each workout that was stopped, or rated far too hard, because of one. */
     private val stops = if (rules == null || season == null) emptyList() else {
         workouts.filter { it.isDone && it.day >= season && it.sport != LoggedSport.STRENGTH }.mapNotNull { one -> one.stoppedFor()?.let { it to one.day } }
     }
@@ -101,7 +107,7 @@ class Health(
 
     private val runs = workouts.filter { it.isDone && it.sport == LoggedSport.RUN }.map { it.day }
 
-    /** `injury` or `illness`, if I stopped for one and there is no entry of it yet. */
+    /** `injury` or `illness`, if a workout was stopped for one and there is no entry of it yet. */
     val unlogged: String? = stops.map { it.first }.firstOrNull { kind -> mine.none { it.second.kind == kind } }
 
     /** Asked once a day, on days with a workout. */
@@ -124,7 +130,7 @@ class Health(
     }
 
     private companion object {
-        /** "pain" is what version 0.1 called an injury. */
+        /** The app before Opeka 0.1.0 used "pain" for an injury. */
         fun DayWorkout.stoppedFor(): String? {
             val reasons = listOf(log?.endReason, log?.rpeReason, ride?.answers?.reason?.name?.lowercase(), ride?.answers?.rpeReason)
             return when {
@@ -136,7 +142,7 @@ class Health(
     }
 }
 
-/** PAIN-2: an easy ride as long as the run, at the target of the plan's easy rides. Null if the server sent none. */
+/** An easy ride as long as the run, at the target of the plan's easy rides (PAIN-2). Null if the server sent none. */
 fun SeasonPlan.easyRide(run: DayWorkout): CustomWorkout? {
     val steps = templates.find { it.id == EASY_RIDE && it.sport == LoggedSport.INDOOR_BIKE }?.rideOrNull()?.expand() ?: return null
     val percent = steps.maxByOrNull { it.seconds }?.fromPct?.roundToInt() ?: return null
@@ -144,7 +150,7 @@ fun SeasonPlan.easyRide(run: DayWorkout): CustomWorkout? {
     return CustomWorkout(LoggedSport.INDOOR_BIKE, ride.name, run.day.toString(), run.wholeMinutes * 60L, workoutJson = WorkoutJson.write(ride), replacesId = run.id)
 }
 
-/** PAIN-2: an easy swim as long as the run. */
+/** An easy swim as long as the run (PAIN-2). */
 fun SeasonPlan.easySwim(run: DayWorkout): CustomWorkout? = templates.find { it.id == EASY_SWIM }?.rpe?.let {
     CustomWorkout(LoggedSport.SWIM, "Easy swim", run.day.toString(), run.wholeMinutes * 60L, targetRpe = it, replacesId = run.id)
 }

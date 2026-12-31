@@ -6,12 +6,12 @@ import app.opeka.core.workout.FirstTest
 import app.opeka.core.workout.Role
 import kotlin.math.roundToInt
 
-/** What a test gives. It applies only after I agreed to it. */
+/** The result of a test. It applies only after the user accepted it. */
 data class TestValue(val stat: Stat, val value: Double)
 
 private fun PlannedWorkout.testValue(name: String) = testValues[name]
 
-/** TEST-1. Null if this wasn't a ramp test, or I rode less than a minute of the ramp. */
+/** The FTP from a ramp test (TEST-1). Null if this wasn't one, or less than a minute of the ramp was ridden. */
 fun RideDetail.testedFtp(): TestValue? {
     val percent = summary.planJson?.let(::contentOf)?.testValue("ftp_percent")
         ?: FirstTest.FTP_PERCENT_OF_BEST_MINUTE.takeIf { summary.firstTest != null } ?: return null
@@ -21,10 +21,12 @@ fun RideDetail.testedFtp(): TestValue? {
     return TestValue(Stat.FTP, (best * percent / 100).roundToInt().toDouble()).takeIf { it.value > 0 }
 }
 
-/** TEST-8: a first test ended at its highest target, so the FTP may be higher. */
+/** A first test ended at its highest target, so the FTP may be higher (TEST-8). */
 val RideDetail.reachedLimit get() = summary.firstTest != null && events.any { it.type == "test_end" && it.data["by"] == "limit" }
 
-/** TEST-2: the average pace of the test, and the average HR of its last part. */
+/**
+ * Threshold pace and threshold heart rate (TEST-2): the average pace of the test, and the average HR of its last part.
+ */
 fun PlannedWorkout.runResult(meters: Double?, hr: Int?): List<TestValue> {
     val minutes = testValue("minutes") ?: return emptyList()
     return listOfNotNull(
@@ -33,7 +35,7 @@ fun PlannedWorkout.runResult(meters: Double?, hr: Int?): List<TestValue> {
     )
 }
 
-/** TEST-3: 400 and 200 of the unit of the pool this was planned for (UI-15). */
+/** The distances of a swim test: 400 and 200 in the unit of the pool it was planned for (TEST-3, UI-15). */
 private val PlannedWorkout.testUnit get() = if ("first_meters" in testValues) DisplayUnit.METERS else DisplayUnit.YARDS
 
 /** The two distances of a swim test, for example "400 yd". */
@@ -42,7 +44,9 @@ val PlannedWorkout.testDistances: List<String> get() {
     return listOfNotNull(testValue("first_$name"), testValue("second_$name")).map { "${it.roundToInt()} ${testUnit.label}" }
 }
 
-/** TEST-3: the pace between the two distances, per 100 yards, and the easy pace that follows from it (P30). */
+/**
+ * The threshold pace between the two distances, per 100 yards (TEST-3), and the easy pace that follows from it (P30).
+ */
 fun PlannedWorkout.swimResult(first: Double?, second: Double?): List<TestValue> {
     val name = if (testUnit == DisplayUnit.METERS) "meters" else "yards"
     val distance = (testValue("first_$name") ?: return emptyList()) - (testValue("second_$name") ?: return emptyList())

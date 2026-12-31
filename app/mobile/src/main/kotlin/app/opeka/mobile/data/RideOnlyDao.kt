@@ -15,7 +15,7 @@ interface RideOnlyDao : SyncDao {
     @Query("SELECT id FROM ride WHERE status != 'active' ORDER BY started_at")
     suspend fun finishedRideIds(): List<String>
 
-    /** The server has all of [sent]. False if I answered something meanwhile, which then still has to be sent. */
+    /** The server has all of [sent]. False if an answer changed meanwhile, which then still has to be sent. */
     @Transaction
     suspend fun confirmSent(sent: RideRow): Boolean {
         if (ride(sent.id) != sent || sent.status == RideRow.ACTIVE) return false
@@ -27,7 +27,7 @@ interface RideOnlyDao : SyncDao {
     @Query("UPDATE ride SET deleted = 1 WHERE id = :rideId AND status != 'active'")
     suspend fun hideDeleted(rideId: String)
 
-    /** Only after the server confirmed the record and the checksum, and has both in a verified backup. */
+    /** Call this only after the server confirmed the record and the checksum, and has both in a verified backup. */
     @Transaction
     suspend fun removeConfirmed(sent: RideRow) {
         if (!confirmSent(sent)) return

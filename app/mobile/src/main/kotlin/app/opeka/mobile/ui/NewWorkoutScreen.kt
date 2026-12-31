@@ -64,15 +64,15 @@ data class CustomInput(
     val hours: String = "",
     val minutes: String = "",
     val effort: Int? = null,
-    /** Of a swim or run, in the unit I read it in. */
+    /** The distance of a swim or run, in the unit shown. */
     val distance: String = "",
-    /** A run by time instead of distance. */
+    /** A run is planned by time instead of distance. */
     val byTime: Boolean = false,
     /** Minutes and % of FTP of each step. A new ride starts with one empty step (CUST-7). */
     val steps: List<Pair<String, String>> = listOf("" to ""),
-    /** What to do in a strength workout, in this order. */
+    /** The exercises of a strength workout, in order. */
     val exercises: List<WorkoutExercise> = emptyList(),
-    /** The one I am typing. The workout can't be saved while it is open, or it would be lost. */
+    /** The exercise being typed. The workout can't be saved while it is open, or it would be lost. */
     val open: OpenExercise? = null,
 ) {
     val strength: StrengthSets? get() = StrengthSets.of(exercises)
@@ -82,10 +82,10 @@ data class CustomInput(
 
     fun meters(): Double? = distance.toDoubleOrNull()?.takeIf { it > 0 && asksDistance }?.let { distanceUnit(sport).toStored(it) }
 
-    /** How long the distance takes. Null without a pace: then I enter the time too. */
+    /** How long the distance takes. Null without a pace: then the user enters the time too. */
     fun paceSeconds(secondsPerMeter: Double?): Long? = secondsPerMeter?.let { pace -> meters()?.let { (it * pace).roundToLong().coerceAtLeast(1) } }
 
-    /** Null if something is missing. [secondsPerMeter] is my pace in this sport. */
+    /** Null if something is missing. [secondsPerMeter] is the user's pace in this sport. */
     fun toCustom(day: LocalDate, secondsPerMeter: Double? = null): CustomWorkout? {
         val name = name.trim().ifEmpty { sport.kind.text }
         val blank = CustomWorkout(sport, name, day.toString(), durationS = 0)
@@ -127,7 +127,9 @@ data class CustomInput(
             },
         )
 
-        /** To change a workout. A ramp becomes a step at its middle, because a custom step has one target. */
+        /**
+         * The form for an existing workout. A ramp becomes a step at its middle, because a custom step has one target.
+         */
         fun of(custom: CustomWorkout, secondsPerMeter: Double? = null): CustomInput {
             // A planned swim has only its time here, so this is about how far it is.
             val meters = custom.distanceM
@@ -152,7 +154,7 @@ data class CustomInput(
     }
 }
 
-/** A shorter distance as I would enter it, in my unit (CAL-31). */
+/** A shorter distance as the user would enter it, in their unit (CAL-31). */
 fun enteredDistance(meters: Double, sport: LoggedSport): Double = if (sport == LoggedSport.SWIM) {
     roundedSwim(meters)
 } else {
@@ -192,7 +194,7 @@ fun customOf(name: String, exercises: List<WorkoutExercise>, day: LocalDate): Cu
     CustomWorkout(LoggedSport.STRENGTH, name, day.toString(), it.seconds, targetRpe = it.rpe, workoutJson = Json.encodeToString(it))
 }
 
-/** What to start from when I change a planned workout for its day (CUST-1). A test has nothing to start from. */
+/** The values to start from when a planned workout is changed for its day (CUST-1). A test has none. */
 fun DayWorkout.asCustom() = CustomWorkout(
     sport = sport,
     name = name,
@@ -214,15 +216,15 @@ fun NewWorkoutScreen(
     openExercises: () -> Unit,
     save: (CustomWorkout) -> Unit,
     back: () -> Unit,
-    /** The one it takes the place of. */
+    /** The planned workout that it replaces. */
     instead: DayWorkout? = null,
     corner: @Composable () -> Unit = {},
-    /** Where I tapped the calendar, which also offers a workout for every week. Null on Home. */
+    /** The day that was tapped in the calendar, which also offers a weekly workout. Null on Home. */
     firstDay: LocalDate? = null,
-    /** Changes all of its kind (CAL-31). */
+    /** Changes all workouts of its kind (CAL-31). */
     all: Boolean = false,
     saveAll: (List<RecordWork>) -> Unit = {},
-    /** Whether the one I change can repeat from now on. */
+    /** Whether the changed workout can repeat from now on. */
     offersWeekly: Boolean = false,
 ) {
     var input by rememberSaveable(stateSaver = CustomInput.Saver) { mutableStateOf(current?.let { CustomInput.of(it, log.secondsPerMeter(it.sport)) } ?: CustomInput()) }
@@ -230,7 +232,7 @@ fun NewWorkoutScreen(
     var weekly by rememberSaveable { mutableStateOf(false) }
     var clash by remember { mutableStateOf<CustomWorkout?>(null) }
     var testWeekly by remember { mutableStateOf(false) }
-    // One that has no more of its kind can become one of every week.
+    // One that has no more of its kind can become a weekly workout.
     val canRepeat = if (instead == null) firstDay != null else offersWeekly && !all && instead.brick == null && !log.hasMoreLike(listOf(instead))
     val title = if (all && instead != null) "Edit all ${instead.kindText}" else if (current == null) "New workout" else "Edit workout"
     Page(title, back, corner, listOf(input.sport)) {
@@ -257,7 +259,7 @@ fun NewWorkoutScreen(
     if (weekly || all) Dim("Shorter in recovery and taper weeks, and none in the week of an A race or the recovery after it.")
     if (testWeekly) Warning("A test can't repeat every week. Choose another workout, or only once.")
     WithWarnings({ log.warnings(listOf(customDay("new", it)), listOfNotNull(instead)) }, ::finish) { check ->
-    // To change one, I start from its values.
+    // A change starts from the values of the workout.
     var custom by rememberSaveable { mutableStateOf(current != null) }
     var incomplete by rememberSaveable { mutableStateOf(false) }
 
@@ -313,11 +315,11 @@ fun NewWorkoutScreen(
     }
 }
 
-/** SYS-2: a year. */
+/** A year (SYS-2). */
 private const val DAYS_AHEAD = 365L
 val BUTTON_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d")
 
-/** The workouts of the library, and my own strength workouts (CUST-2, CUST-3). One tap chooses one. */
+/** The workouts of the library, and the user's strength workouts (CUST-2, CUST-3). One tap chooses one. */
 @Composable
 private fun Templates(sport: LoggedSport, log: LogUi, day: LocalDate, openExercises: () -> Unit, use: (CustomWorkout) -> Unit) {
     if (sport == LoggedSport.STRENGTH) {
@@ -335,7 +337,7 @@ private fun Templates(sport: LoggedSport, log: LogUi, day: LocalDate, openExerci
     val templates = remember(log.plan, sport, day) {
         log.plan?.templates.orEmpty().filter { it.sport == sport }.mapNotNull { one -> customOf(one, day)?.let { one to it } }
     }
-    // TEST-8
+    // Offers the first test while there is no FTP (TEST-8).
     if (sport == LoggedSport.INDOOR_BIKE && log.history(Stat.FTP).isEmpty()) {
         if (log.firstTestIsDue) {
             FirstTest.entries.forEach { test ->

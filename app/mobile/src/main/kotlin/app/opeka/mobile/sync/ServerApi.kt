@@ -48,7 +48,7 @@ enum class SyncProblem { OFFLINE, NO_PERMISSION, CERTIFICATE, LOGIN, WRONG_PASSW
 
 class SyncException(val problem: SyncProblem, cause: Throwable? = null) : Exception(problem.name, cause)
 
-/** Only to see that this is an Opeka server. */
+/** Read only to see that this is an Opeka server. */
 @Serializable
 data class Health(val version: String, val library: String)
 
@@ -72,7 +72,7 @@ data class PullAnswer(
     data class Change(val type: String, val id: String, val data: JsonObject)
 }
 
-/** SYS-19. [validS] is how many seconds it works. */
+/** A code for a ride-only device (SYS-19). [validS] is how many seconds it works. */
 @Serializable
 data class EnrollmentCode(val code: String, @SerialName("valid_s") val validS: Int)
 
@@ -98,7 +98,7 @@ data class Upcoming(val ftp: Int?, val rides: List<Ride>) {
 data class Receipt(
     @SerialName("samples_sha256") val samplesSha256: String?,
     @SerialName("backed_up") val backedUp: Boolean,
-    /** I deleted it on the Pixel. A server from before version 0.26 doesn't say. */
+    /** The ride was deleted on the phone. A server from before version 0.26 doesn't send this. */
     val deleted: Boolean = false,
 )
 
@@ -129,7 +129,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
 
     /**
      * Before the first login at [address]: null if it is an Opeka server that Android or the app already trusts,
-     * otherwise the root certificate that I have to confirm (SYS-22). Sends nothing of mine.
+     * otherwise the root certificate that the user has to confirm (SYS-22). Sends nothing private.
      */
     suspend fun unknownRoot(address: String): RootCertificate? {
         try {
@@ -157,11 +157,11 @@ class ServerApi(engine: HttpClientEngine? = null) {
 
     suspend fun health(server: Server): Health = send(HttpMethod.Get, server, "/health").ok().read()
 
-    /** For the ride-only tablet, from a full device. */
+    /** A code for the ride-only tablet, requested by a full device. */
     suspend fun newCode(server: Server): EnrollmentCode =
         send(HttpMethod.Post, server, "/devices/code") { json(JsonObject(emptyMap())) }.ok().read()
 
-    /** [before] is the token this device has now. It ends with this, and only its own server ever gets it. */
+    /** [before] is the token this device has now. This call ends it, and only its own server ever gets it. */
     suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String, before: Server?): LoginAnswer {
         val body = buildJsonObject {
             put("code", code)
@@ -188,7 +188,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
         return if (answer.status.value in REFUSED) null else answer.ok().read()
     }
 
-    /** Whether the server has exactly these samples is only in the [Receipt], never in this answer. */
+    /** This answer doesn't say whether the server has exactly these samples. Only the [Receipt] does. */
     suspend fun sendRideSamples(server: Server, rideId: String, csv: ByteArray) {
         val answer = putSamples(server, "/ride/rides/$rideId/samples", csv)
         if (answer.status.value !in REFUSED) answer.ok()
@@ -218,13 +218,13 @@ class ServerApi(engine: HttpClientEngine? = null) {
         return if (answer.status.value == 404) null else guarded { answer.ok().bodyAsText() }
     }
 
-    /** The miles of my equipment as JSON (GEAR-3). Null if the server is too old to know. */
+    /** The wear of the equipment as JSON (GEAR-3). Null if the server is too old to know. */
     suspend fun wear(server: Server): String? {
         val answer = send(HttpMethod.Get, server, "/equipment")
         return if (answer.status.value == 404) null else guarded { answer.ok().bodyAsText() }
     }
 
-    /** GEAR-6. Returns every review, as [reviews] does. */
+    /** Answers an equipment check (GEAR-6). Returns every review, as [reviews] does. */
     suspend fun answerCheck(server: Server, reviewId: String, equipmentId: String, answer: String): String {
         val body = buildJsonObject {
             put("equipment_id", equipmentId)
@@ -235,7 +235,9 @@ class ServerApi(engine: HttpClientEngine? = null) {
         return guarded { result.ok().bodyAsText() }
     }
 
-    /** PROG-6. Null takes back an earlier answer. Returns every review, as [reviews] does. */
+    /**
+     * Saves what may explain a stall (PROG-6). Null undoes an earlier answer. Returns every review, as [reviews] does.
+     */
     suspend fun explainStall(server: Server, reviewId: String, causes: List<String>?): String {
         val body = buildJsonObject { put("causes", causes?.let { all -> JsonArray(all.map(::JsonPrimitive)) } ?: JsonNull) }
         val answer = send(HttpMethod.Post, server, "/reviews/$reviewId/stall") { json(body) }
@@ -243,7 +245,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
         return guarded { answer.ok().bodyAsText() }
     }
 
-    /** All of them or none. Returns every review, as [reviews] does. */
+    /** Saves all answers or none. Returns every review, as [reviews] does. */
     suspend fun answer(server: Server, reviewId: String, answers: List<ReviewAnswer>): String {
         val body = buildJsonObject {
             putJsonArray("answers") {
@@ -300,7 +302,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
         return csv.takeIf { SamplesCsv.sha256(it) == sha256 }
     }
 
-    /** False if the ride changed since, or the conflict is already settled: pull and look again. */
+    /** False if the ride changed since, or the conflict is already settled. Then pull again. */
     suspend fun settle(server: Server, conflictId: String, keepOther: Boolean, revisionId: String): Boolean {
         val body = buildJsonObject {
             put("keep", if (keepOther) "other" else "current")
@@ -360,7 +362,7 @@ class ServerApi(engine: HttpClientEngine? = null) {
     } catch (e: IOException) {
         throw SyncException(SyncProblem.OFFLINE, e)
     } catch (e: IllegalStateException) {
-        // Ktor, when an answer is cut short. It must not stop the app.
+        // Ktor throws this when an answer is cut short. It must not stop the app.
         throw SyncException(SyncProblem.SERVER, e)
     } catch (e: SerializationException) {
         // Something else answered, for example a login page of a public Wi-Fi.

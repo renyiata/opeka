@@ -28,7 +28,7 @@ class TrainerScanner(private val context: Context) {
         context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
     }
 
-    /** Emits each advertisement from a trainer. Completes at once if scanning can't start. */
+    /** Emits each advertisement from a trainer. Completes immediately if scanning can't start. */
     fun scan(): Flow<SavedTrainer> = callbackFlow {
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         val callback = object : ScanCallback() {

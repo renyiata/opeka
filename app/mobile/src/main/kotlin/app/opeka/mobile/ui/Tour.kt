@@ -83,7 +83,7 @@ enum class TourStop(
     val text: String,
     /** The page that is open. */
     val page: TourSpot,
-    /** The button that Opeka taps to get here. Null if this is on the page before. */
+    /** The button that the tour presses to get here. Null if this is on the page before. */
     val tap: TourSpot? = null,
 ) {
     HOME(BrickIcons.home, "This is Home", "Each day starts here, with today's workouts. The bars show how hard each part should feel: taller and warmer means harder.", TourSpot.HOME),
@@ -98,7 +98,7 @@ enum class TourStop(
     REPORTS(BrickIcons.report, "Your reviews", "Every Monday, Opeka looks at your last week and may suggest a change. You decide.", TourSpot.REPORTS, TourSpot.REPORTS),
     SETTINGS(BrickIcons.settings, "Your settings", "Here you change your time to train and your races, connect a bike trainer, and save a backup.", TourSpot.SETTINGS, TourSpot.SETTINGS),
 
-    /** Home again, where the first workout waits. */
+    /** Back on Home, where the first workout is. */
     LAST(BrickIcons.home, "You're all set", "Your next workout waits here on Home. In the morning, Opeka can also ask for a few numbers. None of them is required.", TourSpot.HOME, TourSpot.HOME),
     ;
 
@@ -107,7 +107,7 @@ enum class TourStop(
     }
 }
 
-/** UI-18: where the tour is. Null while there is none. It runs by itself. */
+/** The state of the tour (UI-18). It moves on automatically. */
 class Tour(stop: TourStop? = null, paused: Boolean = false, muted: Boolean = false) {
     var stop by mutableStateOf(stop)
         private set
@@ -118,7 +118,7 @@ class Tour(stop: TourStop? = null, paused: Boolean = false, muted: Boolean = fal
     var isTapping by mutableStateOf(false)
     val spots = mutableStateMapOf<TourSpot, Rect>()
 
-    /** I ended it, but the settings may still say that it is wanted, because saving takes a moment. */
+    /** The user ended it, but the settings may still say that it is wanted, because saving takes a moment. */
     private var isOver = false
 
     /** [wanted]: as the settings say. It starts once for each time it was asked for. */
@@ -156,7 +156,7 @@ class Tour(stop: TourStop? = null, paused: Boolean = false, muted: Boolean = fal
 
 val LocalTour = staticCompositionLocalOf<Tour?> { null }
 
-/** Lets the tour point here. */
+/** Tells the tour where a button is. */
 @Composable
 fun Modifier.tourSpot(spot: TourSpot): Modifier {
     val tour = LocalTour.current ?: return this
@@ -165,8 +165,8 @@ fun Modifier.tourSpot(spot: TourSpot): Modifier {
 }
 
 /**
- * Explains the open page, then shows which button leads on, and taps it. Touches don't reach the app meanwhile. With a
- * screen reader, which reads the texts itself, every step waits for me.
+ * Explains the open page, then shows the next button and presses it. Touches don't reach the app meanwhile. With a
+ * screen reader, which reads the texts itself, every step waits for the user.
  */
 @Composable
 fun TourOverlay(tour: Tour, end: () -> Unit) {
@@ -197,7 +197,7 @@ fun TourOverlay(tour: Tour, end: () -> Unit) {
                 ring.animateTo(0f, tween(RING_MS, easing = FastOutSlowInEasing))
                 delay(TAP_MS)
             }
-            // At the end it waits for me.
+            // At the end it waits for the user.
             tour.goTo(next)
         } finally {
             voice.hush()
@@ -207,7 +207,7 @@ fun TourOverlay(tour: Tour, end: () -> Unit) {
     val target = next?.tap?.takeIf { tour.isTapping }?.let { tour.spots[it] }?.translate(-origin)?.takeIf { it.width > 0 && it.left >= 0 }
     BackHandler(onBack = end)
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.blocked()) {
-        // Light while I look at the page, and darker around the button.
+        // Light while the page is explained, and darker around the button.
         val shade = Color.Black.copy(alpha = if (target == null) 0.3f else if (Brick.isLight) 0.45f else 0.6f)
         Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
             drawRect(shade)
@@ -215,10 +215,10 @@ fun TourOverlay(tour: Tour, end: () -> Unit) {
             val round = CornerRadius(20.dp.toPx())
             val around = target.inflate(4.dp.toPx())
             drawRoundRect(Color.Black, around.topLeft, around.size, round, blendMode = BlendMode.Clear)
-            // It closes in, and is whole also around a button at the edge of the screen.
+            // The ring closes in, and stays whole around a button at the edge of the screen.
             val now = target.inflate((6 + 150 * ring.value).dp.toPx()).intersect(Rect(Offset.Zero, size).deflate(2.dp.toPx()))
             drawRoundRect(Brick.brick, now.topLeft, now.size, round, Stroke(4.dp.toPx()))
-            // The tap.
+            // Shows the tap.
             if (ring.value == 0f) drawRoundRect(Brick.brick, around.topLeft, around.size, round, alpha = 0.35f)
         }
         val isWide = maxWidth > maxHeight
@@ -252,7 +252,7 @@ private fun TourText(tour: Tour, stop: TourStop, isTablet: Boolean, waits: Boole
             // The buttons stay in view, also on a small phone.
             key(stop) {
                 val scroll = rememberScrollState()
-                // Where there is little height, the example comes into view by itself.
+                // Where there is little height, the page scrolls to the example.
                 LaunchedEffect(waits, scroll.maxValue) {
                     if (waits || scroll.maxValue == 0 || scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
                     delay(SCROLL_AFTER_MS)

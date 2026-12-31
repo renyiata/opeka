@@ -45,7 +45,7 @@ fun RideOnlyApp(
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
 ) {
-    /** The ID of a ride, or [SETTINGS]. */
+    /** The ID of the open ride, or [SETTINGS]. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val finished = ui.finished
@@ -149,7 +149,7 @@ private enum class Answer(val title: String, val digits: Int) {
 /** The ride is already saved, so leaving loses nothing. It never asks why (SYS-21). */
 @Composable
 fun RideOnlyFinishScreen(ride: RideDetail?, problem: TrainerProblem?, save: (RideAnswers) -> Unit, leave: () -> Unit) = Page("Ride saved") {
-    // First: resistance may still be high while the rider is on the bike.
+    // This comes first: resistance may still be high while the rider is on the bike.
     problem?.let { Warning(it.text()) }
     if (ride != null) {
         ride.testedFtp()?.let {

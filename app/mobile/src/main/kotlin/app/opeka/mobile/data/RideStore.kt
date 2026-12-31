@@ -114,10 +114,10 @@ class RideStore(private val rides: RideDao, private val zone: () -> ZoneId = Zon
     /** Finished rides, newest first. */
     val history: Flow<List<RideSummary>> = rides.finishedRides().map { found -> found.map { summaryOf(it) } }
 
-    /** By ride. Without rides whose samples were not looked at yet. */
+    /** The metrics by ride. Rides whose samples were not read yet are missing. */
     val metrics: Flow<Map<String, RideMetricRow>> = rides.metrics().map { found -> found.associateBy { it.rideId } }
 
-    /** Calculates and stores what is missing. A finished ride's samples never change, so once is enough. */
+    /** Calculates and stores missing metrics. A finished ride's samples never change, so once is enough. */
     suspend fun calculateMetrics(history: List<RideSummary>) {
         val known = metrics.first().keys
         history.filter { it.id !in known }.forEach { ride ->
@@ -139,7 +139,7 @@ class RideStore(private val rides: RideDao, private val zone: () -> ZoneId = Zon
 
     /**
      * Saves the answers that differ from the ones that were [shown]. The others may have changed meanwhile, by a sync,
-     * and stay. Every version before is kept (LOG-3).
+     * and stay. Every earlier version is kept (LOG-3).
      */
     suspend fun answer(rideId: String, answers: RideAnswers, shown: RideAnswers = RideAnswers()) =
         rides.correctAndQueue(rideId, Instant.now().toString()) { ride ->
@@ -158,12 +158,12 @@ class RideStore(private val rides: RideDao, private val zone: () -> ZoneId = Zon
                 fluidsMl = newest(ride.fluidsMl) { it.fluidsMl },
                 sodiumMg = newest(ride.sodiumMg) { it.sodiumMg },
                 fuelNotes = text(ride.fuelNotes) { it.fuelNotes },
-                // I looked at the question, and every answer is optional.
+                // The user has seen the question, and every answer is optional.
                 reasonNeeded = ride.reasonNeeded?.let { false },
             )
         }
 
-    /** Only after I confirmed it (LOG-9). Samples and events stay, here and on the server. */
+    /** Call this only after the user confirmed it (LOG-9). Samples and events stay, here and on the server. */
     suspend fun delete(rideId: String) =
         rides.correctAndQueue(rideId, Instant.now().toString()) { it.copy(deleted = true) }
 

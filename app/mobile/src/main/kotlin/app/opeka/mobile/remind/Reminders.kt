@@ -33,7 +33,10 @@ import kotlinx.coroutines.launch
 
 class Reminder(val title: String, val text: String)
 
-/** UI-19: at 8:00 on a day with a workout, and at 18:00 if one is left. Never on a ride-only device (SYS-21), and never about anything else. */
+/**
+ * Reminders at 8:00 on a day with a workout, and at 18:00 if one is left (UI-19). Never on a ride-only device (SYS-21),
+ * and never about anything else.
+ */
 object Reminders {
     val MORNING: LocalTime = LocalTime.of(8, 0)
     val EVENING: LocalTime = LocalTime.of(18, 0)
@@ -43,7 +46,9 @@ object Reminders {
     fun next(now: ZonedDateTime): ZonedDateTime =
         listOf(now.with(MORNING), now.with(EVENING)).firstOrNull { it > now } ?: now.plusDays(1).with(MORNING)
 
-    /** What the workouts that are [left] today are, and what the only one is good for. Null if there are none. */
+    /**
+     * The text about the workouts that are [left] today, with the purpose if there is only one. Null if there are none.
+     */
     fun of(left: List<List<DayWorkout>>, isEvening: Boolean): Reminder? {
         if (left.isEmpty()) return null
         val names = left.map { session -> session.first().brick?.takeIf { session.size > 1 }?.name ?: session.first().name.removePrefix(CUSTOM_PREFIX) }
@@ -67,9 +72,9 @@ object Reminders {
         context.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(now).toInstant().toEpochMilli(), alarm)
     }
 
-    /** Only from what is on this device, so it works offline. */
+    /** Uses only data on this device, so it works offline. */
     suspend fun show(context: Context, now: ZonedDateTime = ZonedDateTime.now()) {
-        // A ride in progress is the workout.
+        // During a ride there is nothing to remind the user of.
         if (RideDatabase.isRideOnly(context) || Settings(context).reminders.first() == false || !isAllowed(context) || RideService.active.value != null) return
         val dao = RideDatabase.get(context).own()
         val log = LogUi.of(LogStore(dao).entries.first(), RideStore(dao).history.first(), emptyMap(), now.toLocalDate(), now.zone, SeasonPlan.read(dao.plan()?.json))
@@ -89,10 +94,10 @@ object Reminders {
             .setContentTitle(reminder.title)
             .setContentText(reminder.text)
             .setStyle(Notification.BigTextStyle().bigText(reminder.text))
-            // SYS-15: if Android hides private content on the lock screen, it shows this instead.
+            // Shown instead if Android hides private content on the lock screen (SYS-15).
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(builder().setContentTitle("Workout today").build())
-            // Tomorrow it would be wrong.
+            // The text is wrong from tomorrow on.
             .setTimeoutAfter(now.toLocalDate().plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli() - now.toInstant().toEpochMilli())
             .setAutoCancel(true)
             .build()
@@ -101,7 +106,7 @@ object Reminders {
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 }
 
-/** The time has come, or Android forgot or has to move the alarm. */
+/** Runs at the time of the reminder, and when Android forgot the alarm or has to move it. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (RideDatabase.isRideOnly(context)) return

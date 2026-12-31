@@ -40,7 +40,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/** The fields I can enter, by their name in a record. */
+/** The names of the fields the user can enter, by their name in a record. */
 val CONFLICT_FIELDS = mapOf(
     "rpe" to "RPE",
     "rpe_reason" to "Reason for the RPE",
@@ -184,7 +184,7 @@ fun SyncProblem.text(): String = when (this) {
     SyncProblem.SERVER -> "The server gave an unexpected answer. Everything is safe on this device."
 }
 
-/** SYS-10 */
+/** The server in Settings: address, login and sync status (SYS-10). */
 @Composable
 fun ServerSection(sync: SyncUi, actions: SyncActions) {
     SectionTitle("Server")
@@ -231,7 +231,7 @@ fun ServerChoice(sync: SyncUi, actions: SyncActions, connected: @Composable () -
         } else {
             OutlinedButton({ changing = true }, enabled = !sync.busy) { Text("Change server") }
         }
-        // The login worked, so the next change starts from the beginning.
+        // The login worked, so the next change starts again.
         LaunchedEffect(sync.address, sync.certificate) { changing = false }
     }
 
@@ -287,7 +287,7 @@ fun EarlierRidesScreen(count: Int, upload: (Boolean) -> Unit) = Page("Earlier ri
     }
 }
 
-/** SYS-6 */
+/** Lets the user settle a conflict (SYS-6). */
 @Composable
 fun ConflictScreen(sync: SyncUi, settle: (ConflictUi, Boolean) -> Unit, back: () -> Unit) =
     Page("Choose what to keep", back) {

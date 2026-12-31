@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 
-/** What can be entered in a log form, as typed. A field that is missing is blank. */
+/** What can be entered in a log form, as typed. A missing field is blank. */
 enum class Field {
     HOURS, MINUTES,
 
@@ -32,7 +32,7 @@ fun LogInput.with(field: Field, value: String?): LogInput = if (value.isNullOrEm
 /** A new rating needs a new reason (LOG-7, LOG-8). */
 fun LogInput.withRpe(rpe: Int?) = with(Field.RPE, rpe?.toString()) - Field.RPE_REASON - Field.RPE_CONFIRMED
 
-/** UI-15 */
+/** The unit for the distance of a sport (UI-15). */
 fun distanceUnit(sport: LoggedSport) = if (sport == LoggedSport.SWIM) Shown.units.swim else Shown.units.road
 
 fun distanceText(meters: Double, sport: LoggedSport) =
@@ -92,7 +92,7 @@ fun RideAnswers.toInput(): LogInput = inputOf(
 private fun inputOf(vararg fields: Pair<Field, Any?>): LogInput =
     fields.mapNotNull { (field, value) -> value?.let { field to it.toString() } }.toMap()
 
-/** Hours or minutes, as I type them. From then on the time is mine, also if it is the planned one again (LOG-2). */
+/** Hours or minutes as typed. From then on the time is the user's, also if it is the planned one again (LOG-2). */
 fun LogInput.withTime(field: Field, value: String?) = with(field, value) - Field.TIME_ESTIMATED
 
 /** Null without hours and minutes, or if they are 0. */

@@ -27,7 +27,7 @@ fun FinishScreen(
     leave: () -> Unit,
     result: @Composable (RideDetail) -> Unit = {},
 ) = Page("Ride saved") {
-    // First: resistance may still be high while the rider is on the bike.
+    // This comes first: resistance may still be high while the rider is on the bike.
     problem?.let { Warning(it.text()) }
     if (ride == null) return@Page
     result(ride)

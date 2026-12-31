@@ -29,7 +29,7 @@ private val BIKE = listOf(Equipment.CHAIN to "Chain", Equipment.TIRES to "Tires"
 
 fun roadText(meters: Double): String = String.format(Locale.US, "%,d", Shown.units.road.fromStored(meters).roundToInt())
 
-/** GEAR-1: a section of User stats. [open] gets an ID, or a kind for a new one. */
+/** The equipment in User stats (GEAR-1). [open] gets an ID, or a kind for a new one. */
 @Composable
 fun EquipmentSection(log: LogUi, open: (String) -> Unit) {
     SectionTitle("Equipment")
@@ -54,7 +54,7 @@ fun EquipmentSection(log: LogUi, open: (String) -> Unit) {
     OutlinedButton({ open(Equipment.SHOE) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add shoes") }
 }
 
-/** GEAR-1. [kind] is only needed for a new one. */
+/** The page of one part (GEAR-1). [kind] is only needed for a new one. */
 @Composable
 fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, actions: LogActions, back: () -> Unit) {
     val shown = current?.record
@@ -128,7 +128,7 @@ fun EquipmentScreen(current: Saved<Equipment>?, kind: String, today: LocalDate, 
     }
 }
 
-/** GEAR-6 */
+/** Shown before a part is discarded (GEAR-6). */
 val GONE get() = "Its name and ${Shown.units.roadName} are erased. Your workouts stay."
 
 @Composable
