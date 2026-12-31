@@ -551,3 +551,36 @@ def test_food_counts_only_where_i_entered_it(season: Season) -> None:
     [section] = [one for one in _months(season)[0]["sections"] if one["title"] == "Food on long workouts"]
     assert {"name": "Carbs", "value": "60 g an hour"} in section["facts"]
     assert "Sodium" not in {one["name"] for one in section["facts"]}
+
+
+# "An extra recovery week makes none": REV-6
+def test_an_extra_recovery_week_makes_no_monthly_review(season: Season) -> None:
+    planned = _recovery(season)
+    lift = put(EXERCISE, type="exercise")
+    season.phone.apply(lift)
+    for number in range(2):
+        monday = START + number * WEEK
+        season.do(monday, {"swim": 3, "bike": 3, "run": 3})
+        season.lift(lift, monday, 1)
+        for day in range(-14 if number == 0 else 0, 7):
+            fields = {"local_date": (monday + day * timedelta(days=1)).isoformat(), "deleted": False}
+            season.phone.apply(put(fields | {"score": 80 if day < 0 else 50 - 30 * number}, type="sleep_score"))
+        season.go(monday + WEEK)
+        season.reviews()
+    assert season.answer("Recovery week", "approve").status_code == 200
+    season.do(season.today)
+    season.go(season.today + WEEK)
+    assert season.today < planned
+    assert _months(season) == []
+
+
+# "Once more after the A race": REV-6
+def test_a_monthly_review_comes_once_more_after_the_a_race(season: Season) -> None:
+    race_week = date(2027, 11, 1)
+    season.go(race_week)
+    before = [one["until"] for one in _months(season)]
+    after = race_week + WEEK
+    season.go(after)
+    assert [one["until"] for one in _months(season)] == [after.isoformat(), *before]
+    season.go(after + WEEK)
+    assert [one["until"] for one in _months(season)] == [after.isoformat(), *before]

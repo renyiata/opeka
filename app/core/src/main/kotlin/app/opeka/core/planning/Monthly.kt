@@ -1,6 +1,8 @@
 package app.opeka.core.planning
 
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.serialization.Serializable
@@ -90,20 +92,40 @@ private val CHANGES = linkedMapOf(
 internal class MonthKeeper(private val book: Book) {
     fun update(today: LocalDate) {
         val current = book.current ?: return
-        val library = checkNotNull(book.currentLibrary)
+        seasonBefore(current)?.let {
+            try {
+                update(it, today, isOver = true)
+            } catch (_: Missing) {
+                // Without its race, there is no such season any more.
+            }
+        }
+        update(current, today)
+    }
+
+    /**
+     * The last plan for the A race before this season. The next season starts on the Monday after the race, when the
+     * review of the race week is still to be made.
+     */
+    private fun seasonBefore(current: PlanVersion) = book.state.plans.lastOrNull { it.end < current.started }?.takeIf { it.inputs.goal.kind == "race" }
+
+    /** If the season [isOver], only the review of its race week can still be missing or change. */
+    private fun update(current: PlanVersion, today: LocalDate, isOver: Boolean = false) {
+        val library = book.library(current.library)
         val rules = library.rules.rules
         val (started, race) = current.started to current.end
+        fun inputsOf(day: LocalDate) = book.inputs(minOf(day, race), rules, started, current.inputs.goal.carried, Follows.of(current))
+        val ends = if (isOver) sequenceOf(race.with(TemporalAdjusters.next(DayOfWeek.MONDAY))) else generateSequence(started.plusWeeks(1)) { it.plusWeeks(1) }
         var weeks: Planner? = null
         val made = book.state.months.keys.map(LocalDate::parse).toMutableList()
-        for (end in generateSequence(started.plusWeeks(1)) { it.plusWeeks(1) }.takeWhile { it <= today }) {
+        for (end in ends.takeWhile { it <= today }) {
             val monday = end.minusWeeks(1)
-            val known = weeks ?: Planner(library, book.inputs(minOf(today, race), rules, started)).also { weeks = it }
+            val known = weeks ?: Planner(library, inputsOf(today)).also { weeks = it }
             if (!known.recovers(monday) && !(race >= monday && race < end)) continue
             val saved = book.state.months[end.toString()]
             // The A race moved, and the recovery weeks with it. The review of this block already exists.
             if (saved == null && made.any { abs(daysBetween(it, end)) < BLOCK * 7 / 2.0 }) continue
             if (saved != null && today >= end.plusDays(rules.monthlyReview.values.followsLateLogsDays.toLong())) continue
-            val inputs = book.inputs(minOf(end, race), rules, started)
+            val inputs = inputsOf(end)
             val progress = Progress(book, rules, inputs, end, Planner(library, inputs))
             val content = MonthMaker(book, progress, Judge(library, progress.planned), end, race).make()
             if (saved == null) made += end
