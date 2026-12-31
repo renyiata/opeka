@@ -897,4 +897,4 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [x] Force-closing the app during 3D offers Resume, and turning 3D back on rebuilds the same world.
 - [x] With 3D off, the ride screen behaves exactly as before.
 - [x] Everything works in airplane mode, apart from the Bluetooth connection to the trainer.
-- [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
+- [x] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
