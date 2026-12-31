@@ -59,9 +59,9 @@ class SyncScreensTest {
         openSettings()
         compose.onNodeWithText("Not connected", substring = true).assertExists()
         compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
-        compose.onNode(hasSetTextAction() and hasText("Password")).performScrollTo().performTextInput("invented")
+        compose.onNode(hasSetTextAction() and hasText("Password")).performScrollTo().performTextInput("test")
         compose.onNodeWithText("Log in").performScrollTo().performClick()
-        assertEquals(listOf("invented"), done)
+        assertEquals(listOf("test"), done)
         compose.onNodeWithText("Log in").assertIsNotEnabled()
     }
 
@@ -73,7 +73,7 @@ class SyncScreensTest {
         compose.onNodeWithText("Log in").assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasText("Server address")).performScrollTo().performTextInput("opeka.test")
         compose.onNodeWithText("Next").performScrollTo().performClick()
-        val server = ChosenServer("https://opeka.test", "invented")
+        val server = ChosenServer("https://opeka.test", "test")
         sync = SyncUi(question = CertificateQuestion(server, List(32) { "AB" }.joinToString(":")))
         compose.onNodeWithText("Log in").assertDoesNotExist()
         compose.onNodeWithText(List(4) { List(8) { "AB" }.joinToString(":") }.joinToString("\n")).performScrollTo().assertIsDisplayed()

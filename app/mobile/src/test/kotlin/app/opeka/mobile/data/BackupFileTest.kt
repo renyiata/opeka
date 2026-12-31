@@ -24,8 +24,8 @@ class BackupFileTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val settings = Settings(context)
     private val backup = BackupFile(context)
-    private val file = File(context.cacheDir, "invented.backup")
-    private val password = "invented words here"
+    private val file = File(context.cacheDir, "test.backup")
+    private val password = "test words here"
     private val weight = BodyWeight("2026-01-05", 150.0, WeightUnit.LB)
 
     private fun log() = LogStore(RideDatabase.get(context).sync())
@@ -100,8 +100,8 @@ class BackupFileTest {
         runBlocking { log().add(weight) }
         save()
         startAgain()
-        assertEquals(Problem.WRONG_PASSWORD, problem { restore("other invented words") })
-        file.writeText("not a backup, just invented text that is long enough")
+        assertEquals(Problem.WRONG_PASSWORD, problem { restore("other test words") })
+        file.writeText("not a backup, just test text that is long enough")
         assertEquals(Problem.NOT_A_BACKUP, problem(::restore))
         file.delete()
         assertEquals(Problem.NO_ACCESS, problem(::restore))
@@ -122,7 +122,7 @@ class BackupFileTest {
     fun `with a server there is neither a backup file nor a restore`() {
         runBlocking { log().add(weight) }
         save()
-        runBlocking { settings.setServer("https://opeka.home.arpa", "invented") }
+        runBlocking { settings.setServer("https://opeka.home.arpa", "test") }
         assertEquals(Problem.HAS_SERVER, problem(::save))
         assertEquals(Problem.HAS_SERVER, problem(::restore))
         assertTrue("the earlier file is untouched", file.length() > 0)

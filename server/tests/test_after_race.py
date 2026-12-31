@@ -1,5 +1,5 @@
 """The season after an A race (CAL-16 to CAL-18, P56), bricks for the short distances (P57) and swims in meters (P58).
-All values are invented."""
+All values are test."""
 
 import json
 import re
@@ -55,7 +55,7 @@ def test_the_recovery_is_as_approved(library: Library, distance: str) -> None:
     for number, share in enumerate(SHARES[distance]):
         week = weeks[number]
         assert not [one for one in week if one.hard or one.test]
-        # The days without training can leave out more.
+        # Days without training can reduce the week further.
         assert minutes(week) <= full * share / 100 * 1.02
         # An easy swim has a longest length, so only the ride and the run fill their share.
         others = sum(one.minutes for one in week if one.sport in ("bike", "run"))
@@ -65,7 +65,7 @@ def test_the_recovery_is_as_approved(library: Library, distance: str) -> None:
     assert min(one.day for one in weeks[0]) > RACED + timedelta(days=rest)
     runs = [one.day for week in weeks for one in week if one.sport == "run"]
     assert min(runs) > RACED + timedelta(days=no_run)
-    # No strength, half the sets, and then as usual.
+    # No strength, then half the sets, then the usual ones.
     lifts = [[one for one in week if one.sport == "strength"] for week in weeks]
     assert not lifts[0]
     assert lifts[1] and all(one.half_sets for one in lifts[1])
@@ -74,7 +74,7 @@ def test_the_recovery_is_as_approved(library: Library, distance: str) -> None:
     assert tests[0] == (len(SHARES[distance]), "bike")
 
 
-# CAL-17: until I enter the next race
+# CAL-17: until the next race is entered
 @pytest.mark.parametrize("distance", SHARES)
 def test_between_two_seasons_the_time_stays(library: Library, distance: str) -> None:
     weeks = weeks_of(library, after_race(distance))
@@ -152,7 +152,7 @@ def planned(phone: Any, monday: date) -> list[dict[str, Any]]:
 
 @pytest.fixture
 def raced(planning: Config, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """The week after my race, with a last full week of 9 hours."""
+    """The week after the race, with a last full week of 9 hours."""
     client, phone = open_phone(planning)
     entered = everything()
     phone.push(*entered)
@@ -177,19 +177,19 @@ def test_the_next_season_starts_after_the_race(raced: Any, monkeypatch: pytest.M
     phone.get("/plan")
     phone.apply(stat("max_hr", 181, MONDAY.isoformat()))
     first = newest(config)
-    # CAL-28: the same distance goes on, and begins with the recovery.
+    # CAL-28: the same distance continues, and begins with the recovery.
     assert goal_of(first.inputs_json).kind == "distance" and first.started == MONDAY.isoformat()
     week = planned(phone, MONDAY)
     assert week and sum(one["minutes"] for one in week) < 9 * 60 * 0.3
     limits = phone.get("/plan").json()["weeks"]
     assert limits[0]["monday"] == MONDAY.isoformat() and limits[0]["hard"] == 0
 
-    # I didn't start after all.
+    # The user didn't start after all.
     phone.apply(edit(race["record_id"], race.get("revision_id"), not_started=True) | {"type": "race"})
     assert sum(one["minutes"] for one in planned(phone, MONDAY)) > 9 * 60 * 0.6
     phone.apply(edit(race["record_id"], None, not_started=None) | {"type": "race"})
 
-    # The next race, entered while I recover: the recovery stays.
+    # The next race is entered during the recovery, and the recovery stays.
     go(monkeypatch, MONDAY + timedelta(days=9))
     phone.apply(put(RACE | {"local_date": "2028-06-04"}, type="race"))
     second = newest(config)
@@ -197,7 +197,7 @@ def test_the_next_season_starts_after_the_race(raced: Any, monkeypatch: pytest.M
     assert sum(one["minutes"] for one in planned(phone, MONDAY + WEEK)) < 9 * 60 * 0.6
 
 
-# CAL-17: entered later, the build-up starts on the next Monday from what I do by then
+# CAL-17: if it is entered later, the build-up starts on the next Monday from the current training
 def test_a_race_entered_later_starts_a_season(raced: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     config, phone, _ = raced
     later = MONDAY + 8 * WEEK
@@ -216,7 +216,7 @@ def test_a_race_entered_later_starts_a_season(raced: Any, monkeypatch: pytest.Mo
     assert goal_of(found.inputs_json) == Goal(carried=True)
 
 
-# The plan up to my race stays as it is.
+# The plan up to the race stays as it is.
 def test_nothing_changes_before_the_race(library: Library) -> None:
     older = library.rules.rules.model_copy(update=dict.fromkeys(("after_race", "short_bricks", "metric")))
     before = library.model_copy(update={"rules": library.rules.model_copy(update={"rules": older})})
@@ -278,7 +278,7 @@ def test_swims_in_meters_take_as_long(library: Library) -> None:
     assert max(map(swum, metric.values())) <= 2750
 
 
-# UI-15: the texts of the server follow my choice
+# UI-15: the server's texts use the chosen units
 def test_the_units_reach_the_plan(planning: Config) -> None:
     client: TestClient
     client, phone = open_phone(planning)

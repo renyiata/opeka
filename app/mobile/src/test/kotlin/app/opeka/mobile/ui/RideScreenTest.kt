@@ -126,7 +126,7 @@ class RideScreenTest {
     @Test
     fun `everything fits on the phone`() = checkEveryState()
 
-    // RIDE-12: watts instead of percentages of an FTP that I don't have
+    // RIDE-12: watts instead of percentages of an FTP that isn't known
     @Test
     fun `a ride by feel changes by 5 W and shows no percentage`() {
         show(TestRides.riding.copy(byFeel = true, hasFtp = false, offerLowerIntensity = true))

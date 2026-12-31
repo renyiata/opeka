@@ -139,7 +139,7 @@ def test_one_bad_entry_does_not_hold_up_the_others(phone: Phone) -> None:
         ("invalid", put(STAT | {"name": "surprise"}, type="user_stat")),
         ("invalid", put(STAT | {"value": 100.5}, type="user_stat")),
         ("invalid", put(STAT | {"value": 0.0}, type="user_stat")),
-        ("invalid", put(STAT | {"text": "invented"}, type="user_stat")),
+        ("invalid", put(STAT | {"text": "test"}, type="user_stat")),
         ("invalid", put(STAT | {"name": "target_weight"}, type="user_stat")),
         ("invalid", put(STAT | {"name": "gender"}, type="user_stat")),
         ("invalid", put(STAT | {"name": "birth_date", "value": None, "text": "long ago"}, type="user_stat")),
@@ -170,9 +170,9 @@ def test_one_bad_entry_does_not_hold_up_the_others(phone: Phone) -> None:
 def test_different_fields_merge(phone: Phone, tablet: Phone) -> None:
     ride, base = add(phone, RIDE)
     assert phone.apply(edit(ride, base, rpe=5))["conflict_ids"] == []
-    assert tablet.apply(edit(ride, base, notes="invented"))["conflict_ids"] == []
+    assert tablet.apply(edit(ride, base, notes="a note"))["conflict_ids"] == []
     data = phone.pull()[ride]
-    assert (data["rpe"], data["notes"]) == (5, "invented")
+    assert (data["rpe"], data["notes"]) == (5, "a note")
 
 
 # SYS-6: same field, different values
@@ -180,10 +180,10 @@ def test_different_fields_merge(phone: Phone, tablet: Phone) -> None:
 def test_the_same_field_keeps_both_until_i_decide(phone: Phone, tablet: Phone, keep: str, expected: int) -> None:
     ride, base = add(phone, RIDE)
     phone.apply(edit(ride, base, rpe=5))
-    [conflict_id] = tablet.apply(edit(ride, base, rpe=7, notes="invented"))["conflict_ids"]
+    [conflict_id] = tablet.apply(edit(ride, base, rpe=7, notes="a note"))["conflict_ids"]
 
     data = tablet.pull()
-    assert (data[ride]["rpe"], data[ride]["notes"]) == (5, "invented")
+    assert (data[ride]["rpe"], data[ride]["notes"]) == (5, "a note")
     assert (data[conflict_id]["other"], data[conflict_id]["settled_at"]) == (7, None)
     [conflict] = phone.get("/conflicts").json()
     assert (conflict["field"], conflict["current"], conflict["other"]) == ("rpe", 5, 7)
@@ -265,7 +265,7 @@ def test_deleting_what_the_other_device_edited_is_a_conflict(
     assert (data[record]["deleted"], data[record]["rpe"]) == (True, 8)
 
 
-# LOG-9: the data stays here, and an old copy on the other device does not bring the workout back.
+# LOG-9: the server keeps the data, and an old copy on the other device doesn't bring the workout back.
 def test_a_deleted_workout_keeps_its_data_and_does_not_return(phone: Phone, tablet: Phone) -> None:
     ride, base = add(phone, RIDE | {"rpe": 5})
     phone.apply(edit(ride, base, deleted=True))
@@ -310,7 +310,7 @@ def test_everything_i_can_log_reaches_the_other_device(phone: Phone, tablet: Pho
         "carbs_g": 40,
         "fluids_ml": 500,
         "sodium_mg": 300,
-        "fuel_notes": "invented",
+        "fuel_notes": "test",
         "rpe_reason": "weather",
         "plan_id": custom["record_id"],
         "plan_json": "{}",
@@ -318,7 +318,7 @@ def test_everything_i_can_log_reaches_the_other_device(phone: Phone, tablet: Pho
     swim = SWIM | {"water": "pool", "distance_m": 914.4, "rpe_confirmed": True}
     sent = [custom, put(run_fields), put(swim), put(RIDE | {"local_date": "2027-01-10", "carbs_g": 30})]
     sent.append(put(INJURY | {"workout_id": sent[1]["record_id"]}, type="injury_illness"))
-    sent.append(put({"kind": "illness", "start_date": "2027-01-11", "notes": "invented"}, type="injury_illness"))
+    sent.append(put({"kind": "illness", "start_date": "2027-01-11", "notes": "a note"}, type="injury_illness"))
     sent.append(put(TRAVEL, type="injury_illness"))
     # STR-1, STR-15, WT-1, SLEEP-1
     sent.append(put(LIFTING))
@@ -453,7 +453,7 @@ def test_devices_bring_a_restored_server_up_to_date(ready: Config) -> None:
         new = put(SWIM)
         phone.apply(new)
         phone.apply(edit(old, base, rpe=5))
-        tablet.apply(edit(old, base, notes="invented"))
+        tablet.apply(edit(old, base, notes="a note"))
         tablet.apply(edit(swim, swim_base, rpe=8))
         known = phone.pull()
         old_id = phone.server_id
@@ -473,24 +473,24 @@ def test_devices_bring_a_restored_server_up_to_date(ready: Config) -> None:
         for device in (phone, tablet):
             assert resend(device, RIDE, old) == []
             assert resend(device, SWIM, new["record_id"]) == []
-        # Blank answers are filled in. A corrected one can't be told from an old one here, so I decide once.
+        # Blank answers are filled in. A corrected answer can't be told from an old one here, so the user decides once.
         conflicts = resend(tablet, SWIM, swim)
         assert len(conflicts) == 1
 
         data = phone.pull()
         assert len([found for found in data.values() if "sport" in found]) == 3
-        assert (data[old]["rpe"], data[old]["notes"]) == (5, "invented")
+        assert (data[old]["rpe"], data[old]["notes"]) == (5, "a note")
         assert (data[swim]["rpe"], data[conflicts[0]]["other"]) == (4, 8)
 
 
-# An old copy on one device must not undo, or argue with, what the other device changed after a restore.
+# An old copy on one device must not undo or conflict with a change made on the other device after a restore.
 def test_sending_an_unchanged_old_copy_again_is_harmless(phone: Phone, tablet: Phone) -> None:
     swim, base = add(phone, SWIM)
     phone.apply(edit(swim, base, rpe=9))
     assert tablet.apply(put(SWIM, swim, base))["conflict_ids"] == []
-    assert tablet.apply(put(SWIM | {"notes": "invented"}, swim, base))["conflict_ids"] == []
+    assert tablet.apply(put(SWIM | {"notes": "a note"}, swim, base))["conflict_ids"] == []
     data = phone.pull()[swim]
-    assert (data["rpe"], data["notes"]) == (9, "invented")
+    assert (data["rpe"], data["notes"]) == (9, "a note")
 
 
 # SYS-15

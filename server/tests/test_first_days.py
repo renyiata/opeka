@@ -1,4 +1,4 @@
-"""The first days of someone new (CAL-25, CAL-26, P59). All values are invented."""
+"""The first days of someone new (CAL-25, CAL-26, P59)."""
 
 import json
 from collections.abc import Iterator
@@ -22,7 +22,7 @@ from opeka.server import open_server
 WEEK = timedelta(weeks=1)
 DAY = timedelta(days=1)
 MONDAY = date(2027, 2, 8)
-"""The first one after the day I begin."""
+"""The first Monday after the start."""
 WEDNESDAY = date(2027, 2, 3)
 
 
@@ -33,7 +33,7 @@ def said(name: str, text: str, day: date) -> dict[str, Any]:
 def begin(
     season: Season, day: date = WEDNESDAY, level: str = "intermediate", unknown: str = "swim bike run", **more: float
 ) -> None:
-    """What the first start saves."""
+    """What the first start of the app saves."""
     season.go(day)
     time = {"weekday_morning": 0, "weekday_evening": 5400, "weekend_morning": 7200, "weekend_evening": 0} | more
     season.phone.push(
@@ -64,7 +64,7 @@ def between(season: Season, first: date, end: date, sport: str = "") -> list[dic
 
 
 def do(season: Season, one: dict[str, Any], off: float | None, **more: Any) -> str:
-    """Logs it, and says how far it was from how it should feel."""
+    """Logs the workout, with this difference from the expected RPE."""
     season.go(date.fromisoformat(one["local_date"]))
     values = {
         "plan_id": one["id"],
@@ -136,7 +136,7 @@ def test_the_first_days_do_not_move_the_first_week(newcomer: Season) -> None:
     assert len(newcomer.reviews()) == 1
 
 
-# CAL-25: no time is no time.
+# CAL-25: a day without available time stays free
 def test_a_day_without_time_stays_free(newcomer: Season) -> None:
     begin(newcomer, weekday_evening=0)
     assert between(newcomer, WEDNESDAY, WEDNESDAY + DAY) == []
@@ -145,7 +145,7 @@ def test_a_day_without_time_stays_free(newcomer: Season) -> None:
 
 # CAL-25: someone whose race is far away trains until its first week too.
 def test_a_race_far_away_does_not_leave_weeks_without_a_plan(newcomer: Season) -> None:
-    race = {"name": "Invented race", "local_date": "2028-06-11", "priority": "a", "bike_m": 40000.0, "deleted": False}
+    race = {"name": "Test race", "local_date": "2028-06-11", "priority": "a", "bike_m": 40000.0, "deleted": False}
     newcomer.go(WEDNESDAY)
     newcomer.phone.push(put(race, type="race"))
     begin(newcomer)
@@ -183,7 +183,7 @@ def test_a_workout_that_felt_harder_shortens_the_next_one(newcomer: Season, off:
     assert (note["id"], note["sport"], note["until"]) == (logged, "run", second["local_date"])
     assert f"{percent}% shorter" in note["text"]
 
-    # I can take it back.
+    # The change can be taken back.
     newcomer.phone.apply(said("settling_kept", logged, WEDNESDAY))
     assert between(newcomer, WEDNESDAY + DAY, MONDAY + 2 * WEEK, "run")[0] == second
     assert newcomer.phone.get("/plan").json().get("settled", []) == []
@@ -211,7 +211,7 @@ def test_an_unrated_or_expected_workout_changes_nothing(newcomer: Season, off: f
     assert between(newcomer, WEDNESDAY + DAY, MONDAY + 2 * WEEK, "run") == runs[1:]
 
 
-# CAL-26: the weekly table says nothing twice.
+# CAL-26: the weekly review doesn't repeat what the first weeks already do
 def test_the_weekly_review_waits_until_the_first_weeks_are_over(newcomer: Season) -> None:
     begin(newcomer)
     for week in range(2):
@@ -251,7 +251,7 @@ def test_the_first_weeks_end_with_a_careful_ftp_and_pace(newcomer: Season) -> No
     assert between(newcomer, newcomer.today, newcomer.today + 2 * WEEK) == planned
 
 
-# CAL-26: a value that I enter ends it.
+# CAL-26: entering a value ends the careful start
 def test_a_value_i_enter_ends_the_careful_start(newcomer: Season) -> None:
     begin(newcomer, unknown="run")
     careful = between(newcomer, MONDAY, MONDAY + WEEK, "run")
@@ -259,7 +259,7 @@ def test_a_value_i_enter_ends_the_careful_start(newcomer: Season) -> None:
     assert between(newcomer, MONDAY, MONDAY + WEEK, "run")[0]["minutes"] > careful[0]["minutes"]
 
 
-# CAL-25, CAL-26: nothing changes for everyone who was here before.
+# CAL-25, CAL-26: nothing changes for existing users
 def test_without_the_question_the_plan_begins_on_monday(newcomer: Season) -> None:
     begin(newcomer)
     found = newcomer.phone.pull()

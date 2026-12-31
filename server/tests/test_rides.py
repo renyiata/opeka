@@ -1,4 +1,4 @@
-"""What a ride-only device can and can't do (SYS-18 to SYS-21). All values are invented."""
+"""What a ride-only device can and can't do (SYS-18 to SYS-21)."""
 
 import gzip
 import hashlib

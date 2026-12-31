@@ -103,7 +103,7 @@ def test_a_failure_is_retried_before_the_storage_is_copied(ready: Config, monkey
     def fail_twice(config: Config, now: datetime) -> Backup:
         attempts.append(now)
         if len(attempts) < 3:
-            raise OSError("invented failure")
+            raise OSError("test failure")
         return make_backup(config, now)
 
     assert run_schedule(ready, monkeypatch, start, start + timedelta(hours=3), fail_twice) == []
@@ -118,7 +118,7 @@ def test_after_a_failed_night_there_is_one_alert_and_the_next_night_works(
 
     def fail_first_night(config: Config, now: datetime) -> Backup:
         if now < start + timedelta(hours=12):
-            raise OSError("invented failure")
+            raise OSError("test failure")
         return make_backup(config, now)
 
     alerts = run_schedule(ready, monkeypatch, start, start + timedelta(hours=30), fail_first_night)
@@ -141,9 +141,9 @@ def test_an_alert_reaches_ntfy(config: Config) -> None:
 
     with HTTPServer(("127.0.0.1", 0), Handler) as ntfy:
         Thread(target=ntfy.handle_request).start()
-        url = f"http://127.0.0.1:{ntfy.server_port}/invented-topic"
-        assert notify(Config(config.data_dir, config.backup_dir, url, "invented-token"), "The backup failed.")
-    assert received == [("/invented-topic", "Bearer invented-token", b"The backup failed.")]
+        url = f"http://127.0.0.1:{ntfy.server_port}/test-topic"
+        assert notify(Config(config.data_dir, config.backup_dir, url, "test-token"), "The backup failed.")
+    assert received == [("/test-topic", "Bearer test-token", b"The backup failed.")]
 
 
 def test_a_failed_alert_is_only_logged(config: Config, caplog: pytest.LogCaptureFixture) -> None:

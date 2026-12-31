@@ -64,7 +64,7 @@ passed
 step "Init works once"
 make_folder backups
 refuses "There is no database" server serve
-server init <<<"first invented password"
+server init <<<"first test password"
 refuses "already exists" server init
 passed
 
@@ -81,8 +81,8 @@ step "The library is loaded, and the last good one survives a broken file"
 health | grep -qF '"library":"ok"' || fail "The library was not loaded"
 docker compose exec -T server python -m opeka check-library
 cp library/rules.yaml /tmp/rules.yaml
-echo "invented: 1" >>library/rules.yaml
-refuses "invented" docker compose exec -T server python -m opeka check-library
+echo "unknown_key: 1" >>library/rules.yaml
+refuses "unknown_key" docker compose exec -T server python -m opeka check-library
 docker compose restart server
 docker compose up -d --wait
 health | grep -qF '"library":"rejected"' || fail "The broken library was not rejected"
@@ -126,7 +126,7 @@ step "Backup, change, restore"
 old_hash=$(sql "$ROOT/data/opeka.db" "SELECT password_hash FROM server_state")
 old_id=$(sql "$ROOT/data/opeka.db" "SELECT server_id FROM server_state")
 docker compose stop
-server set-password <<<"second invented password"
+server set-password <<<"second test password"
 new_hash=$(sql "$ROOT/data/opeka.db" "SELECT password_hash FROM server_state")
 [[ "$new_hash" != "$old_hash" ]] || fail "The change was not saved"
 server restore "$backup"

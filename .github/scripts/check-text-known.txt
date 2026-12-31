@@ -1,69 +1,9 @@
 .github/scripts/check-release.py: Home network name brickyard.home.arpa
-app/core/src/test/kotlin/app/opeka/core/planning/CoachTest.kt: "mine": /** The IDs that the server made, by mine. */
-app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "I": LIB-7: a plan from before library version 1.21.0 keeps its rules until I approve the new o
-app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "my": /** LIB-7, SYS-24: an update of the app with other training rules changes my plan only aft
-app/core/src/test/kotlin/app/opeka/core/planning/NewRulesTest.kt: "my": A new day and my logs keep the old rules, and the same question.
-app/mobile/src/androidTest/kotlin/app/opeka/mobile/world/WorldOnDeviceTest.kt: "I": As in real use: the app is open for a moment before I tap Ride.
 app/mobile/src/main/res/xml/network_security_config.xml: Home network name brickyard.home.arpa
 app/mobile/src/main/res/xml/network_security_config.xml: Home network name brickyard.home.arpa
-app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": CUST-2, TEST-1: a ramp test I added is a test like a planned one
-app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": LOAD-1, STR-17: only the sets I did, with my own RPE
-app/mobile/src/test/kotlin/app/opeka/mobile/data/DayWorkoutsTest.kt: "I": Requirements section 8: the actual minutes, and the designed RPE if I skipped mine
-app/mobile/src/test/kotlin/app/opeka/mobile/data/OwnPlannerTest.kt: "I": STR-14, LOG-3: a review changes an exercise like I would
-app/mobile/src/test/kotlin/app/opeka/mobile/data/OwnPlannerTest.kt: "I": SYS-6: what I log meanwhile is never overwritten
-app/mobile/src/test/kotlin/app/opeka/mobile/data/PlanWarningsTest.kt: "I": CAL-4: what the app says before I break a rule. January 5, 2027 is a Tuesday.
-app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Also one I added myself.
-app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Moved again, they are still the same ones, and one I put elsewhere stays there.
-app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": Races stay whatever I choose
-app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "I": The one I change takes over the place, also once it is done.
-app/mobile/src/test/kotlin/app/opeka/mobile/data/WeeklySeriesTest.kt: "my": CAL-4: my own order in a day comes before that of the plan
-app/mobile/src/test/kotlin/app/opeka/mobile/ride/RideServiceTest.kt: "I": RIDE-12: the plan's targets are percentages of an FTP that I don't have
-app/mobile/src/test/kotlin/app/opeka/mobile/sync/FakeServer.kt: "my": /** What the reviews become with my answer. Null if the server refuses it. */
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": I haven't run again, and there is no run today.
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": One that I chose myself is no news.
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": The run is only in that card, until I keep it.
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": UI-14, CAL-26: the app only finds out what I don't know
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "I": UI-18, UI-14: User stats come first if I chose them
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/OpekaAppTest.kt: "my": /** The pages about my time and values, with 45 minutes on weekday evenings. */
 app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network name brickyard.home.arpa
 app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideOnlyAppTest.kt: Home network name brickyard.home.arpa
-app/mobile/src/test/kotlin/app/opeka/mobile/ui/RideScreenTest.kt: "I": RIDE-12: watts instead of percentages of an FTP that I don't have
 app/mobile/src/test/kotlin/app/opeka/mobile/world/WorldHostTest.kt: Home network name brickyard.home.arpa
 docs/architecture.md: Home network name brickyard.home.arpa
 docs/requirements.md: Home network name brickyard.home.arpa
 library/rules.yaml: Only a rule ID: P35
-server/tests/test_after_race.py: "I": CAL-17: entered later, the build-up starts on the next Monday from what I do by then
-server/tests/test_after_race.py: "I": CAL-17: until I enter the next race
-server/tests/test_after_race.py: "I": I didn't start after all.
-server/tests/test_after_race.py: "I": The next race, entered while I recover: the recovery stays.
-server/tests/test_after_race.py: "my": The plan up to my race stays as it is.
-server/tests/test_after_race.py: "my": The week after my race, with a last full week of 9 hours.
-server/tests/test_after_race.py: "my": UI-15: the texts of the server follow my choice
-server/tests/test_app_copy.py: "my": CAL-27: little time in many shapes, with and without my exercises.
-server/tests/test_first_days.py: "I": CAL-26: a value that I enter ends it.
-server/tests/test_first_days.py: "I": I can take it back.
-server/tests/test_first_days.py: "I": The first one after the day I begin.
-server/tests/test_health.py: "I": A low one holds nothing, and a shoulder doesn't stop a run, unless I stopped for it.
-server/tests/test_health.py: "my": P42: lower targets, my FTP stays
-server/tests/test_levels.py: "My": My level goes up by itself, the season after a race is there from the start, and workouts 
-server/tests/test_levels.py: "my": CAL-30: my time holds the level back, and the monthly report says so once more
-server/tests/test_planner.py: "I": CAL-27: and a workout of each sport that I didn't do.
-server/tests/test_plans.py: "I": CAL-24: what I said weeks ago says nothing about the week before a new start
-server/tests/test_plans.py: "I": The saved plan follows what I enter. All values are invented.
-server/tests/test_plans.py: "I": What I log can only add to it, and the first pool swim gives a pace.
-server/tests/test_plans.py: "My": Up to the race. My new time changes what comes after it.
-server/tests/test_reviews.py: "I": A worse workout that arrives late takes it back, but not what I chose myself.
-server/tests/test_reviews.py: "I": Healed, but I haven't said that I am cleared: still easy, week after week.
-server/tests/test_reviews.py: "I": I had trained after all, and logged it late.
-server/tests/test_reviews.py: "I": P34: not while I was away
-server/tests/test_reviews.py: "I": PAIN-1: before I logged anything
-server/tests/test_reviews.py: "I": What I enter myself always wins
-server/tests/test_reviews.py: "my": FTP-2, FTP-3: it never applies without my answer, but the time does
-server/tests/test_reviews.py: "my": nothing changes before my answer
-server/tests/test_season.py: "I": CAL-7: for the warnings when I move something
-server/tests/test_season.py: "my": CUST-2: without a planned one, as long as my last workouts and within the range of the lib
-server/tests/test_shape.py: "I": CAL-23: a race that is close never speeds anything up, and the app can say how far I get
-server/tests/test_shape.py: "my": CAL-19: my own plan stays the same, but for STR-21
-server/tests/test_sync.py: "I": Blank answers are filled in. A corrected one can't be told from an old one here, so I deci
-server/tests/test_year.py: "I": A month that isn't over, or that I began in the middle of.
-server/tests/test_year.py: "my": CAL-3, CAL-21, CAL-27: my time and the rest days are the last word

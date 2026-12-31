@@ -1,4 +1,5 @@
-"""The proxy's root certificate (SYS-22). The content is invented: the server passes it on without reading it."""
+"""The proxy's root certificate (SYS-22). The server passes it on without reading it, so the content here is not a real
+one."""
 
 import hashlib
 import ssl
@@ -16,8 +17,8 @@ from opeka.config import Config
 from opeka.errors import Refused
 from opeka.server import open_server
 
-PEM = ssl.DER_cert_to_PEM_cert(b"an invented certificate")
-# Invented, and put together here, because CI refuses any file that looks like it holds a key.
+PEM = ssl.DER_cert_to_PEM_cert(b"a test certificate")
+# A test key, put together here because CI refuses any file that looks like it holds a key.
 KEY = "".join(f"-----{part} PRIVATE KEY-----\n" for part in ("BEGIN", "END"))
 
 
@@ -71,7 +72,7 @@ def test_the_address_and_fingerprint_are_shown_as_in_the_app(config: Config, tmp
     file = tmp_path / "root.crt"
     file.write_text(PEM)
     config = replace(config, address="opeka.example.com", root_certificate=file)
-    assert what_to_enter(config) == SHOWN + lines(b"an invented certificate")
+    assert what_to_enter(config) == SHOWN + lines(b"a test certificate")
 
 
 def test_a_public_certificate_has_no_fingerprint_to_compare(config: Config) -> None:
@@ -103,7 +104,7 @@ def test_the_root_of_the_proxy_is_checked_before_it_is_shown(config: Config, mon
     monkeypatch.setattr(ssl, "create_default_context", lambda cadata=None: SimpleNamespace(cadata=cadata))
 
     answers[:] = [PEM, PEM]
-    assert what_to_enter(config) == SHOWN + lines(b"an invented certificate")
+    assert what_to_enter(config) == SHOWN + lines(b"a test certificate")
     answers[:] = [PEM, ssl.SSLCertVerificationError()]
     with pytest.raises(Refused, match="doesn't come from"):
         what_to_enter(config)

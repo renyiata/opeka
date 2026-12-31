@@ -126,7 +126,7 @@ test("after a restart it is at once where the workout is", () => {
 });
 
 // VIEW-3, VIEW-10
-test("the view is told only where it is, whether it moves and whether I am on target", () => {
+test("the view is told only where it is, whether it moves and whether the rider is on target", () => {
   const sent: ToView[] = [];
   const ride = new FakeRide(steps, 7, (message) => sent.push(message));
   ride.set("Riding");
@@ -142,7 +142,7 @@ test("the view is told only where it is, whether it moves and whether I am on ta
 });
 
 // VIEW-7
-test("a ramp test has no finish until I stop", () => {
+test("a ramp test has no finish until the rider stops", () => {
   const ride = new FakeRide([step("WARMUP", 60, 50), step("TEST", 60, 50), step("TEST", 60, 56), step("COOLDOWN", 60, 50)], 7, () => {});
   ride.set("Riding");
   ride.advance(90_000);

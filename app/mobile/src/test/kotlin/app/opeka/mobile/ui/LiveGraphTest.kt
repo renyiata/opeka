@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** RIDE-3. Every value is invented. */
+/** The graph during a ride (RIDE-3). */
 class LiveGraphTest {
     private fun point(second: Long, power: Int?) = TracePoint(second * 1_000, power, null)
     private fun power(trace: List<TracePoint>, from: Long, to: Long) = averages(trace, from, to) { it.powerW?.toDouble() }

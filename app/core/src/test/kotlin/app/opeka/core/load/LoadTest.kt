@@ -143,7 +143,7 @@ class LoadTest {
     // STR-20
     @Test
     fun `lower body sets count double, and take no longer`() {
-        val upper = WorkoutExercise("a", "Invented lift", ExerciseKind.WEIGHT, targetSets = 15)
+        val upper = WorkoutExercise("a", "Bench press", ExerciseKind.WEIGHT, targetSets = 15)
         val lower = upper.copy(exerciseId = "b", lower = true)
         assertEquals(10.0, StrengthSets(listOf(15), listOf(upper)).stress, 1e-9)
         assertEquals(20.0, StrengthSets(listOf(15), listOf(lower)).stress, 1e-9)

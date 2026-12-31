@@ -1,4 +1,4 @@
-"""The saved plan follows what I enter. All values are invented."""
+"""The saved plan follows what the user enters."""
 
 import shutil
 from dataclasses import replace
@@ -23,7 +23,7 @@ from opeka.tables import PlannedWorkout, PlanVersion
 
 REAL = Path(__file__).parents[2] / "library"
 TODAY = date(2027, 2, 3)
-RACE = {"name": "Invented", "local_date": "2027-11-07", "priority": "a", "deleted": False}
+RACE = {"name": "Test race", "local_date": "2027-11-07", "priority": "a", "deleted": False}
 
 
 @pytest.fixture
@@ -108,20 +108,20 @@ def test_the_plan_is_made_once_everything_is_entered_and_follows_changes(
         phone.apply(stat("max_hr", 180))
         assert len(versions(planning)) == 1
 
-        # Training goes on, or it would be a break (P42).
+        # Training continues, or it would be a break (P42).
         days = [(TODAY + timedelta(days=n)).isoformat() for n in range(70)]
         for sport in ("swim", "bike", "run"):
             kind = {"bike": "outdoor_bike"}.get(sport, sport)
             phone.push(*(put(SWIM | {"sport": kind, "water": None, "local_date": day}) for day in days))
 
-        # Ten weeks later: the past stays as it was, and the build-up goes on instead of starting over.
+        # Ten weeks later, the past is unchanged and the build-up continues instead of starting over.
         later = TODAY + timedelta(weeks=10)
         monkeypatch.setattr(plans, "home_today", lambda: later)
         phone.apply(stat("available_weekday_evening_s", 4800, later.isoformat()))
         *_, first, second = versions(planning)
         assert second[2] >= later.isoformat() > first[2]
         *_, before, after = long_runs(planning)
-        # Up to the race. My new time changes what comes after it.
+        # Up to the race. The new available time changes what comes after it.
         start, race = later.isoformat(), "2027-11-07"
         assert {day: minutes for day, minutes in after.items() if day < race} == {
             day: minutes for day, minutes in before.items() if start <= day < race
@@ -182,13 +182,13 @@ def test_a_plan_needs_only_a_goal_the_time_and_how_i_trained(planning: Config) -
         assert [inputs.before.sessions[one] for one in ("swim", "bike", "run")] == [1, 1, 1]
         assert [inputs.before.minutes[one] for one in ("swim", "bike", "run")] == [25, 40, 20]
 
-        # What I log can only add to it, and the first pool swim gives a pace.
+        # Logged workouts can only add to it, and the first pool swim gives a pace.
         phone.apply(workout("run", 600, "2027-02-05"))
         assert read(planning).before.minutes["run"] == 20
         swim = {"duration_s": 1500, "distance_m": 914.4, "local_date": "2027-02-05"}
         phone.apply(put(SWIM | swim | {"water": "open_water"}))
         assert read(planning).pool_pace_s == 180
-        # LOG-2: a planned time that nobody corrected is no pace.
+        # LOG-2: a planned time that was never corrected gives no pace.
         estimated = put(SWIM | swim | {"water": "pool", "local_date": "2027-02-04", "duration_estimated": True})
         phone.apply(estimated)
         assert read(planning).pool_pace_s == 180
@@ -200,7 +200,7 @@ def test_a_plan_needs_only_a_goal_the_time_and_how_i_trained(planning: Config) -
         client.__exit__(None, None, None)
 
 
-# CAL-24: what I said weeks ago says nothing about the week before a new start
+# CAL-24: an answer from weeks ago says nothing about the week before a new start
 def test_an_old_answer_about_last_week_does_not_count(planning: Config) -> None:
     client, phone = open_phone(planning)
     try:
@@ -285,10 +285,10 @@ def test_new_library_files_change_the_plan_only_after_approval(planning: Config)
     assert "New library files" not in said(planning)
 
 
-# SYS-3: sync goes on whatever happens to the plan
+# SYS-3: sync continues whatever happens to the plan
 def test_a_failing_planner_never_stops_a_sync(planning: Config, monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_: object) -> None:
-        raise ValueError("invented")
+        raise ValueError("test")
 
     monkeypatch.setattr(plans, "plan_year", fail)
     client, phone = open_phone(planning)

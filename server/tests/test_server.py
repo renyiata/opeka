@@ -93,9 +93,9 @@ def saved_hash(config: Config) -> str:
 
 # SYS-7
 def test_a_lost_password_can_be_replaced(ready: Config) -> None:
-    done = run(ready, "set-password", stdin="another invented password\n")
+    done = run(ready, "set-password", stdin="another test password\n")
     assert done.returncode == 0, done.stderr
-    assert PasswordHasher().verify(saved_hash(ready), "another invented password")
+    assert PasswordHasher().verify(saved_hash(ready), "another test password")
 
 
 # SYS-7
@@ -233,7 +233,7 @@ def test_the_migrations_and_the_table_classes_agree(ready: Config) -> None:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
 
-# SYS-13: the version installed on the NAS has only the first migration.
+# SYS-13: the first released version had only the first migration
 def test_the_first_released_database_is_upgraded(ready: Config, tmp_path: Path) -> None:
     migrations = copy_migrations(tmp_path)
     keep_until(migrations, "0001")
@@ -247,7 +247,7 @@ def test_the_first_released_database_is_upgraded(ready: Config, tmp_path: Path) 
         assert server.database_ok()
 
 
-# SYS-5: the NAS holds rides made with server 0.3.0. Nothing about them may change or lose its link.
+# SYS-5: rides from server 0.3.0 must not change or lose their link
 def test_rides_from_before_logging_are_upgraded(ready: Config, tmp_path: Path) -> None:
     migrations = copy_migrations(tmp_path)
     keep_until(migrations, "0002")

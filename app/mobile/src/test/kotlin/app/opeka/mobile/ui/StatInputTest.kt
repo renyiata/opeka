@@ -13,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** UI-9, WT-3. Every value is invented. */
+/** User stats (UI-9, WT-3). */
 class StatInputTest {
     @After
     fun usualUnits() {
@@ -123,7 +123,7 @@ class StatInputTest {
         assertNull(cut.copy(day = "2027-11-08", endDay = "2027-12-01").problem(emptyList(), listOf(race)))
         assertNull("a gain is fine", cut.copy(kind = "gain", endDay = "2027-12-01").problem(emptyList(), listOf(race)))
         assertEquals("Enter your A race first, so that a cut stays clear of it.", cut.problem(emptyList(), emptyList()))
-        assertEquals(emptyList<LocalDate>(), Race.aRaceDays(listOf(Race("Invented", "2027-05-01", "b"), Race("Gone", "2027-05-01", "a", deleted = true))))
+        assertEquals(emptyList<LocalDate>(), Race.aRaceDays(listOf(Race("Test race", "2027-05-01", "b"), Race("Gone", "2027-05-01", "a", deleted = true))))
     }
 
     // CAL-3

@@ -200,7 +200,7 @@ def room(*minutes: int) -> dict[Any, float]:
     return dict(zip(keys, map(float, minutes), strict=True))
 
 
-# CAL-27: little time in many shapes, with and without my exercises.
+# CAL-27: little time, in many combinations, with and without the user's exercises.
 ROOMS = {
     "45 min mornings": room(45, 0, 60, 0), "half hours": room(30, 30, 60, 0), "weekdays only": room(30, 0, 0, 0),
     "15 min": room(15, 0, 15, 0), "weekends only": room(0, 0, 120, 60), "evenings": room(0, 40, 0, 90),
@@ -255,7 +255,8 @@ def inputs() -> dict[str, Inputs]:
     found |= {f"first, {title}": one for title, one in FIRST.items()}
     found |= {f"short, {title}": one for title, one in SHORT.items()}
     found |= {f"year, {title}": one for title, one in years().items()}
-    # Fewer sessions than the level starts with. An advanced one of these had no plan at all before version 0.30.
+    # Fewer sessions than the level starts with. Before server version 0.30, an advanced athlete got no plan at all
+    # here.
     found |= {f"below, {name(goal)}": replace(inputs_of(goal), before=few) for goal in RACES + OPEN}
     return found
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Runs the app's sync code against the real server, with a throwaway database and invented rides.
+# Runs the app's sync code against the real server, with a throwaway database and test rides.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 folder=$(mktemp -d)
 mkdir "$folder/data" "$folder/backups"
 touch "$folder"/{data,backups}/.opeka-storage
 export OPEKA_DATA_DIR=$folder/data OPEKA_BACKUP_DIR=$folder/backups
-export OPEKA_TEST_PASSWORD="invented test password" OPEKA_TEST_SERVER=http://127.0.0.1:8000
+export OPEKA_TEST_PASSWORD="a long test password" OPEKA_TEST_SERVER=http://127.0.0.1:8000
 
 cd server
 uv sync --quiet --locked

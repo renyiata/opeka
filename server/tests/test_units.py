@@ -1,4 +1,4 @@
-"""Metric units and pools in meters (UI-15, P58, STR-3). All values are invented."""
+"""Metric units and pools in meters (UI-15, P58, STR-3)."""
 
 from dataclasses import replace
 

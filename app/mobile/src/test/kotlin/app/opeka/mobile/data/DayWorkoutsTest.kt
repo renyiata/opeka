@@ -19,7 +19,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Every value is invented. */
 class DayWorkoutsTest {
     private val today = LocalDate.parse("2027-01-05")
     private val zone = ZoneId.of("America/Chicago")
@@ -47,7 +46,7 @@ class DayWorkoutsTest {
         assertEquals(true, done.isDone)
     }
 
-    // CUST-2, TEST-1: a ramp test I added is a test like a planned one
+    // CUST-2, TEST-1: an added ramp test is a test like a planned one
     @Test
     fun `a template keeps its details in the workout and its log`() {
         val json = TestPlans.workout("bike-test-ramp", "", "indoor_bike", """"name":"Ramp test","minutes":35,"test":true,"test_values":{"ftp_percent":75.0},"ride":${TestPlans.RIDE}""")
@@ -71,7 +70,7 @@ class DayWorkoutsTest {
         assertEquals(listOf(false), days(run).map { it.isDone })
     }
 
-    // Requirements section 8: the actual minutes, and the designed RPE if I skipped mine
+    // Requirements section 8: the actual minutes, and the planned RPE if none was entered
     @Test
     fun `stress comes from what I did`() {
         assertEquals(50.0, days(run).single().stress!!, 1e-9)
@@ -237,7 +236,7 @@ class DayWorkoutsTest {
         assertEquals("without sets", 2 * 80 * 600 / 3600.0, day(planned("lower"), log(null)).stress!!, 1e-9)
     }
 
-    // LOAD-1, STR-17: only the sets I did, with my own RPE
+    // LOAD-1, STR-17: only the completed sets, with the entered RPE
     @Test
     fun `logged strength counts its working time`() {
         val exercise = TestRides.lift.toDo("a").let { it.copy(sets = List(4) { index -> StrengthSet(8, weight = 100.0, done = index < 3) }) }

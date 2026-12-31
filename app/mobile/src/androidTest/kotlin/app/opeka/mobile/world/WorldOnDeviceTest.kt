@@ -50,8 +50,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The real 3D view in Android's real web view, with a made-up trainer. For the emulator in GitHub Actions only: never
- * run it on a real device, because it writes an invented ride.
+ * The real 3D view in Android's real web view, with a simulated trainer. For the emulator in GitHub Actions only: never
+ * run it on a real device, because it writes a test ride.
  */
 @RunWith(AndroidJUnit4::class)
 class WorldOnDeviceTest {
@@ -73,7 +73,7 @@ class WorldOnDeviceTest {
         }
         val steps = Json.parseToJsonElement(WorkoutJson.write(SampleWorkouts.load().first { it.id == "endurance-45" })).jsonObject
         val plan = SeasonPlan(
-            listOf(PlannedWorkout(id = RIDE, day = LocalDate.now().toString(), part = "evening", sport = LoggedSport.INDOOR_BIKE, name = "Invented", minutes = 45, rpe = 3.5, ride = steps)),
+            listOf(PlannedWorkout(id = RIDE, day = LocalDate.now().toString(), part = "evening", sport = LoggedSport.INDOOR_BIKE, name = "Test ride", minutes = 45, rpe = 3.5, ride = steps)),
         )
         runBlocking {
             val sync = RideDatabase.get(context).sync()
@@ -101,7 +101,7 @@ class WorldOnDeviceTest {
     @Test
     fun theViewStartsAndItsCrashLosesNothing() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            // As in real use: the app is open for a moment before I tap Ride.
+            // As in real use: the app is open for a moment before the user taps Ride.
             waitFor("the web view is loaded") { WebViewStart.isOver }
             Thread.sleep(5_000)
             scenario.onActivity { it.startForegroundService(RideService.startIntent(it, RIDE)) }

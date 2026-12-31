@@ -47,7 +47,7 @@ class CoachTest {
 
         private var coach = coach(CoachState())
 
-        /** The IDs that the server made, by mine. */
+        /** The server's record IDs, by the IDs made here. */
         private val ids = HashMap<String, String>()
         private val mine = HashMap<String, String>()
 

@@ -32,7 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-/** UI-19. Every value is invented. */
+/** Reminders of planned workouts (UI-19). */
 @RunWith(AndroidJUnit4::class)
 class RemindersTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()

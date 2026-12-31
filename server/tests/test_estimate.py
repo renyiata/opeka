@@ -1,4 +1,4 @@
-"""The race estimate (TIME-1, TIME-2, GOAL-4, RACE-3). All values are invented."""
+"""The race estimate (TIME-1, TIME-2, GOAL-4, RACE-3)."""
 
 from pathlib import Path
 from typing import Any
@@ -55,7 +55,7 @@ def test_a_race_corrects_the_estimate(rules: Rules) -> None:
     course = Course(**COURSE)
     times = {"swim": swim_s, "bike": bike_s, "run": run_s}
     real = {f"{sport}_s": round((time(rules, course, FIT) or 0) * 1.05) for sport, time in times.items()}
-    found = correct(rules, [(Race(name="Invented", local_date="2026-09-06", **COURSE, **real), FIT)])
+    found = correct(rules, [(Race(name="Test race", local_date="2026-09-06", **COURSE, **real), FIT)])
     assert all(found.factor[sport] == pytest.approx(1.05, abs=0.001) for sport in SPORTS)
     assert found.check == []
 
@@ -66,7 +66,7 @@ def test_the_limits_of_a_correction(rules: Rules) -> None:
     run = run_s(rules, course, FIT) or 0
 
     def race(share: float) -> tuple[Race, Fitness]:
-        return Race(name="Invented", local_date="2026-09-06", **COURSE, run_s=round(run * share)), FIT
+        return Race(name="Test race", local_date="2026-09-06", **COURSE, run_s=round(run * share)), FIT
 
     assert correct(rules, [race(1.0), race(1.0), race(1.0), race(1.1)]).factor["run"] == pytest.approx(1, abs=0.001)
     far = correct(rules, [race(2.0)])
@@ -84,7 +84,7 @@ def test_shorter_bike_legs_correct_with_half_the_difference(rules: Rules) -> Non
     def race(miles: float, percent: float | None, share: float) -> tuple[Race, Fitness]:
         course = COURSE | {"bike_m": miles * MILE}
         time = bike_s(rules, Course(**course), FIT, percent) or 0
-        return Race(name="Invented", local_date="2026-09-06", **course, bike_s=round(time * share)), FIT
+        return Race(name="Test race", local_date="2026-09-06", **course, bike_s=round(time * share)), FIT
 
     sprint, olympic, half = race(12.4, 100, 1.05), race(24.8, 95, 0.98), race(56, None, 1.1)
     assert correct(rules, [sprint]).factor["bike"] == pytest.approx(1.025, abs=0.001)

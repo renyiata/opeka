@@ -17,7 +17,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Invented rides for the browser preview. `world/` checks its own generator against the roads in them, so both stay the
+ * Test rides for the browser preview. `world/` checks its own generator against the roads in them, so both stay the
  * same. To write the file again: `OPEKA_WRITE_SAMPLES=1 ./gradlew :core:test --tests '*SampleRoutesTest'`.
  */
 class SampleRoutesTest {

@@ -189,7 +189,7 @@ class RideStoreTest {
     // CUST-4, SYS-5
     @Test
     fun `a ride for a custom workout points to it and keeps a copy`() = runBlocking {
-        val custom = CustomWorkout(LoggedSport.INDOOR_BIKE, "Invented", "2027-01-05", 60, workoutJson = "{}")
+        val custom = CustomWorkout(LoggedSport.INDOOR_BIKE, "Test ride", "2027-01-05", 60, workoutJson = "{}")
         store.logFor("custom-1", RecordType.write(custom).toString()).start(NewRide(id, workout, 140, startedAt.toEpochMilli(), snapshot(0)))
         val ride = dao.ride(id)!!
         assertEquals("custom-1", ride.planId)

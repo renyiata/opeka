@@ -20,7 +20,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 
-// UI-10, with invented numbers
+// UI-10
 class AnalyticsDataTest {
     private val today = LocalDate.parse("2027-01-28")
 
@@ -121,7 +121,7 @@ class AnalyticsDataTest {
         val lift = TestRides.lift.toDo("lift")
         val done = lift.copy(sets = listOf(lift.sets[0].copy(done = true), lift.sets[1].copy(weight = 200.0)))
         val data = data(listOf(LoggedWorkout(LoggedSport.STRENGTH, "2027-01-28", 1800, setsJson = Json.encodeToString(listOf(done)))))
-        assertEquals(listOf("lift" to "Invented lift"), data.exercises)
+        assertEquals(listOf("lift" to "Bench press"), data.exercises)
         val chart = data.exercise("lift")
         assertEquals(listOf(100.0), chart.values())
         assertEquals("8 × 100 lb", chart.detail(today))

@@ -1,6 +1,6 @@
 package app.opeka.core.workout
 
-/** Invented rides, only for tests. */
+/** Rides that only the tests use. */
 object SampleWorkouts {
     private val files = listOf(
         "endurance-45.json",

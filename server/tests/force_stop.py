@@ -1,6 +1,6 @@
 """The two halves of the force-stop test, run by force-stop.sh in the container and by test_server.py.
 
-`write` sends invented rides until it is stopped, and prints the ID of each one the server confirmed.
+`write` sends test rides until it is stopped, and prints the ID of each one the server confirmed.
 `check` reads those IDs and proves that every confirmed ride is there, complete, in an undamaged database.
 """
 
@@ -39,7 +39,7 @@ def write(password: str) -> None:
             "started_at": "2027-01-10T17:00:00Z",
             "ended_at": "2027-01-10T18:00:00Z",
             "status": "completed",
-            "workout_id": "invented",
+            "workout_id": "test",
             "workout_version": 1,
             "workout_json": "{}",
             "ftp_used": 100,

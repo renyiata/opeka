@@ -1,4 +1,4 @@
-"""Levels, distances and seasons without a race day (CAL-19 to CAL-23). All values are invented."""
+"""Levels, distances and seasons without a race day (CAL-19 to CAL-23)."""
 
 import itertools
 from collections.abc import Callable
@@ -76,7 +76,7 @@ def name(goal: Goal) -> str:
     return f"{goal.kind} {goal.distance} {goal.level}"
 
 
-# CAL-19: my own plan stays the same, but for STR-21
+# CAL-19: the usual plan stays the same, except for STR-21
 def test_the_usual_plan_only_changes_where_there_is_one_strength_workout(library: Library) -> None:
     older = ("distances", "levels", "strength_days", "rest_days", "winter", "without_date", "one_of_each", "year_ahead")
     library = without(library, "one_of_each", "year_ahead")
@@ -197,7 +197,7 @@ def test_weights_still_grow_with_one_workout_a_week(library: Library) -> None:
     assert rule is not None
     done = ExerciseDone.model_validate(
         {
-            "exercise_id": "0190a000-0000-7000-8000-000000000001", "name": "Invented", "kind": "weight",
+            "exercise_id": "0190a000-0000-7000-8000-000000000001", "name": "Bench press", "kind": "weight",
             "target_sets": 2, "target_reps": 8, "weight_unit": "lb", "lower": False, "per_side": False,
             "sets": [{"done": True, "reps": 8, "weight": 50}] * 2,
         }
@@ -327,7 +327,7 @@ def test_the_time_zone_follows_the_phone(planning: Config) -> None:
         phone.push(*everything(), text("time_zone", "Australia/Sydney"))
         assert str(clock.home()) == "Australia/Sydney"
         assert goal_of(newest(planning).inputs_json).south
-        phone.apply(text("time_zone", "Invented/Zone"))
+        phone.apply(text("time_zone", "Unknown/Zone"))
         assert str(clock.home()) == "Australia/Sydney"
     finally:
         clock.set_home(None)
@@ -339,12 +339,12 @@ def test_the_time_zone_follows_the_phone(planning: Config) -> None:
 def test_an_unknown_choice_is_refused(planning: Config, name: str) -> None:
     client, phone = open_phone(planning)
     try:
-        assert phone.push(text(name, "invented"))[0]["status"] == "rejected"
+        assert phone.push(text(name, "test"))[0]["status"] == "rejected"
     finally:
         client.__exit__(None, None, None)
 
 
-# CAL-23: a race that is close never speeds anything up, and the app can say how far I get
+# CAL-23: a race that is close never speeds anything up, and the app can say how far the user gets
 def test_a_race_that_is_close_is_said(planning: Config) -> None:
     client, phone = open_phone(planning)
     try:

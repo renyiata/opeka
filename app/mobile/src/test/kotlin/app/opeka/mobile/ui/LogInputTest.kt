@@ -20,7 +20,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Every value is invented. */
 class LogInputTest {
     @After
     fun usualUnits() {
@@ -201,11 +200,11 @@ class LogInputTest {
     // STR-1
     @Test
     fun `an exercise needs a name, sets, and reps, time or weight`() {
-        val lift = ExerciseDraft("Invented", sets = "2", count = "8", weight = "100")
-        assertEquals(Exercise("Invented", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, step = 5.0), lift.toExercise())
+        val lift = ExerciseDraft("Bench press", sets = "2", count = "8", weight = "100")
+        assertEquals(Exercise("Bench press", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, step = 5.0), lift.toExercise())
         listOf(lift.copy(name = " "), lift.copy(sets = "0"), lift.copy(count = ""), lift.copy(weight = "")).forEach { assertNull(it.toExercise()) }
         val hold = lift.copy(kind = ExerciseKind.TIMED, weight = "")
-        assertEquals(Exercise("Invented", ExerciseKind.TIMED, sets = 2, holdS = 8, step = 5.0), hold.toExercise())
+        assertEquals(Exercise("Plank", ExerciseKind.TIMED, sets = 2, holdS = 8, step = 5.0), hold.toExercise())
         val placed = TestRides.lift.copy(lower = 3, step = 5.0)
         assertEquals("its places stay", placed, ExerciseDraft.of(placed).toExercise(placed))
     }
@@ -221,7 +220,7 @@ class LogInputTest {
         assertEquals("+10 lb after a successful week", heavy.stepText())
         assertEquals("10", ExerciseDraft.of(heavy).step)
         assertEquals("never changes", draft.copy(step = "0").toExercise(TestRides.lift)!!.stepText())
-        val pullUp = Exercise("Invented pull", ExerciseKind.BODYWEIGHT, sets = 2, reps = 8)
+        val pullUp = Exercise("Pull-up", ExerciseKind.BODYWEIGHT, sets = 2, reps = 8)
         assertEquals("", ExerciseDraft.of(pullUp).step)
         assertEquals(null, ExerciseDraft.of(pullUp).toExercise(pullUp)!!.step)
         assertEquals("+5% reps after a successful week", pullUp.stepText())
@@ -231,7 +230,7 @@ class LogInputTest {
     @Test
     fun `a new exercise is in kilograms, and its step goes by the weight (STR-3, UI-15)`() {
         Shown.units = UnitChoice(metric = true)
-        val lift = ExerciseDraft("Invented", sets = "2", count = "8", weight = "60").toExercise()!!
+        val lift = ExerciseDraft("Bench press", sets = "2", count = "8", weight = "60").toExercise()!!
         assertEquals(WeightUnit.KG, lift.weightUnit)
         assertNull("the rules decide", lift.step)
         assertEquals("+2.5 kg after a successful week", lift.stepText())

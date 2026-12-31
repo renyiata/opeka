@@ -11,7 +11,7 @@ class StrengthScoreTest {
 
     private fun lift(vararg weights: Double, id: String = "a", reps: Int = 10, done: Boolean = true, unit: WeightUnit = WeightUnit.LB) =
         WorkoutExercise(
-            id, "Invented", ExerciseKind.WEIGHT, targetSets = weights.size, weightUnit = unit,
+            id, "Bench press", ExerciseKind.WEIGHT, targetSets = weights.size, weightUnit = unit,
             sets = weights.map { StrengthSet(reps, weight = it, done = done) },
         )
 
@@ -53,7 +53,7 @@ class StrengthScoreTest {
         val others = listOf(
             lift(50.0).copy(perSide = true),
             lift(50.0).copy(kind = ExerciseKind.BODYWEIGHT),
-            WorkoutExercise("c", "Invented hold", ExerciseKind.TIMED, targetSets = 1, sets = listOf(StrengthSet(holdS = 30, done = true))),
+            WorkoutExercise("c", "Plank", ExerciseKind.TIMED, targetSets = 1, sets = listOf(StrengthSet(holdS = 30, done = true))),
             lift(50.0, done = false),
         )
         assertEquals(emptyList<Double>(), score(others, others, others))

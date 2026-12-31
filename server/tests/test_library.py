@@ -121,7 +121,7 @@ def test_the_milestones_match_the_requirements(real: Library) -> None:
         ("workouts/swim.yaml", "[600, 3], [700, 3]", "[600, 3], [700, 4]", "distance and effort at once"),
         ("workouts/swim.yaml", "[[500, 3], [600", "[[550, 3], [600", "P2-SWIM-EFFORT"),
         ("drills/swim.yaml", "drills: [bobs, front-float,", "drills: [front-float,", "in a stage: bobs"),
-        ("drills/swim.yaml", "sources: [usms-pull]", "sources: [invented]", "unknown sources: invented"),
+        ("drills/swim.yaml", "sources: [usms-pull]", "sources: [not-a-source]", "unknown sources: not-a-source"),
     ],
 )
 def test_a_mistake_is_found(folder: Path, file: str, old: str, new: str, problem: str) -> None:
@@ -192,7 +192,7 @@ def test_a_change_without_a_new_version_is_rejected(ready: Config, folder: Path)
 
 def test_a_comment_needs_no_new_version(ready: Config, folder: Path) -> None:
     start(ready, folder)
-    change(folder, "rules.yaml", "schema: 1", "# An invented comment\nschema: 1")
+    change(folder, "rules.yaml", "schema: 1", "# A test comment\nschema: 1")
     assert start(ready, folder).status == "ok"
     assert stored(ready) == 1
 

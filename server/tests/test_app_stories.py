@@ -39,7 +39,7 @@ LEFT_OUT = ("revision_id", "started_at", "ended_at", "events", "samples_sha256")
 
 
 class Clock:
-    """IDs that are the same every time, and still sort by when they were made."""
+    """IDs that are the same in every run and still sort by creation time."""
 
     def __init__(self) -> None:
         self.count = 1_800_000_000_000
@@ -92,7 +92,7 @@ class Recorder(Phone):
         return answer
 
     def shown(self, answer: dict[str, Any], today: date) -> dict[str, Any]:
-        """The templates and the far future are only written down now and then."""
+        """Templates and the far future are only recorded now and then."""
         if self.whole_plan:
             return answer
         until = (today + 2 * WEEK).isoformat()
@@ -162,7 +162,7 @@ def _cases(*modules: Any) -> Iterator[Any]:
 
 
 REFUSED = {"test_incomplete_equipment_is_refused", "test_the_server_is_not_one_of_my_devices"}
-"""They are about what the server accepts."""
+"""These test what the server accepts, not what it plans."""
 
 
 # SYS-24
@@ -181,7 +181,7 @@ def test_a_first_story(recorded: Season, test: Callable[..., None], values: dict
     save(recorded, request.node.callspec.id.removeprefix("test_"))
 
 
-# --- Invented athletes ---
+# --- Test athletes ---
 
 
 def choice(name: str, text: str, day: str = "2027-02-01") -> dict[str, Any]:
@@ -202,10 +202,10 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
     "an intermediate with a half": (
         40,
         lambda: [
-            race("Invented half", "2027-11-07", "a", **HALF),
-            race("Invented olympic", "2027-08-15", "b", **OLYMPIC),
-            race("Invented sprint", "2027-05-30", "c", swim_m=750.0, bike_m=20000.0, run_m=5000.0, climb_m=50.0),
-            race("Invented old", "2026-09-06", "b", **HALF, swim_s=2500, t1_s=200, bike_s=11000, t2_s=150, run_s=8000),
+            race("Test half", "2027-11-07", "a", **HALF),
+            race("Test olympic", "2027-08-15", "b", **OLYMPIC),
+            race("Test sprint", "2027-05-30", "c", swim_m=750.0, bike_m=20000.0, run_m=5000.0, climb_m=50.0),
+            race("Test old", "2026-09-06", "b", **HALF, swim_s=2500, t1_s=200, bike_s=11000, t2_s=150, run_s=8000),
             *(stat(name, value) for name, value in (TIME | BASE | TARGETS).items()),
             stat("ftp", 210, "2027-01-20"),
             choice("first_week", "level", "2027-02-02"),
@@ -223,7 +223,7 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
     "an advanced one with a full": (
         36,
         lambda: [
-            race("Invented full", "2027-10-17", "a", swim_m=3800.0, bike_m=180000.0, run_m=42200.0, climb_m=1200.0),
+            race("Test full", "2027-10-17", "a", swim_m=3800.0, bike_m=180000.0, run_m=42200.0, climb_m=1200.0),
             *(stat(name, value) for name, value in (TIME | BASE | TARGETS | {"review_weeks_long": 16}).items()),
             stat("ftp", 260, "2027-01-20"),
             choice("level", "advanced"),
@@ -246,8 +246,8 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
     "a metric one with two olympics": (
         34,
         lambda: [
-            race("Invented olympic", "2027-06-13", "a", **OLYMPIC),
-            race("Invented next olympic", "2028-04-16", "a", **OLYMPIC),
+            race("Test olympic", "2027-06-13", "a", **OLYMPIC),
+            race("Test next olympic", "2028-04-16", "a", **OLYMPIC),
             *(stat(name, value) for name, value in (TIME | BASE | TARGETS).items()),
             stat("ftp", 230, "2027-01-20"),
             choice("first_week", "level", "2027-02-02"),
@@ -259,7 +259,7 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
     "one who did not start a sprint": (
         24,
         lambda: [
-            race("Invented sprint", "2027-05-09", "a", swim_m=750.0, bike_m=20000.0, run_m=5000.0, not_started=True),
+            race("Test sprint", "2027-05-09", "a", swim_m=750.0, bike_m=20000.0, run_m=5000.0, not_started=True),
             *(stat(name, value) for name, value in (TIME | BASE).items()),
             stat("ftp", 190, "2027-01-20"),
             choice("first_week", "level", "2027-02-02"),
@@ -267,15 +267,15 @@ ATHLETES: dict[str, tuple[int, Callable[[], list[dict[str, Any]]]]] = {
     ),
 }
 LIFTS: list[dict[str, Any]] = [
-    EXERCISE | {"name": "Invented squat", "weight": 95.0, "upper_a_position": None, "lower_position": 0},
-    EXERCISE | {"name": "Invented press", "weight": 40.0, "weight_unit": "kg", "step": 2.5},
+    EXERCISE | {"name": "Squat", "weight": 95.0, "upper_a_position": None, "lower_position": 0},
+    EXERCISE | {"name": "Overhead press", "weight": 40.0, "weight_unit": "kg", "step": 2.5},
     EXERCISE
-    | {"name": "Invented row", "weight": 60.0, "per_side": True, "upper_a_position": None, "upper_b_position": 0},
+    | {"name": "Dumbbell row", "weight": 60.0, "per_side": True, "upper_a_position": None, "upper_b_position": 0},
     EXERCISE
-    | {"name": "Invented pushups", "kind": "bodyweight", "reps": 14, "weight": None, "weight_unit": None}
+    | {"name": "Push-ups", "kind": "bodyweight", "reps": 14, "weight": None, "weight_unit": None}
     | {"upper_a_position": 1},
     EXERCISE
-    | {"name": "Invented plank", "kind": "timed", "reps": None, "hold_s": 40, "weight": None, "weight_unit": None}
+    | {"name": "Plank", "kind": "timed", "reps": None, "hold_s": 40, "weight": None, "weight_unit": None}
     | {"upper_a_position": None, "lower_position": 1},
 ]
 
@@ -409,7 +409,7 @@ class Athlete:
             return self.lift(one, day)
         share = self.chance.choice([1, 1, 1, 0.95, 1.1])
         values: dict[str, Any] = {"plan_id": one["id"], "plan_json": json.dumps(one), "sport": one["sport"]}
-        values |= {"local_date": day.isoformat(), "notes": "Invented note" if self.maybe(0.05) else None, "rpe": None}
+        values |= {"local_date": day.isoformat(), "notes": "Test note" if self.maybe(0.05) else None, "rpe": None}
         if one.get("rpe") and self.maybe(0.95):
             values["rpe"] = max(1, min(10, round(one["rpe"] + self.form + self.chance.uniform(-1, 1))))
         if self.maybe(0.02):

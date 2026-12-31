@@ -68,10 +68,10 @@ class RealServerTest {
     private suspend fun TestDevice.syncs() = assertEquals(Outcome.DONE, engine.sync())
 
     /** UI-9: every kind of value, also those with a text or a unit. */
-    private fun invented(stat: Stat) = when (stat.type) {
+    private fun sampleOf(stat: Stat) = when (stat.type) {
         Stat.Type.DATE -> UserStat(stat.wire, "2027-01-05", text = "2000-01-31")
         Stat.Type.CHOICE -> UserStat(stat.wire, "2027-01-05", text = stat.choices.first().first)
-        Stat.Type.NOTE -> UserStat(stat.wire, "2027-01-05", text = "invented")
+        Stat.Type.NOTE -> UserStat(stat.wire, "2027-01-05", text = "test")
         Stat.Type.WEIGHT -> UserStat(stat.wire, "2027-01-05", 100.5, WeightUnit.LB)
         else -> UserStat(stat.wire, "2027-01-05", 100.0)
     }
@@ -84,8 +84,8 @@ class RealServerTest {
             device.engine.login(address, password, "Test device")
             device.syncs()
         }
-        val lift = Exercise("Invented", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.5, weightUnit = WeightUnit.LB, step = 10.0)
-        val hold = Exercise("Invented hold", ExerciseKind.TIMED, perSide = true, sets = 1, holdS = 30)
+        val lift = Exercise("Bench press", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.5, weightUnit = WeightUnit.LB, step = 10.0)
+        val hold = Exercise("Plank", ExerciseKind.TIMED, perSide = true, sets = 1, holdS = 30)
         val (liftId, holdId) = List(2) { uuidV7().toString() }
         val swim = LoggedWorkout(LoggedSport.SWIM, "2027-01-04", 1800, rpe = 4, distanceM = 1371.6, water = "pool")
         val strength = CustomWorkout(LoggedSport.STRENGTH, "CUSTOM - Strength", "2027-01-05", 1080, targetRpe = 52 / 7.0)
@@ -96,8 +96,8 @@ class RealServerTest {
             ride,
             // A test from a template has no effort of its own (CUST-2).
             CustomWorkout(LoggedSport.RUN, "Test", "2027-01-05", 3600, templateJson = """{"test":true}"""),
-            InjuryIllness("injury", "2027-01-05", location = "knee", side = "left", severity = 3, notes = "invented"),
-            InjuryIllness("illness", "2027-01-05", notes = "invented"),
+            InjuryIllness("injury", "2027-01-05", location = "knee", side = "left", severity = 3, notes = "a note"),
+            InjuryIllness("illness", "2027-01-05", notes = "a note"),
             InjuryIllness("illness", "2027-01-03", endDay = "2027-01-04", fever = true, clearedOn = "2027-01-05", notClearedOn = "2027-01-04"),
             InjuryCheck(uuidV7().toString(), "2027-01-05", 3, walking = false),
             InjuryIllness("travel", "2027-02-01", endDay = "2027-02-05"),
@@ -106,17 +106,17 @@ class RealServerTest {
             TrainingReadiness("2027-01-05", 60),
             WeightPhase("gain", "2027-01-05", "2027-02-05", 0.1, WeightUnit.LB),
             WeightPhase("hold", "2027-02-06", "2027-03-05"),
-            Race("Invented", "2027-05-01", Race.B, 1000.0, 40_000.5, 10_000.0, 0.0),
+            Race("Test race", "2027-05-01", Race.B, 1000.0, 40_000.5, 10_000.0, 0.0),
             Race("Over", "2026-05-01", Race.C, swimS = 1200, t1S = 100, bikeS = 4000, t2S = 60, runS = 3000),
             UserStat(Stat.WEEKDAY_EVENING.wire, "2027-01-05", 0.0),
             PlanChange("Easy run", newDay = "2027-01-07", part = "evening"),
             PlanChange("Swim", removed = true),
             LoggedWorkout(LoggedSport.RUN, "2027-01-05", 1800, durationEstimated = true, distanceM = 5000.0, shoeId = uuidV7().toString()),
-            Equipment(Equipment.SHOE, "Invented shoe", lifespanM = 640_000.0, startM = 1000.5),
-            Equipment(Equipment.CHAIN, "Invented chain", startM = 0.0, startDay = "2027-01-05", checkedM = 5.5),
-            Equipment(Equipment.TIRES, "Invented tires", startDay = "2027-01-05"),
-            Equipment(Equipment.BRAKES, "Invented brakes", brakeType = "disc"),
-            *Stat.entries.map { invented(it) }.toTypedArray(),
+            Equipment(Equipment.SHOE, "Test shoe", lifespanM = 640_000.0, startM = 1000.5),
+            Equipment(Equipment.CHAIN, "Test chain", startM = 0.0, startDay = "2027-01-05", checkedM = 5.5),
+            Equipment(Equipment.TIRES, "Test tires", startDay = "2027-01-05"),
+            Equipment(Equipment.BRAKES, "Test brakes", brakeType = "disc"),
+            *Stat.entries.map { sampleOf(it) }.toTypedArray(),
             LoggedWorkout(
                 LoggedSport.STRENGTH, "2027-01-05", 1800,
                 setsJson = Json.encodeToString(listOf(lift.toDo(liftId), hold.toDo(holdId, insteadOf = liftId).copy(skipped = true, sets = emptyList()))),
@@ -143,7 +143,7 @@ class RealServerTest {
         // STR-2
         turn(tablet) { engine.saveOnServer { listOfNotNull(dao.permanentChange(liftId, lift.copy(weight = 105.0, lower = 0))) } }
         turn(phone)
-        assertTrue("Invented" !in phone.dao.logRecord(shoe)!!.fieldsJson)
+        assertTrue("Test" !in phone.dao.logRecord(shoe)!!.fieldsJson)
         val after = phone.log.entries.first().associate { it.id to it.record }
         assertEquals(swim.copy(rpe = 6, carbsG = 20), after[ids[0]])
         assertTrue(ids[1] !in after)
@@ -177,10 +177,10 @@ class RealServerTest {
 
         // Different fields merge; the same field with different values is a conflict.
         turn(phone) { store.answer(id, RideAnswers(rpe = 5)) }
-        turn(tablet) { store.answer(id, RideAnswers(rpe = 7, notes = "invented: é, \"quoted\"")) }
+        turn(tablet) { store.answer(id, RideAnswers(rpe = 7, notes = "test: é, \"quoted\"")) }
         val ride = tablet.dao.ride(id)!!
         assertEquals(5, ride.rpe)
-        assertEquals("invented: é, \"quoted\"", ride.notes)
+        assertEquals("test: é, \"quoted\"", ride.notes)
         val conflict = tablet.dao.conflicts().first().single { it.ride.id == id }
         assertEquals("7", conflict.otherJson)
         assertTrue(tablet.engine.settle(conflict.id, keepOther = true, checkNotNull(ride.revisionId)))
@@ -242,7 +242,7 @@ class RealServerTest {
         tablet.engine.login(address, password, "Test tablet")
         val declined = tablet.ride()
         tablet.log.add(BodyWeight("2027-01-05", 100.1, WeightUnit.LB))
-        tablet.store.answer(declined, RideAnswers(rpe = 5, notes = "invented: é"))
+        tablet.store.answer(declined, RideAnswers(rpe = 5, notes = "test: é"))
         val found = tablet.switch.check()
         assertTrue("$found", found is RideOnlySwitch.Check.Safe)
     }

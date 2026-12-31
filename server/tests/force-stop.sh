@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Kills a separate test server during writes, at least 15 times, and checks its database each time (SYS-4, SYS-13).
-# If no stop landed inside a write by then, it goes on until one does, up to 60 times.
-# Run as root on the NAS, from the folder with compose.yaml: server/tests/force-stop.sh
+# If no stop landed inside a write by then, it continues until one does, up to 60 times.
+# Run as root on the server machine, from the folder with compose.yaml: server/tests/force-stop.sh
 # It never touches the real server or its data. A killed container is not a power cut, so that isn't tested.
 set -euo pipefail
 
 LIVE=${OPEKA_STORAGE:-/srv/opeka}
 TEST=$LIVE-force-stop-test
 NAME=opeka-force-stop-test
-PASSWORD="invented test password"
+PASSWORD="a long test password"
 ROUNDS=15
 MOST_ROUNDS=60
 

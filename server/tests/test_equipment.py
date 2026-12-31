@@ -1,4 +1,4 @@
-"""GEAR-1 to GEAR-6."""
+"""Wear of shoes, chain, tires and brake pads (GEAR-1 to GEAR-6)."""
 
 from datetime import date, timedelta
 from typing import Any
@@ -12,8 +12,8 @@ from opeka.estimate import M_PER_MILE
 from opeka.samples import COLUMNS
 
 MONDAY = START + WEEK
-SHOE = {"kind": "shoe", "name": "Invented shoe", "lifespan_m": 400 * M_PER_MILE, "start_m": 0}
-CHAIN = {"kind": "chain", "name": "Invented chain", "start_m": 1990 * M_PER_MILE, "start_date": START.isoformat()}
+SHOE = {"kind": "shoe", "name": "Test shoe", "lifespan_m": 400 * M_PER_MILE, "start_m": 0}
+CHAIN = {"kind": "chain", "name": "Test chain", "start_m": 1990 * M_PER_MILE, "start_date": START.isoformat()}
 TIRES = CHAIN | {"kind": "tires", "name": "GP5000"}
 
 
@@ -68,7 +68,7 @@ def test_a_shoe_asks_from_80_percent_and_then_every_25_miles(season: Season) -> 
     assert checks(season) == []
     run = workout(season, "run", 1, shoe_id=shoe)
     (check,) = checks(season)
-    assert (check["name"], check["miles"], check["answer"]) == ("Invented shoe", 320, None)
+    assert (check["name"], check["miles"], check["answer"]) == ("Test shoe", 320, None)
     assert "320 of about 400 miles (80%)" in check["text"]
     assert any("aches" in sign for sign in check["signs"])
     assert reply(season, shoe, "replaced").status_code == 422
@@ -112,7 +112,7 @@ def test_every_ride_wears_the_chain_and_only_outdoor_rides_the_tires(season: Sea
     assert reply(season, tires, "good").status_code == 200
     assert miles(season) == {chain: 0, tires: 2000}
     now = season.phone.pull()[chain]
-    assert (now["start_m"], now["start_date"], now["name"]) == (0, MONDAY.isoformat(), "Invented chain")
+    assert (now["start_m"], now["start_date"], now["name"]) == (0, MONDAY.isoformat(), "Test chain")
     workout(season, "outdoor_bike", 99, MONDAY)
     season.go(MONDAY + WEEK)
     assert checks(season) == []
@@ -127,7 +127,7 @@ def test_the_pads_follow_the_type_of_my_brakes(season: Season, brake: str, shown
     season.go(MONDAY)
     text = " ".join(checks(season)[0]["signs"])
     assert "1 mm" in text and "grooves" in text and "two small holes" not in text
-    add(season, {"kind": "brakes", "name": "Invented brakes", "brake_type": brake, "start_m": 0})
+    add(season, {"kind": "brakes", "name": "Test brakes", "brake_type": brake, "start_m": 0})
     text = " ".join(checks(season)[0]["signs"])
     assert shown in text and hidden not in text
 
@@ -175,7 +175,7 @@ def test_a_discarded_shoe_leaves_nothing_but_its_id(season: Season) -> None:
     with season.phone._client.app.state.server.engine.connect() as connection:  # type: ignore[attr-defined]
         for table in ("equipment", "record_revision", "weekly_review", "conflict"):
             rows = connection.exec_driver_sql(f"SELECT * FROM {table}").fetchall()
-            assert not [row for row in rows if "Secret" in str(row) or "Invented shoe" in str(row)], table
+            assert not [row for row in rows if "Secret" in str(row) or "Test shoe" in str(row)], table
 
 
 @pytest.mark.parametrize(

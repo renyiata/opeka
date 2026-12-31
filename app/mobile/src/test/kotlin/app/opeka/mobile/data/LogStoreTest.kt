@@ -20,7 +20,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Every value is invented. */
 @RunWith(AndroidJUnit4::class)
 class LogStoreTest {
     private val database = RideDatabase.open(ApplicationProvider.getApplicationContext<Context>(), "log.db")
@@ -56,18 +55,18 @@ class LogStoreTest {
         store.correct(id, swim.copy(rpe = 6), swim)
         store.correct(id, swim.copy(rpe = 6), swim)
         // The form was opened before the RPE changed.
-        store.correct(id, swim.copy(notes = "invented"), swim)
-        assertEquals(swim.copy(rpe = 6, notes = "invented"), entries().single().record)
+        store.correct(id, swim.copy(notes = "a note"), swim)
+        assertEquals(swim.copy(rpe = 6, notes = "a note"), entries().single().record)
         val earlier = dao.earlierVersions(id).map { RecordType.WORKOUT.read(Json.parseToJsonElement(it.fieldsJson)) }
         assertEquals(listOf(swim, swim.copy(rpe = 6)), earlier)
         val edits = sent().drop(1).map { it.getValue("fields") }
-        assertEquals(listOf(JsonObject(mapOf("rpe" to JsonPrimitive(6))), JsonObject(mapOf("notes" to JsonPrimitive("invented")))), edits)
+        assertEquals(listOf(JsonObject(mapOf("rpe" to JsonPrimitive(6))), JsonObject(mapOf("notes" to JsonPrimitive("a note")))), edits)
     }
 
     // UI-9
     @Test
     fun `a note goes only once its entry is saved`() = runBlocking {
-        val note = store.add(UserStat(Stat.OPEN_WATER.wire, "2027-01-01", text = "Invented lake"))
+        val note = store.add(UserStat(Stat.OPEN_WATER.wire, "2027-01-01", text = "Test lake"))
         assertTrue(runCatching { store.replace(note, swim.copy(day = "2027-01-06")) }.isFailure)
         assertEquals("a future swim is refused", listOf(note), entries().map { it.id })
         store.replace(note, swim)
@@ -104,14 +103,14 @@ class LogStoreTest {
 
     @Test
     fun `fields from a newer server are ignored`() {
-        val fields = JsonObject(RecordType.write(swim) + ("invented_later" to JsonPrimitive(1)))
+        val fields = JsonObject(RecordType.write(swim) + ("added_later" to JsonPrimitive(1)))
         assertEquals(swim, RecordType.WORKOUT.read(fields))
     }
 
     // STR-6
     @Test
     fun `an exercise typed in for one workout gets its own record once`() = runBlocking {
-        val lift = Exercise("Invented", ExerciseKind.WEIGHT, sets = 1, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB)
+        val lift = Exercise("Bench press", ExerciseKind.WEIGHT, sets = 1, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB)
         val id = "019b0000-0000-7000-8000-000000000001"
         val workout = LoggedWorkout(LoggedSport.STRENGTH, "2027-01-05", 1800, setsJson = Json.encodeToString(listOf(lift.toDo(id))))
         store.add(workout)
@@ -137,7 +136,7 @@ class LogStoreTest {
     fun `a cut needs to know the A race`() = runBlocking {
         val cut = WeightPhase("cut", "2027-05-02", "2027-06-01")
         assertThrows(IllegalArgumentException::class.java) { runBlocking { store.add(cut) } }
-        store.add(Race("Invented", "2027-05-01", Race.A))
+        store.add(Race("Test race", "2027-05-01", Race.A))
         store.add(cut)
         assertEquals(2, entries().size)
     }

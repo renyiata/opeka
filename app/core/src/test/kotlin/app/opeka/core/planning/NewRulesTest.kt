@@ -16,7 +16,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** LIB-7, SYS-24: an update of the app with other training rules changes my plan only after I approved it. */
+/** LIB-7, SYS-24: an update of the app with other training rules changes the plan only after approval. */
 class NewRulesTest {
     private val monday = LocalDate.of(2027, 2, 8)
     private val records = Records { null }
@@ -48,7 +48,7 @@ class NewRulesTest {
 
     private fun CoachState.workouts() = plans.last().workouts.map { it.copy(id = "") }
 
-    // LIB-7: a plan from before library version 1.21.0 keeps its rules until I approve the new ones.
+    // LIB-7: a plan from before library version 1.21.0 keeps its rules until the new ones are approved.
     @Test
     fun `the rules before the full rest day can still be read`() {
         val text = checkNotNull(Library::class.java.getResource("library.json")).readText()
@@ -84,7 +84,7 @@ class NewRulesTest {
         assertTrue(difference.added.isNotEmpty() || difference.removed.isNotEmpty())
         assertTrue((difference.added + difference.removed).all { it.day >= today })
 
-        // A new day and my logs keep the old rules, and the same question.
+        // A new day and new logs keep the old rules, and the same question.
         coach.update(today.plusDays(1))
         assertEquals(old.rules.version, coach.state.plans.last().library)
         assertEquals(proposal.id, coach.state.proposal?.id)
@@ -138,8 +138,8 @@ class NewRulesTest {
     }
 
     /**
-     * What version 0.5.0 saved. If this fails, the new version could not go on with the plan of anyone who uses it
-     * without a server: give new fields a default value, and never write this file again.
+     * What Opeka 0.5.0 saved. If this fails, the new version can't continue the plan of anyone who uses the app without
+     * a server: give new fields a default value, and never write this file again.
      */
     @Test
     fun `it reads what the first version saved`() {

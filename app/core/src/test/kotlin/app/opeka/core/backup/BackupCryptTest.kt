@@ -11,7 +11,7 @@ import org.junit.Test
 
 // SYS-23
 class BackupCryptTest {
-    private val password = "invented words here".toCharArray()
+    private val password = "test words here".toCharArray()
 
     /** Random bytes can't be compressed, so this has three parts. */
     private val large = Random(1).nextBytes(2_500_000)
@@ -33,14 +33,14 @@ class BackupCryptTest {
 
     @Test
     fun `nothing readable is in the file, and no two files are the same`() {
-        val plain = "invented workout ".repeat(100).toByteArray()
+        val plain = "test workout ".repeat(100).toByteArray()
         val file = write(plain)
-        assertFalse("invented" in String(file, Charsets.ISO_8859_1))
+        assertFalse("test" in String(file, Charsets.ISO_8859_1))
         assertFalse(file.contentEquals(write(plain)))
     }
 
     @Test
-    fun `a wrong password opens nothing`() = assertEquals(Problem.WRONG_PASSWORD, problem(write(large), "another invented one".toCharArray()))
+    fun `a wrong password opens nothing`() = assertEquals(Problem.WRONG_PASSWORD, problem(write(large), "another test one".toCharArray()))
 
     @Test
     fun `any change to the file is noticed`() {

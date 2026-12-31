@@ -13,15 +13,15 @@ import app.opeka.mobile.data.RideSummary
 import app.opeka.mobile.data.SampleRow
 import java.time.Instant
 
-/** Invented rides. The ride in progress is the one in docs/screens/ride.html. */
+/** Rides for the screen tests. The ride in progress is the one in docs/screens/ride.html. */
 object TestRides {
     val threshold = SampleWorkouts.load().first { it.id == "sample-threshold-3x10" }
 
     val rides = SampleWorkouts.load()
 
-    /** Invented exercises. */
-    val lift = Exercise("Invented lift", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, upperA = 0)
-    val hold = Exercise("Invented hold", ExerciseKind.TIMED, perSide = true, sets = 1, holdS = 30, upperA = 1)
+    /** Exercises for the screen tests. */
+    val lift = Exercise("Bench press", ExerciseKind.WEIGHT, sets = 2, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, upperA = 0)
+    val hold = Exercise("Plank", ExerciseKind.TIMED, perSide = true, sets = 1, holdS = 30, upperA = 1)
 
     val home = RideUi(
         ftpWatts = 140,
