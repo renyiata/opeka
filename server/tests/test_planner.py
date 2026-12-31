@@ -6,6 +6,7 @@ import os
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -249,6 +250,14 @@ def test_regular_weeks_have_three_strength_workouts(library: Library) -> None:
     assert sum(len(counts[week]) for week in regular) / len(regular) > 2.5
     assert all(sorted(counts[week]) == ["lower", "upper_a", "upper_b"] for week in regular if week != 35)
     assert all(len(counts[week]) <= 2 for week in range(1, 40) if week not in regular)
+
+
+# STR-12: 3, 2, 1 and none in race week, and the last ones cover the whole body
+def test_strength_tapers_before_the_race(library: Library) -> None:
+    result = plan(library, NORMAL)
+    found = [[one.workout for one in in_week(result, week) if one.sport == "strength"] for week in range(34, 40)]
+    assert [len(one) for one in found] == [3, 2, 1, 1, 1, 0]
+    assert all(one[0].startswith("lower+upper") for one in found[2:5])
 
 
 # P8, P24, P25
@@ -606,3 +615,75 @@ def test_an_ftp_increase_changes_only_hard_rides(library: Library, name: str) ->
         assert [(one.day, one.steps) for one in before.workouts if one.sport == sport] == [
             (one.day, one.steps) for one in after.workouts if one.sport == sport
         ]
+
+
+def structure(steps: Any) -> list[Any]:
+    """The steps without their values: what stays as the library has it."""
+    kept = ("type", "role", "count", "drills")
+    return [
+        {name: step[name] for name in kept if name in step} | {"steps": structure(step.get("steps", ()))}
+        for step in steps
+    ]
+
+
+# LIB-3: "The structure, such as the number of intervals and the drills, stays as written in the library"
+def test_only_values_of_a_hard_workout_change(season: tuple[Inputs, Plan]) -> None:
+    found: dict[str, Any] = {}
+    for one in season[1].workouts:
+        if one.hard and one.sport in ("bike", "run"):
+            assert structure(one.steps) == found.setdefault(one.workout, structure(one.steps)), (one.day, one.workout)
+    assert len(found) > 5
+
+
+# ADJ-3: "Only one of intensity or duration increases per zone each week"
+def test_a_hard_workout_gets_longer_or_harder_but_not_both(season: tuple[Inputs, Plan]) -> None:
+    last: dict[str, tuple[float, float]] = {}
+    grown = 0
+    for one in season[1].workouts:
+        if not one.hard or one.test or one.sport not in ("bike", "run"):
+            continue
+        work = [
+            step for top in one.steps for step in (top["steps"] if top["type"] == "repeat" else [top])
+            if step.get("role") == "work" and "pct" in step
+        ]  # fmt: skip
+        if not work:
+            continue
+        now = (max(step["minutes"] for step in work), max(step["pct"] for step in work))
+        before = last.get(one.workout, now)
+        assert now[0] <= before[0] or now[1] <= before[1], (one.day, one.workout, before, now)
+        grown += now != before
+        last[one.workout] = now
+    assert grown
+
+
+# PAIN-3: "Running builds up through short, frequent, easy runs before speed is added"
+def test_running_begins_with_easy_runs(season: tuple[Inputs, Plan]) -> None:
+    runs = [one for one in season[1].workouts if one.sport == "run"]
+    first_hard = next(one.week for one in runs if one.hard)
+    assert first_hard >= 9
+    assert len([one for one in runs if one.week < first_hard]) >= 2 * (first_hard - runs[0].week)
+
+
+# TIME-4: 1 swim, 2 bikes and 2 runs a week, unless tapering. A brick is a ride and a run. Someone who trained less
+# before gets there by one new session at a time (CAL-15).
+def test_no_week_has_less_than_the_maintenance_frequency(season: tuple[Inputs, Plan]) -> None:
+    _, result = season
+    races = {one.week for one in result.workouts if one.sport == "race"}
+    reached = False
+    for week in range(max(1, result.workouts[0].week), 38):
+        if week in races or week - 1 in races:
+            continue
+        sports = [one.sport for one in in_week(result, week)]
+        bricks = sports.count("brick")
+        counts = (sports.count("swim"), sports.count("bike") + bricks, sports.count("run") + bricks)
+        enough = all(now >= least for now, least in zip(counts, (1, 2, 2), strict=True))
+        assert enough or not reached and week < 5, (week, counts)
+        reached = reached or enough
+
+
+# GOAL-5: "Bricks and the B and C races serve as transition practice. There are no separate transition sessions"
+def test_transitions_are_practiced_in_bricks_only(season: tuple[Inputs, Plan], library: Library) -> None:
+    assert {one.sport for one in season[1].workouts} <= {"swim", "bike", "run", "brick", "strength", "race"}
+    assert not [one.workout for one in season[1].workouts if "transition" in one.workout]
+    # With little time, no day has room for a brick.
+    assert [one for one in plan(library, NORMAL).workouts if one.sport == "brick"]

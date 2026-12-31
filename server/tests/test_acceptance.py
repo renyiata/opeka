@@ -66,6 +66,20 @@ def test_a_skipped_rpe_follows_the_plan(season: Season) -> None:
     assert times(season, START + WEEK) == planned
 
 
+# RPE-7: "Other reasons change nothing mid-week"
+@pytest.mark.parametrize("reason", ["weather", "stress", "difficulty", "other"])
+def test_a_reason_other_than_injury_changes_nothing_mid_week(season: Season, reason: str) -> None:
+    def planned() -> list[Any]:
+        # The ride has the ID of the plan's version, which every log renews in the first week.
+        later = [one for one in season.planned(START) if one["local_date"] > START.isoformat()]
+        return [{**one, "ride": one.get("ride") and one["ride"]["steps"]} for one in later]
+
+    before = planned()
+    run = {"sport": "run", "local_date": START.isoformat(), "rpe": 9, "rpe_reason": reason}
+    season.phone.apply(put(SWIM | run))
+    assert planned() == before
+
+
 # "One unusually good ride does not": FTP-1, REV-8
 def test_one_unusually_good_ride_changes_no_ftp_and_no_race_target(season: Season) -> None:
     race = next(key for key, one in season.phone.pull().items() if one.get("priority") == "a")
