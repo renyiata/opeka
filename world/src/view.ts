@@ -324,6 +324,11 @@ export class View {
     this.road.setRoute(route, this.motion.m);
   }
 
+  /** True once all shaders are compiled. Until then, drawing shows nothing. */
+  get isPrepared(): boolean {
+    return this.toPrepare?.length === 0;
+  }
+
   /** After a break in the background, which is not a slow picture. */
   rest() {
     this.lastMs = null;

@@ -157,6 +157,8 @@ if (at > 0) {
   ride.advance(250);
 }
 if (asked.has("still")) {
+  // Nothing is visible until all shaders are compiled, a few with each call.
+  while (!view.isPrepared) view.draw(0);
   for (let i = 0; i < 30; i++) view.draw(0.05);
   showFacts();
   showProfile();
