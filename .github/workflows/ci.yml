@@ -114,7 +114,7 @@ jobs:
     if: needs.changes.outputs.server == 'true'
     name: Server tests and checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: server
@@ -131,14 +131,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy .
-      # Side by side, because the whole seasons take as long as all other tests together.
-      - name: Tests
-        run: |
-          uv run pytest tests/test_app_stories.py > stories.log 2>&1 &
-          uv run pytest --ignore=tests/test_app_stories.py && others=0 || others=1
-          wait $! && stories=0 || stories=1
-          cat stories.log
-          exit $((others + stories))
+      - run: uv run ../.github/scripts/test-server.py
 
   world:
     needs: changes
