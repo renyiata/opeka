@@ -70,6 +70,7 @@ Run Android commands from `app/`, server commands from `server/`. If a command c
 | Sync against the real server | `../.github/scripts/test-sync.sh` |
 | Device tests | `./gradlew connectedDebugAndroidTest` (GitHub Actions only: `device.yml`) |
 | Server tests | `uv run pytest` |
+| Server tests in four processes | `uv run ../.github/scripts/test-server.py` |
 | Server checks | `uv run ruff check . && uv run ruff format --check . && uv run mypy .` |
 | Server, local, first time | `mkdir -p .dev/{data,backups} && touch .dev/{data,backups}/.opeka-storage && OPEKA_DATA_DIR=.dev/data OPEKA_BACKUP_DIR=.dev/backups uv run python -m opeka init` |
 | Server, local | `OPEKA_DATA_DIR=.dev/data OPEKA_BACKUP_DIR=.dev/backups OPEKA_LIBRARY_DIR=../library uv run fastapi dev` |
