@@ -570,7 +570,7 @@ def _same(new: list[Planned], old: list[PlannedWorkout]) -> bool:
     return rows == [{name: getattr(one, name) for name in rows[0]} for one in old] if rows else not old
 
 
-# --- The command on the NAS ---
+# --- The `plan` command ---
 
 
 def show(config: Config, say: Callable[[str], None]) -> None:

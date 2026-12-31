@@ -453,7 +453,7 @@ The server plans at every start, soon after midnight, and after each sync that c
 
 - The plan always reaches 52 weeks ahead, and each finished week adds one (CAL-28). After an A race come the recovery (CAL-17, CAL-18) and the next season (`year.py`): to the next A race, or for the same distance without a date.
 - The level can go up automatically (CAL-30, `levels.py` and `LevelPath.kt`). That is the user stat `level_up` beside a new `level`, both dated that Monday. Undo writes the level before, and the months count from then on.
-- The level, the goal without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the rules to match, and the planner stays the same. The goal is saved with the plan's input, except for a 70.3 at the intermediate level, which was the only goal at first; this keeps those older plans unchanged.
+- The level, the goal without an A race, and winter are user stats with a fixed set of texts (CAL-19, CAL-20, BIKE-4). `shape.py` changes the rules to match, and the planner stays the same. The goal is saved with the plan's input, except for a 70.3 at the intermediate level. Older plans have no saved goal and mean that one, so they stay unchanged.
 - Another level, distance or kind of goal starts a new plan on the next Monday, once a workout is logged that week. It uses the newest library without asking, because the user asked for the change. A plan without a race day has its last day in `a_race_date`.
 - The phone sends its time zone as the user stat `time_zone` when it changes (CAL-22), only to server 0.28 or newer. It decides when a day begins, also for backups. `OPEKA_TIMEZONE` counts until then.
 

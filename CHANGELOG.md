@@ -2,7 +2,7 @@
 
 What users notice in each release of the app. Releases are on [GitHub](https://github.com/renyiata/opeka/releases).
 
-## 1.4.0 (2026-12-31)
+## 1.4.0 (2026-12-30)
 
 **If you use your own certificate authority and skipped 1.3.0:** open Settings, tap "Change server", enter the same address, compare the fingerprint and log in again. Your data stays.
 

@@ -1,4 +1,4 @@
-"""The export command on the NAS (SYS-8)."""
+"""The export command (SYS-8)."""
 
 import csv
 import io
