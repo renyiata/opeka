@@ -190,29 +190,29 @@ When the CORE 2 is unplugged mid-ride, resistance seems to stay the same, and th
 
 Update the trainer's firmware in the Wahoo app first, then close other training apps. Start with low targets.
 
-- [ ] Connects within 10 s and shows power and cadence
-- [ ] In the debug build, record the raw values (Settings) of `2ACC`, `2AD8` and 20 bike-data packets. Tests keep their layout and flags but use made-up readings
-- [ ] Holds 80 W, then 100 W; the shown power settles near the target
-- [ ] A ramp from 70 to 105 W feels smooth
-- [ ] Slowing to 45 rpm triggers the release before the pedals lock
-- [ ] Stopping pedaling pauses the ride and shows the popup; pedaling again resumes it, and the target is back in under 3 s
-- [ ] Resuming slowly in a hard step (below 50 rpm) releases the resistance again after about 3 s
-- [ ] Unplugging the trainer mid-interval: note the resistance behavior; the ride recovers when power returns
-- [ ] Turning Bluetooth off and on recovers the ride
-- [ ] Force-closing the app mid-ride offers Resume with all earlier samples present
-- [ ] The screen stays on for 60 minutes with Wi-Fi off
-- [ ] All of the above on both the tablet and the phone
+- [x] Connects within 10 s and shows power and cadence
+- [x] In the debug build, record the raw values (Settings) of `2ACC`, `2AD8` and 20 bike-data packets. Tests keep their layout and flags but use made-up readings
+- [x] Holds 80 W, then 100 W; the shown power settles near the target
+- [x] A ramp from 70 to 105 W feels smooth
+- [x] Slowing to 45 rpm triggers the release before the pedals lock
+- [x] Stopping pedaling pauses the ride and shows the popup; pedaling again resumes it, and the target is back in under 3 s
+- [x] Resuming slowly in a hard step (below 50 rpm) releases the resistance again after about 3 s
+- [x] Unplugging the trainer mid-interval: note the resistance behavior; the ride recovers when power returns
+- [x] Turning Bluetooth off and on recovers the ride
+- [x] Force-closing the app mid-ride offers Resume with all earlier samples present
+- [x] The screen stays on for 60 minutes with Wi-Fi off
+- [x] All of the above on both the tablet and the phone
 
 Ramp test. Try it once with little effort before the first real one, and don't accept its FTP:
 
-- [ ] The target rises once a minute and feels like small steps
-- [ ] Stopping makes pedaling easy immediately, and the cool-down returns gradually to 50% of FTP
-- [ ] In a second try, slowing to 45 rpm ends the ramp before the pedals lock, and the ramp doesn't come back
-- [ ] The page after the ride shows the old and new FTP, and nothing changes until "Use" is tapped
+- [x] The target rises once a minute and feels like small steps
+- [x] Stopping makes pedaling easy immediately, and the cool-down returns gradually to 50% of FTP
+- [x] In a second try, slowing to 45 rpm ends the ramp before the pedals lock, and the ramp doesn't come back
+- [x] The page after the ride shows the old and new FTP, and nothing changes until "Use" is tapped
 
 Without an FTP (RIDE-12, TEST-8). Use a device or debug app without an FTP, and don't accept the result:
 
-- [ ] A ride by feel starts at 50 W; each tap on + or − changes it by 5 W, and it stops at 150 W
-- [ ] Slowing to 45 rpm in it makes pedaling easy, and the target comes back gradually
-- [ ] The gentle test starts at 50 W and rises 10 W a minute; the standard one starts at 100 W and rises 20 W
-- [ ] Stopping makes pedaling easy immediately, and the cool-down follows at the first watts of the test
+- [x] A ride by feel starts at 50 W; each tap on + or − changes it by 5 W, and it stops at 150 W
+- [x] Slowing to 45 rpm in it makes pedaling easy, and the target comes back gradually
+- [x] The gentle test starts at 50 W and rises 10 W a minute; the standard one starts at 100 W and rises 20 W
+- [x] Stopping makes pedaling easy immediately, and the cool-down follows at the first watts of the test
