@@ -6,12 +6,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -232,6 +234,23 @@ class RideScreenTest {
     fun `there is no switch without a 3D view`() {
         show(TestRides.riding)
         compose.onNodeWithText("3D view").assertDoesNotExist()
+    }
+
+    // Section 13: "With 3D off, the ride screen behaves exactly as before." The switch only moves the rest down a little.
+    @Test
+    @Config(qualifiers = "w1480dp-h924dp-xhdpi")
+    fun `with the 3D view off, only the switch is new`() {
+        fun texts() = compose.onAllNodes(hasText("", substring = true), useUnmergedTree = true).run {
+            fetchSemanticsNodes().indices.map { get(it) }.map { node ->
+                node.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString() to node.fetchSemanticsNode().size.height
+            }
+        }
+        show(TestRides.riding)
+        val without = texts()
+        assertTrue(without.size > 5)
+        world = world(false)
+        compose.waitForIdle()
+        assertEquals(without, texts().filter { (text, _) -> text != "3D view" })
     }
 
     // RIDE-3

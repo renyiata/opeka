@@ -837,36 +837,36 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [x] No test falls in a recovery week or too close to a race.
 - [x] No training is scheduled on the day before the A race.
 - [x] No week has more than one outdoor bike changeover.
-- [ ] Swims stop growing at 3,000 yd and shift to speed and technique.
+- [x] Swims stop growing at 3,000 yd and shift to speed and technique.
 
 ### Adjustments
 - [x] No workout changes mid-week without injury, illness, a break or an edit by the user.
 - [x] One ride cut short changes nothing; two in a row as too hard lower the next week, with the reason shown.
-- [ ] A skipped RPE follows the plan.
-- [ ] A sustained FTP rise makes the bike target faster at the next review; one unusually good ride does not.
-- [ ] A long break makes the affected targets slower and does not raise any weekly limit.
+- [x] A skipped RPE follows the plan.
+- [x] A sustained FTP rise makes the bike target faster at the next review; one unusually good ride does not.
+- [x] A long break makes the affected targets slower and does not raise any weekly limit.
 - [x] An unanswered review applies reductions and holds, but no extra increases.
 - [x] The worked RPE examples in section 7 give the values shown.
-- [ ] RPE 8 on a 60-minute easy ride asks for a reason; RPE 2 on a VO2 max ride asks for confirmation; neither exceeds a weekly limit.
-- [ ] A 30-minute run grows to no more than 33 minutes; a 60-minute run to no more than 65.
+- [x] RPE 8 on a 60-minute easy ride asks for a reason; RPE 2 on a VO2 max ride asks for confirmation; neither exceeds a weekly limit.
+- [x] A 30-minute run grows to no more than 33 minutes; a 60-minute run to no more than 65.
 - [x] Raising FTP from 140 to 144 W keeps the next threshold ride near 133 W.
-- [ ] A new FTP does not alter completed rides.
-- [ ] A recovery week changes 42-day load but not FTP suggestions or trends.
+- [x] A new FTP does not alter completed rides.
+- [x] A recovery week changes 42-day load but not FTP suggestions or trends.
 - [x] A 14-day break lowers volume and intensity.
 - [x] Swimming once a week as planned never counts as a break.
-- [ ] A running injury rated 4/10 offers a bike or swim instead of the next run.
-- [ ] "Approve all" applies every proposal; rejecting one changes nothing.
+- [x] A running injury rated 4/10 offers a bike or swim instead of the next run.
+- [x] "Approve all" applies every proposal; rejecting one changes nothing.
 
 ### Race estimate
 - [x] A race 5% slower than its estimate makes the next estimate 5% slower.
-- [ ] A race from before the first FTP entry is saved and changes no bike estimate.
+- [x] A race from before the first FTP entry is saved and changes no bike estimate.
 
 ### Strength
 - [x] A completed lift goes up 5 lb, and a missed workout changes nothing.
 - [x] Three sets of 5 when 8 were planned keep the weight, however often it happens.
 - [x] One failed week keeps the weight; a second in a row takes off 5 lb; a third doesn't take off another 5 lb.
 - [x] Skipping the last exercise repeatedly is flagged in the weekly review; missing whole workouts for travel is not.
-- [ ] An offline exercise swap updates history after sync and leaves next week unchanged.
+- [x] An offline exercise swap updates history after sync and leaves next week unchanged.
 
 ### Equipment
 - [x] A shoe of 400 miles asks at 320, and after "Still good" not before 345.
@@ -875,14 +875,14 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [x] A discarded shoe is gone from the run log and its name from the database.
 
 ### Library
-- [ ] Every generated workout traces to a library item and rules version.
+- [x] Every generated workout traces to a library item and rules version.
 - [x] An invalid rules file is rejected and the last good version stays active.
 
 ### Monthly review
-- [ ] It appears after each planned recovery week, once that week's weekly review is there, and once more after the A race. An extra recovery week makes none.
+- [x] It appears after each planned recovery week, once that week's weekly review is there, and once more after the A race. An extra recovery week makes none.
 - [x] Each PROG-1 value is compared with 4 weeks ago, 12 weeks ago and the start of the season, from normal weeks only.
 - [x] Where there is too little history, it says so and shows no trend.
-- [ ] Planned and completed sessions, time and load match the logs and the plan, for each sport.
+- [x] Planned and completed sessions, time and load match the logs and the plan, for each sport.
 - [x] The estimate and each target are shown against the goal time, with what moved them.
 - [x] The user's notes appear word for word, and the reasons and changes are counted correctly.
 - [x] It asks for nothing, and making it changes no plan, target or log.
@@ -892,9 +892,9 @@ Main records: profile, race, availability, goal, FTP and pace history, test, pla
 - [x] The slope examples in VIEW-6 hold, also for ramps, repeats and a changed intensity.
 - [x] Start and finish are right with and without a warmup, a cooldown or roles.
 - [x] The same seed and workout always give the same road.
-- [ ] Pause, disconnect and resume keep the position matched to workout progress.
-- [ ] Killing the 3D view mid-ride loses no samples and shows the standard screen.
+- [x] Pause, disconnect and resume keep the position matched to workout progress.
+- [x] Killing the 3D view mid-ride loses no samples and shows the standard screen.
 - [x] Force-closing the app during 3D offers Resume, and turning 3D back on rebuilds the same world.
-- [ ] With 3D off, the ride screen behaves exactly as before.
-- [ ] Everything works in airplane mode, apart from the Bluetooth connection to the trainer.
+- [x] With 3D off, the ride screen behaves exactly as before.
+- [x] Everything works in airplane mode, apart from the Bluetooth connection to the trainer.
 - [ ] A 90-minute ride in the city on a rainy night, with the tablet charging, stays smooth.
