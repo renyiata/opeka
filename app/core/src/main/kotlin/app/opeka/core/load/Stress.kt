@@ -25,7 +25,7 @@ object Stress {
     }
 
     fun planned(steps: List<WorkoutStep>): Double? =
-        // In % of FTP instead of watts, so the FTP is 100.
+        // The targets are in % of FTP instead of watts, so the FTP is 100.
         fromPower(steps.flatMap { step -> List(step.seconds) { step.percentAt(it * 1000L + 500) } }, 100)
 
     /** The fourth root of the mean fourth power of the 30-second rolling average. Missing seconds are left out. */

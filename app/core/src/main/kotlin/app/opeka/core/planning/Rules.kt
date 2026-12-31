@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * The values of library/rules.yaml, for planning without a server (SYS-24). The server's rules.py checks them and
- * explains each one. A rule added after version 1.19.0 needs a default of null, because a plan may still follow an older
- * library until I approve the new one (LIB-7).
+ * explains each one. A rule added after version 1.19.0 needs a default of null, because a plan may still follow an
+ * older library until the user approves the new one (LIB-7).
  */
 @Serializable
 data class Rule<T>(
@@ -81,7 +81,7 @@ data class Limits(
 @Serializable
 data class LongestSessions(val swimYards: Int, val bikeMinutes: Double, val runMinutes: Double)
 
-/** The first and last week of each. */
+/** The first and last week of each phase. */
 @Serializable
 data class Phases(
     val base: List<Int>,
@@ -127,7 +127,7 @@ data class SeasonCalendar(
     val noTestWeeksBefore: NoTestBefore,
 )
 
-/** Sessions and minutes are for swim, bike, run and strength. */
+/** A row of the season. Sessions and minutes are for swim, bike, run and strength. */
 @Serializable
 data class Milestone(val sessions: List<Int>, val minutes: List<Double>, val longRide: Double, val longRun: Double)
 
@@ -220,7 +220,7 @@ data class WeekLayout(
     val singleStrengthSession: String,
     val brickRun: String,
 ) {
-    /** From Monday. */
+    /** The seven days, starting with Monday. */
     val days get() = listOf(monday, tuesday, wednesday, thursday, friday, saturday, sunday)
 
     fun with(days: List<LayoutDay>) =
@@ -236,7 +236,7 @@ data class SessionLengths(val betweenMilestones: String, val hardSessionsFirst: 
 @Serializable
 data class AddingSessions(val week: Map<Int, String>, val singleStrengthRotation: List<String>, val strengthVolume: String)
 
-/** P50 */
+/** Where a level starts (P50). */
 @Serializable
 data class LevelStart(
     val sessions: List<Int>,
@@ -257,7 +257,7 @@ data class Levels(val beginner: LevelStart, val advanced: LevelStart) {
     }
 }
 
-/** P49. Sessions are for swim, bike and run. */
+/** The highest week and longest sessions of a distance (P49). Sessions are for swim, bike and run. */
 @Serializable
 data class DistanceRule(
     val raceBikeKm: Double,
@@ -288,7 +288,7 @@ data class ShorterWeekend(val mondayMovesTo: String)
 @Serializable
 data class RestDays(val weekendIsShorter: ShorterWeekend, val beginner: WeekLayout)
 
-/** The first and last month of each. */
+/** The first and last month of winter, in each hemisphere. */
 @Serializable
 data class Winter(val north: List<Int>, val south: List<Int>)
 
@@ -307,7 +307,7 @@ data class FirstTestRule(val startWatts: Int, val addWatts: Int, val mostWatts: 
 @Serializable
 data class ByFeelRule(val startWatts: Int, val stepWatts: Int, val mostWatts: Int)
 
-/** P55 */
+/** What applies while a value is unknown (P55). */
 @Serializable
 data class WithoutValues(
     @SerialName("pool_pace_s_per_100yd") val poolPaceS: Double,
@@ -333,7 +333,7 @@ data class Between(val bikeHard: String, val runHard: String, val recoveryEveryW
 @Serializable
 data class CloseRace(val weeks: Int, val taperWeeks: Int)
 
-/** P56 */
+/** The recovery after an A race (P56). */
 @Serializable
 data class AfterRace(
     val sprint: AfterDistance,
@@ -355,7 +355,7 @@ data class AfterRace(
     }
 }
 
-/** P57. The shortest and the longest run after the ride, in minutes. */
+/** The shortest and the longest run after the ride, in minutes (P57). */
 @Serializable
 data class ShortBricks(val workout: String, val sprint: List<Double>, val olympic: List<Double>, val runKeeps: Double) {
     operator fun get(distance: String) = when (distance) {
@@ -365,7 +365,7 @@ data class ShortBricks(val workout: String, val sprint: List<Double>, val olympi
     }
 }
 
-/** P58 */
+/** Swims in meters (P58). */
 @Serializable
 data class Metric(val swimRoundM: Int, val drillM: Int)
 
@@ -375,7 +375,7 @@ data class HarderRule(val difference: Double, val shorterPercent: Double)
 @Serializable
 data class EasierRule(val difference: Double, val inARow: Int)
 
-/** P59: the first weeks of someone new. */
+/** The careful first weeks of a new user (P59). */
 @Serializable
 data class SettlingInRule(
     val weeks: Int,
@@ -449,7 +449,7 @@ data class WorkoutSchedule(
     val bikeHard: Map<Int, String>,
     val runHard: Map<Int, String>,
     val longRide: Map<Int, String>,
-    /** From each of these weeks on, like the next one. */
+    /** Each value applies from its week on, like the next one. */
     @SerialName("swim_1") val swim1: Map<Int, String>,
     @SerialName("swim_2") val swim2: Map<Int, String>,
     val sustainedEffortMaxRpe: Double,
@@ -477,7 +477,7 @@ data class RaceWeeks(val raceReplaces: String, val dayAfter: String, val otherSe
 @Serializable
 data class PlannedSession(val workout: String, val minutes: Double)
 
-/** The other days are free. */
+/** A day that isn't listed is free. */
 @Serializable
 data class RaceWeek(val tuesday: PlannedSession, val wednesday: PlannedSession, val thursday: PlannedSession, val friday: PlannedSession) {
     val days get() = listOf("tuesday" to tuesday, "wednesday" to wednesday, "thursday" to thursday, "friday" to friday)
@@ -529,7 +529,7 @@ data class FtpSteps(val easierRides: Int, val failedRides: Int, val percent: Dou
 @Serializable
 data class EasyRunPace(val days: Int, val leastRuns: Int, @SerialName("least_difference_s_per_mi") val leastDifferenceS: Double)
 
-/** Ratings from 0 to 10. */
+/** Limits for injuries. Ratings go from 0 to 10. */
 @Serializable
 data class InjuryRule(
     val otherSportFrom: Int,
@@ -563,7 +563,7 @@ data class BreakRule(
     val medium: BreakStages,
     val long: BreakStages,
     val hardFromVolumePercent: Double,
-    /** By the days of the break. */
+    /** By the number of days of the break. */
     val slowerPercentFromDays: Map<Int, Double>,
     val strength: StrengthBreak,
     val restart: Restart,
@@ -638,7 +638,7 @@ data class StrengthStep(
     val holdS: Int,
     val repsPercent: Double,
 ) {
-    /** STR-3. Null if there is none for this unit. */
+    /** The usual step for this weight (STR-3). Null if there is none for this unit. */
     fun usual(unit: String?, weight: Double): Double? = when {
         unit == "lb" -> weightLb
         unit != "kg" -> null
@@ -660,15 +660,15 @@ data class StrengthSteps(
     val skippedOften: SkippedOften,
 )
 
-/** P60: what every week has of each sport, and the fewest sets of an exercise. */
+/** The number of workouts every week has of each sport, and the fewest sets of an exercise (P60). */
 @Serializable
 data class OneOfEach(val atLeast: Int, val leastSets: Int)
 
-/** P61: how far the plan reaches after this week. */
+/** How far the plan reaches after this week (P61). */
 @Serializable
 data class YearAhead(val weeks: Int)
 
-/** P62: when a race or my time doesn't fit. */
+/** When a race or the training time doesn't fit (P62). */
 @Serializable
 data class AdviceRule(val beginnerLeastWeeks: LeastWeeks, val leastTimePercent: Double)
 
@@ -682,7 +682,7 @@ data class LeastWeeks(val sprint: Int, val olympic: Int, val half: Int, val full
     }
 }
 
-/** P63: when my level goes up. */
+/** When the level goes up (P63). */
 @Serializable
 data class LevelUp(val months: LevelMonths, val trainedPercent: Double, val missedWeeks: Int, val newSessionEveryWeeks: Int)
 

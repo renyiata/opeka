@@ -2,15 +2,15 @@ package app.opeka.core.planning
 
 import java.time.LocalDate
 
-/** One swim, ride or run, compared with what it should feel like (RPE-4). */
+/** One swim, ride or run, compared with its expected effort (RPE-4). */
 internal class Rated(
     val day: LocalDate,
     val sport: String,
-    /** `easy` or a hard zone. Null if a workout of my own doesn't say. */
+    /** `easy` or a hard zone. Null if a custom workout doesn't say. */
     val zone: String?,
     val expected: Double?,
     val rated: Int?,
-    /** Cut short or lowered as too hard. */
+    /** The workout was cut short or lowered as too hard. */
     val cut: Boolean,
     val brick: Boolean,
     val row: WorkoutEntry,
@@ -18,7 +18,7 @@ internal class Rated(
     val difference: Double? get() = if (expected == null || rated == null) null else rated - expected
 }
 
-/** Compares what I logged with what it should feel like (RPE-1 to RPE-4), as the server's logged.py. */
+/** Compares the logs with how each workout should feel (RPE-1 to RPE-4), like the server's logged.py. */
 internal class Judge(private val rules: Rules, private val items: Map<String, LibraryWorkout>, private val planned: Map<String, Planned>) {
     constructor(library: Library, planned: Map<String, Planned>) : this(library.rules.rules, library.items, planned)
 
@@ -46,7 +46,10 @@ internal class Judge(private val rules: Rules, private val items: Map<String, Li
         )
     }
 
-    /** RPE-1 to RPE-3 and RPE-8, for the part that was ridden. If that has no main set, for the whole ride. */
+    /**
+     * The expected RPE of the part that was ridden (RPE-1 to RPE-3, RPE-8). If that part has no main set, of the whole
+     * ride.
+     */
     private fun ridden(row: WorkoutEntry): Pair<Double, String>? {
         val steps = ridden(row.steps)?.map { step ->
             val percent = step.pct ?: (((step.fromPct ?: 0.0) + (step.toPct ?: 0.0)) / 2)

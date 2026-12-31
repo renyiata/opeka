@@ -7,39 +7,44 @@ import kotlinx.serialization.Serializable
 
 internal const val LAST_WEEK = 39
 
-/** The taper starts after it. */
+/** The last week before the taper. */
 internal const val LAST_NORMAL = 35
 
-/** How far a plan without a race day reaches at least. It only says how much is shown. */
+/** How far a plan without a race day reaches at least. This only decides how much is shown. */
 private const val WEEKS_AHEAD = 26L
 
-/** What I train for, and my level (CAL-19, CAL-20). */
+/** The race distance or other goal, and the level (CAL-19, CAL-20). */
 @Serializable
 data class Goal(
     /**
-     * `race`: an A race with its date. `distance`: a race without one. `none`: no race. `between`: the time after an A race
-     * until I enter the next one.
+     * `race`: an A race with its date. `distance`: a race without one. `none`: no race. `between`: the time after an A
+     * race until the next one is entered.
      */
     val kind: String = "race",
     val distance: String = "half",
     val level: String = "intermediate",
-    /** Whether rides stay indoors in winter (BIKE-4). Null if I didn't choose, which keeps the dates of BIKE-1. */
+    /**
+     * Whether rides stay indoors in winter (BIKE-4). Null if the user didn't choose, which keeps the dates of BIKE-1.
+     */
     val winter: Boolean? = null,
     val south: Boolean = false,
-    /** It follows another plan, so it starts from what I did last, also above the first week of my level. */
+    /**
+     * The plan follows another one, so it starts from the newest training, even if that is above the first week of the
+     * level.
+     */
     val carried: Boolean = false,
-    /** Of the calendar. Without a race day it moves on by itself. */
+    /** The last week of the calendar. Without a race day it moves on automatically. */
     val lastWeek: Int = LAST_WEEK,
     /** The A race before this one was so close that the taper is short (P56). */
     val shortTaper: Boolean = false,
-    /** CAL-30: my level just went up by itself, so new workouts come slowly. */
+    /** The level just went up automatically, so workouts are added slowly (CAL-30). */
     val movedUp: Boolean = false,
 ) {
     /** What starts a new season when it changes. */
     val key get() = listOf(kind, if (kind == "none") "" else distance, level)
 }
 
-/** A week of training, by sport: what I logged before the plan started (CAL-12), or what a level begins with. */
+/** A week of training, by sport: what was logged before the plan started (CAL-12), or what a level begins with. */
 @Serializable
 data class TrainingWeek(
     val sessions: Map<String, Int>,
@@ -49,19 +54,22 @@ data class TrainingWeek(
 )
 
 /**
- * The calendar of a season for my level, race and goal, as in the server's shape.py. The planner knows one calendar:
- * weeks 1 to 39, counted back from the A race, for a 70.3 at the intermediate level. This changes the approved rules so
- * that the same planner makes the other plans.
+ * The calendar of a season for the user's level, race and goal, like the server's shape.py. The planner knows one
+ * calendar: weeks 1 to 39, counted back from the A race, for a 70.3 at the intermediate level. This changes the
+ * approved rules so that the same planner makes the other plans.
  */
 internal class Shape(
     val rules: Rules,
     val week1: LocalDate,
     val lastWeek: Int,
-    /** The last week + 1 if there is no race to taper for. */
+    /** One after the last week if there is no race to taper for. */
     val firstTaper: Int,
 ) {
     companion object {
-        /** By the length of the ride, which differs most. A race without one is planned as before. */
+        /**
+         * The distance of a race, by the length of its ride, which differs most. A race without one is planned as
+         * before.
+         */
         fun distanceOf(rules: Rules, bikeM: Double?): String {
             if (bikeM == null || bikeM == 0.0) return "half"
             val km = bikeM / 1000
@@ -71,14 +79,14 @@ internal class Shape(
             }
         }
 
-        /** CAL-28: the Monday after the last week that the plan should have. Null in older libraries. */
+        /** The Monday after the last week that the plan should have (CAL-28). Null in older libraries. */
         fun until(rules: Rules, today: LocalDate): LocalDate? = rules.yearAhead?.let { today.monday.plusWeeks(it.values.weeks + 1L) }
 
-        /** P56: too soon after an A race for a whole taper. */
+        /** Whether the next race is too soon after an A race for a whole taper (P56). */
         fun isClose(rules: Rules, raced: LocalDate, following: LocalDate) =
             rules.afterRace?.let { daysBetween(raced, following) <= it.values.closeRace.weeks * 7 } == true
 
-        /** Whole rounds of the repeated weeks, until far enough ahead. */
+        /** Adds whole rounds of the repeated weeks until the plan reaches far enough. */
         fun lastWeekFrom(rules: Rules, started: LocalDate, today: LocalDate): Int {
             val (first, last) = rules.withoutDate.values.repeatWeeks
             var weeks = last + (last - first + 1)
@@ -87,10 +95,13 @@ internal class Shape(
             return weeks
         }
 
-        /** Of a plan without a race day. */
+        /** The last day of a plan without a race day. */
         fun lastDay(goal: Goal, started: LocalDate): LocalDate = started.monday.plusWeeks(goal.lastWeek.toLong()).minusDays(1)
 
-        /** CAL-24: what the plan of this level begins with. The planner never starts above the first week of the plan itself. */
+        /**
+         * The training a plan of this level begins with (CAL-24). The planner never starts above the first week of the
+         * plan itself.
+         */
         fun firstWeek(rules: Rules, level: String): TrainingWeek {
             val usual = rules.milestones.values.let { it.getValue(it.keys.min()) }
             val start = rules.levels.values[level]
@@ -113,7 +124,8 @@ internal class Shape(
                 rules = rules.shortTaper(firstTaper)
             }
             rules.shortBricks?.takeIf { it.values[goal.distance] != null && goal.kind in listOf("race", "distance") }?.let { short ->
-                // P57: always easy. Before version 1.20.0 there were none, because there is no third run to replace.
+                // Bricks for Sprint and Olympic, always easy (P57). Before library version 1.20.0 there were none,
+                // because these plans have no third run to replace.
                 rules = rules.copy(bricks = rules.bricks.with(rules.bricks.values.mapValues { short.values.workout }))
             }
             if (goal.key.drop(1) != listOf("half", "intermediate") || goal.kind == "distance" || goal.carried) {
@@ -124,14 +136,14 @@ internal class Shape(
             if (goal.level == "beginner") {
                 rules = rules.copy(
                     weekLayout = rules.weekLayout.with(library.restDays.values.beginner),
-                    // Its test is longer than any run so far. It waits until that is no big step.
+                    // The test of this plan is longer than any run so far, so it waits until that is no big step.
                     tests = rules.tests.with(rules.tests.values.copy(runLimitExemptWeeks = emptyList())),
                 )
             }
             return Shape(rules, end.monday.minusWeeks(goal.lastWeek - 1L), goal.lastWeek, firstTaper)
         }
 
-        /** P56: the time only stays as it is until there is a new A race, and until its week 1. */
+        /** Whether the time stays as it is until there is a new A race, and until its week 1 (P56). */
         fun isBetween(rules: Rules, goal: Goal, week: Int) = rules.afterRace != null && (goal.kind == "between" || goal.carried && week < 1)
 
         /** [first]: the week in which the plan starts. [raced]: the distance of the A race before it, if it follows one. */
@@ -143,7 +155,7 @@ internal class Shape(
             if (isBetween(rules, goal, first)) {
                 val every = rule.between.recoveryEveryWeeks
                 val last = if (goal.kind == "between") goal.lastWeek else 0
-                // Before week 1 they go on from those of the calendar.
+                // Before week 1, the recovery weeks continue the rhythm of the calendar.
                 val rest = if (goal.kind == "race") 0 else (normal - 1).mod(every)
                 scheduled = scheduled.filter { !isBetween(rules, goal, it) }.toSet() + (first..last).filter { it.mod(every) == rest }
             }
@@ -155,13 +167,13 @@ internal class Shape(
         /** The longest ride and run of these milestones, in minutes. */
         fun reach(rules: Rules): Pair<Int, Int> = rules.milestones.values.let { it.getValue(it.keys.max()) }.let { it.longRide.toInt() to it.longRun.toInt() }
 
-        /** Whether the weekend has less time than the other days. The key: is it a weekend, and the part of the day. */
+        /** Whether the weekend has less time than the other days. The keys are (is it a weekend, part of the day). */
         fun isWeekendShorter(available: Map<Pair<Boolean, String>, Double>): Boolean {
             fun longest(weekend: Boolean) = available.filterKeys { it.first == weekend }.values.maxOrNull() ?: 0.0
             return longest(true) < longest(false)
         }
 
-        /** CAL-21. [moves]: the weekend has less time, and no race is near. */
+        /** The week layout with its rest day (CAL-21). [moves]: the weekend has less time, and no race is near. */
         fun layoutOf(rules: Rules, moves: Boolean): WeekLayout {
             val usual = rules.weekLayout.values
             if (!moves) return usual
@@ -169,21 +181,24 @@ internal class Shape(
             return usual.with(DAYS.indices.map { usual.days[(it - first).mod(DAYS.size)] })
         }
 
-        /** From 0 for Monday. In plans from before library version 1.21.0, a third strength workout may be there. */
+        /**
+         * The rest days, from 0 for Monday. In plans from before library version 1.21.0, a third strength workout may
+         * be on one of them.
+         */
         fun restDays(layout: WeekLayout): List<Int> = DAYS.indices.filter { layout.days[it].slots.all { slot -> slot == "upper_body_2" } }
     }
 }
 
 /** The easy weeks of a plan. */
 internal class Easier(
-    /** P56: the share of my last full week. */
+    /** By week, the share of the last full week (P56). */
     val afterRace: Map<Int, Double>,
     /** The recovery weeks of the calendar. */
     val scheduled: Set<Int>,
     val firstNormal: Int,
 )
 
-/** The last weeks of the usual taper. The others are normal again. */
+/** Keeps the last weeks of the usual taper. The others are normal again. */
 private fun Rules.shortTaper(first: Int): Rules {
     val year = calendar.values
     val phases = year.phases.copy(peak = listOf(year.phases.peak[0], first - 1), taper = listOf(first, year.phases.taper[1]))
@@ -209,7 +224,7 @@ private fun Rules.sized(goal: Goal, distance: DistanceRule, level: LevelStart?, 
     val usualPeak = goals.getValue(goals.keys.max())
     var sessions = level?.sessions ?: usualFirst.sessions
     var first = level?.minutes ?: usualFirst.minutes
-    // The longest ride and run have the same share of the week as today, or are the only ones.
+    // The longest ride and run have the same share of the week as in the 70.3 plan, or are the only ones.
     fun longest(at: Int, usual: Double) = if (sessions[at] == 1) first[at] else first[at] * usual / usualFirst.minutes[at]
     var longRide = longest(1, usualFirst.longRide)
     var longRun = longest(2, usualFirst.longRun)
@@ -237,7 +252,7 @@ private fun Rules.sized(goal: Goal, distance: DistanceRule, level: LevelStart?, 
     longRide = min(longRide, peakRide)
     longRun = min(longRun, peakRun)
 
-    /** From [low] to [high], as far as today's plan has come in this week. */
+    /** From [low] to [high], as far as the 70.3 plan has come in this week. */
     fun between(low: Double, high: Double, usual: Double, usualLow: Double, usualHigh: Double): Double {
         val share = if (usualHigh > usualLow) (usual - usualLow) / (usualHigh - usualLow) else 1.0
         return low + (high - low) * share
@@ -251,7 +266,7 @@ private fun Rules.sized(goal: Goal, distance: DistanceRule, level: LevelStart?, 
             between(longRun, peakRun, one.longRun, usualFirst.longRun, usualPeak.longRun),
         )
     }
-    // Length first, in the weeks this distance needs at least. The limits can make it slower.
+    // The length grows first, over the weeks this distance needs at least. The limits can make it slower.
     if (goal.kind == "distance") new = mapOf(1 to new.getValue(goals.keys.min()), distance.leastWeeks to new.getValue(goals.keys.max()))
 
     val top = SPORTS.zip(most).toMap()
@@ -269,7 +284,7 @@ private fun Rules.sized(goal: Goal, distance: DistanceRule, level: LevelStart?, 
     )
 }
 
-/** P50: the increases of LIMITS, or a share of them. */
+/** The increases of LIMITS, or a share of them (P50). */
 private fun Rules.paced(level: LevelStart): Rules {
     if (level.increasePercent == 100.0) return this
     val part = level.increasePercent / 100
@@ -284,7 +299,7 @@ private fun Rules.paced(level: LevelStart): Rules {
     )
 }
 
-/** P54: weeks 1 to 35, then the last ones again and again, without a taper. */
+/** Weeks 1 to 35, then the last ones again and again, without a taper (P54). */
 private fun Rules.repeated(goal: Goal): Rules {
     val (first, last) = withoutDate.values.repeatWeeks
     val end = goal.lastWeek

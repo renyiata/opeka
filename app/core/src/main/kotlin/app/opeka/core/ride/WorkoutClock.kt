@@ -3,7 +3,7 @@ package app.opeka.core.ride
 import app.opeka.core.workout.WorkoutStep
 import kotlinx.serialization.Serializable
 
-/** Where the ride is in its workout. Saved every second, so it must hold all that is needed to go on (RIDE-7). */
+/** Where the ride is in its workout. Saved every second, so it must hold everything needed to continue (RIDE-7). */
 @Serializable
 data class WorkoutPosition(
     /** Equal to the number of steps once the workout is over. */
@@ -16,7 +16,7 @@ data class WorkoutPosition(
     val lineFromPct: Double,
     /** How long the workout clock has run. It leaves out pauses and the parts skipped. */
     val workoutMs: Long,
-    /** How long each step before this one really took. Missing for rides from before app version 0.7. */
+    /** How long each step before this one really took. Missing for rides from before Opeka 0.1.0. */
     val doneStepsMs: List<Long> = emptyList(),
 )
 

@@ -2,7 +2,7 @@ package app.opeka.core.load
 
 import java.time.LocalDate
 
-/** LOAD-1, LOAD-2 on one day. */
+/** Fitness, fatigue and form on one day (LOAD-1, LOAD-2). */
 data class FitnessDay(
     val day: LocalDate,
     /** The 42-day average stress. */

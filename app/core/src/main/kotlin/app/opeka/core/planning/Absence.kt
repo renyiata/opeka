@@ -3,11 +3,11 @@ package app.opeka.core.planning
 import java.time.LocalDate
 import java.util.IdentityHashMap
 
-/** Reads injuries, illnesses and breaks from what I logged (LOG-4, LOG-6, RPE-7), as the server's absence.py. */
+/** Reads injuries, illnesses and breaks from the logs (LOG-4, LOG-6, RPE-7), like the server's absence.py. */
 internal class Absence(private val book: Book) {
     private val records = book.records
 
-    /** Null if there is nothing. What began before the season counts as over. */
+    /** Null if there was none. What began before the season counts as over. */
     fun health(started: LocalDate, today: LocalDate): Health? {
         val marks = records.health.filter { it.kind != "travel" && it.startDate >= started.toString() && it.startDate <= today.toString() }
             .sortedWith(compareBy({ it.startDate }, { it.id }))
@@ -31,7 +31,7 @@ internal class Absence(private val book: Book) {
         return Health(injuries, illnesses, open, today.monday.plusWeeks(OPEN_WEEKS))
     }
 
-    /** Of an injury, by day. The later one of a day counts. */
+    /** The ratings of an injury, by day. The later one of a day counts. */
     fun ratings(mark: HealthEntry, until: LocalDate? = null): Map<LocalDate, Int> {
         val found = java.util.TreeMap<LocalDate, Int>()
         mark.severity?.let { found[LocalDate.parse(mark.startDate)] = it }
@@ -45,7 +45,7 @@ internal class Absence(private val book: Book) {
         return "your ${if (mark.side == "left" || mark.side == "right") "${mark.side} " else ""}${mark.location}"
     }
 
-    /** The kind, sport and day of every workout I cut short, or rated far too hard, for an injury or illness. */
+    /** The kind, sport and day of every workout that was cut short, or rated far too hard, for an injury or illness. */
     private fun stops(started: LocalDate): List<Triple<String, String, LocalDate>> = records.workouts.mapNotNull { row ->
         val reasons = setOf(row.endReason, row.rpeReason)
         val kind = if ("pain" in reasons || "injury" in reasons) "injury" else if ("illness" in reasons) "illness" else null
@@ -58,13 +58,13 @@ internal class Absence(private val book: Book) {
         return mine.lastOrNull { it.startDate <= day.toString() } ?: mine.firstOrNull { it.startDate > day.toString() }
     }
 
-    /** Every break of the season, by sport. One that isn't over yet is counted as if I train today. */
+    /** Every break of the season, by sport. An open break is counted as if training restarted today. */
     fun aways(started: LocalDate, today: LocalDate): List<Away> {
         val planned = plannedDays(started, today)
         val done = SPORTS.associateWith { sortedSetOf(today) }
         records.workouts.filter { it.localDate != null && it.localDate <= today.toString() }.forEach { done.getValue(it.plain) += it.day }
         return SPORTS.flatMap { sport ->
-            // Without a workout before it, there is nothing to come back to.
+            // Without a workout before it, there is no training to return to.
             done.getValue(sport).zipWithNext().mapNotNull { (before, after) ->
                 val missed = planned.getValue(sport).filter { it > before && it < after }
                 val first = missed.firstOrNull() ?: return@mapNotNull null
@@ -73,7 +73,7 @@ internal class Absence(private val book: Book) {
         }
     }
 
-    /** What I removed was not missed, and what I moved was due on its new day. What I replaced was missed. */
+    /** A removed workout was not missed, and a moved one was due on its new day. A replaced one was missed. */
     private fun plannedDays(started: LocalDate, today: LocalDate): Map<String, Set<LocalDate>> {
         val days = SPORTS.associateWith { sortedSetOf<LocalDate>() }
         for ((row, day) in book.due()) {
@@ -84,13 +84,13 @@ internal class Absence(private val book: Book) {
     }
 
     companion object {
-        /** One missed workout changes nothing within these days (section 1). P42 has the same limit for the volume. */
+        /** One missed workout within these days is no break (ADJ-7). P42 has the same limit for the volume. */
         const val FEW_DAYS = 5
         private const val OPEN_WEEKS = 2L
     }
 }
 
-/** Every planned workout on the day I moved it to, and without those I removed. */
+/** Every planned workout on the day it was moved to, without the removed ones. */
 internal fun Book.due(): List<Pair<Planned, LocalDate>> {
     val changes = records.planChanges.associateBy { it.id }
     val ids = IdentityHashMap<Planned, MutableList<String>>()

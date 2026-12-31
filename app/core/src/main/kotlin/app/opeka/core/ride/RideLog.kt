@@ -31,7 +31,7 @@ data class NewRide(
     val snapshot: RideSnapshot,
 )
 
-/** One second of a ride, with any events since the last update and the state needed to go on from here. */
+/** One second of a ride, with any events since the last update and the state needed to continue from here. */
 data class RideUpdate(val sample: RideSample?, val events: List<RideEvent>, val snapshot: RideSnapshot)
 
 /** Null means there was no fresh reading, never zero. */

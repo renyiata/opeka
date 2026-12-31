@@ -25,7 +25,7 @@ data class EffortBlock(val seconds: Int, val fromPct: Double, val toPct: Double,
 @Serializable
 data class StrengthSets(
     val sets: List<Int>,
-    /** What to do. Null in workouts from before version 0.4 of the app, which knew only the number of sets. */
+    /** The exercises. Null in workouts from before server 0.4, which only have the number of sets. */
     val exercises: List<WorkoutExercise>? = null,
 ) {
     init {
@@ -54,7 +54,7 @@ data class StrengthSets(
         fun of(exercises: List<WorkoutExercise>): StrengthSets? =
             exercises.filter { it.targetSets > 0 }.takeIf { it.isNotEmpty() }?.let { some -> StrengthSets(some.map { it.targetSets }, some) }
 
-        /** STR-20: leg strength can cause injuries on hard runs, so its load has a safety margin. */
+        /** Leg strength can cause injuries on hard runs, so its load has a safety margin (STR-20). */
         const val LOWER_BODY = 2
 
         /** [sets] as the load counts them. */
@@ -73,7 +73,7 @@ data class StrengthSets(
     }
 }
 
-/** RPE-5. [easy] is a recovery or endurance session. */
+/** Whether a rating is far from what was expected (RPE-5). [easy] is a recovery or endurance session. */
 fun checkRpe(expected: Double, easy: Boolean, reported: Int): RpeCheck = when {
     reported - expected > UNUSUAL -> RpeCheck.FAR_HARDER
     easy && reported >= HARD_FOR_EASY -> RpeCheck.FAR_HARDER

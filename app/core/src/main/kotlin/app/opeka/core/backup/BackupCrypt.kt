@@ -103,7 +103,7 @@ object BackupCrypt {
         override fun write(b: ByteArray, off: Int, len: Int) {
             var at = off
             while (at < off + len) {
-                // Only once more follows, because the last part is marked.
+                // Send this part only when more data follows, because the last part has a mark.
                 if (filled == PART) send(isLast = false)
                 val count = minOf(PART - filled, off + len - at)
                 b.copyInto(part, filled, at, at + count)

@@ -23,7 +23,7 @@ object SavedState {
     private const val BREAK = "break"
     private const val LIBRARY = "library"
 
-    /** Only what differs from [before], with null for what is gone. */
+    /** Only the parts that differ from [before], with null for removed ones. */
     fun changes(before: CoachState, after: CoachState): Map<PartKey, String?> {
         val (old, new) = parts(before) to parts(after)
         return (old.keys - new.keys).associateWith { null } + new.filter { (key, part) -> old[key] != part }.mapValues { (_, part) -> write(part) }
@@ -67,7 +67,7 @@ class Shown(
     val months: String,
     val estimate: String,
     val wear: String,
-    /** Null unless new rules wait for my yes. */
+    /** Null unless new rules wait for approval. */
     val newRules: String?,
 ) {
     companion object {

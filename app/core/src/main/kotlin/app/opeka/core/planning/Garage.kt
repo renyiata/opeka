@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** One part to look at, as a weekly review shows it. */
+/** One part to check, as a weekly review shows it. */
 @Serializable
 data class CheckOut(
     val id: String,
@@ -17,17 +17,18 @@ data class CheckOut(
     val miles: Long,
     val text: String,
     val signs: List<String>,
-    /** `good`, `replaced` or `discarded`. Null until I answer. */
+    /** `good`, `replaced` or `discarded`. Null until the user answers. */
     val answer: String? = null,
 )
 
-/** [needsWeight]: indoor rides count for the chain only once I entered a body weight. */
+/** [needsWeight]: indoor rides count for the chain only once a body weight was entered. */
 @Serializable
 data class WearOut(val id: String, val wearM: Double, val needsWeight: Boolean = false)
 
 /**
- * How worn my shoes, chain and tires are, and when to check them (GEAR-1 to GEAR-6), as the server's equipment.py. Every
- * distance comes from the logs each time, so a corrected or deleted workout corrects the wear too. The values are P48.
+ * The wear of shoes, chain and tires, and when to check them (GEAR-1 to GEAR-6), like the server's equipment.py. Every
+ * distance is calculated from the logs each time, so a corrected or deleted workout corrects the wear too. The values
+ * are P48.
  */
 internal class Garage(private val book: Book, private val rules: Rules) {
     private val records = book.records
@@ -37,7 +38,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
 
     private fun parts() = records.parts.sortedBy { it.id }
 
-    /** GEAR-3, GEAR-4. A workout without a distance adds nothing. */
+    /** The wear of each part in meters (GEAR-3, GEAR-4). A workout without a distance adds nothing. */
     private fun wear(part: PartEntry): WearOut {
         val done = records.workouts
         if (part.kind == "shoe") {
@@ -55,7 +56,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
         return WearOut(part.id, total + seconds.entries.sumOf { (watts, count) -> estimator.flatSpeed(weight, watts.toDouble()) * count })
     }
 
-    /** GEAR-5 */
+    /** Whether a part is due for a check (GEAR-5). */
     private fun isDue(part: PartEntry, wearM: Double): Boolean {
         var first = rule.bikeFromMiles
         var every = rule.bikeEveryMiles
@@ -92,7 +93,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
         return CheckOut(part.id, part.kind, part.name, miles, text, signs)
     }
 
-    /** Follows the logs until Monday is over. What I answered stays. */
+    /** Follows the logs until Monday is over. Answered checks stay. */
     fun addChecks(today: LocalDate) {
         val review = book.review(today.monday) ?: return
         if (review.checks != null && today != today.monday) return
@@ -105,7 +106,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
         book.save(review.copy(checks = answered + due))
     }
 
-    /** GEAR-6, on any day of its week. */
+    /** Answers a check, on any day of its week (GEAR-6). */
     fun answer(reviewId: String, partId: String, reply: String, today: LocalDate) {
         val review = book.state.reviews.values.firstOrNull { it.id == reviewId }
         val check = review?.checks.orEmpty().firstOrNull { it.id == partId }
@@ -114,7 +115,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
         if (check.answer != null || part == null || today.monday.toString() != review.monday) throw Refusal("The review changed. Look at it again.")
         if (reply !in ANSWERS[part.kind].orEmpty()) throw Refusal("This part can't be answered like that.")
         if (reply == "discarded") {
-            // Only an ID and that it is deleted stay. Nothing says what it was.
+            // Only the ID and the deletion mark stay (GEAR-6). The name and values are erased.
             val nothing = listOf("lifespan_m", "start_date", "brake_type", "checked_m").associateWith { JsonNull }
             records.save(Records.PART, partId, JsonObject(mapOf("deleted" to JsonPrimitive(true), "name" to JsonPrimitive(""), "start_m" to JsonPrimitive(0.0)) + nothing))
             for (one in book.state.reviews.values.filter { one -> one.checks.orEmpty().any { it.id == partId } }) {
@@ -132,7 +133,7 @@ internal class Garage(private val book: Book, private val rules: Rules) {
     }
 
     private companion object {
-        /** Brakes are looked at together with the tires and have no miles of their own. */
+        /** Brakes are checked together with the tires and have no miles of their own. */
         val ANSWERS = mapOf("shoe" to listOf("good", "discarded"), "chain" to listOf("good", "replaced"), "tires" to listOf("good", "replaced"))
         val SHOE_SIGNS = listOf(
             "New aches that you only get in these shoes",

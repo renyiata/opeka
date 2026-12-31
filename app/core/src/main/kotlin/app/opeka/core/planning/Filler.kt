@@ -16,7 +16,7 @@ private const val POOL_YARDS = 25
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PlannedStep(
-    /** Only in a brick. */
+    /** Only set in a brick. */
     var sport: String? = null,
     @EncodeDefault val type: String = "steady",
     val role: String? = null,
@@ -60,10 +60,10 @@ data class Planned(
     var halfSets: Boolean = false,
     var fewerSets: Int? = null,
     var slowerPercent: Double? = null,
-    /** Why it differs from the usual plan. */
+    /** Why the workout differs from the usual plan. */
     var note: String? = null,
     val steps: List<PlannedStep> = emptyList(),
-    /** Of this workout in a saved plan. */
+    /** The ID of this workout in a saved plan. */
     val id: String = "",
 )
 
@@ -79,10 +79,10 @@ open class Filler(protected val library: Library, private val poolPaceS: Double,
     class Filled(val steps: List<PlannedStep>, val minutes: Int)
 
     /**
-     * Chooses a value in every range of a ride or run. Null if it doesn't fit the time.
+     * Chooses a value in every range of a ride or run. None if it doesn't fit the time.
      *
-     * [share] shortens the hard blocks, in half minutes, also below their range (ADJ-4). A level below 0 does too, by
-     * that many steps. [moved] is added to the target of the hard blocks (FTP-4).
+     * `share` shortens the hard blocks, in half minutes, also below their range (ADJ-4). A level below 0 does too, by
+     * that many steps. `moved` is added to the target of the hard blocks (FTP-4).
      */
     fun fill(name: String, minutes: Double, level: Double, shortest: Boolean = false, share: Double = 1.0, moved: Double = 0.0): Filled? {
         val item = library.items.getValue(name)
@@ -132,7 +132,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double,
         return Filled(steps, ceil(fixed + length).toInt())
     }
 
-    /** By distance. My pool pace only turns it into time (P2). */
+    /** A swim is planned by distance. The pool pace only turns it into time (P2). */
     fun swimItem(name: String, minutes: Double, week: Int, shortest: Boolean = false): Planned? {
         val item = library.items.getValue(name)
         val pace = poolPaceS / 6000 // minutes per yard
@@ -174,7 +174,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double,
             }
         }
         growing?.let { (one, count, range) ->
-            val most = rules.longestSessions.values.swimYards - yards // TIME-7
+            val most = rules.longestSessions.values.swimYards - yards // The longest swim (TIME-7), without the parts that are already there.
             var lengths = floor(min((minutes - time) / pace, most) / count / POOL_YARDS)
             if (lengths * POOL_YARDS < range[0]) {
                 if (!shortest) return null
@@ -189,8 +189,8 @@ open class Filler(protected val library: Library, private val poolPaceS: Double,
     }
 
     /**
-     * P58: the same swim, with each distance in whole there-and-backs, and how long it takes then. [pace] is in minutes
-     * per yard.
+     * The same swim with each distance in whole there-and-back lengths, and how long it takes then (P58). [pace] is in
+     * minutes per yard.
      */
     private fun inMeters(steps: List<PlannedStep>, before: Double, pace: Double, metric: Metric): Pair<List<PlannedStep>, Double> {
         var time = before
@@ -217,7 +217,7 @@ open class Filler(protected val library: Library, private val poolPaceS: Double,
     }
 
     companion object {
-        /** How long the ramp test takes if my FTP is still right (P4). */
+        /** How long the ramp test takes if the FTP is still right (P4). */
         fun rampMinutes(rules: Rules): Double {
             val rule = rules.testBike.values
             val steps = ceil((10_000 / rule.ftpPercentOfBestMinute - rule.startPercent) / rule.stepPercent)

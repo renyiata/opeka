@@ -6,7 +6,7 @@ import java.time.temporal.TemporalAdjusters
 
 fun LocalDate.monday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-/** STR-18 */
+/** The strength score of the charts (STR-18). */
 object StrengthScore {
     const val START = 100.0
 

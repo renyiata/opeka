@@ -20,7 +20,7 @@ enum class ExerciseKind {
     TIMED,
 }
 
-/** As entered. Converted only to compare or calculate, so 135 lb never becomes 134.9. */
+/** The weight as entered. Converted only to compare or calculate, so 135 lb never becomes 134.9. */
 @Serializable
 enum class WeightUnit(val label: String, private val kilograms: Double) {
     @SerialName("lb")
@@ -35,7 +35,7 @@ enum class WeightUnit(val label: String, private val kilograms: Double) {
     fun fromKilograms(value: Double) = value / kilograms
 }
 
-/** STR-15: with a tick it counts with the reps and weight entered, without one it was not attempted. */
+/** With a tick, a set counts with the reps and weight entered. Without one it was not attempted (STR-15). */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class StrengthSet(
@@ -65,7 +65,7 @@ data class WorkoutExercise(
     /** The exercise it replaced that day (STR-6). */
     @SerialName("instead_of") val insteadOf: String? = null,
     val skipped: Boolean = false,
-    /** Done for the lower body, whose stress counts double (STR-20). */
+    /** The exercise is for the lower body, whose stress counts double (STR-20). */
     val lower: Boolean = false,
     @EncodeDefault val sets: List<StrengthSet> = emptyList(),
 ) {

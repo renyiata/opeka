@@ -6,31 +6,31 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
-/** What this device decided so far, besides my records: plans and reviews (SYS-24). It never changes in place. */
+/** What this device has decided from the records: plans and reviews (SYS-24). Every change makes a new object. */
 @Serializable
 data class CoachState(
     /** Approved ones, oldest first. An older one keeps only the days before the next one's first day. */
     val plans: List<PlanVersion> = emptyList(),
-    /** LIB-7: what new rules would change. */
+    /** The plan that new rules would make (LIB-7). */
     val proposal: PlanVersion? = null,
-    /** By their Monday. */
+    /** The weekly reviews by their Monday. */
     val reviews: Map<String, StoredReview> = emptyMap(),
-    /** By the Monday they were made for. */
+    /** The monthly reviews by the Monday they were made for. */
     val months: Map<String, Month> = emptyMap(),
-    /** STR-9, by the first missed day. */
+    /** The strength breaks by their first missed day (STR-9). */
     val breaks: Map<String, StoredBreak> = emptyMap(),
     /** The rules that a plan was made with. */
     val libraries: Map<String, String> = emptyMap(),
 )
 
-/** STR-9: what a break changed in my weights: before and after, by exercise. */
+/** How a break changed the weights: before and after, by exercise (STR-9). */
 @Serializable
 data class StoredBreak(val percent: Double, val weights: Map<String, List<Double>>)
 
-/** What I still have to enter, in plain words. */
+/** What the user still has to enter, in plain words. */
 class Missing(val items: List<String>) : Exception(items.joinToString())
 
-/** My records and what was decided from them, as every part of the coach reads and changes them. */
+/** The records and the decisions made from them. Every part of the coach reads and changes them here. */
 internal class Book(val records: Records, var state: CoachState, private val active: ActiveLibrary, val newId: () -> String) {
     private val libraries = HashMap<String, Library>().apply { put(active.id, active.library) }
     private var known: Pair<List<PlanVersion>, List<Planned>>? = null
@@ -49,7 +49,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
             return daysOf(plans).flatMap { it.workouts }.sortedBy { it.day }.also { known = plans to it }
         }
 
-    /** What applies to the plan from the weekly reviews of this season, with or without my answer (ADJ-7). */
+    /** The changes from the weekly reviews of this season that apply, with or without an answer (ADJ-7). */
     fun adjustments(started: LocalDate): List<Adjustment> = state.reviews.values.filter { it.monday >= started.toString() }.sortedBy { it.monday }
         .flatMap { review ->
             review.items.filter { it.exerciseId == null && it.stat == null && (it.status == "approved" || it.status == "automatic") }
@@ -82,8 +82,8 @@ internal class Book(val records: Records, var state: CoachState, private val act
     // --- What the plan is made from ---
 
     /**
-     * [started]: the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null is what
-     * the plan already says. [follows]: the A race that plan came after.
+     * [started]: the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null takes
+     * what the plan already says. [follows]: the A race that plan came after.
      */
     fun inputs(today: LocalDate, rules: Rules, started: LocalDate? = null, carried: Boolean? = null, follows: Follows? = null): PlanInputs {
         val missing = mutableListOf<String>()
@@ -96,13 +96,14 @@ internal class Book(val records: Records, var state: CoachState, private val act
         if (!stats.keys.containsAll(AVAILABLE.keys)) missing += "your time to train, all four values"
 
         var before = lastWeek(first.minusWeeks(1))
-        // CAL-30: the last week may have been a recovery week.
+        // The last week may have been a recovery week, so earlier ones count too (CAL-30).
         if (goal?.movedUp == true) before = (1L..4L).map { lastWeek(first.minusWeeks(it)) }.maxBy { week -> ENDURANCE.sumOf { week.minutes.getValue(it) } }
         if (after != null) {
             val full = if (goal != null && after.week.isEmpty) after.week.atLeast(Shape.firstWeek(rules, goal.level)) else after.week
             rules.afterRace?.let { before = full.share(it.values.startPercent / 100) }
         }
-        // Said in the week before the start, or it says nothing about that week. A later answer changes no plan.
+        // The answer has to be from the week before the start, or it says nothing about that week. A later answer
+        // changes no plan.
         val said = records.history("first_week", first).lastOrNull()?.takeIf { it.localDate >= first.minusWeeks(1).toString() }
         fun hasNone() = before.isEmpty
         if (goal != null && !goal.carried) {
@@ -129,7 +130,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
             strengthSets = if (rules.oneOfEach == null) emptyMap() else strengthSets(),
             adjustments = adjustments(first),
             rises = rises(records, first, today),
-            // What hurt in the taper or the race still counts.
+            // An injury in the taper or the race still counts.
             health = Absence(this).health(after?.fullWeek ?: opening ?: first, today),
             // Rest after a race is no break.
             aways = Absence(this).aways(backToNormal(first, after, rules), today),
@@ -144,7 +145,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
         )
     }
 
-    /** CAL-28: the last full week before the taper, once it is over. Null if I logged nothing up to it. */
+    /** The last full week before the taper, once it is over (CAL-28). Null if nothing was logged up to it. */
     private fun trained(rules: Rules, goal: Goal, races: List<RaceEntry>, before: TrainingWeek, today: LocalDate, started: LocalDate): After? {
         if (rules.yearAhead == null || goal.kind != "race") return null
         val raced = races.filter { it.priority == "a" && it.day >= today }.minOf { it.day }
@@ -154,7 +155,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
         return after(Follows(goal.distance, raced, fullWeek, started), races).takeIf { !it.week.isEmpty }
     }
 
-    /** The last full week, or an earlier one if I logged nothing in it. */
+    /** The last full week, or an earlier one if nothing was logged in it. */
     private fun after(follows: Follows, races: List<RaceEntry>): After {
         var monday = follows.fullWeek
         var week = lastWeek(monday)
@@ -174,8 +175,8 @@ internal class Book(val records: Records, var state: CoachState, private val act
     }
 
     /**
-     * An A race to come counts before what I said I train for. Without either, there is only a plan after an A race, which
-     * keeps me fit for the next one (CAL-17).
+     * A coming A race counts before the chosen goal. Without either, there is only a plan after an A race, which keeps
+     * the user fit for the next one (CAL-17).
      */
     private fun goal(
         rules: Rules, stats: Map<String, StatEntry>, races: List<RaceEntry>, today: LocalDate, started: LocalDate, carried: Boolean, after: After?,
@@ -185,7 +186,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
             winter = stats["winter"]?.text?.let { it == "on" },
             south = stats["time_zone"]?.text.orEmpty().let { zone -> SOUTHERN.any { if (it.endsWith("/")) zone.startsWith(it) else zone == it } },
             carried = carried,
-            // Since then I have said nothing else about my level.
+            // The user hasn't chosen another level since it went up (CAL-30).
             movedUp = carried && stats["level_up"]?.let { up ->
                 stats["level"]?.let { it.text == up.text && it.localDate <= up.localDate } == true && up.localDate > started.minusWeeks(1).toString()
             } == true,
@@ -196,14 +197,14 @@ internal class Book(val records: Records, var state: CoachState, private val act
         }
         val last = Shape.lastWeekFrom(rules, started, maxOf(today, started))
         val wanted = stats["training_for"]?.text ?: return after?.let {
-            // CAL-28: the same distance again, as long as I say nothing else.
+            // The same distance again, as long as the user chooses nothing else (CAL-28).
             usual.copy(kind = if (rules.yearAhead == null) "between" else "distance", distance = it.distance, lastWeek = last)
         }
         if (wanted == "none") return usual.copy(kind = "none", distance = rules.withoutDate.values.noRace.distance, lastWeek = last)
         return usual.copy(kind = "distance", distance = wanted, lastWeek = last)
     }
 
-    /** CAL-12: what I did in the week from this Monday. */
+    /** What was done in the week from this Monday (CAL-12). */
     private fun lastWeek(monday: LocalDate): TrainingWeek {
         val done = SPORTS.associateWith { mutableListOf<Double>() }
         for (one in records.workouts) {
@@ -213,7 +214,7 @@ internal class Book(val records: Records, var state: CoachState, private val act
         return TrainingWeek(done.mapValues { it.value.size }, done.mapValues { it.value.sum() }, done.mapValues { it.value.maxOrNull() ?: 0.0 })
     }
 
-    /** A single workout that I logged must not make the start easier than what I said (CAL-24). */
+    /** A single logged workout must not make the start easier than the answer about last week (CAL-24). */
     private fun TrainingWeek.atLeast(first: TrainingWeek) = TrainingWeek(
         sessions.mapValues { (sport, done) -> maxOf(done, first.sessions[sport] ?: 0) },
         minutes.mapValues { (sport, done) -> maxOf(done, first.minutes[sport] ?: 0.0) },
@@ -221,8 +222,8 @@ internal class Book(val records: Records, var state: CoachState, private val act
     )
 
     /**
-     * My own, or that of the first pool swim with a distance, or the careful one of P55. It only turns yards into time.
-     * The first one and not the last, so the plan doesn't change after every swim.
+     * The entered pool pace, or that of the first pool swim with a distance, or the careful one of P55. It only turns
+     * yards into time. The first swim counts and not the last, so the plan doesn't change after every swim.
      */
     private fun poolPace(stats: Map<String, StatEntry>, rules: Rules): Double {
         stats[POOL_PACE]?.value?.takeIf { it != 0.0 }?.let { return it }
@@ -232,7 +233,10 @@ internal class Book(val records: Records, var state: CoachState, private val act
         return (checkNotNull(swim.durationS) / (checkNotNull(swim.distanceM) / METERS_PER_YARD / 100)).rounded(1)
     }
 
-    /** STR-17: 30 seconds per set, 2 minutes of rest between sets, and 1 more minute between exercises. */
+    /**
+     * A strength workout takes 30 seconds per set, 2 minutes of rest between sets, and 1 more minute between exercises
+     * (STR-17).
+     */
     private fun strengthMinutes(): Map<String, Double> = strengthSets().mapValues { (_, sets) -> sets.sum() * 0.5 + (sets.sum() - 1) * 2 + (sets.size - 1) }
 
     private fun strengthSets(): Map<String, List<Int>> {
@@ -249,7 +253,9 @@ internal class Book(val records: Records, var state: CoachState, private val act
             "available_weekend_evening_s" to (true to "evening"),
         )
 
-        /** CAL-22: the time zones south of the equator, as on the server. One that ends with a slash is a whole area. */
+        /**
+         * The time zones south of the equator, as on the server (CAL-22). One that ends with a slash is a whole area.
+         */
         val SOUTHERN: Set<String> by lazy {
             val file = checkNotNull(Book::class.java.getResource("southern-zones.json")) { "southern-zones.json is missing" }
             WIRE.decodeFromString<Set<String>>(file.readText())
@@ -262,7 +268,7 @@ internal class Follows(
     val distance: String,
     val raced: LocalDate,
     val fullWeek: LocalDate,
-    /** The start of that plan. */
+    /** The start of the earlier plan. */
     val since: LocalDate,
 ) {
     companion object {
@@ -271,7 +277,7 @@ internal class Follows(
             return Follows(plan.inputs.goal.distance, plan.end, made.week1.plusWeeks(made.firstTaper - 2L), plan.started)
         }
 
-        /** As that plan remembers it. */
+        /** The race as the earlier plan stored it. */
         fun of(plan: PlanVersion): Follows? = plan.inputs.after?.let { Follows(it.distance, it.raced, it.fullWeek, it.fullWeek) }
     }
 }
@@ -293,7 +299,7 @@ class ActiveLibrary(val id: String, val library: Library) {
 @Serializable
 data class DayChange(val day: Day, val before: List<String>, val after: List<String>)
 
-/** [id]: to approve exactly what I saw. */
+/** [id] makes sure that exactly the changes on the screen are approved. */
 @Serializable
 data class NewRules(val id: String, val days: List<DayChange>)
 
@@ -311,7 +317,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
     private val reviews = ReviewKeeper(book)
     val state get() = book.state
 
-    /** What I still have to enter for a plan. Empty if nothing is missing. */
+    /** What the user still has to enter for a plan. Empty if nothing is missing. */
     var missing: List<String> = emptyList()
         private set
 
@@ -333,7 +339,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         try {
             book.together { MonthKeeper(book).update(today) }
         } catch (_: Missing) {
-            // The race it was about is gone, for example.
+            // For example, the race it was about is gone.
         }
         book.together { book.currentLibrary?.let { Garage(book, it.rules.rules).addChecks(today) } }
     }
@@ -355,7 +361,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         val current = book.current
         val rules = active.library.rules.rules
         if (current != null && current.inputs.goal.kind == "race" && current.end < today) {
-            // CAL-16 to CAL-18: the next season, on the Monday after the race.
+            // The next season starts on the Monday after the race (CAL-16 to CAL-18).
             val follows = Follows.raceOf(current, book.library(current.library).rules.rules)
             approve(version(active.id, book.inputs(today, rules, current.end.plusDays(1).nextMonday, carried = true, follows = follows)))
             return
@@ -366,9 +372,9 @@ class Coach(private val records: Records, state: CoachState, private val active:
             return
         }
         if (inputs.goal.key != current.inputs.goal.key) {
-            // CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. One that hasn't
-            // begun yet just changes.
-            // In the weeks after a race it changes too, because what I train then says little about what I can do.
+            // Another goal or level starts a new plan on the next Monday, from the newest training (CAL-20). A plan
+            // that hasn't begun yet is simply changed. So is one in the weeks after a race, because the training of
+            // that time says little about the user's fitness.
             val changes = inputs.after != null &&
                 (inputs.goal.kind == "between" || today < book.backToNormal(current.started, inputs.after, rules).plusWeeks(1))
             if (current.started < today && !changes) inputs = book.inputs(today, rules, today.nextMonday, carried = true)
@@ -385,7 +391,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
             return
         }
 
-        // LIB-7: new rules change the plan only after I approved it.
+        // New rules change the plan only after the user approved them (LIB-7).
         val proposal = book.state.proposal
         if (proposal != null && proposal.library == active.id && proposal.isFrom(inputs, PLANNER)) return
         val new = version(active.id, inputs)
@@ -423,7 +429,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         return PlanDifference(before - after.toSet(), after - before.toSet())
     }
 
-    /** The same to read, by day. */
+    /** The same changes as text, by day. */
     fun newRules(today: LocalDate): NewRules? {
         val changes = proposed(today) ?: return null
         val proposal = checkNotNull(book.state.proposal)
@@ -441,11 +447,11 @@ class Coach(private val records: Records, state: CoachState, private val active:
         return NewRules(proposal.id, (before.keys + after.keys).sorted().map { DayChange(it, before[it].orEmpty(), after[it].orEmpty()) })
     }
 
-    /** My yes to the changes of new rules. [id]: of the proposal I saw. */
+    /** Approves the changes of new rules. [id] is the proposal that was on the screen. */
     fun approveProposal(id: String, today: LocalDate) {
         val new = book.state.proposal
         if (new == null || new.id != id) throw Refusal("The plan changed. Look at it again.")
-        // What is over stays as it was.
+        // Past days stay as they were.
         val from = maxOf(new.firstDay, today)
         approve(new.copy(firstDay = from, workouts = new.workouts.filter { it.day >= from }))
         update(today)
@@ -483,7 +489,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         )
     }
 
-    /** CAL-26: what the workouts of the first weeks changed, for the note on Home. */
+    /** What the workouts of the first weeks changed, for the note on Home (CAL-26). */
     private fun settled(rules: Rules, version: PlanVersion): List<SettledOut> {
         val new = version.inputs.settling ?: return emptyList()
         val rule = rules.settlingIn?.values ?: return emptyList()
@@ -501,7 +507,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         }
     }
 
-    /** CAL-23. Null without an A race. */
+    /** How far the plan can get by race day (CAL-23). Null without an A race. */
     private fun reach(rules: Rules, version: PlanVersion): ReachOut? {
         val goal = version.inputs.goal
         if (goal.kind != "race") return null
@@ -538,12 +544,15 @@ class Coach(private val records: Records, state: CoachState, private val active:
         }
     }
 
-    /** Every library workout, with the values of my newest planned one of its kind, or else what suits me now. */
+    /**
+     * Adds every library workout, with the values of the newest planned one of its kind, or else values that suit the
+     * user now.
+     */
     private fun templates(library: Library, versions: List<PlanVersion>, today: LocalDate): List<WorkoutOut> {
         val newest = versions.last()
         // The values only fit the library they were chosen from.
         val last = versions.filter { it.library == newest.library }
-            // A swim in the other unit is made again.
+            // A swim in the other unit is written again.
             .flatMap { version -> version.workouts.filter { it.sport != "swim" || version.inputs.metricPool == newest.inputs.metricPool } }
             .filter { it.day <= today }.associateBy { it.workout }
         val week1 = Shape.of(library.rules.rules, newest.inputs.goal, newest.end, null).week1
@@ -555,7 +564,10 @@ class Coach(private val records: Records, state: CoachState, private val active:
         }
     }
 
-    /** The minutes I did in the last days. A sport I didn't do then goes by the current week of the plan. */
+    /**
+     * The usual and the longest time of each sport in the last days. A sport without any goes by the current week of
+     * the plan.
+     */
     private fun fitness(planned: List<Planned>, today: LocalDate): Map<String, List<Double>> {
         val done = records.logged(today.minusDays(Templates.FITNESS_DAYS - 1), today.plusDays(1)).filter { it.seconds > 0 }
         // The weeks of the season after this one have the same numbers.
@@ -578,7 +590,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         MonthOut(LocalDate.parse(key).minusDays(1).toString().take(7), month)
     }
 
-    /** The miles of today, for User stats. */
+    /** The current wear, for User stats. */
     fun wear(): List<WearOut> = book.currentLibrary?.let { Garage(book, it.rules.rules).all() }.orEmpty()
 
     fun answer(reviewId: String, answers: List<Answer>, today: LocalDate) {
@@ -587,7 +599,7 @@ class Coach(private val records: Records, state: CoachState, private val active:
         update(today)
     }
 
-    /** What may explain a stall, on any day. It is only recorded (PROG-6). */
+    /** Saves what may explain a stall, on any day. It is only recorded (PROG-6). */
     fun explainStall(reviewId: String, causes: List<String>?) = book.together { reviews.explainStall(reviewId, causes) }
 
     fun answerCheck(reviewId: String, partId: String, reply: String, today: LocalDate) = book.together {
@@ -595,16 +607,18 @@ class Coach(private val records: Records, state: CoachState, private val active:
     }
 
     companion object {
-        /** Raise it when the planner would make another plan from the same input. Then every device makes a new one. */
+        /**
+         * Raise this when the planner would make another plan from the same input. Every device then makes a new one.
+         */
         const val PLANNER = 3
     }
 }
 
-/** What the plan has in the next 4 weeks, on average. The parts of a brick count for their own sport. */
+/** The planned time of the next 4 weeks, on average. The parts of a brick count for their own sport. */
 internal fun Book.weeklySeconds(today: LocalDate): Map<String, Long> {
     val next = current?.workouts.orEmpty().filter { it.day >= today && it.day < today.plusWeeks(4) }
     return ENDURANCE.associateWith { sport -> (next.sumOf { it.minutesOf(sport) } * 60 / 4).whole() }
 }
 
-/** An answer that is not possible (any more), in words to show. Then nothing is saved. */
+/** An answer that is not possible (any more). The message is shown to the user, and nothing is saved. */
 class Refusal(message: String) : Exception(message)

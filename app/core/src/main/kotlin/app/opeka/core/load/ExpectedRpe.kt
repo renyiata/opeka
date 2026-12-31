@@ -5,7 +5,7 @@ import app.opeka.core.workout.WorkoutStep
 
 /** What an indoor ride should feel like (RPE-1 to RPE-3), and the zone it counts under (RPE-8). */
 data class ExpectedRpe(val rpe: Double, val zone: Zone) {
-    /** RPE-5: whether a rating is so unusual that the app asks about it. */
+    /** Whether a rating is so unusual that the app asks about it (RPE-5). */
     fun check(reported: Int): RpeCheck = checkRpe(rpe, easy = zone <= Zone.ENDURANCE, reported)
 
     companion object {
@@ -30,12 +30,12 @@ data class ExpectedRpe(val rpe: Double, val zone: Zone) {
         }
 
         /**
-         * For the part that was ridden. If that has no main set, the expected RPE of the whole workout counts
+         * The expected RPE of the part that was ridden. If that has no main set, the one of the whole workout counts
          * (requirements section 8).
          */
         fun ofRidden(ridden: List<WorkoutStep>, whole: List<WorkoutStep>): ExpectedRpe? = of(ridden) ?: of(whole)
 
-        /** RPE-1 */
+        /** The middle of the zone's RPE range, higher for long sessions (RPE-1). */
         private fun midpoint(zone: Zone, sessionMinutes: Double): Double {
             val change = when {
                 sessionMinutes < 45 -> if (zone.isEasierWhenShort) -1 else 0

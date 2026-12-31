@@ -43,7 +43,7 @@ data class Workout(
 
     val isTest: Boolean get() = expand().any { it.role == Role.TEST }
 
-    /** The rider sets the power on the way (P55). */
+    /** The rider sets the power during the ride (P55). */
     val isByFeel: Boolean get() = referenceWatts != null && !isTest
 
     companion object {
@@ -74,7 +74,7 @@ enum class Role {
     @SerialName("steady")
     STEADY,
 
-    /** A minute of the ramp test (TEST-1). The ride engine ends the ramp when I stop. */
+    /** A minute of the ramp test (TEST-1). The ride engine ends the ramp when the rider stops. */
     @SerialName("test")
     TEST,
 }
