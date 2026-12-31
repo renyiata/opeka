@@ -142,6 +142,7 @@ class ServerChangeTest {
         assertEquals(setOf(ride), new.samples.keys)
         assertEquals(setOf("theirs", ride, "weight"), mine())
         assertEquals("the old server keeps its copy", setOf(ride, "weight"), old.rides.keys)
+        assertEquals("only the login there ends", listOf(1, 0), listOf(old.logouts, new.logouts))
     }
 
     // SYS-22

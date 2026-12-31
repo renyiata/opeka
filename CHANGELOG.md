@@ -2,6 +2,12 @@
 
 What users notice in each release of the app. Releases are on [GitHub](https://github.com/renyiata/opeka/releases).
 
+## 1.4.1 (2026-12-31)
+
+- The monthly review after your A race is no longer missing. With a server, this needs version 0.38.1 of it.
+- "Erase this device" on a ride-only tablet now tells a ride that waits for the nightly backup from one that wasn't sent.
+- Moving your training to another server also ends the login at the old one.
+
 ## 1.4.0 (2026-12-30)
 
 **If you use your own certificate authority and skipped 1.3.0:** open Settings, tap "Change server", enter the same address, compare the fingerprint and log in again. Your data stays.

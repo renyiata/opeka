@@ -8,6 +8,7 @@ import json
 import logging
 from collections import Counter
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import date, timedelta
 from typing import Any, Literal
 
@@ -22,15 +23,17 @@ from opeka.levels import time_note
 from opeka.library import read_stored
 from opeka.logged import WEEK, Judge, Rated, average, logged, seconds
 from opeka.planned import by_id, rows
-from opeka.planner import ENDURANCE, SeasonWeeks
+from opeka.planner import ENDURANCE, Inputs, SeasonWeeks
 from opeka.progress import CALLED, REASONS, Note, Progress, name_of, score_before
 from opeka.rules import MonthlyReview as Rule
 from opeka.season import time_text
+from opeka.shape import goal_of
 from opeka.tables import (
     InjuryCheck,
     InjuryIllness,
     MonthlyReview,
     PlannedWorkout,
+    PlanVersion,
     SleepScore,
     TrainingReadiness,
     WeeklyAdjustment,
@@ -138,21 +141,51 @@ def update(engine: Engine, today: date) -> None:
 
 def _update(session: Session, today: date) -> None:
     current = plans.newest(session, "approved")
-    library = None if current is None else read_stored(session, current.library_version_id)
-    if current is None or library is None or library.rules.rules.monthly_review is None:
+    if current is None:
+        return
+    before = _season_before(session, current)
+    if before is not None:
+        # Without its race, there is no such season any more.
+        with suppress(plans.Missing):
+            _update_season(session, before, today, is_over=True)
+    _update_season(session, current, today)
+
+
+def _season_before(session: Session, current: PlanVersion) -> PlanVersion | None:
+    """The last plan for the A race before this season. The next season starts on the Monday after the race, when the
+    review of the race week is still to be made."""
+    query = (
+        select(PlanVersion)
+        .where(PlanVersion.status == "approved", PlanVersion.a_race_date < current.started)
+        .order_by(PlanVersion.seq.desc())
+    )
+    found = session.scalar(query.limit(1))
+    return found if found is not None and goal_of(found.inputs_json).kind == "race" else None
+
+
+def _update_season(session: Session, current: PlanVersion, today: date, is_over: bool = False) -> None:
+    """If the season [is_over], only the review of its race week can still be missing or change."""
+    library = read_stored(session, current.library_version_id)
+    if library is None or library.rules.rules.monthly_review is None:
         return
     rules = library.rules.rules
     rule = library.rules.rules.monthly_review.values
     started = date.fromisoformat(current.started)
     race = date.fromisoformat(current.a_race_date)
+    carried, follows = goal_of(current.inputs_json).carried, plans.Follows.of(current)
+
+    def inputs_of(day: date) -> Inputs:
+        return plans.read_inputs(session, min(day, race), rules, started, carried=carried, follows=follows)
+
     weeks: SeasonWeeks | None = None
     # Reviews from before server 0.26 have a month as their key.
     made = sorted(date.fromisoformat(key) for key in session.scalars(select(MonthlyReview.month)) if len(key) == 10)
-    until = started + WEEK
-    while until <= today:
+    until = race - timedelta(days=race.weekday()) + WEEK if is_over else started + WEEK
+    last = min(today, until) if is_over else today
+    while until <= last:
         monday, until = until - WEEK, until + WEEK
         if weeks is None:
-            weeks = SeasonWeeks(library, plans.read_inputs(session, min(today, race), rules, started))
+            weeks = SeasonWeeks(library, inputs_of(today))
         if not weeks.recovers(monday) and not monday <= race < monday + WEEK:
             continue
         end = monday + WEEK
@@ -161,7 +194,7 @@ def _update(session: Session, today: date) -> None:
             continue  # The A race moved, and the recovery weeks with it. The review of this block already exists.
         if saved is not None and today >= end + timedelta(days=rule.follows_late_logs_days):
             continue
-        inputs = plans.read_inputs(session, min(end, race), rules, started)
+        inputs = inputs_of(end)
         planned = sorted(
             (row for _, found in rows(session) for row in found), key=lambda row: (row.local_date, row.position)
         )

@@ -37,6 +37,9 @@ class HealthTest {
     fun `another sport is offered for a high rating or one that rises with each run`() {
         fun offered(record: InjuryIllness, vararg checks: Pair<Int, Int>) = health(record, *checks, workouts = listOf(ran(12), ran(15))).otherSport != null
         assertEquals(true, offered(injury))
+        // The rating that PAIN-2 names, and the one below it.
+        assertEquals(true, offered(injury.copy(severity = 4)))
+        assertEquals(false, offered(injury.copy(severity = 3)))
         assertEquals(false, offered(injury, 18 to 3))
         assertEquals(true, offered(injury, 12 to 1, 15 to 2, 20 to 3))
         assertEquals(false, offered(injury, 12 to 1, 15 to 3, 20 to 3))

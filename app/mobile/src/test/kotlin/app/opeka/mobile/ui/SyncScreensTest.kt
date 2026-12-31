@@ -153,7 +153,7 @@ class SyncScreensTest {
         compose.onNodeWithText("Erase without a check").assertDoesNotExist()
         compose.onNodeWithText("Check this device").performScrollTo().performClick()
         device = DeviceUi(eraseCheck = Check.Blocked(Obstacle.DECLINED, 2))
-        compose.onNodeWithText("2 rides are only on this device", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Only on this device: 2 rides", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Erase without a check").performScrollTo().performClick()
         compose.onNodeWithText("lost for good", substring = true).performScrollTo().assertIsDisplayed()
         assertEquals(listOf("check"), done)

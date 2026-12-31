@@ -252,12 +252,22 @@ class RideOnlyTest {
         enrolled()
         assertEquals(Check.Safe(0, 0), tablet.rideOnly.check())
         tablet.ride()
-        assertEquals("not in a backup", Check.Blocked(Obstacle.UNSENT, 1), tablet.rideOnly.check())
+        assertEquals(Check.Blocked(Obstacle.NOT_BACKED_UP, 1), tablet.rideOnly.check())
+        keepsSamples = false
+        storedSha = null
+        assertEquals("not all of it was sent", Check.Blocked(Obstacle.UNSENT, 1), tablet.rideOnly.check())
+        keepsSamples = true
         offline = true
         assertTrue(runCatching { tablet.rideOnly.check() }.exceptionOrNull() is SyncException)
         offline = false
         backedUp = true
         assertEquals(Check.Safe(0, 0), tablet.rideOnly.check())
+        // It is still here for an hour, but erasing it loses nothing.
+        storedSha = null
+        val fresh = tablet.ride()
+        tablet.now = java.time.Instant.parse(tablet.dao.ride(fresh)!!.endedAt).plusSeconds(60)
+        assertEquals(Check.Safe(1, 0), tablet.rideOnly.check())
+        assertNotNull(tablet.dao.ride(fresh))
         tablet.ride(finish = false)
         assertEquals(Check.Blocked(Obstacle.UNFINISHED_RIDE), tablet.rideOnly.check())
     }

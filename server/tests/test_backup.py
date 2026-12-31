@@ -109,6 +109,8 @@ def test_a_backup_during_writes_is_consistent(ready: Config) -> None:
                     db.execute("INSERT INTO pairs (a) VALUES (?)", (n,))
                     db.execute("UPDATE pairs SET b = a WHERE a = ?", (n,))
                     db.execute("COMMIT")
+                    # Between two requests, others get their turn. Without a pause, a slow disk is locked all the time.
+                    stop.wait(0.01)
         except Exception as error:
             failures.append(error)
 
