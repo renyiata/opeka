@@ -8,7 +8,7 @@
 Build the 3D view before this: `npm run build` in world/. `--apk <file>` also looks for it in a built app.
 
 After a deliberate change of the dependencies, `check-release.py --accept-dependencies` rewrites the reviewed list.
-Review its diff: everything in it runs with my health data. docs/architecture.md section 6 gives the reasons.
+Review its diff: everything in it runs with the user's health data. docs/architecture.md section 6 gives the reasons.
 """
 
 import re
