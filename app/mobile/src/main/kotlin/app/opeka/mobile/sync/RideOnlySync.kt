@@ -11,6 +11,7 @@ import app.opeka.mobile.sync.SyncEngine.Outcome
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -28,11 +29,42 @@ class RideOnlySync(
 ) {
     private val store = RideStore(dao)
 
-    /** Enrolls again after the token stopped working (SYS-19). The rides that are still here stay. */
-    suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String) {
+    /** Another server than before, while [rides] were not sent to that one yet (SYS-20). Nothing is saved here. */
+    class OtherServer(val server: Server, val serverId: String, val rides: Int)
+
+    /**
+     * Enrolls again after the token stopped working (SYS-19). The rides that are still here stay. Null if the device now
+     * uses the server. Otherwise the user has to decide, and [use] continues.
+     */
+    suspend fun enroll(chosen: ChosenServer, code: String, deviceName: String): OtherServer? {
         val answer = api.enroll(chosen, code, deviceName, server.current())
-        server.save(Server(chosen.address, answer.token, chosen.certificate))
-        dao.connect(SyncStateRow(serverId = answer.serverId))
+        val new = Server(chosen.address, answer.token, chosen.certificate)
+        val before = dao.syncState()?.serverId
+        val other = OtherServer(new, answer.serverId, dao.allRideIds().size)
+        if (before != null && before != answer.serverId && other.rides > 0) return other
+        use(other)
+        return null
+    }
+
+    /** From now on, rides go to [other], also those that are still here. */
+    suspend fun use(other: OtherServer) = SyncEngine.ONE_AT_A_TIME.withLock {
+        server.save(other.server)
+        dao.connect(SyncStateRow(serverId = other.serverId))
+        dao.setServer(other.serverId)
+    }
+
+    /** The user stays with the server so far, so the login at the other one ends. */
+    suspend fun cancel(other: OtherServer) {
+        api.logOut(other.server)
+    }
+
+    /** Whether the server has every ride of this device in a backup. Throws a [SyncException] if it can't be asked. */
+    suspend fun check(): RideOnlySwitch.Check {
+        if (rideIsOpen() || dao.activeRide().first() != null) return RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.UNFINISHED_RIDE)
+        if (dao.allRideIds().isEmpty()) return RideOnlySwitch.Check.Safe(0, 0)
+        if (sync() == Outcome.TRY_LATER) throw SyncException(SyncProblem.entries.find { it.name == dao.syncState()?.problem } ?: SyncProblem.SERVER)
+        val left = dao.allRideIds().size
+        return if (left == 0) RideOnlySwitch.Check.Safe(0, 0) else RideOnlySwitch.Check.Blocked(RideOnlySwitch.Obstacle.UNSENT, left)
     }
 
     suspend fun sync(): Outcome = SyncEngine.ONE_AT_A_TIME.withLock {

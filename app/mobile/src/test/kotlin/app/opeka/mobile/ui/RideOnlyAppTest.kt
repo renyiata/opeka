@@ -74,7 +74,11 @@ class RideOnlyAppTest {
             sync,
             SyncActions(),
             device,
-            DeviceActions(enroll = { server, code -> done += "code $code at ${server.address}" }),
+            DeviceActions(
+                enroll = { server, code -> done += "code $code at ${server.address}" },
+                sendToOther = { done += "send $it" },
+                checkErase = { done += "check" },
+            ),
             view = ViewChoice(view, { view = view.copy(preset = it) }, { part, on -> view = view.copy(off = if (on) view.off - part else view.off + part) }),
         )
     }
@@ -141,6 +145,23 @@ class RideOnlyAppTest {
         show()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText(TestRoot.FINGERPRINT.take(23), substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    // SYS-20, SYS-24
+    @Test
+    fun `the tablet asks before sending rides to another server, and can be erased`() {
+        device = DeviceUi(ridesForOther = 2)
+        show()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("2 rides were not sent", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Stay with the earlier server").performScrollTo().performClick()
+        compose.onNodeWithText("Use this server and send them").performScrollTo().performClick()
+        device = DeviceUi()
+        compose.onNodeWithText("Disconnect").assertDoesNotExist()
+        compose.onNodeWithText("Erase this device").performScrollTo().performClick()
+        assertNothingElse()
+        compose.onNodeWithText("Check this device").performScrollTo().performClick()
+        assertEquals(listOf("send false", "send true", "check"), done)
     }
 
     @Test

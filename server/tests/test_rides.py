@@ -75,7 +75,12 @@ def test_every_route_is_open_to_one_role_only(client: TestClient, phone: Phone, 
         ("put", "/api/v1/ride/rides/{ride_id}"),
         ("put", "/api/v1/ride/rides/{ride_id}/samples"),
     }
-    private = routes(client) - PUBLIC
+    # Each device may end its own login.
+    logout = ("post", "/api/v1/logout")
+    for one in (enroll(client, phone), log_in(client, "Other phone")):
+        assert one.post("/logout", {}).status_code == 204
+        assert one.post("/logout", {}).status_code == 401
+    private = routes(client) - PUBLIC - {logout}
     assert len(private) > 12
     for method, path in private:
         allowed, refused = (tablet, phone) if (method, path) in for_ride else (phone, tablet)

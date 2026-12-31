@@ -56,7 +56,10 @@ class RideOnlySwitch(
         DIFFERENT,
     }
 
-    /** Throws a [SyncException] if the server can't be asked, or could not make a backup. */
+    /**
+     * Asks the server for every record again instead of trusting what this device believes. Throws a [SyncException] if
+     * the server can't be asked, or could not make a backup.
+     */
     suspend fun check(): Check {
         obstacle()?.let { return it }
         val ids = dao.allRideIds()
@@ -73,7 +76,7 @@ class RideOnlySwitch(
         obstacle()?.let { return it }
         val current = server.current() ?: throw SyncException(SyncProblem.LOGIN)
         return SyncEngine.ONE_AT_A_TIME.withLock {
-            val stored = everything(current)
+            val stored = api.everything(current)
             val rides = dao.allRideIds()
             val logs = dao.allLogRecords()
             val different = rides.count { !isSame(it, stored[it]) } + logs.count { !isSame(it, stored[it.id]) }
@@ -113,18 +116,6 @@ class RideOnlySwitch(
         // Before the final sync there may be some. After it, none may be left.
         if (dao.rejectedCount() > 0) return Check.Blocked(Obstacle.UNSENT, dao.rejectedCount())
         return null
-    }
-
-    /** Every record on the server, requested again instead of trusting what this device believes. */
-    private suspend fun everything(current: Server): Map<String, JsonObject> {
-        val found = mutableMapOf<String, JsonObject>()
-        var cursor = 0L
-        do {
-            val page = api.pull(current, cursor)
-            page.changes.filter { it.type != "conflict" }.forEach { found[it.id] = it.data }
-            cursor = page.cursor
-        } while (page.more)
-        return found
     }
 
     private suspend fun isSame(rideId: String, stored: JsonObject?): Boolean {

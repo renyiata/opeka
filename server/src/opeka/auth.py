@@ -225,6 +225,16 @@ def _add_device(session: Session, name: str, role: str) -> LoginAnswer:
     return LoginAnswer(device_id=device_id, token=token, server_id=server_id)
 
 
+@router.post("/logout", status_code=204)
+def log_out(server: ServerDep, credentials: Credentials) -> None:
+    """Ends the token that sent this. The device stays in the list, because its records refer to it."""
+    device_id, _ = _identify(server, credentials)
+    with Session(server.engine) as session, session.begin():
+        device = session.get(Device, device_id)
+        if device is not None:
+            device.revoked_at = now()
+
+
 @router.post("/devices/code")
 def new_code(request: Request, device_id: DeviceDep) -> CodeAnswer:
     """Makes the code that is shown on the phone and typed on the tablet, so the password never is (SYS-19)."""

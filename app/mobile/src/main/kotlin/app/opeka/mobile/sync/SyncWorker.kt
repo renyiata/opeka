@@ -1,6 +1,7 @@
 package app.opeka.mobile.sync
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.VisibleForTesting
@@ -71,6 +72,26 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             },
             timeZone = { ZoneId.systemDefault().id },
         )
+
+        fun defaultServerChange(context: Context): ServerChange {
+            val app = context.applicationContext
+            return ServerChange(
+                RideDatabase.get(app).serverChange(),
+                ServerSettings(Settings(app), KeystoreCipher),
+                api,
+                newEngine(app),
+                rideIsOpen = { RideService.active.value != null },
+                check = { if (RideDatabase.isRideOnly(app)) newRideOnlySync(app).check() else defaultSwitch(app).check() },
+                // Android removes every file, setting and key of the app, and ends it.
+                eraseAll = { app.getSystemService(ActivityManager::class.java).clearApplicationUserData() },
+            )
+        }
+
+        /** There is no server any more. */
+        fun stop(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(SOON)
+            WorkManager.getInstance(context).cancelUniqueWork(REGULARLY)
+        }
 
         /** Syncs as soon as there is a network. Replaces a waiting try, which would only delay this one. */
         fun soon(context: Context) {

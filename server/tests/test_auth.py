@@ -52,6 +52,15 @@ def test_a_revoked_device_is_locked_out_and_others_are_not(client: TestClient) -
     assert kept.delete("/devices/unknown").status_code == 404
 
 
+# SYS-24
+def test_a_device_can_log_itself_out(client: TestClient) -> None:
+    phone, other = log_in(client, "Test phone"), log_in(client, "Other phone")
+    assert phone.post("/logout", {}).status_code == 204
+    assert phone.post("/logout", {}).status_code == 401
+    assert phone.get("/devices").status_code == 401
+    assert [d["revoked_at"] is None for d in other.get("/devices").json()] == [False, True]
+
+
 # SYS-7
 def test_guessing_is_slowed_down_but_devices_keep_working(client: TestClient) -> None:
     clock = Clock()

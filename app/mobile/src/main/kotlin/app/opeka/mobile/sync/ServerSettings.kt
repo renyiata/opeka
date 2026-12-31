@@ -19,6 +19,13 @@ class ServerSettings(private val settings: Settings, private val cipher: TokenCi
         return cipher.decrypt(saved.encryptedToken)?.let { Server(saved.address, it, saved.certificate) }
     }
 
-    suspend fun save(server: Server) = 
+    suspend fun save(server: Server) =
         settings.setServer(server.address, cipher.encrypt(server.token), server.certificate)
+
+    /** The server before the last disconnect. */
+    suspend fun lastId(): String? = settings.lastServerId.first()
+
+    suspend fun setLastId(serverId: String) = settings.setLastServerId(serverId)
+
+    suspend fun forget() = settings.forgetServer()
 }

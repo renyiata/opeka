@@ -42,6 +42,7 @@ fun SettingsScreen(
     look: LookChoice = LookChoice(),
     reminders: ReminderChoice = ReminderChoice(),
     showTour: () -> Unit = {},
+    openErase: () -> Unit = {},
 ) =
     Page("Settings") {
         ui.message?.let { Warning(it) }
@@ -84,6 +85,11 @@ fun SettingsScreen(
         HorizontalDivider()
         SectionTitle("Help")
         OutlinedButton(showTour) { Text("Show the tour again") }
+
+        HorizontalDivider()
+        SectionTitle("This device")
+        OutlinedButton(openErase) { Text("Erase this device") }
+        Dim("For example before you give it away.")
 
         if (BuildConfig.DEBUG) {
             HorizontalDivider()

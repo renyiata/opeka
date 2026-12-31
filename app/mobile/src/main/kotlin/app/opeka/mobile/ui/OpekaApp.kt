@@ -139,6 +139,7 @@ private enum class Place {
 
     /** Makes this tablet ride-only, or on the phone adds one. */
     RIDE_ONLY,
+    ERASE,
 
     /** What a new version of the app would change in the plan (LIB-7). */
     NEW_RULES,
@@ -367,7 +368,7 @@ private fun Places(
                 { open(Place.NEW, it.toString()) }, { open(Place.INJURY, it.toString()) }, { id, all -> open(if (all) Place.CHANGE_ALL else Place.CHANGE, id) })
             Place.SETTINGS -> {
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look, reminders) { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }
+                SettingsScreen(ui, log, logActions, actions, sync, syncActions, { open(Place.STATS, "") }, openExercises, { open(Place.RIDE_ONLY, "") }, backup, backupActions, view, look, reminders, { actions.wantTour(true); leaveFor(listOf(Route(Place.HOME))) }, { open(Place.ERASE, "") })
             }
             Place.REPORTS -> ReportsScreen(log, answering, logActions, monthlyReviews) { monthlyReviews = it }
             Place.ANALYTICS -> AnalyticsScreen(log) { open(Place.READINGS, it.name) }
@@ -453,6 +454,7 @@ private fun Places(
             Place.DAY -> MarksScreen(
                 LocalDate.parse(route.argument), log.marks, { open(Place.EDIT_MARK, it.id) }, { logActions.delete(it.id) }, back,
             )
+            Place.ERASE -> EraseScreen(device, deviceActions, hasServer = sync.address != null, back)
             Place.RIDE_ONLY -> if (LocalIsTablet.current) BecomeRideOnlyScreen(device, deviceActions, sync, syncActions, back) else AddTabletScreen(device, deviceActions, back)
             Place.CONFLICTS -> ConflictScreen(sync, syncActions.settle, back)
             Place.EXERCISES -> ExercisesScreen(log, saving, logActions.saveExercises, { open(Place.EXERCISE, it) }, back)

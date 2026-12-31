@@ -48,14 +48,16 @@ class RideOnlyTest {
     private var offline = false
     private val requests = mutableListOf<String>()
     private var body = ""
-    private val upcoming = """{"server_id":"s","ftp":140,"rides":[{"id":"plan-1","local_date":"2027-01-06","part":null,
+    private var serverId = "s"
+    private val upcoming get() = """{"server_id":"$serverId","ftp":140,"rides":[{"id":"plan-1","local_date":"2027-01-06","part":null,
         "name":"Test ride","minutes":45,"rpe":3.5,"test":false,"test_values":{},"ride":{"schema":1}}]}"""
     private val rideServer = MockEngine { request ->
         val path = request.url.encodedPath.removePrefix("/api/v1")
         requests += "${request.method.value} ${path.replace(Regex("[0-9a-f-]{36}"), "ID")}"
         if (offline) throw IOException("No route to host")
         when {
-            path == "/enroll" -> respond("""{"token":"ride-token","server_id":"s"}""")
+            path == "/enroll" -> respond("""{"token":"ride-token","server_id":"$serverId"}""")
+            path == "/logout" -> respond("", HttpStatusCode.NoContent)
             path == "/ride/upcoming" -> respond(upcoming)
             path.endsWith("/samples") -> {
                 if (keepsSamples) storedSha = request.headers["X-Content-SHA256"]
@@ -63,7 +65,7 @@ class RideOnlyTest {
             }
             else -> {
                 body = request.body.toByteArray().decodeToString()
-                respond("""{"server_id":"s","samples_sha256":${storedSha?.let { "\"$it\"" }},"backed_up":$backedUp${deleted?.let { ""","deleted":$it""" }.orEmpty()}}""", status)
+                respond("""{"server_id":"$serverId","samples_sha256":${storedSha?.let { "\"$it\"" }},"backed_up":$backedUp${deleted?.let { ""","deleted":$it""" }.orEmpty()}}""", status)
             }
         }
     }
@@ -221,6 +223,43 @@ class RideOnlyTest {
     private suspend fun fullDevice() {
         full.engine.login(ADDRESS, "the right password", "Test tablet")
         full.log.add(BodyWeight("2027-01-05", 100.1, WeightUnit.LB))
+    }
+
+    // SYS-20
+    @Test
+    fun `rides that wait go to another server only after the user agreed`() = runBlocking {
+        enrolled()
+        val id = tablet.ride()
+        serverId = "another"
+        val other = checkNotNull(tablet.rideOnly.enroll(ChosenServer("https://another.test"), "12345678", "Test tablet"))
+        assertEquals(1, other.rides)
+        assertEquals("the earlier server is still the one in use", ADDRESS, tablet.server.current()!!.address)
+        assertFalse(requests.any { it.startsWith("PUT") })
+        tablet.rideOnly.cancel(other)
+        assertEquals("POST /logout", requests.last())
+        assertEquals(listOf(id), tablet.dao.allRideIds())
+
+        tablet.rideOnly.use(other)
+        assertEquals("https://another.test", tablet.server.current()!!.address)
+        assertEquals("another", tablet.dao.syncState()!!.serverId)
+        tablet.rideOnly.sync()
+        assertTrue(requests.any { it.startsWith("PUT") })
+    }
+
+    // SYS-20, SYS-24
+    @Test
+    fun `a ride-only device is safe to erase once no ride is left on it`() = runBlocking {
+        enrolled()
+        assertEquals(Check.Safe(0, 0), tablet.rideOnly.check())
+        tablet.ride()
+        assertEquals("not in a backup", Check.Blocked(Obstacle.UNSENT, 1), tablet.rideOnly.check())
+        offline = true
+        assertTrue(runCatching { tablet.rideOnly.check() }.exceptionOrNull() is SyncException)
+        offline = false
+        backedUp = true
+        assertEquals(Check.Safe(0, 0), tablet.rideOnly.check())
+        tablet.ride(finish = false)
+        assertEquals(Check.Blocked(Obstacle.UNFINISHED_RIDE), tablet.rideOnly.check())
     }
 
     // SYS-20

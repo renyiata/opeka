@@ -74,8 +74,12 @@ data class SyncUi(
     /** A server that was entered, until the login there works. */
     val chosen: ChosenServer? = null,
     val question: CertificateQuestion? = null,
+    /** Another server than before, until the user decided (SYS-22). */
+    val other: OtherServerQuestion? = null,
+    /** False if a login or a disconnect stopped halfway. Logging in or disconnecting again completes it. */
+    val isComplete: Boolean = true,
 ) {
-    val needsLogin get() = address != null && problem == SyncProblem.LOGIN
+    val needsLogin get() = address != null && (problem == SyncProblem.LOGIN || !isComplete)
 
     /** Where the next login goes. Null if a server has to be entered first. */
     val loginAt get() = chosen ?: address?.let { ChosenServer(it, certificate) }
@@ -83,6 +87,17 @@ data class SyncUi(
 
 /** Asks whether this is the certificate of the user's server (SYS-22). */
 class CertificateQuestion(val server: ChosenServer, val fingerprint: String)
+
+/** Asks what to do with the training on this device. Nothing was sent to the other server yet. */
+data class OtherServerQuestion(
+    val address: String,
+    /** How many entries it has, and how many of them are also on this device. */
+    val records: Int,
+    val shared: Int,
+    val maybeSomeoneElses: Boolean,
+    /** False after a disconnect: no server can prove that it has everything on this device. */
+    val canReplace: Boolean,
+)
 
 /** Two answers to the same question. */
 data class ConflictUi(
@@ -102,18 +117,26 @@ class SyncActions(
     val connect: (address: String) -> Unit = {},
     /** The answer to [SyncUi.question]. */
     val trust: (Boolean) -> Unit = {},
-    /** Goes back to the server in use. */
+    /** Goes back to the server in use, and ends the login at another one. */
     val keepServer: () -> Unit = {},
     val login: (password: String) -> Unit = {},
     val syncNow: () -> Unit = {},
     val uploadEarlier: (Boolean) -> Unit = {},
     val settle: (ConflictUi, keepOther: Boolean) -> Unit = { _, _ -> },
+    /** The answers to [SyncUi.other]. */
+    val moveTraining: () -> Unit = {},
+    val useOther: () -> Unit = {},
+    val disconnect: () -> Unit = {},
 )
 
 class SyncViewModel(app: Application) : AndroidViewModel(app) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val dao = RideDatabase.get(app).sync()
     private val engine by lazy { SyncWorker.newEngine(app) }
+    private val change by lazy { SyncWorker.defaultServerChange(app) }
+
+    /** Only in memory: if the app stops before the user decided, the device stays with its server. */
+    private var other: SyncEngine.OtherServer? = null
 
     private val mutableUi = MutableStateFlow(SyncUi())
     val ui: StateFlow<SyncUi> = mutableUi
@@ -133,6 +156,7 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
                         problem = SyncProblem.entries.find { it.name == state?.problem },
                         unsynced = unsynced,
                         earlierRides = if (state == null) 0 else earlier,
+                        isComplete = state != null,
                     )
                 }
             }.collectLatest { change -> mutableUi.update(change) }
@@ -164,15 +188,56 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
 
     fun trust(isMine: Boolean) = mutableUi.update { it.copy(chosen = it.question?.server.takeIf { isMine }, question = null, message = null) }
 
-    fun keepServer() = mutableUi.update { it.copy(chosen = null, question = null, message = null) }
+    fun keepServer() {
+        val refused = other
+        other = null
+        mutableUi.update { it.copy(chosen = null, question = null, other = null, message = null) }
+        if (refused != null) scope.launch(Dispatchers.IO) { change.cancel(refused) }
+    }
 
     fun login(password: String) = busy {
         val server = ui.value.loginAt ?: return@busy null
-        engine.login(server.address, password, Build.MODEL, server.certificate)
-        mutableUi.update { it.copy(address = server.address, certificate = server.certificate, chosen = null) }
+        val found = engine.login(server.address, password, Build.MODEL, server.certificate)
+        if (found == null) return@busy connected(server)
+        other = found
+        val question = OtherServerQuestion(server.address, found.records, found.shared, found.maybeSomeoneElses, canReplace = ui.value.address != null)
+        mutableUi.update { it.copy(other = question) }
+        null
+    }
+
+    fun moveTraining() = busy {
+        val found = other ?: return@busy null
+        engine.move(found)
+        other = null
+        connected(found.chosen())
+    }
+
+    fun useOther() = busy {
+        val found = other ?: return@busy null
+        val blocked = try {
+            change.replaceWith(found)
+        } catch (e: SyncException) {
+            return@busy "Opeka can't check that your server so far has everything, so nothing was changed. ${e.problem.text()}"
+        }
+        if (blocked != null) return@busy "Nothing was changed. ${blocked.text()}"
+        other = null
+        connected(found.chosen())
+    }
+
+    fun disconnect() = busy {
+        if (!change.disconnect()) return@busy "Finish your ride first, then try again."
+        SyncWorker.stop(getApplication())
+        mutableUi.update { it.copy(address = null, certificate = null, chosen = null) }
+        null
+    }
+
+    private fun SyncEngine.OtherServer.chosen() = ChosenServer(server.address, server.certificate)
+
+    private suspend fun connected(server: ChosenServer): String? {
+        mutableUi.update { it.copy(address = server.address, certificate = server.certificate, chosen = null, other = null) }
         SyncWorker.regularly(getApplication())
         engine.sync()
-        null
+        return null
     }
 
     fun syncNow() = busy {

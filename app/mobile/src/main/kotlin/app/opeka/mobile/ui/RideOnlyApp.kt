@@ -2,6 +2,7 @@ package app.opeka.mobile.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import app.opeka.mobile.data.testedFtp
 import kotlin.math.roundToInt
 
 private const val SETTINGS = "settings"
+private const val ERASE = "erase"
 
 /**
  * All of the app on a ride-only device (SYS-18, SYS-21): the rides of today, the ride, RPE and heart rates, and the
@@ -45,7 +47,7 @@ fun RideOnlyApp(
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
 ) {
-    /** The ID of the open ride, or [SETTINGS]. */
+    /** The ID of the open ride, [SETTINGS] or [ERASE]. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val finished = ui.finished
@@ -63,7 +65,12 @@ fun RideOnlyApp(
             opened == SETTINGS -> {
                 BackHandler(onBack = home)
                 DisposableEffect(Unit) { onDispose { actions.stopScan() } }
-                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, view, look, home)
+                RideOnlySettings(ui, actions, sync, syncActions, device, deviceActions, view, look, { opened = ERASE }, home)
+            }
+            opened == ERASE -> {
+                val settings = { opened = SETTINGS }
+                BackHandler(onBack = settings)
+                EraseScreen(device, deviceActions, hasServer = sync.address != null, settings)
             }
             else -> {
                 // The next 14 days are stored too, so that it works offline (SYS-18).
@@ -115,6 +122,7 @@ private fun RideOnlySettings(
     deviceActions: DeviceActions,
     view: ViewChoice?,
     look: LookChoice,
+    openErase: () -> Unit,
     back: () -> Unit,
 ) = Page("Settings", back) {
     ui.message?.let { Warning(it) }
@@ -134,12 +142,21 @@ private fun RideOnlySettings(
     Dim("This tablet is only for rides. A ride is removed from it once the server has it in a backup.")
     val problem = device.message ?: sync.message ?: sync.problem?.text()
     if (problem != null && !sync.busy && !device.busy) Warning(problem)
+    if (device.ridesForOther != null) {
+        Text("This is not the server that this tablet used before. ${device.ridesForOther} rides were not sent to the earlier one yet.")
+        Warning("Send them to this server only if it is yours.")
+        Button({ deviceActions.sendToOther(true) }, enabled = !device.busy) { Text("Use this server and send them") }
+        OutlinedButton({ deviceActions.sendToOther(false) }, enabled = !device.busy) { Text("Stay with the earlier server") }
+        return@Page
+    }
     ServerChoice(sync, syncActions, connected = {
         OutlinedButton(syncActions.syncNow, enabled = !sync.busy) { Text(if (sync.busy) "Syncing" else "Sync now") }
     }) { server ->
         Text("On your phone, open Settings and tap \"Add a ride-only tablet\". Enter the code here.")
         CodeEntry(device.busy) { deviceActions.enroll(server, it) }
     }
+    HorizontalDivider()
+    OutlinedButton(openErase) { Text("Erase this device") }
 }
 
 private enum class Answer(val title: String, val digits: Int) {

@@ -203,6 +203,66 @@ fun ServerSection(sync: SyncUi, actions: SyncActions) {
     ServerChoice(sync, actions, connected = {
         Button(onClick = actions.syncNow, enabled = !sync.busy) { Text(if (sync.busy) "Syncing" else "Sync now") }
     }) { LoginForm(sync, actions.login) }
+    if (sync.address != null && sync.chosen == null && sync.question == null) Disconnect(sync, actions.disconnect)
+}
+
+/** Ends the use of the server, after a confirmation (SYS-24). */
+@Composable
+private fun Disconnect(sync: SyncUi, disconnect: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (!asking) {
+        OutlinedButton({ asking = true }, enabled = !sync.busy) { Text("Disconnect") }
+        return
+    }
+    Text("Everything you logged stays on this device, and nothing is synced any more.")
+    Text(
+        "Opeka then makes a new plan on this device, from your log. Workouts that you moved or changed may be back in their " +
+            "usual place. Earlier reviews stay only on the server.",
+    )
+    if (sync.unsynced > 0) Warning("Not synced yet: ${sync.unsynced}. They stay on this device, but the server doesn't have them.")
+    Button({ asking = false; disconnect() }, enabled = !sync.busy) { Text("Disconnect from the server") }
+    OutlinedButton({ asking = false }) { Text("Stay connected") }
+}
+
+/** Another server than before: whose training is on it, and what happens with that on this device (SYS-22). */
+@Composable
+private fun OtherServer(question: OtherServerQuestion, busy: Boolean, actions: SyncActions) {
+    Text("${question.address} is not the server that this device used before. Nothing was sent to it yet.")
+    when {
+        question.maybeSomeoneElses -> Warning(
+            "It has ${question.records} entries, and none of them are on this device. It may belong to someone else. " +
+                "If you move your training there, both are mixed, and Opeka can't separate them again.",
+        )
+        question.records == 0 -> Text("It has no training yet.")
+        else -> Text("${question.shared} of its ${question.records} entries are also on this device, so it is probably your own server, moved or restored.")
+    }
+    val move: @Composable () -> Unit = {
+        Dim("Everything on this device is sent there, and what it has comes here.")
+        if (question.maybeSomeoneElses) {
+            OutlinedButton(actions.moveTraining, enabled = !busy) { Text("Move my training there") }
+        } else {
+            Button(actions.moveTraining, enabled = !busy) { Text("Move my training there") }
+        }
+    }
+    val use: @Composable () -> Unit = {
+        if (question.canReplace) {
+            Dim("Opeka first checks that your server so far has everything, and makes a backup there. Then this device has only what is on the other one.")
+            if (question.maybeSomeoneElses) {
+                Button(actions.useOther, enabled = !busy) { Text("Use what is on that server") }
+            } else {
+                OutlinedButton(actions.useOther, enabled = !busy) { Text("Use what is on that server") }
+            }
+        } else {
+            Dim("To use only what is on that server, save a backup of this device if you need it, then erase the device at the end of Settings.")
+        }
+    }
+    if (question.maybeSomeoneElses) {
+        use()
+        move()
+    } else {
+        move()
+        use()
+    }
 }
 
 /**
@@ -217,8 +277,9 @@ fun ServerChoice(sync: SyncUi, actions: SyncActions, connected: @Composable () -
         val server = sync.loginAt
         when {
             question != null -> CertificateCheck(question, actions.trust)
+            sync.other != null -> OtherServer(sync.other, sync.busy, actions)
             sync.chosen == null && (server == null || changing) -> {
-                if (server != null) Warning("Everything on this device is also sent to a new server.")
+                if (server != null) Dim("If it is another server than now, Opeka asks what to do before it sends anything.")
                 AddressForm(sync, actions.connect)
             }
             server != null && (sync.chosen != null || sync.needsLogin) -> {

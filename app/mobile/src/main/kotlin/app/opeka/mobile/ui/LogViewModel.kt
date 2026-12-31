@@ -77,6 +77,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -424,8 +425,9 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         // Updates the plan of this device (SYS-24): at the start, after every change, on a new day and after a ride.
         // With a server it does nothing.
         scope.launch(Dispatchers.Default) {
-            if (planner.isInCharge()) PlanWorker.regularly(app)
-            combine(log.entries.distinctUntilChanged(), rides.history.distinctUntilChanged(), days(), RideService.active.map { it == null }.distinctUntilChanged()) { _, _, _, _ -> }
+            // Also right after the user disconnected the server.
+            val isAlone = dao.watchState().map { it == null }.distinctUntilChanged().onEach { if (it) PlanWorker.regularly(app) }
+            combine(log.entries.distinctUntilChanged(), rides.history.distinctUntilChanged(), days(), RideService.active.map { it == null }.distinctUntilChanged(), isAlone) { _, _, _, _, _ -> }
                 .conflate().collect { planFailed.value = !planner.update() }
         }
     }

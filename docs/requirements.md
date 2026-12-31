@@ -254,7 +254,7 @@ Longest sessions†: swim 3,000 yd, bike 3.5 h, run 2 h for a 70.3. Sprint: 1,50
 | LOG-6 | A workout with more than 10% less time or distance than planned, whichever it was planned by, was not finished; anything else was. Only then does the app ask why: too hard, injury, illness, time or equipment. Injury and illness change the plan. For a ride-only device, the phone asks (SYS-21) | M |
 | LOG-7 | When RPE is far higher than expected (RPE-5), the app immediately asks for a reason: injury, illness, weather, stress, difficulty or other. For a ride-only device, the phone asks (SYS-21) | M |
 | LOG-8 | When RPE is far lower than expected (RPE-5), the app asks for a confirmation, for example "Did this really feel like 2/10?". For a ride-only device, the phone asks (SYS-21) | M |
-| LOG-9 | The user can delete logged workouts, one at a time, after a confirmation. The app never deletes one on its own. A deleted workout disappears from both devices, all totals, Analytics and future reviews, and the app can't bring it back. The server keeps the data, marked as deleted. The workout it was logged for stays and, if it can still be logged, can be done again. Workouts can't be hidden | M |
+| LOG-9 | The user can delete logged workouts, one at a time, after a confirmation. The app never deletes one on its own. The only exceptions are a ride-only device that removes its copy (SYS-20), changing to what another server has (SYS-22) and erasing a device (SYS-24), which the user confirms. A deleted workout disappears from both devices, all totals, Analytics and future reviews, and the app can't bring it back. The server keeps the data, marked as deleted. The workout it was logged for stays and, if it can still be logged, can be done again. Workouts can't be hidden | M |
 | LOG-10 | The highest HR is an optional field for a test, a workout with a hard part (RPE 8 or more, such as hill repeats or VO2 max intervals), and one rated 8 or more. Outside tests, no workout asks for lap values: a log has the average HR, and this one | S |
 | FUEL-1 | For bike, run and brick workouts over 90 minutes†, the preview has a reminder to bring and practice fueling, and the log has optional fields for carbs (g), fluids (fl oz), sodium (mg) and a note. Reviews use them, and so does the estimate of race fueling from experience | S |
 
@@ -691,32 +691,44 @@ A **break** is counted separately for each sport. It runs from the first missed 
 | SYS-20 | A ride-only device removes its copy of a ride only once the ride is safe on the server and in a backup (details below) | M |
 | SYS-21 | A ride-only device shows and asks as little as possible (details below) | M |
 | SYS-22 | The app connects only to the server that the user entered, over HTTPS, and contains no tracking (details below) | M |
-| SYS-23 | A device that never connected to a server can save everything in one encrypted backup file (details below) | M |
-| SYS-24 | A device that never connected to a server plans and reviews on its own (details below) | M |
+| SYS-23 | A device without a server can save everything in one encrypted backup file (details below) | M |
+| SYS-24 | A device without a server plans and reviews on its own. Settings can disconnect a full device from its server, and erase any device (details below) | M |
 
 #### SYS-18 to SYS-21: devices and ride-only tablets
 
 **Full** is the phone, with everything. **Ride-only** is the tablet, which stays online and runs other apps. It gets only the indoor rides of today and the next 14 days† (name, steps, expected RPE and what a test result needs) and the FTP, and can send its own rides. It gets no weight, injury, illness, notes, history, reviews, profile, races, conflicts, exports, the purpose of a workout or the name of a custom one. A missing or unknown role is refused.
 
-A ride-only device removes its copy of a ride only after the server confirmed the whole record and the checksum of its samples, and a verified backup has both. Unsent and unfinished rides are never removed. This is not a deletion (LOG-9): the ride stays on the server and the phone. A ride that was deleted on the phone is hidden on the tablet from its next sync, so its workout is open again. Before a tablet becomes ride-only, the app syncs, compares everything it holds with the server, makes a verified backup, and then asks the user.
+A ride-only device removes its copy of a ride only after the server confirmed the whole record and the checksum of its samples, and a verified backup has both. Unsent and unfinished rides are never removed. This is not a deletion (LOG-9): the ride stays on the server and the phone. A ride that was deleted on the phone is hidden on the tablet from its next sync, so its workout is open again. Before a tablet becomes ride-only, the app syncs, compares everything it holds with the server, makes a verified backup, and then asks the user. If a new code comes from another server than before while rides are still waiting, the tablet asks before it sends them there.
 
 It doesn't ask why. A ride that stopped early or has an unusual RPE is marked "reason needed", and Home on the phone asks (LOG-6 to LOG-8). It offers only RPE and heart rates, on a built-in number pad. All its windows are blocked from screenshots, screen sharing and recording; autofill and content capture are off; numbers are marked as sensitive for accessibility services. There is no free text, export or sharing, and notifications say only "Ride in progress" or the sync status.
 
 #### SYS-22: connection and privacy
 
-The app connects only to the server address entered at login, or when enrolling a ride-only device. Another address needs a new login there. If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once. After the user confirms it, the app saves it and trusts only that one for that address. Settings shows the fingerprint of the saved certificate, on both kinds of device. The app contains no certificate and names no server of its own.
+The app connects only to the server address entered at login, or when enrolling a ride-only device. Another address needs a new login there.
+
+If that is another server than before, also after a disconnect, and the device has any training, the app sends nothing there until the user has decided. It says how many entries that server has and how many of them are also on this device. If it has entries but shares none, it warns that the server may be someone else's. The choices are:
+
+- **Move:** everything on this device is sent there, and what it has comes here. This also works if the old server is gone.
+- **Replace:** the device's own copy is replaced. The app first makes sure, as before a tablet becomes ride-only (SYS-20), that the old server has everything in a verified backup. Otherwise it changes nothing and says why.
+- **Cancel:** the device stays with its server, and its login at the other one ends.
+
+If Android doesn't already trust the server's certificate, the app shows the SHA-256 fingerprint of its root certificate once. After the user confirms it, the app saves it and trusts only that one for that address. Settings shows the fingerprint of the saved certificate, on both kinds of device. The app contains no certificate and names no server of its own.
 
 There is no cleartext traffic, and certificates installed on the device are not trusted. There are no analytics, ads, crash reporting or Firebase. Only components that Android requires are exported. CI checks the permissions, exported components, dependencies, certificate and build settings of the release against a reviewed list.
 
 #### SYS-23: backup file
 
-Settings can save everything in one encrypted file, at a place the user chooses. The password has at least 12 characters and is not stored; without it nobody can open the file. After writing, the app reads the file back and compares it. A backup can be restored only at the first start, on a device without any data, and only by the same or a newer version of the app. It holds no login. With a server there is no such file, because the server makes the backups.
+Settings can save everything in one encrypted file, at a place the user chooses. The password has at least 12 characters and is not stored; without it nobody can open the file. After writing, the app reads the file back and compares it. A backup can be restored only at the first start, on a device without any data, and only by the same or a newer version of the app. It holds no login. With a server there is no such file, because the server makes the backups. After a disconnect it is available again.
 
 #### SYS-24: without a server
 
 The device makes the season plan, the weekly and monthly reviews, the race estimate and the equipment wear, with the same rules and library as the server and with the same results. It needs no network. It does so after a change, when a new day begins and about every 6 hours in the background, but not during a ride, and without changing a completed workout.
 
 If an update of the app has other rules, the plan stays as it is until the user has seen the changes on Home and approved them (LIB-7). This is for one device: a ride-only tablet needs a server. Once a server is connected, its plan and reviews replace those of the device, and nothing is merged. The log is sent there, and the app asks once about earlier rides.
+
+**Disconnect** in Settings ends the login of a full device. Everything logged stays on it, also what was not sent yet. The app says first that it then makes a new plan from the log, and that earlier reviews stay only on the server.
+
+**Erase this device** in Settings, on both kinds of device, removes everything the app has on it and ends its login. The app first checks that the server has everything, as in SYS-20. If something would be lost, or there is no server to ask, it says so and erases only after a second, clear confirmation. Neither is possible during a ride.
 
 ### App screens
 
@@ -771,7 +783,7 @@ The tour is offered at the end. It runs automatically and speaks, with the voice
 
 ### Offline use
 
-On a device that never connected to a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
+On a device without a server, everything in this table works offline except the login (SYS-24). A ride-only device works offline for its downloaded rides, RPE and heart rates; the rest of this table is for full devices.
 
 | Works offline | Needs the server, if there is one |
 |---|---|

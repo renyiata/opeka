@@ -83,10 +83,40 @@ fun CodeEntry(busy: Boolean, enroll: (String) -> Unit) = Column(verticalArrangem
     Button({ enroll(code); code = "" }, enabled = code.length == CODE_DIGITS && !busy) { Text(if (busy) "Connecting" else "Connect") }
 }
 
-private fun Check.Blocked.text(): String = when (obstacle) {
+/** Erases this device, for example before giving it away (SYS-24). The same screen on both kinds of device. */
+@Composable
+fun EraseScreen(device: DeviceUi, actions: DeviceActions, hasServer: Boolean, back: () -> Unit) = Page("Erase this device", back) {
+    DisposableEffect(Unit) { onDispose { actions.leaveErase() } }
+    val check = device.eraseCheck
+    // Each new answer asks again.
+    var unchecked by remember(check, device.message, hasServer) { mutableStateOf(false) }
+    Text("This removes everything that Opeka has on this device: workouts, plan, values, settings and the login. The app closes and then starts as new.")
+    Text(if (hasServer) "What is on your server and other devices stays." else "This device has no server, so its data is nowhere else, unless you saved a backup.")
+    device.message?.let { Warning(it) }
+    if (check is Check.Blocked) Warning(check.text())
+    if (check is Check.Safe) {
+        Text(if (check.rides + check.records > 0) "Everything is safe: ${check.rides} rides and ${check.records} other entries are the same on the server, and a new backup has them." else "Nothing on this device is missing on the server.")
+        Button({ actions.erase(true) }, enabled = !device.busy) { Text("Erase this device now") }
+        return@Page
+    }
+    if (hasServer) {
+        Dim("First, Opeka compares everything here with the server, which also makes a backup. Nothing is removed yet.")
+        Button(actions.checkErase, enabled = !device.busy) { Text(if (device.busy) "Checking" else if (check == null && device.message == null) "Check this device" else "Check again") }
+    }
+    // Without the check there is a second, clear confirmation.
+    val maySkip = !hasServer || check != null || device.message != null
+    if (maySkip && !unchecked) OutlinedButton({ unchecked = true }, enabled = !device.busy) { Text("Erase without a check") }
+    if (maySkip && unchecked) {
+        Warning("Workouts and values that are only on this device are lost for good. Nobody can bring them back.")
+        Button({ actions.erase(false) }, enabled = !device.busy) { Text("Lose them and erase this device") }
+        OutlinedButton({ unchecked = false }) { Text("Cancel") }
+    }
+}
+
+fun Check.Blocked.text(): String = when (obstacle) {
     Obstacle.UNFINISHED_RIDE -> "There is an unfinished ride. Resume it or save it first."
-    Obstacle.NOT_CONNECTED -> "This tablet has data that was never sent. Connect it to the server first."
-    Obstacle.DECLINED -> "$count rides are only on this tablet, because you chose not to upload them. They would be lost."
+    Obstacle.NOT_CONNECTED -> "This device has data that was never sent to a server."
+    Obstacle.DECLINED -> "$count rides are only on this device, because you chose not to upload them. They would be lost."
     Obstacle.UNSENT -> "$count entries are not on the server yet. Sync first."
     Obstacle.DIFFERENT -> "$count entries are not the same on the server. Nothing was removed. Sync both devices, then check again."
 }

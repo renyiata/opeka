@@ -61,8 +61,11 @@ abstract class RideDatabase : RoomDatabase() {
     /** Used only while there is no server (SYS-24). */
     abstract fun own(): OwnPlanDao
 
-    /** The only DAO that can remove a ride. For a ride-only device (SYS-20). */
+    /** Removes rides that are safe on the server. For a ride-only device (SYS-20). */
     abstract fun rideOnly(): RideOnlyDao
+
+    /** Can remove everything at once, when the user changes to another server (SYS-22). */
+    abstract fun serverChange(): ServerChangeDao
 
     companion object {
         const val VERSION = 19

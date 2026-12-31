@@ -52,6 +52,24 @@ class Settings(context: Context) {
         }
     }
 
+    /**
+     * The server that this device had before it was disconnected, so that another one is noticed (SYS-22). Null if it
+     * never was.
+     */
+    val lastServerId: Flow<String?> = store.data.map { it[LAST_SERVER_ID] }
+
+    suspend fun setLastServerId(serverId: String) {
+        store.edit { it[LAST_SERVER_ID] = serverId }
+    }
+
+    suspend fun forgetServer() {
+        store.edit {
+            it.remove(SERVER_ADDRESS)
+            it.remove(SERVER_TOKEN)
+            it.remove(SERVER_CERTIFICATE)
+        }
+    }
+
     /** Cards on Home that were answered with "Keep the run" or "OK", so they aren't shown again on this device. */
     val dismissed: Flow<Set<String>> = store.data.map { it[DISMISSED].orEmpty() }
 
@@ -191,6 +209,7 @@ class Settings(context: Context) {
         val SERVER_ADDRESS = stringPreferencesKey("server_address")
         val SERVER_CERTIFICATE = stringPreferencesKey("server_certificate")
         val SERVER_TOKEN = stringPreferencesKey("server_token")
+        val LAST_SERVER_ID = stringPreferencesKey("last_server_id")
         val FTP = intPreferencesKey("ftp_watts")
         val TRAINER_ADDRESS = stringPreferencesKey("trainer_address")
         val TRAINER_ADDRESS_TYPE = intPreferencesKey("trainer_address_type")
