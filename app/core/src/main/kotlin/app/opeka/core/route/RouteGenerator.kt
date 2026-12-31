@@ -72,23 +72,26 @@ class RouteGenerator(private val config: ViewConfig = ViewConfig.DEFAULT, privat
         return found
     }
 
-    /** VIEW-7. As ridden, so skipping the rest of the warmup moves it to the new step. */
+    /**
+     * When the warm-up ends (VIEW-7). It uses the ridden times, so skipping the rest of the warm-up moves it to the new
+     * step.
+     */
     private fun startMs(steps: List<WorkoutStep>, stretches: List<Stretch>): Long {
         val warmup = steps.takeWhile { it.role == Role.WARMUP }.size
         return stretches.lastOrNull { it.step < warmup }?.toMs ?: 0
     }
 
-    /** VIEW-7 */
+    /** When the last main part ends (VIEW-7). Null while a test has no fixed end. */
     private fun finishMs(steps: List<WorkoutStep>, stretches: List<Stretch>, position: WorkoutPosition): Long? {
         val lastTest = steps.indexOfLast { it.role == Role.TEST }
-        // The ramp ends when I stop, so its end is known only afterwards.
+        // The ramp ends when the rider stops, so its end is known only afterwards.
         if (lastTest >= position.stepIndex) return null
         val last = listOf(lastTest, steps.indexOfLast { it.role == Role.WORK }, steps.indexOfLast { it.role == Role.STEADY })
             .firstOrNull { it >= 0 } ?: steps.lastIndex
         return stretches.lastOrNull { it.step == last }?.toMs
     }
 
-    /** VIEW-6 */
+    /** The slope of each stretch (VIEW-6). */
     private fun slopes(stretches: List<Stretch>, intensityPercent: Int): List<RoutePoint> {
         val road = stretches.filter { it.ms > 0 }
         if (road.isEmpty()) return listOf(RoutePoint(round(meters(stretches.last().toMs)), 0.0))
@@ -131,7 +134,7 @@ class RouteGenerator(private val config: ViewConfig = ViewConfig.DEFAULT, privat
         return points
     }
 
-    /** VIEW-11 */
+    /** The kinds of scenery along the road (VIEW-11). */
     private fun scenery(seed: Int, untilM: Double): List<RoutePoint> {
         val random = Mulberry(seed xor SCENERY)
         val kinds = config.scenery.kinds
@@ -139,7 +142,7 @@ class RouteGenerator(private val config: ViewConfig = ViewConfig.DEFAULT, privat
         while (true) {
             val minutes = config.scenery.minMinutes + random.next() * (config.scenery.maxMinutes - config.scenery.minMinutes)
             val m = round(points.last().m + minutes * 60 * speedMps)
-            // Never the same one again.
+            // Never the same one twice in a row.
             val kind = (points.last().value.toInt() + 1 + (random.next() * (kinds - 1)).toInt()) % kinds
             if (m >= untilM) return points
             points += RoutePoint(m, kind.toDouble())
@@ -157,9 +160,11 @@ class RouteGenerator(private val config: ViewConfig = ViewConfig.DEFAULT, privat
     }
 }
 
-/** Mulberry32. Kotlin's own generator may change between versions, and TypeScript has another one. */
+/**
+ * The Mulberry32 random number generator. Kotlin's own one may change between versions, and TypeScript has another one.
+ */
 internal class Mulberry(private var state: Int) {
-    /** From 0 to below 1. */
+    /** A number from 0 to below 1. */
     fun next(): Double {
         state += 0x6D2B79F5
         var t = (state xor (state ushr 15)) * (state or 1)

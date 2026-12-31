@@ -29,7 +29,7 @@ import java.io.IOException
         OwnPartRow::class, OwnShownRow::class,
     ],
     version = RideDatabase.VERSION,
-    // They only add columns and tables.
+    // These migrations only add columns and tables.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = PullAgain::class),
@@ -49,7 +49,7 @@ import java.io.IOException
         // Earlier versions skipped the equipment.
         AutoMigration(from = 16, to = 17, spec = PullAgain::class),
         AutoMigration(from = 17, to = 18),
-        // CAL-4, CAL-31: version 18 skipped the changes for every week, and my order in a day.
+        // Version 18 skipped the changes for every week (CAL-31), and the user's order in a day (CAL-4).
         AutoMigration(from = 18, to = 19, spec = PullAgain::class),
     ],
 )
@@ -58,10 +58,10 @@ abstract class RideDatabase : RoomDatabase() {
 
     abstract fun sync(): SyncDao
 
-    /** Only while there is no server (SYS-24). */
+    /** Used only while there is no server (SYS-24). */
     abstract fun own(): OwnPlanDao
 
-    /** The only one that can remove a ride. For a ride-only device (SYS-20). */
+    /** The only DAO that can remove a ride. For a ride-only device (SYS-20). */
     abstract fun rideOnly(): RideOnlyDao
 
     companion object {
@@ -89,8 +89,8 @@ abstract class RideDatabase : RoomDatabase() {
                 takeRestored(context)
                 return open(context)
             }
-            // SYS-20: everything in it was compared with the server and backed up, and I agreed, before the other
-            // file was made. See RideOnlySwitch.
+            // Everything in it was compared with the server and backed up, and the user agreed, before the other file
+            // was made (SYS-20). See RideOnlySwitch.
             context.deleteDatabase(FILE_NAME)
             return open(context, RIDE_ONLY_FILE_NAME)
         }
@@ -101,11 +101,13 @@ abstract class RideDatabase : RoomDatabase() {
             if (!checked.renameTo(context.getDatabasePath(RESTORED_NAME))) throw IOException("Can't keep the restored database")
         }
 
-        /** Before anything has opened the database. If the app stops halfway, the next start goes on from there. */
+        /**
+         * Runs before anything has opened the database. If the app stops halfway, the next start continues from there.
+         */
         private fun takeRestored(context: Context) {
             val restored = context.getDatabasePath(RESTORED_NAME)
             if (!restored.exists()) return
-            // I may have logged something in between. The backup file still exists, but that log would not.
+            // The user may have logged something in between. The backup file still exists, but that log would be lost.
             if (!isEmpty(context)) {
                 context.deleteDatabase(RESTORED_NAME)
                 return

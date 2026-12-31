@@ -18,7 +18,7 @@ data class ViewConfig(
     /** The standard screen comes back if the view has not started by then (VIEW-4). */
     val startLimitSeconds: Int,
 ) {
-    /** VIEW-6 */
+    /** The slopes of the road (VIEW-6). */
     @Serializable
     data class Slope(val levelAtPct: Double, val perPct: Double, val min: Double, val max: Double) {
         /** Slope in % for a target in % of FTP, after the intensity adjustment. */
@@ -28,11 +28,11 @@ data class ViewConfig(
     @Serializable
     data class Bends(val minM: Double, val maxM: Double, val maxDeg: Double, val straightPart: Double)
 
-    /** VIEW-11 */
+    /** The scenery (VIEW-11). */
     @Serializable
     data class Scenery(val minMinutes: Double, val maxMinutes: Double, val kinds: Int)
 
-    /** VIEW-10 */
+    /** How the view shows that the rider holds the target (VIEW-10). */
     @Serializable
     data class OnTarget(val withinPct: Double, val seconds: Int)
 

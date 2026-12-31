@@ -53,10 +53,10 @@ class LoginLimit:
         self._failures = 0
         self._blocked_until = 0.0
         self.lock = threading.Lock()
-        """Held for a whole login, so parallel guesses can't slip past the count."""
+        """Held for a whole login, so parallel guesses can't get past the count."""
 
     def wait_s(self) -> int:
-        """0 means a login may be tried now."""
+        """Seconds until the next login may be tried. 0 means now."""
         return max(0, int(self._blocked_until - self._clock() + 0.999))
 
     def failed(self) -> None:
@@ -72,7 +72,8 @@ class LoginLimit:
 
 
 class Enrollment:
-    """The one code that is open now (SYS-19). Only in memory, so it is in no backup and a restart ends it."""
+    """The one enrollment code that is open now (SYS-19). It is kept in memory only, so it is in no backup and a restart
+    ends it."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
@@ -82,7 +83,7 @@ class Enrollment:
         self._lock = threading.Lock()
 
     def new_code(self) -> str:
-        """Ends the one before it."""
+        """Makes a new code and ends the one before it."""
         with self._lock:
             self._code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}}"
             self._until = self._clock() + CODE_VALID_S
@@ -112,7 +113,7 @@ class LoginRequest(BaseModel):
 class LoginAnswer(BaseModel):
     device_id: str
     token: str
-    """Shown this once. The server keeps only its hash."""
+    """The device gets this once. The server keeps only its hash."""
     server_id: str
 
 
@@ -226,7 +227,7 @@ def _add_device(session: Session, name: str, role: str) -> LoginAnswer:
 
 @router.post("/devices/code")
 def new_code(request: Request, device_id: DeviceDep) -> CodeAnswer:
-    """SYS-19: shown on the Pixel and typed on the tablet, so my password never is."""
+    """Makes the code that is shown on the phone and typed on the tablet, so the password never is (SYS-19)."""
     enrollment: Enrollment = request.app.state.enrollment
     return CodeAnswer(code=enrollment.new_code(), valid_s=CODE_VALID_S)
 
@@ -248,7 +249,7 @@ def enroll(body: EnrollRequest, request: Request, server: ServerDep, credentials
 
 @router.post("/backup")
 def back_up(server: ServerDep, device_id: DeviceDep) -> BackupAnswer:
-    """SYS-20: a verified backup right before old data is removed from a device."""
+    """Makes a verified backup right before old data is removed from a device (SYS-20)."""
     try:
         return BackupAnswer(made_at=make_backup(server.config).made_at.isoformat())
     except (Refused, OSError, SQLAlchemyError, sqlite3.Error) as error:
@@ -269,7 +270,7 @@ def devices(server: ServerDep, device_id: DeviceDep) -> list[DeviceAnswer]:
                 revoked_at=found.revoked_at,
                 this_device=found.id == device_id,
             )
-            # The server changes exercises under a name of its own (STR-14), which is no device of mine.
+            # The server changes exercises under a name of its own (STR-14), which isn't one of the user's devices.
             for found in session.scalars(select(Device).where(Device.role != SERVER).order_by(Device.created_at))
         ]
 

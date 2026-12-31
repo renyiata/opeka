@@ -5,8 +5,9 @@ import { mulberry } from "./random.ts";
 import type { MadeName } from "./themes.ts";
 
 /**
- * The shapes beside the road that are made here from simple ones; the others come from the asset packs (models.ts). Each is a single mesh with its colors in the corners, so all
- * trees of a kind are one draw call. White parts take the color of the instance.
+ * Roadside shapes that are built here from simple ones. The others come from the asset packs (models.ts). Each is a
+ * single mesh with vertex colors, so all instances of a plant are one draw call. White parts take the color of the
+ * instance.
  */
 export function makePlants(): Record<MadeName, THREE.BufferGeometry> {
   const made = {
@@ -21,7 +22,7 @@ export function makePlants(): Record<MadeName, THREE.BufferGeometry> {
 const color = new THREE.Color();
 const WHITE = 0xffffff;
 
-/** Flat faces in one color, darker towards `dark` at the bottom. Drops what the shapes would otherwise differ in. */
+/** Flat faces in one color, darker toward `dark` at the bottom. Removes the attributes in which the shapes differ. */
 function part(shape: THREE.BufferGeometry, hex: number, dark = 1): THREE.BufferGeometry {
   const flat = shape.index ? shape.toNonIndexed() : shape;
   flat.computeVertexNormals();
@@ -43,7 +44,10 @@ function join(...parts: THREE.BufferGeometry[]) {
   return mergeGeometries(parts)!;
 }
 
-/** What surface.ts lights up at night: 0.75 a lamp, 0.5 a wall with rows of windows. The other three numbers are as in tools/make-models.ts. */
+/**
+ * The night light for surface.ts: 0.75 a lamp, 0.5 a wall with rows of windows. The other three numbers are as in
+ * tools/make-models.ts.
+ */
 function shine(shape: THREE.BufferGeometry, value: number) {
   const { count, array } = shape.getAttribute("position");
   const extra = new Uint8Array(count * 4);
@@ -55,13 +59,13 @@ function shine(shape: THREE.BufferGeometry, value: number) {
   return shape.setAttribute("extra", new THREE.BufferAttribute(extra, 4, true));
 }
 
-/** Darker where its own parts keep the light away, such as under a roof. */
+/** Bakes the ambient occlusion of the shape, for example under a roof. */
 function shut(shape: THREE.BufferGeometry) {
   const extra = shape.getAttribute("extra") as THREE.BufferAttribute;
   occlusion(shape.getAttribute("position").array, shape.getAttribute("normal").array, 1.6, 20).forEach((value, i) => extra.setZ(i, value));
 }
 
-/** Moves every corner a little, the same for corners in one place, so no gaps open. */
+/** Moves every vertex a little. Vertices in the same place move together, so no gaps open. */
 function crumple(shape: THREE.BufferGeometry, by: number, seed: number) {
   const at = shape.getAttribute("position");
   const moved = new Map<string, number>();
@@ -92,7 +96,7 @@ const bush = () => join(blob(0.9, 0, 0.45, 0, 9, 0.8), blob(0.65, 0.8, 0.35, 0.2
 const rock = () => part(crumple(new THREE.IcosahedronGeometry(1, 1), 0.2, 12).scale(1.25, 0.85, 1).translate(0, 0.3, 0), WHITE, 0.7);
 const cypress = () => join(trunk(0.16, 0.12, 0.8), part(crumple(new THREE.SphereGeometry(1, 8, 8), 0.07, 13).scale(0.85, 3.5, 0.85).translate(0, 4, 0), WHITE, 0.55));
 
-/** One blade is one triangle, seen from both sides. */
+/** Each blade is one triangle that is visible from both sides. */
 function blades(count: number, height: number, seed: number, hex: number) {
   const random = mulberry(seed);
   const corners: number[] = [];
@@ -104,7 +108,7 @@ function blades(count: number, height: number, seed: number, hex: number) {
     corners.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + (random() - 0.5) * 0.45, tall, z + (random() - 0.5) * 0.45);
   }
   const shape = part(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(corners, 3)), hex, 0.6);
-  // Lit like the ground they stand on, or half of them would be black.
+  // The blades have the normals of the ground, or half of them would be black.
   const normal = shape.getAttribute("normal");
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
   return shape;
@@ -120,7 +124,7 @@ function flower() {
 
 function palm() {
   const parts: THREE.BufferGeometry[] = [];
-  // The trunk leans and bends.
+  // Makes the trunk lean and bend.
   const bend = (y: number) => 0.035 * y * y;
   const pieces = 7;
   const tall = 7;
@@ -136,7 +140,7 @@ function palm() {
     const lift = leaf % 2 === 0 ? 0.55 : 0.95;
     const corners: number[] = [];
     const steps = 6;
-    // A ridge in the middle, with a side hanging down left and right.
+    // A leaf with a ridge in the middle, and a side hanging down left and right.
     const at = (step: number, side: number) => {
       const t = step / steps;
       const along = 3.5 * t;
@@ -176,7 +180,7 @@ function house(wall: number, roof: number, steep: number) {
   const long = Math.hypot(wide / 2, rise) + 0.6;
   const roofs = [-1, 1].map((side) =>
     part(new THREE.BoxGeometry(long, 0.22, deep + 1.1).translate(-long / 2 + 0.02, 0, 0).rotateZ(slope).applyMatrix4(new THREE.Matrix4().makeScale(-side, 1, 1)).translate(0, tall + rise + 0.12, 0), roof, 0.8));
-  // Mirroring turned the faces of one of them inside out.
+  // Mirroring turned the faces of one of them inside out, so turn them back.
   for (const one of roofs) facesOut(one);
   const windows = [-1, 1].flatMap((side) => [-2.3, 0, 2.3].map((z) => box(0.1, 1.1, 0.9, side * (wide / 2 + 0.02), 1.9, z, 0x39444f)));
   return join(
@@ -238,7 +242,7 @@ function island() {
 
 function cloud() {
   const puffs = [[0, 0, 0, 3.4], [3.6, -0.4, 0.5, 2.5], [-3.7, -0.5, -0.3, 2.7], [1.6, 1.5, -0.6, 2.4], [-1.7, 1.3, 0.7, 2.2], [6.2, -1, 0, 1.6], [-6.3, -1.1, 0.2, 1.7]] as const;
-  // Flat below, and light: a cloud has no dark side.
+  // Flat below, and bright everywhere: a cloud has no dark side.
   return join(...puffs.map(([x, y, z, radius]) => shine(part(new THREE.IcosahedronGeometry(radius, 2).scale(1, 0.72, 1).translate(x, y, z), WHITE, 0.86), 0.2)));
 }
 
@@ -261,7 +265,7 @@ function neonSign() {
   return join(block(0.2, 3.2, 0.2, 0, 1.5, 0, 0x2a2c40), block(2.9, 5.1, 0.3, 0, 5.6, 0, 0x15162a), ...frame, ...bars, ring, ...lines);
 }
 
-/** Lit from above like the ground, or half of the thin leaves would be black. */
+/** The leaves are lit from above like the ground, or half of them would be black. */
 function litFromAbove(shape: THREE.BufferGeometry) {
   const normal = shape.getAttribute("normal");
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
@@ -287,7 +291,7 @@ function corn() {
   for (let i = 0; i < 7; i++) {
     const [turn, y] = [i * 2.4, 0.35 + i * 0.24];
     const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
-    // Up, and then hanging down at the end.
+    // The leaf goes up, and then hangs down at the end.
     corners.push(-0.06 * dz, y, 0.06 * dx, 0.06 * dz, y, -0.06 * dx, 0.42 * dx, y + 0.3, 0.42 * dz);
     corners.push(0.3 * dx, y + 0.22, 0.3 * dz, 0.42 * dx - 0.05 * dz, y + 0.3, 0.42 * dz + 0.05 * dx, 0.75 * dx, y + 0.05, 0.75 * dz);
   }
@@ -299,7 +303,7 @@ function corn() {
 /** A thin column of light at the edge of the road. */
 const pylon = () => join(block(0.34, 0.5, 0.34, 0, 0.2, 0, 0x2a2c40), shine(block(0.14, 3.4, 0.14, 0, 2, 0), 0.75));
 
-/** An outline of side (away from the road is positive) and height, `wide` along the road. */
+/** An outline of side (positive is away from the road) and height, `wide` along the road. */
 function rib(outline: readonly (readonly [number, number])[], wide: number, along = 0) {
   const shape = new THREE.Shape(outline.map(([side, up]) => new THREE.Vector2(side, up)));
   return new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2).rotateY(-Math.PI / 2).translate(along, 0, 0);

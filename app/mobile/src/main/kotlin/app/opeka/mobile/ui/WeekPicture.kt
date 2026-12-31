@@ -46,7 +46,7 @@ fun NamedMedal(sport: LoggedSport, size: Dp, modifier: Modifier = Modifier) = Co
 @Composable
 fun RestDay(size: Dp) = Text("Rest", Modifier.padding(top = size / 4), Brick.dim, style = MaterialTheme.typography.labelMedium)
 
-/** UI-14: which sport is on which day, so that the pictures need no explanation. */
+/** Which sport is on which day, so that the pictures need no explanation (UI-14). */
 @Composable
 fun WeekPicture(title: String, week: Map<DayOfWeek, List<LoggedSport>>, after: String) = Card(Modifier.widthIn(max = 860.dp).fillMaxWidth()) {
     val size = if (LocalIsTablet.current) 48.dp else 34.dp
@@ -59,7 +59,7 @@ fun WeekPicture(title: String, week: Map<DayOfWeek, List<LoggedSport>>, after: S
             val sports = week[day]
             when {
                 sports == null -> RestDay(size)
-                // Two on one day, beside each other where there is room.
+                // Two sports on one day, beside each other where there is room.
                 LocalIsTablet.current -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { sports.forEach { NamedMedal(it, size) } }
                 else -> sports.forEach { NamedMedal(it, size) }
             }

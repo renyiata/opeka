@@ -37,7 +37,7 @@ class MigrationTest {
         execSQL("INSERT INTO workout_def VALUES ('endurance-45', 1, '$workout', 'bundled')")
         execSQL(
             "INSERT INTO ride VALUES ('done', 'endurance-45', 1, 140, '2027-01-02T03:04:05Z', " +
-                "'2027-01-02T03:04:07Z', 'partial', 'time', 5, 111, 'invented', '{}')",
+                "'2027-01-02T03:04:07Z', 'partial', 'time', 5, 111, 'test', '{}')",
         )
         execSQL(
             "INSERT INTO ride VALUES ('open', 'endurance-45', 1, 140, '2027-01-03T03:04:05Z', " +
@@ -60,7 +60,7 @@ class MigrationTest {
         assertEquals(
             RideRow(
                 "done", "endurance-45", 1, 140, "2027-01-02T03:04:05Z", "2027-01-02T03:04:07Z", "partial", "time", 5, 111,
-                "invented", "{}", upload = RideRow.ASK,
+                "test", "{}", upload = RideRow.ASK,
             ),
             dao.ride("done"),
         )
@@ -76,7 +76,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 2 is app version 0.2.0
+    // SYS-9: database version 2, from before Opeka 0.1.0
     @Test
     fun `version 2 keeps every ride and waiting change, and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -96,7 +96,7 @@ class MigrationTest {
         assertEquals(
             RideRow(
                 "done", "endurance-45", 1, 140, "2027-01-02T03:04:05Z", "2027-01-02T03:04:07Z", "partial", "time", 5, 111,
-                "invented", "{}", upload = RideRow.YES, revisionId = "revision",
+                "test", "{}", upload = RideRow.YES, revisionId = "revision",
             ),
             dao.ride("done"),
         )
@@ -112,7 +112,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 3 is app version 0.3.0
+    // SYS-9: database version 3, from before Opeka 0.1.0
     @Test
     fun `version 3 keeps rides, logs and waiting changes, and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -143,7 +143,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 4 is app version 0.4.0
+    // SYS-9: database version 4, from before Opeka 0.1.0
     @Test
     fun `version 4 keeps everything and waits for a whole sync before it settles the FTP`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -169,7 +169,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 5 is app version 0.5.0
+    // SYS-9: database version 5, from before Opeka 0.1.0
     @Test
     fun `version 5 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -193,7 +193,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 6 is app version 0.6.0
+    // SYS-9: database version 6, from before Opeka 0.1.0
     @Test
     fun `version 6 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -240,7 +240,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 9 is app version 0.8.0
+    // SYS-9: database version 9, from before Opeka 0.1.0
     @Test
     fun `version 9 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -264,7 +264,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 10 is app version 0.9.0
+    // SYS-9: database version 10, from before Opeka 0.1.0
     @Test
     fun `version 10 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -288,7 +288,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9: version 11 is app version 0.12.0
+    // SYS-9: database version 11, from before Opeka 0.1.0
     @Test
     fun `version 11 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -374,7 +374,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9, VIEW-13: version 15 is app version 0.20.0
+    // SYS-9, VIEW-13: database version 15, from before Opeka 0.1.0
     @Test
     fun `version 15 keeps everything, pulls it once more and can save a world`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }
@@ -398,7 +398,7 @@ class MigrationTest {
         database.close()
     }
 
-    // SYS-9, GEAR-1: version 16 is app version 0.21.0, which skipped the equipment
+    // SYS-9, GEAR-1: database version 16, from before Opeka 0.1.0, which skipped the equipment
     @Test
     fun `version 16 keeps everything and pulls everything once more`() = runBlocking {
         helper.createDatabase(1).use { it.addRides() }

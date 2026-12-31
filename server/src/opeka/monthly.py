@@ -1,7 +1,7 @@
 """The monthly review: where the season is going (REV-6, REV-10 to REV-14, P47). It needs no answer and changes nothing.
 
-It is made after each planned recovery week, once the weekly review of that week is there, and after the A race. The app
-adds the load of each sport itself, from the same logs and plan as its charts.
+It is made after each planned recovery week, once the weekly review of that week exists, and after the A race. The
+app adds the load of each sport itself, from the same logs and plan as its charts.
 """
 
 import json
@@ -40,13 +40,13 @@ from opeka.units import clock, units
 
 log = logging.getLogger("opeka")
 LONG_S = 90 * 60
-"""FUEL-1"""
+"""Rides this long are checked for fueling (FUEL-1)."""
 BLOCK = 4
-"""Weeks from one recovery week to the next (CAL-6). Workouts are compared in blocks of them."""
+"""Weeks from one recovery week to the next (CAL-6). Workouts are compared in blocks of this length."""
 TREND = 52
-"""Weeks, REV-10."""
+"""How many weeks the trend covers (REV-10)."""
 SHORT, LONG = "review_weeks_short", "review_weeks_long"
-"""The user stats behind Settings."""
+"""The user stats behind these settings."""
 TOO_LITTLE = "too little history"
 IN_EFFECT = ("approved", "automatic", "applied")
 RUN_THRESHOLD, SWIM_THRESHOLD = "threshold_run_pace_s_per_mi", "threshold_swim_pace_s_per_100yd"
@@ -67,7 +67,7 @@ class Section(BaseModel):
 
 
 class Metric(BaseModel):
-    """One value now, and what it was."""
+    """One value now, and what it was earlier."""
 
     name: str
     value: str | None = None
@@ -76,32 +76,33 @@ class Metric(BaseModel):
     compared: list[Fact] = []
     """For example "4 weeks ago" and "200 W, now 2.5% better", or that there is too little history."""
     points: list[tuple[str, float]] = []
-    """The trend: the last day of each normal week, oldest first. A percentage is against the start of the season."""
+    """The trend: the last day of each normal week, oldest first. A percentage is relative to the start of the season.
+    """
 
 
 class SportTime(BaseModel):
     sport: str
     planned: int
-    """Sessions. A brick is one of each sport."""
+    """Number of sessions. A brick is one of each sport."""
     done: int
     planned_s: int
     done_s: int
 
 
 class Window(BaseModel):
-    """REV-11. Every week counts here, also the easy ones."""
+    """Planned and completed training of one period (REV-11). Every week counts here, also the easy ones."""
 
     weeks: int
     first: str
     end: str
-    """Not included."""
+    """The first day after the period."""
     sports: list[SportTime]
     text: str | None = None
-    """Which sport falls short of its plan the most. Null if none does."""
+    """The sport that falls short of its plan the most. Null if none does."""
 
 
 class Outlook(BaseModel):
-    """REV-12"""
+    """The race estimate beside the goal (REV-12)."""
 
     text: list[str]
     metrics: list[Metric]
@@ -110,22 +111,22 @@ class Outlook(BaseModel):
 
 class Month(BaseModel):
     done_percent: int | None = None
-    """Of the planned time. Null if nothing was planned."""
+    """Completed time in % of the planned time. Null if nothing was planned."""
     sections: list[Section] = []
-    """Without the empty ones. Before version 0.26, this was the whole review."""
+    """Without empty sections. Before server 0.26, this was the whole review."""
     until: str | None = None
-    """The Monday it was made for. Null in a review from before version 0.26, which was about a calendar month."""
+    """The Monday it was made for. Null in a review from before server 0.26, which was about a calendar month."""
     findings: list[Fact] = []
     metrics: list[Metric] = []
     training: list[Window] = []
     race: Outlook | None = None
     patterns: list[Section] = []
     time_note: str | None = None
-    """CAL-30: what my time to train holds back."""
+    """How the training time limits the plan (CAL-30)."""
 
 
 def update(engine: Engine, today: date) -> None:
-    """Logging and sync work even if this fails."""
+    """Updates the monthly review. Logging and sync work even if this fails."""
     try:
         with Session(engine) as session, session.begin():
             _update(session, today)
@@ -145,7 +146,7 @@ def _update(session: Session, today: date) -> None:
     started = date.fromisoformat(current.started)
     race = date.fromisoformat(current.a_race_date)
     weeks: SeasonWeeks | None = None
-    # Reviews from before version 0.26 have a month as their key.
+    # Reviews from before server 0.26 have a month as their key.
     made = sorted(date.fromisoformat(key) for key in session.scalars(select(MonthlyReview.month)) if len(key) == 10)
     until = started + WEEK
     while until <= today:
@@ -157,7 +158,7 @@ def _update(session: Session, today: date) -> None:
         end = monday + WEEK
         saved = session.get(MonthlyReview, end.isoformat())
         if saved is None and any(abs((end - one).days) < BLOCK * 7 / 2 for one in made):
-            continue  # The A race moved, and with it the recovery weeks. The review of this block is already there.
+            continue  # The A race moved, and the recovery weeks with it. The review of this block already exists.
         if saved is not None and today >= end + timedelta(days=rule.follows_late_logs_days):
             continue
         inputs = plans.read_inputs(session, min(end, race), rules, started)
@@ -191,14 +192,14 @@ class _Month:
         self.first = max(end - BLOCK * WEEK, progress.started)
         self.short, self.long = self.windows(rule)
         self.normal = progress.normal_weeks(TREND)
-        """The first is the newest."""
+        """The reviews, newest first."""
         trend = logged(session, end - TREND * WEEK, end)
         self.sessions = [found for row in trend if (found := judge.judge(row)) is not None]
         self.changes: dict[str, tuple[float, str]] = {}
         """How much each metric improved in %, and since when: the longest comparison there is."""
 
     def windows(self, rule: Rule) -> tuple[int, int]:
-        """What I chose in Settings, or the values of P47."""
+        """The weeks chosen in Settings, or the values of P47."""
         found = []
         for name, usual in ((SHORT, rule.short_weeks), (LONG, rule.long_weeks)):
             entered = fitness.history(self.session, name, self.end)
@@ -240,7 +241,7 @@ class _Month:
         found = []
         stall = self.progress.rules.stall
         flat = 1 if stall is None else stall.values.flat_below_percent
-        # FTP already says what W/kg does, apart from my weight.
+        # FTP already covers the part of W/kg that isn't body weight.
         changes = {name: change for name, change in self.changes.items() if name != "W/kg"}
         if changes:
             best = max(changes, key=lambda name: changes[name][0])
@@ -250,7 +251,7 @@ class _Month:
             if changes[worst][0] < flat:
                 found.append(Fact(name="Lagging", value=self.moved(worst)))
         cut, unusual = self.why()
-        # Once is no pattern.
+        # One occurrence is no pattern.
         [*most] = [one for one in (cut + unusual).most_common() if one[1] > 1 and one[0] != NO_REASON]
         if most:
             reason, count = most[0]
@@ -297,7 +298,7 @@ class _Month:
         return on
 
     def per_kg(self, day: date) -> float | None:
-        """WT-7"""
+        """Watts per kg on a day, with the average weight (WT-7)."""
         weight = self.progress.average_weight(day + timedelta(days=1))
         ftp = self.stat(fitness.FTP)(day)
         return ftp / weight if weight and ftp else None
@@ -313,7 +314,7 @@ class _Month:
         newest = self.normal[0]
         found: list[tuple[str, date | None]] = []
         for weeks in (self.short, self.long):
-            # The weeks before the plan had no recovery weeks that would have to be left out.
+            # The weeks before the plan had no recovery weeks to leave out.
             wanted = newest - weeks * WEEK
             week = next((one for one in self.normal if one <= wanted), wanted)
             found.append((f"{weeks} weeks ago", week))
@@ -322,7 +323,7 @@ class _Month:
     def value(
         self, name: str, kind: Kind, on: Callable[[date], float | None], unit: str = ""
     ) -> Metric | None:  # fmt: skip
-        """One that is known on every day."""
+        """A metric that is known on every day."""
 
         def last_day(monday: date) -> date:
             return monday + WEEK - timedelta(days=1)
@@ -348,7 +349,7 @@ class _Month:
         return Metric(name=name, value=f"{show(current)}{unit}", kind=kind, compared=compared, points=points)
 
     def similar(self, name: str, change: Callable[[list[Rated], list[Rated]], float | None]) -> Metric | None:
-        """One that needs workouts to compare: those of the last block with those of an earlier one."""
+        """A metric that compares workouts: those of the last block with those of an earlier one."""
 
         def block(newest: date) -> list[Rated]:
             """The normal weeks of one block, up to the week [newest]."""
@@ -387,7 +388,7 @@ class _Month:
     # --- Training (REV-11) ---
 
     def training(self) -> list[Window]:
-        """The longer one only once there is more than the shorter one already shows."""
+        """The longer period only appears once it covers more than the shorter one."""
         firsts = [(self.short, self.since(self.short))]
         if self.since(self.long) < firsts[0][1]:
             firsts.append((self.long, self.since(self.long)))
@@ -493,7 +494,7 @@ class _Month:
     # --- Patterns (REV-13) ---
 
     def adjusted(self) -> list[Fact]:
-        """What took effect, by sport and zone. The usual steps of the plan are no change."""
+        """The changes that took effect, by sport and zone. The usual steps of the plan don't count as changes."""
         query = (
             select(WeeklyAdjustment)
             .join(WeeklyReview, WeeklyReview.id == WeeklyAdjustment.review_id)
@@ -559,7 +560,7 @@ class _Month:
         return sorted(found, key=lambda one: (one.day, one.name))
 
     def ratings(self, row: InjuryIllness) -> dict[date, int]:
-        """Of an injury, by day. The later one of a day counts."""
+        """The ratings of an injury, by day. The later one of a day counts."""
         found = {} if row.severity is None else {date.fromisoformat(row.start_date): row.severity}
         checks = select(InjuryCheck).where(
             InjuryCheck.injury_id == row.id,
@@ -580,7 +581,7 @@ class _Month:
         return healed(Injury("", row.location, tuple(sorted(ratings.items()))), rule.values)
 
     def notes(self) -> list[Note]:
-        """Word for word."""
+        """The user's notes, word for word."""
         first = self.since(self.short)
         found = [
             Note(day=row.local_date or "", name=name_of(row), text=row.notes)
@@ -602,7 +603,7 @@ class _Month:
     # --- Body ---
 
     def body(self) -> list[Fact]:
-        """Of the last block, against the one before."""
+        """Changes of the body in the last block, compared with the one before."""
         found = []
         before, after = self.progress.average_weight(self.first), self.progress.average_weight(self.end)
         if before is not None and after is not None:
@@ -628,7 +629,7 @@ class _Month:
         return average(by_day.values())
 
     def fuel(self) -> list[Fact]:
-        """FUEL-1: only from the workouts for which I entered it."""
+        """Average fueling, only from workouts where it was entered (FUEL-1)."""
         found = []
         fields = (("Carbs", "carbs_g", "g"), ("Fluids", "fluids_ml", "fl oz"), ("Sodium", "sodium_mg", "mg"))
         long = [row for row in logged(self.session, self.first, self.end) if seconds(row) > LONG_S]
@@ -684,7 +685,7 @@ def _faster(seconds_: float) -> str:
 
 
 def _apart(seconds_: float) -> str:
-    """From my goal time."""
+    """The difference to the goal time, in words."""
     minutes = round(abs(seconds_) / 60)
     if not minutes:
         return "right at it"

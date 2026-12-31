@@ -22,7 +22,7 @@ internal val WIRE = Json(Library.JSON) {
     allowStructuredMapKeys = true
 }
 
-/** What I entered, with the names of the server's records.py. Only what planning and the reviews need. */
+/** What the user entered, with the names of the server's records.py. Only what planning and the reviews need. */
 sealed interface Entry {
     val id: String
     val deleted: Boolean
@@ -64,10 +64,10 @@ data class WorkoutEntry(
     val seconds: Double get() = workoutMs?.let { it / 1000.0 } ?: (durationS ?: 0).toDouble()
     val plain get() = plainSport(sport)
 
-    /** P55: ridden by feel or as a first test, so [ftpUsed] is only what its percentages are of. */
+    /** A ride by feel or a first test, so [ftpUsed] is only the reference of its percentages (P55). */
     val isWithoutFtp get() = "\"reference_watts\"" in workoutJson.orEmpty()
 
-    /** The ride ended below its planned intensity. By feel there is none. */
+    /** The ride ended below its planned intensity. A ride by feel has none. */
     val wasLowered get() = !isWithoutFtp && lastIntensity != null && lastIntensity < 100
 
     /** Seconds per mile. */
@@ -76,7 +76,7 @@ data class WorkoutEntry(
     /** What was planned, as it was then. */
     val copy: JsonObject by lazy { jsonObjectOf(planJson) }
 
-    /** The same, or the template of a workout I added. */
+    /** The same, or the template of a workout the user added. */
     val content: JsonObject by lazy { jsonObjectOf(copy.text("template_json")).ifEmpty { copy }.let(::JsonObject) }
 
     val steps: JsonObject by lazy { jsonObjectOf(workoutJson) }
@@ -185,7 +185,7 @@ data class RaceEntry(
     val bikeS: Int? = null,
     @SerialName("t2_s") val t2S: Int? = null,
     val runS: Int? = null,
-    /** I didn't start, so there is nothing to recover from (CAL-17). */
+    /** The user didn't start, so there is nothing to recover from (CAL-17). */
     val notStarted: Boolean? = null,
     override val deleted: Boolean = false,
 ) : Entry {
@@ -230,7 +230,7 @@ class RidePower(
 /** A change that a review made to a record: only the fields that differ, or all of a new one. */
 data class RecordChange(val id: String, val type: String, val fields: JsonObject, val isNew: Boolean)
 
-/** All my records. A review can change exercises, user stats, weight phases and equipment. */
+/** All records of the user. A review can change exercises, user stats, weight phases and equipment. */
 class Records(private val power: (rideId: String) -> RidePower?) {
     private val fields = LinkedHashMap<String, JsonObject>()
     private val types = HashMap<String, String>()
@@ -248,7 +248,7 @@ class Records(private val power: (rideId: String) -> RidePower?) {
 
     fun edit(id: String, changed: JsonObject) = put(types.getValue(id), id, JsonObject(fields.getValue(id) + changed))
 
-    /** By a review. */
+    /** Saves a change that a review made. */
     internal fun save(type: String, id: String, changed: JsonObject) {
         val isNew = id !in fields
         if (isNew) put(type, id, changed) else edit(id, changed)
@@ -274,7 +274,7 @@ class Records(private val power: (rideId: String) -> RidePower?) {
     val races get() = all<RaceEntry>()
     val parts get() = all<PartEntry>()
 
-    /** Also a deleted one. */
+    /** Finds deleted records too. */
     internal inline fun <reified T : Entry> find(id: String?): T? = entry(id) as? T
 
     @PublishedApi
@@ -282,7 +282,7 @@ class Records(private val power: (rideId: String) -> RidePower?) {
 
     fun fieldsOf(id: String): JsonObject? = fields[id]
 
-    /** To go back to if a step fails. */
+    /** Returns a function that restores the current state if a step fails. */
     internal fun snapshot(): () -> Unit {
         val (oldFields, oldTypes, oldEntries) = Triple(LinkedHashMap(fields), HashMap(types), LinkedHashMap(entries))
         val count = changes.size
@@ -299,7 +299,7 @@ class Records(private val power: (rideId: String) -> RidePower?) {
 
     // --- What several reviews ask ---
 
-    /** Oldest first. Without the day [end]. */
+    /** Oldest first, without the day [end]. */
     internal fun logged(first: LocalDate, end: LocalDate): List<WorkoutEntry> =
         workouts.filter { it.localDate != null && it.localDate >= first.toString() && it.localDate < end.toString() }
             .sortedWith(compareBy({ it.localDate }, { it.startedAt.orEmpty() }, { it.id }))
@@ -312,12 +312,12 @@ class Records(private val power: (rideId: String) -> RidePower?) {
         return byDay.values.toList()
     }
 
-    /** In kg, by day. Without the day [end]. The later one of a day counts. */
+    /** In kg, by day, without the day [end]. The later one of a day counts. */
     internal fun weightsIn(first: LocalDate, end: LocalDate): Map<LocalDate, Double> =
         weights.filter { it.localDate >= first.toString() && it.localDate < end.toString() }.sortedBy { it.id }
             .associate { LocalDate.parse(it.localDate) to it.kilograms }
 
-    /** By day. The later one of a day counts. */
+    /** The scores by day. The later one of a day counts. */
     internal fun scoresIn(type: String, first: LocalDate, end: LocalDate): Map<LocalDate, Double> =
         all<ScoreEntry>(type).filter { it.localDate >= first.toString() && it.localDate < end.toString() }.sortedBy { it.id }
             .associate { LocalDate.parse(it.localDate) to it.score }
@@ -369,7 +369,7 @@ internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimiti
 
 internal fun JsonObject.number(name: String): Double? = (get(name) as? JsonPrimitive)?.takeIf { !it.isString }?.jsonPrimitive?.doubleOrNull
 
-/** As in "is it said and not false or empty". */
+/** Whether the field is there and not false or empty. */
 internal fun JsonObject.has(name: String): Boolean = when (val one = get(name)) {
     null, JsonNull -> false
     is JsonPrimitive -> one.content.isNotEmpty() && one.content != "false"

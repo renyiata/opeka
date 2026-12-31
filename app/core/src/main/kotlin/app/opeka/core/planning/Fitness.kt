@@ -6,11 +6,11 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /*
- * FTP and heart rate from what I did (FTP-1 to FTP-5, P34, P38, P39), as the server's fitness.py. Nothing here applies
- * by itself: the weekly review offers it.
+ * FTP and heart rate from the logged training (FTP-1 to FTP-5, P34, P38, P39), like the server's fitness.py. These
+ * values are only offered: the weekly review asks before one applies.
  */
 
-/** Every increase of the FTP this season, also from a test, with the hard blocks I had finished by then (FTP-4). */
+/** Every increase of the FTP this season, also from a test, with the hard blocks finished by then (FTP-4). */
 internal fun rises(records: Records, started: LocalDate, today: LocalDate): List<FtpRise> =
     records.history(FTP, today).zipWithNext().mapNotNull { (before, after) ->
         val (old, new) = (before.value ?: 0.0) to (after.value ?: 0.0)
@@ -31,7 +31,7 @@ private fun finished(records: Records, before: LocalDate, ftp: Double): List<Pai
 }
 
 private fun hardBlocks(ride: WorkoutEntry): Set<Double> {
-    // A test is no level that I could repeat.
+    // A test is not a level that can be repeated.
     if (ride.steps.has("test")) return emptySet()
     return ridden(ride.steps).orEmpty().filter { it.role == "work" }.mapNotNull { it.pct }.toSet()
 }
@@ -41,11 +41,11 @@ internal class HardRide(
     val day: LocalDate,
     /** Finished at full intensity, and easier than expected (RPE-4). */
     val easier: Boolean,
-    /** Cut short or lowered as too hard. */
+    /** The workout was cut short or lowered as too hard. */
     val failed: Boolean,
 )
 
-/** FTP-1 to FTP-3, in whole watts. The [rides] since the last change, oldest first. */
+/** Calculates a new FTP in whole watts (FTP-1 to FTP-3). The [rides] since the last change, oldest first. */
 internal fun newFtp(rule: FtpSteps, ftp: Double, rides: List<HardRide>): Int? {
     fun last(count: Int) = if (rides.size >= count) rides.takeLast(count) else emptyList()
     val (easier, failed) = last(rule.easierRides) to last(rule.failedRides)
@@ -62,12 +62,12 @@ internal class HeartEffort(val day: LocalDate, val amount: Double, val hr: Int, 
 
 internal fun SimilarHeartRate.isSimilar(isRun: Boolean, one: HeartEffort, other: HeartEffort): Boolean {
     val near = if (isRun) runPaceS else one.amount * ridePowerPercent / 100
-    // The heart rate drifts up over time.
+    // A much longer workout isn't similar, because the heart rate drifts up over time.
     return abs(one.amount - other.amount) <= near && one.seconds <= longestTimes * other.seconds
 }
 
 /**
- * P38: how much higher the heart rate was in the week from [week], in %, or null if there is too little to compare.
+ * How much higher the heart rate was in the week from [week], in %, or null if there is too little to compare (P38).
  * [efforts] has only one sport, from `earlier_days` before that week to its end.
  */
 internal fun SimilarHeartRate.change(isRun: Boolean, efforts: List<HeartEffort>, week: LocalDate): Double? {

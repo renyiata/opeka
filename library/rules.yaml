@@ -1,5 +1,5 @@
 # Season planning and weekly adjustment rules (LIB-4). Explained in docs/rules.md, sources in docs/evidence.md.
-# status: decided = I approved it; proposed = waits for my approval and must not be used.
+# status: decided = approved; proposed = waits for approval and must not be used.
 schema: 1
 version: 1.23.0
 rules:
@@ -97,7 +97,7 @@ rules:
     status: decided
     requirements: [RPE-1, TIME-3, TIME-7, CAL-10]
     evidence: E-CONVENTION
-    # No swim zones. RPE decides; the app shows the race target pace only as a reference. The start and end come from my example; the steps between are set in the library.
+    # No swim zones. RPE decides; the app shows the race target pace only as a reference. The start and end were given as an example; the steps between are set in the library.
     values:
       target: rpe
       focus: [distance, drills, sustained_effort]
@@ -188,6 +188,7 @@ rules:
     evidence: E-CONVENTION
     values:
       week: {2: strength_1, 5: swim_2, 6: strength_2, 9: bike_3, 10: run_3, 13: strength_3}
+      # Only for plans made with a library from before STRENGTH-DAYS (P51), which has a whole-body workout instead.
       single_strength_rotation: [lower, upper_a, lower, upper_b]
       strength_volume: all_exercises_sets_and_reps
   - id: P15-OUTDOORS
@@ -259,7 +260,7 @@ rules:
     status: decided
     requirements: [CAL-8, ADJ-4]
     evidence: E-TAPER
-    # Replaces the 80% of P9 for the C race. The two sharpening sessions may exceed the 1 hard session of a recovery week.
+    # The two sharpening sessions may exceed the 1 hard session of a recovery week.
     values: {race_replaces: long_run, day_after: rest, other_sessions: recovery_length_and_easy, hard_sessions: 2}
   - id: P25-RACE-WEEK
     status: decided
@@ -315,13 +316,13 @@ rules:
     status: decided
     requirements: [TEST-6]
     evidence: E-MAX-HR
-    # base - per_year_of_age x age, until I enter a measured one. Calculated in the app (HeartRate.kt). It never sets a zone.
+    # base - per_year_of_age x age, until a measured one is entered. Calculated in the app (HeartRate.kt). It never sets a zone.
     values: {base: 208, per_year_of_age: 0.7}
   - id: P32-BIKE-LTHR-ESTIMATE
     status: decided
     requirements: [TEST-6]
     evidence: E-BIKE-LTHR
-    # Run LTHR minus this, until I enter one for the bike. Calculated in the app (HeartRate.kt).
+    # Run LTHR minus this, until one for the bike is entered. Calculated in the app (HeartRate.kt).
     values: {bpm_below_run: 5}
 
   # --- Weekly adjustment, approved on 2026-12-24 ---
@@ -434,7 +435,7 @@ rules:
     status: decided
     requirements: [PROG-4, PROG-5, PROG-6]
     evidence: E-STALL
-    # The last normal weeks against as many before them. It only asks me to check my recovery; the plan stays.
+    # The last normal weeks against as many before them. It only asks the user to check their recovery; the plan stays.
     values: {weeks: 3, flat_metrics: 2, flat_below_percent: 1, least_done_percent: 80, again_after_weeks: 3, least_workouts: 3, swim_rpe_apart: 1}
   - id: P45-WEIGHT-PHASES
     status: decided
@@ -455,7 +456,7 @@ rules:
     status: decided
     requirements: [GOAL-1, GOAL-2, GOAL-6, GOAL-7]
     evidence: E-CONVENTION
-    # The entered target stays until a second value shows a trend. Then today's estimate, plus this share of my rate of progress until the taper.
+    # The entered target stays until a second value shows a trend. Then today's estimate, plus this share of the rate of progress until the taper.
     values: {share_of_progress_percent: 50, most_percent_faster: 5}
   - id: P47-MONTHLY-REVIEW
     status: decided
@@ -557,7 +558,7 @@ rules:
     status: decided
     requirements: [CAL-17, CAL-18, WT-6]
     evidence: E-AFTER-RACE
-    # Percent of the time of my last full week before the taper, one for each week after the race, all of it easy.
+    # Percent of the time of the last full week before the taper, one for each week after the race, all of it easy.
     # The days count from the day after the race. Strength: the first week, then the second. Later weeks are normal.
     # The next build-up, and the time without a coming race, start from start_percent. Until there is a race or week 1 is
     # reached, that time stays, with these hard workouts and the recovery weeks of CAL-6. The long run gives the hard one its time.
@@ -608,7 +609,7 @@ rules:
     status: decided
     requirements: [CAL-27, STR-11, STR-21]
     evidence: E-ONE-OF-EACH
-    # Every normal and easier week has this many of each sport before any has more, as far as my time allows.
+    # Every normal and easier week has this many of each sport before any has more, as far as the available time allows.
     # A workout without room goes to another day. Strength loses sets until it fits, down to least_sets of each exercise.
     # Not in the week of the A race, or in the recovery after it.
     values: {at_least: 1, least_sets: 1}
@@ -623,7 +624,7 @@ rules:
     requirements: [CAL-23, CAL-29]
     evidence: E-ADVICE
     # For a beginner instead of least_weeks of P49. The percentage is of the hours and of the longest ride there.
-    # It only says so: I can go on, and the plan stays as careful as before.
+    # This is only advice, and the plan stays as careful as before.
     values:
       beginner_least_weeks: {sprint: 12, olympic: 18, half: 30, full: 42}
       least_time_percent: 80

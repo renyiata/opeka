@@ -4,7 +4,7 @@ import { ease, type Place } from "./road.ts";
 export const HALF_ROAD_M = 4;
 const mix = (a: number, b: number, part: number) => a + (b - a) * part;
 
-/** So that two rides don't have their hills and bays in the same places. */
+/** A phase from the seed, so that two rides don't have their hills and bays in the same places. */
 export const phaseOf = (seed: number) => ((seed >>> 0) % 997) / 997 * 2 * Math.PI;
 
 /** The coast: how far right of the road the water begins. */
@@ -19,7 +19,10 @@ export function riseAt(m: number, side: number, phase: number) {
   return ease(0.5 + 1.2 * (side < 0 ? left : -left));
 }
 
-/** A road that stands above the land on a deck: how wide that is, and how thick. Without `thick` its walls go down to the land. */
+/**
+ * A road that stands above the land on a deck: the width and thickness of the deck. Without `thick` its walls reach
+ * down to the land.
+ */
 export interface Deck {
   half: number;
   thick?: number;
@@ -35,15 +38,15 @@ export const DECK_BELOW_M = 0.07;
 /** The platformer: how far from the road the meadow ends in the water. */
 const meadowAt = (m: number, side: number, phase: number) => 52 + 16 * Math.sin(m * 0.011 + phase + (side > 0 ? 2 : 0));
 
-/** So far from the road the streets and houses of a city are as steep as the road. */
+/** Up to this distance from the road, the streets and houses of a city are as steep as the road. */
 const STREET_M = 55;
 
 const BEACH_M = 19;
 const BEACH_SLOPE = 0.065;
 
 /**
- * Height = `y` × the road + `level` × the sea + `own`. The sea is one flat plane at the height that belongs to the place of the
- * vehicle, and moves up with it. So the graphics chip keeps all land at that same height: see LIFT in surface.ts.
+ * Height = `y` × the road + `level` × the sea + `own`. The sea is one flat plane at the height for the current place of
+ * the vehicle, and moves up with it. So the GPU moves all land to that same height: see LIFT in surface.ts.
  */
 export interface Ground {
   y: number;
@@ -53,20 +56,20 @@ export interface Ground {
 
 const [FLAT, UP_Y, UP_LEVEL] = [{ y: 0, level: 0 }, { y: 1, level: 0 }, { y: 0, level: 1 }];
 
-/** The height for every road and every sea, so a road that blends into another needs no new land (VIEW-9). */
+/** The formula works for every road and sea level, so blending to another road needs no new land (VIEW-9). */
 export function groundAt(theme: ThemeName, m: number, side: number, phase: number): Ground {
   const own = landHeight(theme, FLAT, m, side, phase);
   return { y: landHeight(theme, UP_Y, m, side, phase) - own, level: landHeight(theme, UP_LEVEL, m, side, phase) - own, own };
 }
 
 /**
- * Height of the land at a place beside the road. Next to the road it is always just below it, so nothing here can look
- * like a hill that the workout doesn't have (VIEW-6). It must stay linear in `y` and `level`: see [groundAt].
+ * The height of the land at a place beside the road. Next to the road it is always just below it, so nothing here can
+ * look like a hill that the workout doesn't have (VIEW-6). It must stay linear in `y` and `level`: see [groundAt].
  */
 export function landHeight(theme: ThemeName, at: Pick<Place, "y" | "level">, m: number, side: number, phase: number): number {
   const far = Math.abs(side);
-  // Beside a deck the land climbs with the road, or houses would rise beside it during a climb. Far to the side it follows only
-  // the slow rise of the whole country. Below the clouds of the kart nothing is near enough for that.
+  // Beside a deck the land climbs with the road, or houses would rise beside it during a climb. Far to the side it only
+  // follows the slow rise of the sea level. The kart world has nothing near the road that needs this.
   switch (theme) {
     case "kart":
       return at.level - 16 + 3.5 * Math.sin(m * 0.052 + phase) * Math.sin(side * 0.061 + m * 0.013) + 1.5 * Math.sin(m * 0.12 - side * 0.1);

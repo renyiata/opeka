@@ -1,4 +1,4 @@
-"""Reads injuries, illnesses and breaks from what I logged (LOG-4, LOG-6, RPE-7)."""
+"""Reads injuries, illnesses and breaks from the logs (LOG-4, LOG-6, RPE-7)."""
 
 from collections.abc import Iterable
 from datetime import date, timedelta
@@ -13,7 +13,7 @@ from opeka.tables import CompletedWorkout, InjuryCheck, InjuryIllness, PlanChang
 
 SPORTS = ("swim", "bike", "run", "strength")
 FEW_DAYS = 5
-"""One missed workout changes nothing within these days (section 1). P42 has the same limit for the volume."""
+"""One missed workout within these days is no break (ADJ-7). P42 has the same limit for the volume."""
 OPEN_WEEKS = 2
 
 
@@ -22,7 +22,7 @@ def sport_of(name: str) -> str:
 
 
 def health(session: Session, started: date, today: date) -> Health | None:
-    """Null if there is nothing. What began before the season counts as over."""
+    """Null if there was none. What began before the season counts as over."""
     marks = sorted(
         session.scalars(
             select(InjuryIllness).where(
@@ -61,7 +61,7 @@ def health(session: Session, started: date, today: date) -> Health | None:
 
 
 def ratings(session: Session, mark: InjuryIllness) -> list[tuple[date, int]]:
-    """Of an injury, oldest first. The later one of a day counts."""
+    """The ratings of an injury, oldest first. The later one of a day counts."""
     return _ratings(mark, _checks(session))
 
 
@@ -71,7 +71,7 @@ def _ratings(mark: InjuryIllness, checks: dict[str, dict[date, int]]) -> list[tu
 
 
 def _checks(session: Session) -> dict[str, dict[date, int]]:
-    """By injury and day."""
+    """The ratings by injury and day."""
     checks: dict[str, dict[date, int]] = {}
     for row in sorted(
         session.scalars(select(InjuryCheck).where(InjuryCheck.deleted.is_(False))),
@@ -93,7 +93,7 @@ def _name(mark: InjuryIllness) -> str:
 
 
 def _stops(session: Session, started: date) -> list[tuple[str, str, date]]:
-    """The kind, sport and day of every workout I cut short, or rated far too hard, for an injury or illness."""
+    """The kind, sport and day of every workout that was cut short, or rated far too hard, for an injury or illness."""
     query = select(CompletedWorkout).where(
         CompletedWorkout.deleted.is_(False), CompletedWorkout.local_date >= started.isoformat()
     )
@@ -118,7 +118,7 @@ def _mark_for(marks: list[InjuryIllness], kind: str, day: date) -> InjuryIllness
 
 
 def aways(session: Session, started: date, today: date) -> tuple[Away, ...]:
-    """Every break of the season, by sport. One that isn't over yet is counted as if I train today."""
+    """Every break of the season, by sport. An open break is counted as if training restarted today."""
     planned = _planned_days(session, started, today)
     done: dict[str, set[date]] = {sport: set() for sport in SPORTS}
     query = select(CompletedWorkout).where(
@@ -130,7 +130,7 @@ def aways(session: Session, started: date, today: date) -> tuple[Away, ...]:
         done[sport_of(row.sport)].add(date.fromisoformat(row.local_date or ""))
     found = []
     for sport in SPORTS:
-        # Without a workout before it, there is nothing to come back to.
+        # Without a workout before it, there is no training to return to.
         for before, after in pairwise(sorted(done[sport] | {today})):
             missed = [day for day in planned[sport] if before < day < after]
             if missed and ((after - missed[0]).days > FEW_DAYS or len(missed) > 1):
@@ -139,7 +139,7 @@ def aways(session: Session, started: date, today: date) -> tuple[Away, ...]:
 
 
 def _planned_days(session: Session, started: date, today: date) -> dict[str, list[date]]:
-    """What I removed was not missed, and what I moved was due on its new day. What I replaced was missed."""
+    """A removed workout was not missed, and a moved one was due on its new day. A replaced one was missed."""
     changes = {row.id: row for row in session.scalars(select(PlanChange).where(PlanChange.deleted.is_(False)))}
     every = sorted(
         (row for _, planned in rows(session) for row in planned), key=lambda row: (row.local_date, row.position)

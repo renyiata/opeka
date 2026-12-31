@@ -1,4 +1,4 @@
-"""Notable workouts, stalls, weight, race targets and the monthly review. All values are invented."""
+"""Notable workouts, stalls, weight, race targets and the monthly review."""
 
 import json
 from datetime import date, timedelta
@@ -90,7 +90,7 @@ def test_a_week_as_planned_lists_only_a_test(season: Season) -> None:
 
 def test_a_removed_workout_was_not_missed(season: Season) -> None:
     run = max((one for one in season.planned(START) if one["sport"] == "run"), key=lambda one: one["local_date"])
-    change = {"name": "Invented", "local_date": None, "part": None, "removed": True, "deleted": False}
+    change = {"name": "Test workout", "local_date": None, "part": None, "removed": True, "deleted": False}
     season.phone.apply(put(change, record_id=run["id"], type="plan_change"))
     season.go(START + WEEK)
     assert run["local_date"] not in {one["day"] for one in season.reviews()[0]["notable"]}
@@ -98,12 +98,10 @@ def test_a_removed_workout_was_not_missed(season: Season) -> None:
 
 def test_a_race_is_notable_with_its_time(season: Season) -> None:
     times = {"swim_s": 600, "t1_s": 60, "bike_s": 2400, "t2_s": 60, "run_s": 1500}
-    race = {"name": "Invented sprint", "local_date": "2027-02-13", "priority": "c", "deleted": False, **times}
+    race = {"name": "Test sprint", "local_date": "2027-02-13", "priority": "c", "deleted": False, **times}
     season.phone.apply(put(race, type="race"))
     season.go(START + WEEK)
-    assert {"day": "2027-02-13", "name": "Invented sprint", "text": "Race time: 1:17:00."} in season.reviews()[0][
-        "notable"
-    ]
+    assert {"day": "2027-02-13", "name": "Test sprint", "text": "Race time: 1:17:00."} in season.reviews()[0]["notable"]
 
 
 # --- STR-18, the same example as in StrengthScoreTest.kt ---
@@ -111,7 +109,7 @@ def test_a_race_is_notable_with_its_time(season: Season) -> None:
 
 def lifted(weight: float, reps: int = 10) -> tuple[ExerciseDone, ...]:
     sets = [{"reps": reps, "weight": weight, "done": True}]
-    values = {"exercise_id": EXERCISE_ID, "name": "Invented", "kind": "weight", "per_side": False, "target_sets": 1}
+    values = {"exercise_id": EXERCISE_ID, "name": "Bench press", "kind": "weight", "per_side": False, "target_sets": 1}
     return (ExerciseDone.model_validate(values | {"weight_unit": "lb", "sets": sets}),)
 
 
@@ -171,7 +169,7 @@ def test_two_flat_measures_are_a_stall_that_only_asks(season: Season) -> None:
     assert season.phone.get("/plan").json()["workouts"] == plan
     assert season.reviews()[0]["stall"]["causes"] == ["sleep", "stress"]
     assert season.phone.post(path, {"causes": None}).json()[0]["stall"]["causes"] is None
-    assert season.phone.post(path, {"causes": ["invented"]}).status_code == 422
+    assert season.phone.post(path, {"causes": ["test"]}).status_code == 422
     assert season.phone.post(f"/reviews/{earlier[0]['id']}/stall", {"causes": []}).status_code == 404
 
 
@@ -277,7 +275,7 @@ def test_a_cut_needs_a_waist_that_grew(season: Season) -> None:
         (before[0][0], (today - DAY).isoformat(), "gain"),
         (today.isoformat(), (today + 6 * WEEK - DAY).isoformat(), "cut"),
     ]
-    # Looking again changes nothing, and taking it back restores the phase before.
+    # Reviewing again changes nothing, and undoing it restores the previous phase.
     assert season.items()["Weight phase"]["status"] == "approved"
     assert season.answer("Weight phase", "reject").status_code == 200
     assert phases(season) == before
@@ -375,7 +373,7 @@ def test_a_monthly_review_comes_after_each_planned_recovery_week(season: Season)
     assert [one["until"] for one in _months(season)] == [second.isoformat(), first.isoformat()]
 
 
-# REV-6: the app of version 0.21 only knows a month
+# REV-6: apps from before Opeka 0.1.0 only know a month
 def test_an_older_app_can_still_read_it(season: Season) -> None:
     first = _recovery(season)
     season.train(first)
@@ -483,7 +481,7 @@ def test_the_race_outlook_shows_how_far_the_goal_is(season: Season) -> None:
         season.phone.apply(stat(name, value, START.isoformat()))
     weigh(season, START - WEEK, second, 150, 0)
     race = next(key for key, one in season.phone.pull().items() if one.get("priority") == "a")
-    # The invented race of the season has no distances yet.
+    # The race of this season has no distances yet.
     season.phone.apply(edit(race, None, **COURSE) | {"type": "race"})
     season.phone.apply(stat("ftp", 110, (second - 2 * WEEK).isoformat()))
     season.train(second)

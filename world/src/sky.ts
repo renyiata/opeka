@@ -8,7 +8,7 @@ interface Light {
   top: number;
   horizon: number;
   sun: number;
-  /** Where the sun or moon is, in degrees. */
+  /** The height of the sun or moon, in degrees. */
   height: number;
   side: number;
   strength: number;
@@ -17,14 +17,17 @@ interface Light {
   stars: number;
   clouds: number;
   cloud: number;
-  /** For what has no light of its own, such as the sea. */
+  /** The brightness of objects without lighting, such as the sea. */
   brightness: number;
-  /** With drawn skies: between the horizon and the top, how strong the glow around the sun is, a warmer sun, and cooler light from above and below. */
+  /**
+   * Values for drawn skies: the color between horizon and top, the strength of the glow around the sun, a warmer sun,
+   * and cooler light from above and below.
+   */
   middle: number;
   glow: number;
   warm: number;
   cool: number;
-  /** How much mist lies near the ground. */
+  /** The amount of mist near the ground. */
   mist: number;
 }
 
@@ -36,21 +39,24 @@ const LIGHTS: Record<TimeOfDay, Light> = {
   night: { top: 0x070d24, horizon: 0x22335c, sun: 0xb4c8ff, height: 34, side: 25, strength: 1.7, fill: 1.5, ground: 0x2a3450, stars: 1, clouds: 0.35, cloud: 0x34456e, brightness: 0.25, middle: 0x131d40, glow: 0.12, warm: 0, cool: 0, mist: 0.3 },
 };
 
-/** What the weather does to the light of the day (VIEW-12). The parts are from 0 to 1. */
+/** How the weather changes the light of the day (VIEW-12). Shares go from 0 to 1. */
 interface Air {
-  /** How much of the color of the sky and the horizon turns grey. */
+  /** How far the colors of the sky and the horizon turn gray. */
   grey: number;
   sun: number;
   fill: number;
   shadow: number;
-  /** Of the light around the sun and its picture in the water. */
+  /** The brightness of the light around the sun and of its reflection in the water. */
   glare: number;
-  /** Null: as at that time of day. */
+  /** Null keeps the clouds of that time of day. */
   clouds: number | null;
-  /** Where fog begins and where nothing is seen any more, as parts of the view. It must end before the last thing that is drawn. */
+  /**
+   * Where fog begins and where it hides everything, as shares of the view distance. It must end before the last thing
+   * that is drawn.
+   */
   from: number;
   to: number;
-  /** For what is far away. */
+  /** The haze on distant scenery. */
   haze: number;
 }
 const AIR: Record<Weather, Air> = {
@@ -60,41 +66,41 @@ const AIR: Record<Weather, Air> = {
   rain: { grey: 0.82, sun: 0.22, fill: 1.2, shadow: 0.3, glare: 0.05, clouds: 0.95, from: 0.1, to: 0.8, haze: 0.55 },
   snow: { grey: 0.78, sun: 0.55, fill: 1.35, shadow: 0.45, glare: 0.1, clouds: 0.95, from: 0.08, to: 0.72, haze: 0.65 },
 };
-/** The glow of the city, instead of a dark night. */
+/** A city with a bright sky instead of a dark night. */
 const NEON_NIGHT = { top: 0x0b0824, horizon: 0x4a2468, sun: 0x9aa4ff, strength: 1.1, fill: 2.1, ground: 0x43265c, cloud: 0x3c2458, middle: 0x241246, glow: 0.1 };
 
 /** On the coast, the sun is above the sea, which is always on the right. */
 const COAST_SIDE = 27;
-/** The middle of the shadows is ahead of the vehicle, because the camera looks there. */
+/** The center of the shadow map is ahead of the vehicle, because the camera looks there. */
 const SHADOWS_AHEAD_M = 26;
 
-/** What shadows look like when the sun is low. */
+/** The color of shadows when the sun is low. */
 const COOL = new THREE.Color(0x6f7fae);
 const luminance = ({ r, g, b }: THREE.Color) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** The sky, the sun or moon, and the light on everything (VIEW-12). */
 export class Sky {
   readonly group = new THREE.Group();
-  /** Not in the group: shadows belong to the vehicle and not to the camera. */
+  /** Not in the group, because shadows belong to the vehicle and not to the camera. */
   readonly sunLight = new THREE.DirectionalLight();
   readonly horizon = new THREE.Color();
   readonly top = new THREE.Color();
   readonly sunColor = new THREE.Color();
   readonly toSun = new THREE.Vector3();
-  /** From a little higher than the sun looks, or a low one would light nothing. */
+  /** The light comes from a little higher than the visible sun, or a low sun would light nothing. */
   readonly toLight = new THREE.Vector3();
   sunStrength = 1;
   fillStrength = 1;
   brightness = 1;
   isDark = false;
   isHazy = false;
-  /** Snow lies on the land, also far away. */
+  /** Whether snow lies on the land, also far away. */
   isWhite = false;
-  /** Nothing is seen beyond it. */
+  /** The distance beyond which nothing is visible. */
   seenM = 0;
   glare = 1;
   haze = 0;
-  /** What the haze and the sky get from the sun, for what is lit once: see far.ts. */
+  /** The sun's part of the haze and the sky, for baked lighting: see far.ts. */
   readonly hazeSun = new THREE.Color();
   private viewM = 400;
   private readonly air: SharedAir;
@@ -178,7 +184,7 @@ export class Sky {
     scene.add(this.group, this.sunLight, this.sunLight.target);
   }
 
-  /** Before a ride. Without a shadow map nothing has to look for shadows. */
+  /** Call this before a ride. Without a shadow map no material samples shadows. */
   setPreset({ shadowMap, viewM }: Preset) {
     this.viewM = viewM;
     const { shadow } = this.sunLight;
@@ -202,7 +208,7 @@ export class Sky {
     this.top.setHex(light.top);
     this.horizon.setHex(light.horizon);
     this.sunColor.setHex(light.sun);
-    // The grey is as bright as the sky was, a little warmer at the horizon.
+    // The gray is as bright as the sky was, and a little warmer at the horizon.
     const grey = new THREE.Color().setScalar(0.35 * luminance(this.top) + 0.65 * luminance(this.horizon));
     this.horizon.lerp(grey, air.grey);
     this.top.lerp(weather === "fog" ? this.horizon : grey.multiplyScalar(0.8), air.grey);
@@ -226,7 +232,7 @@ export class Sky {
     this.brightness = light.brightness * (weather === "clear" ? 1 : weather === "rain" ? 0.7 : 0.85);
     this.showShadows(this.hasShadows);
     this.fog.color.copy(this.horizon);
-    // The light is whiter than the sun looks, or everything would have one color.
+    // The light is whiter than the visible sun, or everything would have one color.
     this.sunLight.color.copy(this.sunColor).lerp(new THREE.Color(0xffffff), 0.35 - 0.25 * light.warm * warm);
     this.sunLight.intensity = this.sunStrength * (1 + 0.12 * light.warm * warm);
     this.fill.color.copy(this.top).lerp(new THREE.Color(0xffffff), this.isDark ? 0.25 : 0.5 - 0.2 * light.cool * warm);
@@ -243,20 +249,20 @@ export class Sky {
     this.stars.visible = light.stars > 0 && weather === "clear";
   }
 
-  /** Without shadows the light stays the same, so nothing has to be prepared again in the middle of a ride. */
+  /** Without shadows the light setup stays the same, so no shader has to be compiled during a ride. */
   showShadows(on: boolean) {
     this.hasShadows = on;
     this.sunLight.shadow.intensity = on ? this.shadow : 0;
     this.sunLight.shadow.autoUpdate = on;
   }
 
-  /** `x`, `y` and `z` are where the vehicle is on the road. */
+  /** `x`, `y` and `z` are the position of the vehicle on the road. */
   update(seconds: number, heading: number, x: number, y: number, z: number) {
     this.seconds += seconds;
     this.dome.material.uniforms.drift!.value = (this.seconds * 0.0011) % 1;
     const { target } = this.sunLight;
     target.position.set(Math.sin(heading) * SHADOWS_AHEAD_M, 0, -Math.cos(heading) * SHADOWS_AHEAD_M);
-    // Only in whole steps of the shadow picture over the land, or the edges of shadows would crawl.
+    // Moves only in whole texels of the shadow map, or the edges of shadows would crawl.
     this.right.set(this.toLight.z, 0, -this.toLight.x).normalize();
     this.above.crossVectors(this.toLight, this.right);
     const step = SHADOWS_M / this.sunLight.shadow.mapSize.x;
@@ -267,7 +273,7 @@ export class Sky {
     this.sunLight.position.copy(this.toLight).multiplyScalar(130).add(target.position);
   }
 
-  /** Only the sky, for what shines on the vehicle. */
+  /** A scene with only the sky, for the reflections on the vehicle. */
   picture(): THREE.Scene {
     const scene = new THREE.Scene();
     scene.add(this.dome.clone());

@@ -1,4 +1,5 @@
-"""Decides what happens when a record changed in two places (SYS-6). No database here, only the rules."""
+"""Decides what happens when a record changed in two places (SYS-6). This module has only the rules and never touches
+the database."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -10,7 +11,8 @@ class Revision:
     fields: dict[str, Any]
     device_id: str
     settled: bool = False
-    """Made by settling a conflict. No device's queued changes knew about it, not even those of the device used."""
+    """The revision was made by settling a conflict. No queued change on any device knew about it, not even on the
+    device where it was settled."""
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class Clash:
     value: Any
     """The value that is not applied."""
     device_id: str | None = None
-    """Where the value came from, if not from the device that is sending."""
+    """The device the value came from, if not the one that is sending."""
 
 
 @dataclass
@@ -46,8 +48,8 @@ def merge(
         if name == "deleted":
             if not value:
                 continue  # No device brings a record back (LOG-9). This is only an old copy.
-            # Deleting covers the whole record, so nobody else may have changed anything since. A device that knows
-            # a revision this server lost in a restore tells it about a deletion that was already settled.
+            # Deleting covers the whole record, so nobody else may have changed anything since. A device that knows a
+            # revision this server lost in a restore reports a deletion that was already settled.
             free = history_of.nothing_unseen() or (whole and history_of.base_was_lost)
         elif whole and history_of.is_unchanged_here(name, value):
             continue
@@ -60,7 +62,7 @@ def merge(
 
     edited = [name for name in (*result.changes, *(clash.field for clash in result.clashes)) if name != "deleted"]
     if current["deleted"] and edited and not incoming.get("deleted") and not history_of.may_replace("deleted"):
-        # Another device deleted the record without knowing of this edit. It is shown until I decide.
+        # Another device deleted the record without knowing of this edit. The record is shown until the user decides.
         result.changes["deleted"] = False
         result.clashes.append(Clash("deleted", True, history_of.last_setter("deleted").device_id))
     return result
@@ -71,7 +73,7 @@ class _History:
         self._revisions = revisions
         self._device_id = device_id
         self._base_given = base_revision is not None
-        # Not found if the device never pulled the record, or if a restore lost the revision it had.
+        # The revision isn't found if the device never pulled the record, or if a restore lost it.
         self._base = next((n for n, revision in enumerate(revisions) if revision.id == base_revision), None)
 
     @property

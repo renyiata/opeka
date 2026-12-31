@@ -72,7 +72,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             timeZone = { ZoneId.systemDefault().id },
         )
 
-        /** As soon as there is a network. Replaces a try that is waiting, which would only delay this one. */
+        /** Syncs as soon as there is a network. Replaces a waiting try, which would only delay this one. */
         fun soon(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 SOON,

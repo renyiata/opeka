@@ -9,7 +9,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** VIEW-12 */
+/** The times of day (VIEW-12). */
 enum class TimeOfDay {
     DAWN,
     MIDDAY,
@@ -18,7 +18,7 @@ enum class TimeOfDay {
     NIGHT,
     ;
 
-    /** As it is stored and sent. */
+    /** The name used in storage and messages. */
     val wire = name.lowercase()
 
     companion object {
@@ -26,7 +26,7 @@ enum class TimeOfDay {
     }
 }
 
-/** VIEW-12. */
+/** The weather (VIEW-12). */
 enum class Weather {
     CLEAR,
     CLOUDY,
@@ -35,7 +35,7 @@ enum class Weather {
     SNOW,
     ;
 
-    /** As it is stored and sent. */
+    /** The name used in storage and messages. */
     val wire = name.lowercase()
 
     companion object {
@@ -45,7 +45,10 @@ enum class Weather {
 
 private val DAY_AND_NIGHT = listOf(TimeOfDay.DAWN, TimeOfDay.MIDDAY, TimeOfDay.SUNSET, TimeOfDay.NIGHT)
 
-/** VIEW-11, with the times of day and the weather that each allows (VIEW-12). The page has the same list in themes.ts. */
+/**
+ * The worlds (VIEW-11), with the times of day and the weather that each allows (VIEW-12). The page has the same list in
+ * themes.ts.
+ */
 enum class WorldTheme(val label: String, val times: List<TimeOfDay> = DAY_AND_NIGHT, val weathers: List<Weather> = Weather.entries) {
     MOUNTAIN("Mountain"),
     COAST("Sunset coast", listOf(TimeOfDay.SUNSET, TimeOfDay.DUSK), listOf(Weather.CLEAR, Weather.CLOUDY, Weather.FOG)),
@@ -57,7 +60,7 @@ enum class WorldTheme(val label: String, val times: List<TimeOfDay> = DAY_AND_NI
     PLAINS("Plains"),
     ;
 
-    /** As it is stored and sent. */
+    /** The name used in storage and messages. */
     val wire = name.lowercase()
 
     companion object {
@@ -100,7 +103,7 @@ enum class ViewToggle(val title: String) {
     val wire = name.lowercase()
 }
 
-/** What I chose for the 3D view in Settings. */
+/** The user's choices for the 3D view in Settings. */
 data class ViewSetup(val preset: ViewPreset, val off: Set<ViewToggle> = emptySet())
 
 /** How the world looks. [leastReduction] is how much detail to leave out at least, 0 to 4, because the tablet is warm (VIEW-14). */
@@ -128,7 +131,10 @@ sealed interface FromView {
 
     data object Failed : FromView
 
-    /** Of the last seconds. Null where the view didn't say it. [gpuMs] is null where the web view can't measure it. */
+    /**
+     * Values of the last seconds. Null where the view didn't send one. [gpuMs] is null where the web view can't measure
+     * it.
+     */
     data class Performance(
         val fps: Int,
         val slowestMs: Int,
@@ -157,7 +163,7 @@ sealed interface FromView {
             if (json == null || json.length > LONGEST) return null
             val raw = try {
                 Json.decodeFromString<Raw>(json)
-            } catch (_: IllegalArgumentException) { // Includes SerializationException
+            } catch (_: IllegalArgumentException) { // SerializationException is one of these.
                 return null
             }
             return when (raw.type) {
@@ -201,8 +207,8 @@ class ViewFeed(
 }
 
 /**
- * VIEW-10: the average power of the last seconds is close to the target. Missing power means no. It belongs to the ride and
- * not to the view, so it goes on while the standard screen is shown.
+ * The average power of the last seconds is close to the target (VIEW-10). Missing power means no. It belongs to the
+ * ride and not to the view, so it continues while the standard screen is shown.
  */
 class OnTarget(private val config: ViewConfig.OnTarget = ViewConfig.DEFAULT.onTarget) {
     private class Reading(val atMs: Long, val watts: Int)

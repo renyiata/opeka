@@ -1,5 +1,5 @@
-"""What I logged, as the reviews read it: each workout compared with what it should feel like (RPE-1 to RPE-4), and the
-strength workouts of each week."""
+"""The logged workouts as the reviews read them: each swim, ride and run compared with its expected effort (RPE-1 to
+RPE-4), and the strength workouts of each week."""
 
 import csv
 import io
@@ -32,16 +32,16 @@ _done = TypeAdapter(list[ExerciseDone])
 
 @dataclass(frozen=True)
 class Rated:
-    """One swim, ride or run, compared with what it should feel like (RPE-4)."""
+    """One swim, ride or run, compared with its expected effort (RPE-4)."""
 
     day: date
     sport: str
     zone: str | None
-    """`easy` or a hard zone. Null if a workout of my own doesn't say."""
+    """`easy` or a hard zone. Null if a custom workout doesn't say."""
     expected: float | None
     rated: int | None
     cut: bool
-    """Cut short or lowered as too hard."""
+    """The workout was cut short or lowered as too hard."""
     brick: bool
     row: CompletedWorkout
 
@@ -63,7 +63,7 @@ def seconds(row: CompletedWorkout) -> float:
 
 
 def logged(session: Session, first: date, end: date) -> list[CompletedWorkout]:
-    """Oldest first. Without the day [end]."""
+    """Oldest first, without the day [end]."""
     query = select(CompletedWorkout).where(
         CompletedWorkout.deleted.is_(False),
         CompletedWorkout.local_date >= first.isoformat(),
@@ -111,7 +111,8 @@ class Judge:
         )
 
     def ridden(self, row: CompletedWorkout) -> tuple[float, str] | None:
-        """RPE-1 to RPE-3 and RPE-8, for the part that was ridden. If that has no main set, for the whole ride."""
+        """The expected RPE of the part that was ridden (RPE-1 to RPE-3, RPE-8). If that part has no main set, of the
+        whole ride."""
         try:
             steps = [
                 (
@@ -151,7 +152,8 @@ _powers: dict[str, float | None] = {}
 
 
 def average_power(session: Session, ride_id: str) -> float | None:
-    """While riding, not in pauses. Null without samples or power. Samples never change, so it is calculated once."""
+    """Average power while riding, without pauses. Null without samples or power. Samples never change, so it is
+    calculated once."""
     stored = session.get(RideSampleBlob, ride_id)
     if stored is None:
         return None
@@ -181,7 +183,8 @@ def strength_weeks(session: Session, monday: date, grows: Callable[[date], bool]
         day = date.fromisoformat(row.local_date or "")
         done = tuple(_done.validate_json(row.sets_json or "[]"))
         by_week.setdefault(day - timedelta(days=day.weekday()), []).append((day, done))
-    # P60: also one that had only a part of the body because the time was short. It says how many sets fewer.
+    # Also counts a workout with only one part of the body, because the time was short (P60). `fewer_sets` says how many
+    # sets were left out.
     whole_body = {
         day - timedelta(days=day.weekday()): one.fewer_sets or 0
         for _, planned in rows(session)
@@ -217,7 +220,7 @@ def and_text(names: list[str]) -> str:
 
 
 def weights(session: Session, first: date, end: date) -> dict[date, float]:
-    """In kg, by day. Without the day [end]. The later one of a day counts."""
+    """In kg, by day, without the day [end]. The later one of a day counts."""
     query = select(BodyWeight).where(
         BodyWeight.deleted.is_(False),
         BodyWeight.local_date >= first.isoformat(),

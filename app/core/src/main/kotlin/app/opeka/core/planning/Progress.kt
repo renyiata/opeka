@@ -8,9 +8,9 @@ import kotlin.math.min
 import kotlinx.serialization.Serializable
 
 /*
- * What the weekly review says beside the weekly adjustment: notable workouts, stalls, the weight phase and the race
- * targets (REV-8, PROG-4 to PROG-6, WT-5, WT-8, GOAL-1, GOAL-6), as the server's progress.py. The values are P43 to P46.
- * No workout changes here.
+ * The parts of the weekly review beside the weekly adjustment: notable workouts, stalls, the weight phase and the race
+ * targets (REV-8, PROG-4 to PROG-6, WT-5, WT-8, GOAL-1, GOAL-6), like the server's progress.py. The values are P43 to
+ * P46. No workout changes here.
  */
 
 /** One line of a list, for example a notable workout. */
@@ -26,7 +26,7 @@ internal class NewTarget(val sport: String, val old: Double, val new: Double, va
 
 internal const val PHASE = "weight_phase"
 
-/** RPE-5, as in Effort.kt. */
+/** The same value as in Effort.kt (RPE-5). */
 private const val UNUSUAL = 4
 private const val FAR_TOO_HARD = 8
 
@@ -41,7 +41,10 @@ private val CALLED = mapOf(
 
 internal fun String.capital() = replaceFirstChar { it.uppercaseChar() }
 
-/** In %, each later one against the similar earlier ones. A higher [value] is better. Null if there are too few. */
+/**
+ * The improvement in %, each later value against the similar earlier ones. A higher [value] is better. Null if there
+ * are too few.
+ */
 private fun <T> improvement(later: List<T>, earlier: List<T>, least: Int, alike: (T, T) -> Boolean, value: (T) -> Double): Double? {
     val used = mutableSetOf<Int>()
     val changes = later.mapNotNull { one ->
@@ -52,20 +55,20 @@ private fun <T> improvement(later: List<T>, earlier: List<T>, least: Int, alike:
     return if (changes.size >= least && used.size >= least) changes.averageOrNull() else null
 }
 
-/** For the review of one Monday. */
+/** What a review needs to know about the logs, for the review of one Monday. */
 internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs, private val monday: LocalDate, val weeks: Planner) {
     private val records = book.records
     val started: LocalDate = inputs.started ?: monday
     val planned: Map<String, Planned> = byId(book.planned)
 
-    /** On the day I moved them to, and without those I removed. */
+    /** Planned workouts on the day they were moved to, without the removed ones. */
     private val allDue = book.due()
 
     private fun logged(first: LocalDate, end: LocalDate) = records.logged(first, end)
 
     fun due(first: LocalDate, end: LocalDate) = allDue.filter { (_, day) -> day >= first && day < end }
 
-    /** The time I did, in % of the planned time. Null if nothing was planned. */
+    /** The completed time in % of the planned time. Null if nothing was planned. */
     fun donePercent(first: LocalDate, end: LocalDate): Double? {
         val planned = due(first, end).sumOf { it.first.minutes }
         return if (planned == 0) null else 100 * (logged(first, end).sumOf { it.seconds } / 60) / planned
@@ -95,7 +98,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         return (found + races(week) + missed(week, "long" in rule.missed, "test" in rule.missed)).sortedBy { it.day }
     }
 
-    /** RPE-5, RPE-6 */
+    /** Workouts that felt far from expected, with the reason (RPE-5, RPE-6). */
     fun unusualRpe(one: Rated?, row: WorkoutEntry): String? {
         val expected = one?.expected ?: return null
         val rated = one.rated ?: return null
@@ -149,7 +152,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
 
     private fun missed(week: LocalDate, long: Boolean, test: Boolean): List<NoteOut> {
         val ids = logged(week.minusWeeks(1), monday.plusWeeks(1)).mapNotNull { it.planId }.toMutableSet()
-        // A workout of my own can take the place of a planned one (CUST-1).
+        // A custom workout can take the place of a planned one (CUST-1).
         ids += records.customs.filter { it.id in ids }.mapNotNull { it.replacesId }
         val done = IdentityHashMap<Planned, Unit>()
         ids.forEach { id -> planned[id]?.let { done[it] = Unit } }
@@ -160,7 +163,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
 
     // --- Stalls (PROG-4 to PROG-6, P44) ---
 
-    /** The last ones that built up, newest first. */
+    /** The last weeks that built up, newest first. */
     fun normalWeeks(count: Int): List<LocalDate> = monday.minusWeeks(1).weeksBack(started).filter { weeks.grows(it) }.take(count).toList()
 
     /** The first day that the comparison needs. Null if there is none this week. */
@@ -170,7 +173,9 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         return normalWeeks(count).takeIf { it.size == count }?.last()
     }
 
-    /** What is flat, if that is enough for a stall. [flagged] says whether the review of a Monday had one. */
+    /**
+     * The metrics that are flat, if that is enough for a stall. [flagged] says whether the review of a Monday had one.
+     */
     fun stall(history: List<Rated>, flagged: (LocalDate) -> Boolean): List<String> {
         if (stallSince() == null) return emptyList()
         val rule = rules.stall.values
@@ -182,7 +187,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
             .takeIf { it.size >= rule.flatMetrics }.orEmpty()
     }
 
-    /** PROG-5 */
+    /** Whether an injury, illness or travel explains the stall (PROG-5). */
     private fun isExplained(weeks: List<LocalDate>): Boolean {
         val (first, end) = weeks.last() to weeks.first().plusWeeks(1)
         val planned = weeks.sumOf { week -> due(week, week.plusWeeks(1)).sumOf { it.first.minutes } }
@@ -196,7 +201,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
     private fun isUnwell(first: LocalDate, end: LocalDate) =
         inputs.health?.spans(rules.injury.values).orEmpty().any { it.kind != "test" && it.start < end && first < it.until }
 
-    /** How much each one improved, in %. Without what has too little data. */
+    /** How much each metric improved, in %. Those with too little data are left out. */
     private fun trends(rule: StallRule, history: List<Rated>, later: List<LocalDate>, earlier: List<LocalDate>): List<Pair<String, Double>> {
         val new = history.filter { it.day.monday in later }
         val old = history.filter { it.day.monday in earlier }
@@ -211,13 +216,13 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         ).mapNotNull { (name, change) -> change?.let { name to it } }
     }
 
-    /** How much lower it is at a similar pace. */
+    /** How much lower the heart rate is at a similar pace. */
     fun runHr(new: List<Rated>, old: List<Rated>): Double? {
         val rule = rules.similarHr.values
         return improvement(efforts(new, "run"), efforts(old, "run"), rules.stall.values.leastWorkouts, { one, other -> rule.isSimilar(true, one, other) }) { 1.0 / it.hr }
     }
 
-    /** How much faster it is at a similar RPE. */
+    /** How much faster the swims are at a similar RPE. */
     fun swimSpeed(new: List<Rated>, old: List<Rated>): Double? {
         val rule = rules.stall.values
         return improvement(swims(new), swims(old), rule.leastWorkouts, { one, other -> abs(one.first - other.first) <= rule.swimRpeApart }) { it.second }
@@ -233,7 +238,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
 
     // --- Weight (WT-5, WT-8, P45) ---
 
-    /** As they were before this review, oldest first. */
+    /** The phases as they were before this review, oldest first. */
     private fun phases(): List<PhaseEntry> {
         val own = book.review(monday)?.items?.firstOrNull { it.stat == PHASE && it.statId != null }
         val ended = own?.ended
@@ -242,13 +247,13 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         return (found + listOfNotNull(removed)).sortedBy { it.startDate }
     }
 
-    /** WT-2: of the 7 days before [end]. */
+    /** The average of the 7 days before [end] (WT-2). */
     fun averageWeight(end: LocalDate): Double? =
         records.weightsIn(end.minusWeeks(1), end).values.toList().takeIf { it.size >= rules.signals.values.leastReadings }?.averageOrNull()
 
     private fun currentPhase() = phases().firstOrNull { monday.toString() in it.startDate..it.endDate }
 
-    /** Only when the trend is off the aim of my phase. */
+    /** Only set when the trend is off the aim of the phase. */
     fun weightTrend(): WeightTrendOut? {
         val phase = currentPhase() ?: return null
         val rule = rules.weightPhases.values
@@ -293,11 +298,11 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         val kind: String,
         val end: LocalDate,
         val reason: String,
-        /** It can't wait for 4 weeks of the phase before. */
+        /** It can't wait until the current phase has lasted 4 weeks. */
         val isUrgent: Boolean,
     )
 
-    /** WT-8. [before]: the warning signs of the review a week earlier. */
+    /** The weight phase to offer (WT-8). [before]: the warning signs of the review a week earlier. */
     fun newPhase(warnings: List<String>, before: List<String>): NewPhase? {
         val rule = rules.weightPhases.values
         val data = rule.switchAfterWeeks.toLong()
@@ -365,7 +370,9 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         return Wanted("cut", monday.plusWeeks(length.toLong()).minusDays(1), reason, false)
     }
 
-    /** In %, from the readings of the first two weeks to those of the last two. Null if there are too few. */
+    /**
+     * The change in %, from the readings of the first two weeks to those of the last two. Null if there are too few.
+     */
     private fun waistGrowth(first: LocalDate): Double? {
         val count = rules.weightPhases.values.cutIf.readingsAtEachEnd
         val days = records.history("waist_m", monday).filter { (it.value ?: 0.0) != 0.0 }.map { it.day to checkNotNull(it.value) }
@@ -375,7 +382,7 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
         return 100 * ((end.sum() / count) / (start.sum() / count) - 1)
     }
 
-    /** I said no to the same phase in the last weeks. */
+    /** The user rejected the same phase in the last weeks. */
     private fun isRefused(kind: String, weeks: Long) = book.state.reviews.values
         .filter { it.monday > monday.minusWeeks(weeks).toString() && it.monday < monday.toString() }
         .any { review -> review.items.any { it.stat == PHASE && it.zone == kind && it.status == "rejected" } }
@@ -383,8 +390,8 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
     // --- Race targets (GOAL-1, GOAL-2, GOAL-6, P46) ---
 
     /**
-     * Only after the value behind it changed in the last week, so no single session moves one. [values]: a user stat
-     * without what this review changed itself.
+     * A target moves only after the value behind it changed in the last week, so no single session moves one. [values]:
+     * a user stat without what this review changed itself.
      */
     fun targets(values: (String) -> List<StatEntry>): List<NewTarget> {
         val rule = rules.raceTargets.values
@@ -396,7 +403,8 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
             val name = names.firstOrNull { values(it).isNotEmpty() } ?: return@mapNotNull null
             val rows = values(name).filter { it.day < monday && (it.value ?: 0.0) != 0.0 }
             val last = rows.lastOrNull() ?: return@mapNotNull null
-            // An approved change says how much better I am than the value it replaced, also if that is from before.
+            // An approved change shows how much better the new value is than the one it replaced, even if that one is
+            // from before the season.
             val first = rows.dropLast(1).firstOrNull { it.day >= started }
                 ?: rows.getOrNull(rows.size - 2)?.takeIf { last.id in suggested } ?: return@mapNotNull null
             if (last.day < monday.minusWeeks(1)) return@mapNotNull null
@@ -435,6 +443,6 @@ internal class Progress(val book: Book, val rules: Rules, val inputs: PlanInputs
     }
 }
 
-/** Whether I travelled on one of these days. Without the day [end]. */
+/** Whether there was travel on one of these days. Without the day [end]. */
 internal fun Records.isAway(first: LocalDate, end: LocalDate) =
     health.any { it.kind == "travel" && it.startDate < end.toString() && it.endDate != null && it.endDate >= first.toString() }

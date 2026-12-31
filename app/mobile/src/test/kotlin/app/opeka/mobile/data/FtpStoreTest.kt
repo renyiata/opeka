@@ -13,7 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Every value is invented. */
 @RunWith(AndroidJUnit4::class)
 class FtpStoreTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()

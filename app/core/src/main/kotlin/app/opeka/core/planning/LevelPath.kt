@@ -8,12 +8,13 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** One week that is over: how many workouts it had and how many I did. [away]: I was ill, injured or travelling in it. */
+/** One past week: how many workouts it had and how many were done. [away]: with illness, injury or travel. */
 data class WeekKept(val monday: LocalDate, val planned: Int, val done: Int, val away: Boolean = false)
 
 /**
- * My level goes up by itself after months of steady training (CAL-30, P63), and whether my time is enough for it and for
- * my race (CAL-29, P62). As the server's levels.py. Time is in minutes: is it a weekend, and the part of the day.
+ * Raises the level automatically after months of steady training (CAL-30, P63), and checks whether the training time is
+ * enough for the level and the race (CAL-29, P62), like the server's levels.py. Times are minutes by (is it a weekend,
+ * part of the day).
  */
 object LevelPath {
     val ALL = listOf("beginner", "intermediate", "advanced")
@@ -21,10 +22,13 @@ object LevelPath {
 
     fun next(level: String): String? = ALL.getOrNull(ALL.indexOf(level) + 1)
 
-    /** By its bike course (CAL-19). */
+    /** The distance of a race, by its bike course (CAL-19). */
     fun distanceOf(rules: Rules, bikeM: Double?): String = Shape.distanceOf(rules, bikeM)
 
-    /** How many months count for the next level so far, at most as many as it needs. A week belongs to the month of its Thursday. */
+    /**
+     * How many months count toward the next level so far, at most as many as it needs. A week belongs to the month of
+     * its Thursday.
+     */
     fun goodMonths(rules: Rules, level: String, weeks: List<WeekKept>, since: LocalDate, today: LocalDate): Int {
         val rule = rules.levelUp?.values ?: return 0
         val needed = rule.months[level] ?: return 0
@@ -47,7 +51,7 @@ object LevelPath {
     /** The Monday of the week with its first Thursday. */
     private fun YearMonth.firstWeek(): LocalDate = atDay(1).let { it.plusDays((3 - it.weekday).mod(7) - 3L) }
 
-    /** Of a week with one rest day (CAL-21): its minutes, how many workouts have a place, and the longest one. */
+    /** The minutes of a week with one rest day (CAL-21), how many workouts fit, and the longest one. */
     fun weekly(available: Map<Pair<Boolean, String>, Double>): Triple<Double, Int, Double> {
         val shorter = Shape.isWeekendShorter(available)
         fun days(weekend: Boolean) = if (weekend) (if (shorter) 1 else 2) else if (shorter) 5 else 4
@@ -58,14 +62,14 @@ object LevelPath {
         )
     }
 
-    /** Whether the first week of this level has room in my time. */
+    /** Whether the first week of this level fits the training time. */
     fun fits(rules: Rules, level: String, available: Map<Pair<Boolean, String>, Double>): Boolean {
         val first = Shape.firstWeek(rules, level)
         val (minutes, places, longest) = weekly(available)
         return first.minutes.values.sum() <= minutes && first.sessions.values.sumOf { max(1, it) } <= places && first.longest.values.max() <= longest
     }
 
-    /** P62: too little for the highest week or the longest ride of this distance. */
+    /** Whether the time is too short for the highest week or the longest ride of this distance (P62). */
     fun isTimeShort(rules: Rules, goal: Goal, available: Map<Pair<Boolean, String>, Double>): Boolean {
         val advice = rules.advice?.values ?: return false
         if (goal.kind == "none") return false
@@ -75,15 +79,16 @@ object LevelPath {
         return minutes < share * distance.hours * 60 || longest < share * distance.longest.bikeMinutes
     }
 
-    /** P62: the weeks a distance needs at least at this level. */
+    /** The weeks a distance needs at least at this level (P62). */
     fun leastWeeks(rules: Rules, distance: String, level: String): Int {
         val usual = rules.distances.values[distance].leastWeeks
         return if (level == "beginner") rules.advice?.values?.beginnerLeastWeeks?.get(distance) ?: usual else usual
     }
 
     /**
-     * CAL-29: what is likely when the race, my level and my time don't fit together, one thing each. Empty if they do. I can
-     * always go on. [weeks]: until the race, null without a date. [available]: null if I didn't enter it yet.
+     * What is likely when the race, the level and the time don't fit together, one sentence each (CAL-29). Empty if
+     * they do. This is only advice. [weeks]: until the race, null without a date. [available]: null if it wasn't
+     * entered yet.
      */
     fun advice(rules: Rules, goal: Goal, weeks: Int?, available: Map<Pair<Boolean, String>, Double>?): List<String> {
         val found = mutableListOf<String>()
@@ -112,7 +117,7 @@ object LevelPath {
         return found
     }
 
-    /** For the monthly review: what my time to train holds back. It only says so. */
+    /** How the training time limits the plan, as a note in the monthly review. It has no effect on the plan. */
     fun timeNote(rules: Rules, goal: Goal, available: Map<Pair<Boolean, String>, Double>): String? {
         if (rules.levelUp == null) return null
         if (weekly(available).second < 4) {
@@ -135,7 +140,7 @@ object LevelPath {
     }
 }
 
-/** Writes down the next level once I reached it. The plan follows on the next Monday (CAL-20). */
+/** Saves the next level once it is reached. The plan follows on the next Monday (CAL-20). */
 internal class LevelKeeper(private val book: Book) {
     private val records = book.records
 
@@ -149,9 +154,9 @@ internal class LevelKeeper(private val book: Book) {
         val needed = rule.months[level] ?: return
         if (level != inputs.goal.level) return
         val first = records.logged(LocalDate.MIN.withYear(1), today).firstOrNull()?.day ?: return
-        // The same level entered again changes nothing.
+        // Entering the same level again changes nothing.
         val entered = said.takeLastWhile { it.text == level }.firstOrNull()
-        // An undo on the same day starts again too.
+        // An undo on the same day starts the count again too.
         val since = listOfNotNull(first, entered?.day, records.history(LEVEL_UP, today).lastOrNull()?.day).max()
         if (LevelPath.goodMonths(rules, level, kept(rules, since, today), since, today) < needed) return
         if (!LevelPath.fits(rules, following, inputs.available)) return
@@ -164,7 +169,7 @@ internal class LevelKeeper(private val book: Book) {
         }
     }
 
-    /** Every whole week from this day on: what was planned, where I moved it, and how much I did. */
+    /** Every whole week from this day on: what was planned, where it was moved, and how much was done. */
     private fun kept(rules: Rules, since: LocalDate, today: LocalDate): List<WeekKept> {
         val due = book.due().groupingBy { (_, day) -> day.monday }.eachCount()
         val done = records.logged(since.monday, today.monday).groupingBy { it.day.monday }.eachCount()
@@ -174,7 +179,7 @@ internal class LevelKeeper(private val book: Book) {
         }.toList()
     }
 
-    /** The first and last day that this kept me from training. An injury lasts until I rate it as healed. */
+    /** The first and last day that this prevented training. An injury lasts until its ratings say it healed. */
     private fun span(rules: Rules, mark: HealthEntry, today: LocalDate): Pair<LocalDate, LocalDate> {
         val start = LocalDate.parse(mark.startDate)
         if (mark.kind != "injury") return start to (mark.endDate?.let(LocalDate::parse) ?: today)

@@ -26,9 +26,9 @@ def clock(value: float) -> str:
 @dataclass(frozen=True)
 class Units:
     metric: bool = False
-    """Kilometers and not miles."""
+    """Kilometers instead of miles."""
     metric_pool: bool = False
-    """Meters and not yards, for swims. A pool has its own unit."""
+    """Meters instead of yards, for swims. A pool has its own unit."""
 
     @property
     def per_long(self) -> str:
@@ -44,7 +44,7 @@ class Units:
 
     @property
     def meters(self) -> float:
-        """Of a kilometer or a mile."""
+        """The length of a kilometer or a mile."""
         return 1000 if self.metric else M_PER_MILE
 
     def run_pace(self, per_mile: float) -> float:
@@ -55,14 +55,14 @@ class Units:
 
 
 def units(session: Session) -> Units:
-    """My newest choice. Without one, miles and yards."""
+    """The user's newest choice. Without one, miles and yards."""
     query = select(UserStat).where(UserStat.deleted.is_(False), UserStat.name.in_(("units", "pool")))
     chosen = {row.name: row.text for row in sorted(session.scalars(query), key=lambda row: (row.local_date, row.id))}
     return Units(chosen.get("units") == "metric", chosen.get("pool", "25yd") != "25yd")
 
 
 def pool_meters(yards: float, whole: int) -> int:
-    """P58: as long as these yards, in whole there-and-backs. What is shorter than that is in single lengths."""
+    """As long as these yards, in whole there-and-back lengths (P58). A shorter distance is in single lengths."""
     to = whole if yards >= 100 else POOL_M
     return max(1, floor(yards * M_PER_YARD / to + 0.5)) * to
 
@@ -74,7 +74,7 @@ def in_meters(text: str, whole: int, is_test: bool = False) -> str:
         yards = int(number.replace(",", ""))
         if is_test:
             return number
-        # A race distance is no number of lengths.
+        # A race distance doesn't have to be a whole number of lengths.
         return f"{pool_meters(yards, whole) if yards % POOL_M == 0 else round(yards * M_PER_YARD):,}"
 
     def one(found: re.Match[str]) -> str:

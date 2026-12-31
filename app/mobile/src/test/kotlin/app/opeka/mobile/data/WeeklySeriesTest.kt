@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CAL-31, CAL-4. Every value is invented. */
+/** Weekly workouts and moved workouts (CAL-31, CAL-4). */
 class WeeklySeriesTest {
     private val today = LocalDate.parse("2027-01-05")
     private val run = CustomWorkout(LoggedSport.RUN, "Hills", "2027-01-06", 3600, targetRpe = 4.0)
@@ -95,11 +95,11 @@ class WeeklySeriesTest {
         }
     }
 
-    // Races stay whatever I choose
+    // Races always stay
     @Test
     fun `a race day gets nothing`() {
         plan = season()
-        stored["race"] = Race("Invented", "2027-01-20", Race.B)
+        stored["race"] = Race("Test race", "2027-01-20", Race.B)
         add(run, WeeklySeries.Conflicts.REPLACE)
         fill()
         assertEquals(listOf("2027-01-06", "2027-01-13"), workouts().map { it.day.toString() })
@@ -172,9 +172,9 @@ class WeeklySeriesTest {
         oneMoreWeek(TestPlans.ride("b5", "2027-02-03"))
         fill()
         assertEquals("2027-02-04", workouts().last().day.toString())
-        // Moved again, they are still the same ones, and one I put elsewhere stays there.
+        // Moved again, they are still the same ones, and one that the user moved elsewhere stays there.
         save(planner().moveAll(workouts().first(), LocalDate.parse("2027-01-05"), "morning", "second"))
-        stored["b3"] = PlanChange("Invented", newDay = "2027-01-23")
+        stored["b3"] = PlanChange("Test workout", newDay = "2027-01-23")
         plan = checkNotNull(plan).let { it.copy(workouts = it.workouts + TestPlans.of(TestPlans.ride("b6", "2027-02-10")).workouts) }
         fill()
         assertEquals(listOf("b1 01-05", "other 01-08", "b2 01-12", "b3 01-23", "b4 01-27", "b5 02-02", "b6 02-09"), workouts().map { "${it.id} ${it.day.toString().drop(5)}" })
@@ -218,7 +218,7 @@ class WeeklySeriesTest {
         save(planner().repeat(workouts().first(), made, WeeklySeries.Conflicts.SKIP, "series"))
         fill()
         assertEquals(listOf("2027-01-06 CUSTOM - Hills 40", "2027-01-13 CUSTOM - Hills 25"), on(LoggedSport.RUN))
-        // Also one I added myself.
+        // Also one that the user added.
         stored.clear()
         plan = season()
         stored["mine"] = run
@@ -249,21 +249,21 @@ class WeeklySeriesTest {
         assertEquals(1200L, short.durationS)
         val swim = CustomWorkout(LoggedSport.SWIM, "Swim", today.toString(), 2000, targetRpe = 3.0, distanceM = 1000.0).shortened(60.0) { _, _ -> 500.0 }
         assertEquals(500.0 to 1000L, swim.distanceM to swim.durationS)
-        val lift = Exercise("Invented", ExerciseKind.BODYWEIGHT, sets = 3, reps = 8).toDo("e")
+        val lift = Exercise("Pull-up", ExerciseKind.BODYWEIGHT, sets = 3, reps = 8).toDo("e")
         val sets = checkNotNull(customOf("Strength", listOf(lift), today)).shortened(60.0) { meters, _ -> meters }.strengthOrNull()
         assertEquals(listOf(2) to 2, checkNotNull(sets).sets to checkNotNull(sets.exercises).single().sets.size)
         assertNull(customOf(ride, today).shortened(50.0) { meters, _ -> meters }.templateJson)
     }
 
-    // CAL-4: my own order in a day comes before that of the plan
+    // CAL-4: the user's own order of a day comes before that of the plan
     @Test
     fun `workouts of a day stand in my order`() {
         plan = mixed
         stored["added"] = run.copy(name = "Extra")
         assertEquals(listOf("s1", "r1", "added"), workouts().take(3).map { it.id })
-        listOf(customChangeId("added"), "r1", "s1").forEachIndexed { place, id -> stored[id] = PlanChange("Invented", place = place) }
+        listOf(customChangeId("added"), "r1", "s1").forEachIndexed { place, id -> stored[id] = PlanChange("Test workout", place = place) }
         assertEquals(listOf("added", "r1", "s1"), workouts().take(3).map { it.id })
-        // The one I change takes over the place, also once it is done.
+        // The changed one takes the place, also once it is done.
         stored["mine"] = run.copy(day = today.plusDays(1).toString(), replacesId = "r1")
         assertEquals(listOf("added", "mine", "s1"), workouts().take(3).map { it.id })
         assertTrue(workouts().first().day.dayOfWeek == DayOfWeek.WEDNESDAY)

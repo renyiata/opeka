@@ -51,14 +51,14 @@ private fun PopupButton(icon: ImageVector, text: String, onClick: () -> Unit) = 
     }
 }
 
-/** After I tapped the free part of a day (CAL-4). */
+/** Opens after a tap on the free part of a day (CAL-4). */
 @Composable
 fun DayDialog(day: LocalDate, log: LogUi, add: () -> Unit, logInjury: () -> Unit, openMarks: () -> Unit, close: () -> Unit) = AlertDialog(
     onDismissRequest = close,
     title = { Text(day.asLongText()) },
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // CAL-5
+            // Workouts can be added from today on (CAL-5).
             if (day >= log.today) PopupButton(BrickIcons.plus, "Add workout") { close(); add() }
             PopupButton(BrickIcons.heart, "Log injury, illness or travel") { close(); logInjury() }
             val marks = log.marks.filter { it.covers(day) }.map { it.record.kind }.distinct()
@@ -71,7 +71,7 @@ fun DayDialog(day: LocalDate, log: LogUi, add: () -> Unit, logInjury: () -> Unit
 /** Whether there are more of its kind to change with it. A brick is always changed alone (CAL-31). */
 fun LogUi.hasMoreLike(session: List<DayWorkout>): Boolean = session.singleOrNull()?.let { series.sameKind(it).size > 1 } == true
 
-/** Before a change of one that has more of its kind (CAL-31). */
+/** Asks which ones to change if there are more of the same kind (CAL-31). */
 @Composable
 fun EditWhichDialog(one: DayWorkout, log: LogUi, close: () -> Unit, edit: (all: Boolean) -> Unit) = AlertDialog(
     onDismissRequest = close,
@@ -87,7 +87,7 @@ fun EditWhichDialog(one: DayWorkout, log: LogUi, close: () -> Unit, edit: (all: 
     confirmButton = { TextButton(close) { Text("Cancel") } },
 )
 
-/** After I held a workout without moving it (CAL-4, CAL-31). */
+/** Opens when a workout was held without moving it (CAL-4, CAL-31). */
 @Composable
 fun SessionDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, edit: (id: String, all: Boolean) -> Unit, close: () -> Unit) {
     var step by rememberSaveable { mutableStateOf("choose") }
@@ -130,14 +130,17 @@ fun EditPartDialog(parts: List<DayWorkout>, close: () -> Unit, edit: (String) ->
     confirmButton = { TextButton(close) { Text("Cancel") } },
 )
 
-/** Tests are among all of a kind, but never without a word (CAL-31). */
+/** Says that tests are among the workouts to change (CAL-31). */
 @Composable
 fun TestsOf(one: DayWorkout, log: LogUi) {
     val tests = log.series.sameKind(one).filter { it.content?.test == true }
     if (tests.isNotEmpty()) Warning("This includes ${if (tests.size == 1) "a test" else "${tests.size} tests"}: ${tests.take(3).joinToString(", ") { "${it.name}, ${it.day.asShortText()}" }}.")
 }
 
-/** The trash can, on the page of a workout or from the calendar. A brick goes as a whole. [offersAll]: also its whole kind. */
+/**
+ * The remove button on the page of a workout or in the calendar. A brick is removed as a whole. [offersAll]: also
+ * offers its whole kind.
+ */
 @Composable
 fun RemoveDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, close: () -> Unit, done: () -> Unit, offersAll: Boolean = false) {
     val one = session.first()
@@ -172,7 +175,7 @@ fun RemoveDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, clo
             }
         },
         confirmButton = {
-            // The other part of a brick stays, so its planned part can only come back.
+            // The other part of the brick stays, so its planned part can only come back.
             if (instead?.brick == null) {
                 Button({
                     close()
@@ -186,7 +189,7 @@ fun RemoveDialog(session: List<DayWorkout>, log: LogUi, actions: LogActions, clo
     )
 }
 
-/** A workout of every week meets others: one answer for all days (CAL-31). */
+/** Asks once for all days if a weekly workout meets others (CAL-31). */
 @Composable
 fun ConflictDialog(custom: CustomWorkout, without: DayWorkout?, log: LogUi, close: () -> Unit, save: (WeeklySeries.Conflicts) -> Unit) {
     val found = log.series.conflictsOf(custom, without)
@@ -207,7 +210,7 @@ fun ConflictDialog(custom: CustomWorkout, without: DayWorkout?, log: LogUi, clos
     )
 }
 
-/** What to save after I dropped a workout at another place of its own day (CAL-4). Null if the order stays. */
+/** What to save after a workout was dropped at another place of its own day (CAL-4). Null if the order stays. */
 fun LogUi.reordered(id: String, before: String?): List<RecordWork>? {
     val day = workouts.find { it.sessionId == id }?.day ?: return null
     val order = movableOn(day).map { it.first().sessionId }
@@ -219,7 +222,10 @@ fun LogUi.reordered(id: String, before: String?): List<RecordWork>? {
 
 private fun LogUi.movableOn(day: LocalDate) = workouts.filter { it.day == day }.sessions().filter { it.canChange(today) }
 
-/** Below an evening workout it is one too, and above a morning one the other way round. Null: the place says nothing. */
+/**
+ * A place below an evening workout means evening, and one above a morning workout means morning. Null: the place
+ * doesn't decide it.
+ */
 fun LogUi.partAt(id: String, day: LocalDate, before: String?): String? {
     val rest = movableOn(day).filter { it.first().sessionId != id }
     val at = rest.indexOfFirst { it.first().sessionId == before }.takeIf { it >= 0 } ?: rest.size
@@ -241,7 +247,7 @@ fun LogUi.placedAt(id: String, day: LocalDate, before: String?, part: String?): 
         when {
             session != held -> RecordWork(first.changeId, change)
             first.planned != null -> RecordWork(first.changeId, change.copy(newDay = if (day == first.day) change.newDay else "$day", part = part ?: change.part, removed = false))
-            // Alone on its day, one I added needs no place.
+            // A single workout of a day that the user added needs no place.
             else -> RecordWork(first.changeId, change).takeIf { order.size > 1 || old != null }
         }
     }
@@ -249,7 +255,7 @@ fun LogUi.placedAt(id: String, day: LocalDate, before: String?, part: String?): 
     return placed + listOfNotNull(mine?.custom?.let { RecordWork(mine.id, it.copy(day = "$day")) })
 }
 
-/** The same, where the plan would have it on that day. */
+/** The same, at the place that the plan would give it on that day. */
 fun LogUi.movedTo(id: String, day: LocalDate, part: String): List<RecordWork> {
     val first = workouts.find { it.sessionId == id } ?: return emptyList()
     val old = changes[first.changeId]
@@ -260,5 +266,5 @@ fun LogUi.movedTo(id: String, day: LocalDate, part: String): List<RecordWork> {
     return listOf(RecordWork(first.changeId, (old ?: PlanChange(name)).copy(newDay = "$day", part = part, removed = false, place = null)))
 }
 
-/** What moves together: the whole brick, or the workout. */
+/** The ID of what moves together: the whole brick, or the workout. */
 val DayWorkout.sessionId get() = brick?.id ?: id

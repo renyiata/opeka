@@ -1,16 +1,19 @@
 import * as THREE from "three";
 import type { ThemeName } from "./messages.ts";
 
-/** What the air does to the light, the same for everything that is drawn. Zero everywhere means plain fog and no change of colors. */
+/**
+ * The atmosphere, shared by every material: fog, haze and color grading. Zero everywhere means plain fog and unchanged
+ * colors.
+ */
 export interface Air {
-  /** Where fog begins and where nothing is seen any more. */
+  /** The distances at which fog begins and at which it hides everything. */
   reach: { value: THREE.Vector2 };
-  /** The warm light that haze has towards the sun. */
+  /** The warm color of haze toward the sun. */
   hazeSun: { value: THREE.Color };
   hazeToSun: { value: THREE.Vector3 };
-  /** How thick it is near the ground, and how many meters up it gets thin. */
+  /** The density of the haze near the ground, and the height in meters at which it thins out. */
   hazeLow: { value: THREE.Vector2 };
-  /** The colors of a world: more of red, green and blue, and how much more color and contrast. */
+  /** The color grading of a world: a factor for red, green and blue, and the added saturation and contrast. */
   gradeTint: { value: THREE.Color };
   gradeMore: { value: THREE.Vector2 };
 }
@@ -19,7 +22,7 @@ export const newAir = (): Air => ({
   hazeLow: { value: new THREE.Vector2(0, 8) }, gradeTint: { value: new THREE.Color(0) }, gradeMore: { value: new THREE.Vector2() },
 });
 
-/** Small steps: it is still the same world. */
+/** The grading is subtle, so every world keeps its own colors. */
 export const GRADES: Record<ThemeName, { tint: readonly [number, number, number]; color: number; contrast: number }> = {
   mountain: { tint: [-0.01, 0.005, 0.03], color: 0.08, contrast: 0.05 },
   coast: { tint: [0.05, 0.01, -0.02], color: 0.1, contrast: 0.04 },
@@ -31,10 +34,13 @@ export const GRADES: Record<ThemeName, { tint: readonly [number, number, number]
   plains: { tint: [0.045, 0.02, -0.04], color: 0.08, contrast: 0.04 },
 };
 
-/** How bright the haze is towards the sun: `near` is 1 there. The sky uses the same, or the ground would not fade into it. */
+/**
+ * The brightness of the haze toward the sun: `near` is 1 there. The sky uses the same function, or the ground would not
+ * fade into it.
+ */
 export const GLOW = "float glowOf(float near) { float n = near * near; float n4 = n * n; return n4 * n4 * near; }";
 
-/** From which part of the view on things fade in. */
+/** The part of the view distance at which objects begin to fade in. */
 export const FADE_FROM = 0.68;
 
 const { ShaderChunk } = THREE;
@@ -42,9 +48,9 @@ const swap = (name: keyof typeof ShaderChunk, from: string, to: string) => {
   if (!ShaderChunk[name].includes(from)) throw new Error(`three.js has changed: ${name}`);
   ShaderChunk[name] = ShaderChunk[name].replace(from, to);
 };
-// The shaders of three.js are put together from these parts, so all materials get the same haze and colors.
+// three.js builds its shaders from these chunks, so all materials get the same haze and grading.
 ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\n varying vec3 vHaze;\n#endif";
-// From the camera, but turned as the world is.
+// The view direction in world space.
 ShaderChunk.fog_vertex = "#ifdef USE_FOG\n vHaze = mvPosition.xyz * mat3(viewMatrix);\n#endif";
 ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform vec3 hazeSun; uniform vec3 hazeToSun; uniform vec2 hazeLow; varying vec3 vHaze;
@@ -73,11 +79,11 @@ ShaderChunk.tonemapping_pars_fragment += `
     return max(mix(vec3(0.2), color, 1.0 + gradeMore.y), 0.0);
   }`;
 swap("tonemapping_fragment", "toneMapping( gl_FragColor.rgb )", "toneMapping( graded( gl_FragColor.rgb ) )");
-// Shadows end softly at the edge of their square, and cost nothing outside it.
+// Shadows fade out at the edge of the shadow map, and nothing is sampled outside it.
 const EDGE = "vec2 inside = min( shadowCoord.xy, 1.0 - shadowCoord.xy );\n shadowIntensity *= smoothstep( 0.0, 0.24, min( inside.x, inside.y ) );\n bool frustumTest = inFrustum && shadowIntensity > 0.0 && shadowCoord.z <= 1.0;";
 swap("shadowmap_pars_fragment", "bool frustumTest = inFrustum && shadowCoord.z <= 1.0;", EDGE);
 
-/** Gives a material of three.js the numbers of the air. Its own changes stay. */
+/** Gives a three.js material the uniforms of the atmosphere. Its own shader changes stay. */
 export function inAir<M extends THREE.Material>(material: M, air: Air): M {
   const own = material.onBeforeCompile;
   const key = material.customProgramCacheKey();

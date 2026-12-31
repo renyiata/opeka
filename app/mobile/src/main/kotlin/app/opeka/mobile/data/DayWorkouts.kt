@@ -24,20 +24,20 @@ data class DayWorkout(
     val sport: LoggedSport,
     val name: String,
     val seconds: Long,
-    /** What it was designed for. Null if nobody said. */
+    /** The RPE it was designed for. Null if it is unknown. */
     val expectedRpe: Double?,
     /** Null if there is nothing to calculate it from. */
     val stress: Double?,
     val blocks: List<EffortBlock> = emptyList(),
-    /** What a log of it points to: a planned or a custom workout. */
+    /** The ID that a log of it points to: a planned or a custom workout. */
     val planId: String? = null,
     val custom: CustomWorkout? = null,
     val planned: PlannedWorkout? = null,
-    /** What [custom] was made from. */
+    /** The template that [custom] was made from. */
     val template: PlannedWorkout? = null,
-    /** What to lift. */
+    /** The exercises of a strength workout. */
     val exercises: List<WorkoutExercise> = emptyList(),
-    /** Only for an indoor ride. */
+    /** Only set for an indoor ride. */
     val workout: Workout? = null,
     val log: LoggedWorkout? = null,
     val ride: RideSummary? = null,
@@ -46,22 +46,22 @@ data class DayWorkout(
     val content get() = planned ?: template
 
     val isDone get() = log != null || ride != null
-    /** UI-13. A test is always hard. */
+    /** How hard the workout is (UI-13). A test is always hard. */
     val difficulty get() = if (content?.test == true) Difficulty.HARD else expectedRpe?.let(Difficulty::of)
 
-    /** FUEL-1. The parts of a brick are one session. */
+    /** Whether to ask for the fuel (FUEL-1). The parts of a brick are one session. */
     val needsFuel get() = needsFuel(sport, brick?.let { it.minutes * 60L } ?: seconds)
 
     val brick get() = planned?.brick
 
-    /** UI-13 */
+    /** Whether to show the open water icon (UI-13). */
     val isOpenWater get() = sport == LoggedSport.SWIM && (log?.water ?: content?.place) == "open_water"
 
-    /** What a log keeps of it. */
+    /** The copy of the plan that a log keeps. */
     val planJson: String? get() = custom?.let { RecordType.write(it).toString() } ?: planned?.toJson()
 }
 
-/** One for the whole brick: the average of its parts by their time. */
+/** The difficulty of the whole brick: the average of its parts by their time. */
 val List<DayWorkout>.difficulty: Difficulty? get() {
     singleOrNull()?.let { return it.difficulty }
     val known = filter { it.expectedRpe != null }
@@ -72,20 +72,21 @@ val List<DayWorkout>.difficulty: Difficulty? get() {
 /** The parts of a brick together, everything else alone, in the same order (CAL-9). */
 fun List<DayWorkout>.sessions(): List<List<DayWorkout>> = groupBy { it.brick?.id ?: it.id }.values.toList()
 
-/** BIKE-2: whether the bike goes back on the trainer after this ride. [this] is in the order of the calendar. */
+/** Whether the bike goes back on the trainer after this ride (BIKE-2). [this] is in the order of the calendar. */
 fun List<DayWorkout>.needsCleanBike(ride: DayWorkout): Boolean {
     if (ride.sport != LoggedSport.OUTDOOR_BIKE) return false
     val next = drop(indexOfFirst { it.id == ride.id } + 1).find { it.sport == LoggedSport.OUTDOOR_BIKE || it.sport == LoggedSport.INDOOR_BIKE }
     return next?.sport == LoggedSport.INDOOR_BIKE && !next.isDone
 }
 
-/** FUEL-1 */
+/** Whether a session is long enough to ask for the fuel (FUEL-1). */
 fun needsFuel(sport: LoggedSport, seconds: Long) =
     seconds > 90 * 60 && (sport == LoggedSport.RUN || sport == LoggedSport.OUTDOOR_BIKE || sport == LoggedSport.INDOOR_BIKE)
 
 /**
- * All workouts that are done, and every planned one that isn't, where I moved it, also if its day is over. A custom workout whose day passed
- * without a log is left out, as if it never existed (CUST-6), and the planned one it replaced is back.
+ * All workouts that are done, and every planned one that isn't, on the day it was moved to, also if that day is over. A
+ * custom workout whose day passed without a log is left out, as if it never existed (CUST-6), and the planned one it
+ * replaced is back.
  *
  * [rideStress] has the stress from recorded power for each ride that has any (requirements section 8).
  */
@@ -106,7 +107,7 @@ fun dayWorkouts(
             ?.takeIf { LocalDate.parse(it.day) >= today && entry.id !in doneFor }
             ?.let { customDay(entry.id, it) }
     }
-    // By the ID, which a workout keeps in every version of the plan. So one that is done stays done (SYS-5).
+    // By the ID, which a workout keeps in every version of the plan. So a completed workout stays completed (SYS-5).
     val taken = doneFor + (done + open).mapNotNull { it.custom?.replacesId }
     val lifts = lifts(entries)
     val changes = planChanges(entries)
@@ -116,21 +117,21 @@ fun dayWorkouts(
     val parts = mine?.workouts.orEmpty().associate { it.id to it.part }
     fun isEvening(it: DayWorkout) = (parts[it.planId] ?: it.planned?.part ?: parts[it.custom?.replacesId]) != MORNING
     val ofPlan = plan?.workouts.orEmpty().associate { it.id to it.changeId }
-    // The one I changed takes over the place of the planned one.
+    // A changed workout takes over the place of the planned one.
     fun placeOf(it: DayWorkout) = listOf(it.planId?.let(::customChangeId), ofPlan[it.planId], ofPlan[it.custom?.replacesId])
         .firstNotNullOfOrNull { id -> changes[id]?.place } ?: Int.MAX_VALUE
-    // My own order first (CAL-4), then that of the plan (CAL-11). The IDs of the others grow with time.
+    // The user's own order comes first (CAL-4), then that of the plan (CAL-11). The IDs of the others grow with time.
     return (done + open + planned).sortedWith(
         compareBy({ it.day }, ::placeOf, ::isEvening, { place[it.planId] ?: place[it.custom?.replacesId] ?: Int.MAX_VALUE }, { it.id }),
     )
 }
 
-/** What I removed from today on, and can put back (CAL-4). */
+/** Workouts that were removed from today on and can be put back (CAL-4). */
 fun removedWorkouts(entries: List<LogEntry>, today: LocalDate, plan: SeasonPlan?): List<DayWorkout> =
     plan?.changedBy(planChanges(entries), removed = true)?.workouts.orEmpty()
         .filter { LocalDate.parse(it.day) >= today }.map { plannedDay(it, lifts(entries)) }
 
-/** REV-11: every planned workout from [first] until the day [end], where I moved it and also if it is done. */
+/** Every planned workout from [first] until the day [end], on the day it was moved to, also if it is done (REV-11). */
 fun SeasonPlan.plannedIn(first: LocalDate, end: LocalDate, changes: Map<String, PlanChange>, lifts: List<Pair<String, Exercise>>): List<DayWorkout> =
     changedBy(changes).workouts.filter { LocalDate.parse(it.day) in first..<end }.map { plannedDay(it, lifts) }
 
@@ -149,7 +150,7 @@ private fun plannedDay(planned: PlannedWorkout, lifts: List<Pair<String, Exercis
         name = planned.name,
         seconds = seconds,
         expectedRpe = rpe,
-        // Requirements section 8: only an indoor ride follows its watts.
+        // Only an indoor ride follows its watts (requirements section 8).
         stress = workout?.takeIf { !planned.test && planned.sport == LoggedSport.INDOOR_BIKE }?.let { Stress.planned(it.expand()) }
             ?: sets?.stress ?: rpe?.let { stress(planned.sport, seconds, it) },
         blocks = sets?.blocks() ?: planned.effort(),
@@ -165,7 +166,7 @@ private fun PlannedWorkout.effort(): List<EffortBlock> =
 
 private fun PlannedWorkout.setsNow(usual: Int) = ((if (halfSets) (usual + 1) / 2 else usual) - (fewerSets ?: 0)).coerceAtLeast(1)
 
-/** My exercises as they are now. In easier weeks, half the sets, rounded up (STR-8, STR-12). */
+/** The user's exercises with their current targets. In easier weeks, half the sets, rounded up (STR-8, STR-12). */
 private fun PlannedWorkout.exercises(lifts: List<Pair<String, Exercise>>): List<WorkoutExercise> = strength.flatMap { wire ->
     val which = StrengthWorkout.entries.find { it.wire == wire } ?: return@flatMap emptyList()
     lifts.filter { (_, it) -> it.position(which) != null }
@@ -178,7 +179,7 @@ fun customDay(id: String, custom: CustomWorkout): DayWorkout {
     val steps = workout?.expand().orEmpty()
     val template = custom.templateJson?.let(PlannedWorkout::read)
     val isTest = template?.test == true || workout?.isTest == true
-    // From the sets as they count now, because the saved effort can be from before STR-17 changed.
+    // Calculated from the sets with the current formula, because the saved effort can be from before STR-17 changed.
     val rpe = if (isTest) null else custom.strengthOrNull()?.rpe ?: custom.targetRpe ?: ExpectedRpe.of(steps)?.rpe
     return DayWorkout(
         id = id,
@@ -220,7 +221,7 @@ private fun LoggedWorkout.stress(rpe: Double, planned: List<String>): Double {
 
 private fun loggedDay(id: String, log: LoggedWorkout): DayWorkout {
     val plan = log.planJson?.let(::customOrNull)?.let { customDay(id, it) }
-    // Always from what I did. A skipped RPE counts as the one it was designed for.
+    // Always from what was really done. A skipped RPE counts as the one it was designed for.
     val planned = log.planJson?.let(PlannedWorkout::read)
     val designed = plan?.expectedRpe ?: planned?.rpe ?: StrengthSets.of(log.exercises())?.rpe?.takeIf { planned != null }
     val rpe = log.rpe?.toDouble() ?: designed
@@ -268,12 +269,12 @@ private fun riddenDay(ride: RideSummary, fromPower: Double?, zone: ZoneId): DayW
     )
 }
 
-/** LOG-7, LOG-8. Null means there is nothing to compare with. */
+/** Whether to ask about an unusual RPE (LOG-7, LOG-8). Null means there is nothing to compare with. */
 fun DayWorkout.checkRpe(reported: Int): RpeCheck? =
     ride?.expected?.check(reported)
         ?: expectedRpe?.let { checkRpe(it, easy = sport != LoggedSport.STRENGTH && Difficulty.of(it) == Difficulty.EASY, reported) }
 
-/** CUST-4 */
+/** The start of the name of every custom workout (CUST-4). */
 const val CUSTOM_PREFIX = "CUSTOM - "
 
 fun LoggedSport.text() = when (this) {
@@ -294,12 +295,12 @@ fun CustomWorkout.rideOrNull(): Workout? = workoutJson?.takeIf { sport == Logged
 fun CustomWorkout.strengthOrNull(): StrengthSets? = workoutJson?.takeIf { sport == LoggedSport.STRENGTH }?.let {
     try {
         Json.decodeFromString<StrengthSets>(it)
-    } catch (_: IllegalArgumentException) { // Includes SerializationException
+    } catch (_: IllegalArgumentException) { // SerializationException is one of these.
         null
     }
 }
 
-/** From the copy in a log or ride. Null for a workout I made up myself. */
+/** The copy of the plan in a log or ride. Null for a workout that the user made up. */
 fun contentOf(planJson: String): PlannedWorkout? =
     PlannedWorkout.read(planJson) ?: customOrNull(planJson)?.templateJson?.let(PlannedWorkout::read)
 

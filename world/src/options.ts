@@ -1,13 +1,16 @@
-/** How much is drawn at most (VIEW-14). Chosen in the app's settings: High on a tablet, Low on a phone. quality.ts takes away from it. */
+/**
+ * The limits for the picture (VIEW-14), chosen in the app's settings. quality.ts reduces the detail when the tablet is
+ * slow or warm.
+ */
 export interface Preset {
-  /** Pixels along the longer side of the picture. */
+  /** The resolution along the longer side of the picture, in pixels. */
   longSide: number;
-  /** 0: only a soft dark spot under the vehicle. */
+  /** The size of the shadow map. 0: only a contact shadow under the vehicle. */
   shadowMap: number;
-  /** How far ahead things are drawn. Fog ends before it. */
+  /** The view distance in meters. Fog ends before it. */
   viewM: number;
   hasGrass: boolean;
-  /** Drops or flakes. */
+  /** The number of drops or flakes. */
   falling: number;
   anisotropy: number;
 }
@@ -17,9 +20,9 @@ export const PRESETS: Record<PresetName, Preset> = {
   high: { longSide: 2200, shadowMap: 2048, viewM: 400, hasGrass: true, falling: 1300, anisotropy: 8 },
 };
 export const FARTHEST_M = Math.max(...Object.values(PRESETS).map((preset) => preset.viewM));
-/** The shadows cover a square of this size. */
+/** The size of the square that the shadow map covers, in meters. */
 export const SHADOWS_M = 92;
 
-/** What can be turned off to find out what it costs. The app has the same names in ViewFeed.kt. */
+/** Parts that can be turned off to measure their cost. The app has the same names in ViewFeed.kt. */
 export const TOGGLES = ["cap", "ao", "blobs", "skies", "haze", "lights", "ground", "cue"] as const;
 export type Toggle = (typeof TOGGLES)[number];

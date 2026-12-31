@@ -3,10 +3,16 @@ package app.opeka.mobile.sync
 import java.net.URI
 import java.net.URISyntaxException
 
-/** Where to log in (SYS-22). [certificate] is the root certificate I confirmed, or null if Android already trusts it. */
+/**
+ * Where to log in (SYS-22). [certificate] is the root certificate the user confirmed, or null if Android already trusts
+ * it.
+ */
 data class ChosenServer(val address: String, val certificate: String? = null)
 
-/** What I typed as an address the app can use, or null. Always HTTPS, and only a name or number with an optional port. */
+/**
+ * Turns the typed text into an address the app can use, or null. Always HTTPS, and only a name or number with an
+ * optional port.
+ */
 fun serverAddress(typed: String): String? {
     val text = typed.trim()
     val uri = try {

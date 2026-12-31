@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    SYS-22: HTTPS only. For the server I entered, the app trusts Android's public certificate authorities, or only the
-    root certificate I confirmed (RootCertificate.kt). It never trusts a certificate installed on the device.
+    HTTPS only (SYS-22). For the user's server, the app trusts Android's public certificate authorities, or only the
+    root certificate that the user confirmed (RootCertificate.kt). It never trusts a certificate installed on the device.
     brickyard.home.arpa is the first server the app was made for. It has its own root certificate, bundled here.
 -->
 <network-security-config>

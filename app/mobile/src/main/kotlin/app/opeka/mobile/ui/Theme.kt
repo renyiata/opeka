@@ -39,7 +39,7 @@ object Brick {
     val warn get() = pick(0xFFF2B84B, 0xFF744B00)
     val onWarn get() = pick(0xFF241A05, 0xFFFFFFFF)
 
-    /** A decrease in the weekly review. */
+    /** Marks a decrease in the weekly review. */
     val less get() = pick(0xFFFF6B5E, 0xFFA6261C)
 
     /** Measured power in graphs. Told apart from [brick], the target, with any color vision. */
@@ -48,7 +48,7 @@ object Brick {
     /** Measured cadence in graphs, lighter than every other line. */
     val cadence get() = pick(0xFFF3E3A6, 0xFF786308)
 
-    /** The colors in docs/screens/app.html: a background for each sport (UI-3), and for days in the calendar (UI-5). */
+    /** A background for each sport (UI-3), and for days in the calendar (UI-5). */
     val run get() = pick(0xFF7D2A25, 0xFFEFB4AD)
     val swim get() = pick(0xFF1F4B82, 0xFFB3CDEB)
     val bike get() = pick(0xFF1F5C3B, 0xFFACD5BA)
@@ -80,7 +80,10 @@ object Brick {
     }
 }
 
-/** [light] is my choice in Settings. A ride is always dark, so its screen and the panels over the 3D view read the same in any light (VIEW-8). */
+/**
+ * [light] is the user's choice in Settings. A ride is always dark, so its screen and the panels over the 3D view look
+ * the same in any light (VIEW-8).
+ */
 @Composable
 fun OpekaTheme(light: Boolean = false, content: @Composable () -> Unit) {
     // Before anything below reads a color.

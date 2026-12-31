@@ -1,4 +1,4 @@
-"""One of each sport a week, a year ahead, and levels that go up (CAL-27 to CAL-30). All values are invented."""
+"""One of each sport a week, a year ahead, and levels that go up (CAL-27 to CAL-30)."""
 
 import itertools
 from dataclasses import replace
@@ -54,7 +54,7 @@ def test_the_sports_take_turns(title: str, library: Library) -> None:
     )
 
 
-# CAL-3, CAL-21, CAL-27: my time and the rest days are the last word
+# CAL-3, CAL-21, CAL-27: the available time and the rest days come first
 @pytest.mark.parametrize("title", SHORT)
 def test_the_plan_never_takes_more_than_my_time(title: str, library: Library) -> None:
     inputs = SHORT[title]
@@ -150,7 +150,7 @@ def test_weeks_away_and_the_other_levels(library: Library) -> None:
     assert good_months(rules, "advanced", weeks, first, end) == 0
     ill = [replace(one, away=True, done=0) if one.monday.month == 3 else one for one in months(*(0,) * 5)]
     assert good_months(rules, "beginner", ill, first, ill[-1].monday + WEEK) == 4
-    # A month that isn't over, or that I began in the middle of.
+    # A month that isn't over yet, or in which training began.
     assert good_months(rules, "beginner", months(0, 0), first, date(2026, 2, 20)) == 1
     assert good_months(rules, "beginner", months(0, 0), date(2026, 1, 14), date(2026, 3, 2)) == 1
 

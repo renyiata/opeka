@@ -5,10 +5,10 @@ package app.opeka.core.workout
  * the caps of TargetGuard hold as for any other ride: 150% by feel and 200% in a test.
  */
 enum class FirstTest(val title: String, val referenceWatts: Int) {
-    /** 50 W and 10 W more each minute, to at most 200 W. */
+    /** Starts at 50 W and adds 10 W each minute, to at most 200 W. */
     GENTLE("First FTP test, gentle", 100),
 
-    /** 100 W and 20 W more each minute, to at most 400 W. */
+    /** Starts at 100 W and adds 20 W each minute, to at most 400 W. */
     STANDARD("First FTP test, standard", 200),
     ;
 
@@ -30,7 +30,7 @@ enum class FirstTest(val title: String, val referenceWatts: Int) {
     )
 
     companion object {
-        /** As in P4. */
+        /** The FTP in % of the best minute, as in P4. */
         const val FTP_PERCENT_OF_BEST_MINUTE = 75.0
 
         /** Warm-up and cool-down, as in P4. */
@@ -48,7 +48,7 @@ object ByFeel {
     const val STEP_WATTS = 5
     const val MOST_WATTS = 150
 
-    /** As long as [planned]. Its targets are left out: they are percentages of an FTP that nobody knows. */
+    /** The same length as [planned]. Its targets are left out: they are percentages of an unknown FTP. */
     fun of(planned: Workout, id: String) = Workout(
         schema = Workout.SUPPORTED_SCHEMA,
         id = id,
@@ -60,5 +60,8 @@ object ByFeel {
     )
 }
 
-/** Per 100 yd, until I enter a pool pace or log a pool swim with a distance (P55). It only turns a distance into time. */
+/**
+ * Seconds per 100 yd, until the user enters a pool pace or logs a pool swim with a distance (P55). It only turns a
+ * distance into time.
+ */
 const val USUAL_POOL_PACE_S = 180

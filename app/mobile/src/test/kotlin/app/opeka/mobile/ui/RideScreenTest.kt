@@ -126,7 +126,7 @@ class RideScreenTest {
     @Test
     fun `everything fits on the phone`() = checkEveryState()
 
-    // RIDE-12: watts instead of percentages of an FTP that I don't have
+    // RIDE-12: watts instead of percentages of an FTP that isn't known
     @Test
     fun `a ride by feel changes by 5 W and shows no percentage`() {
         show(TestRides.riding.copy(byFeel = true, hasFtp = false, offerLowerIntensity = true))
@@ -221,7 +221,7 @@ class RideScreenTest {
     @Test
     @Config(qualifiers = "w1480dp-h924dp-xhdpi")
     fun `the standard screen says why it is back`() {
-        world = world(false, "The 3D view stopped. Your ride goes on.")
+        world = world(false, "The 3D view stopped. Your ride continues.")
         show(TestRides.riding)
         compose.onNodeWithText("The 3D view stopped.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("3D view").assertIsDisplayed()

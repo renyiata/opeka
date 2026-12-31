@@ -13,16 +13,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Reads the tour aloud (UI-18). */
 interface TourVoice {
-    /** Until it has said [text]. False if this device has no voice. */
+    /** Returns after [text] was spoken. False if this device has no voice. */
     suspend fun say(text: String): Boolean
     fun hush()
     fun close()
 }
 
-/** A test has none. */
+/** A test replaces this with a voice that is silent. */
 val LocalTourVoice = staticCompositionLocalOf<(Context) -> TourVoice> { ::AndroidVoice }
 
-/** The voice that comes with Android. It works without a network, and nothing of mine goes through it: only the texts of the tour. */
+/**
+ * The voice that comes with Android. It works without a network, and gets nothing private: only the texts of the tour.
+ */
 class AndroidVoice(context: Context) : TourVoice {
     private val ready = CompletableDeferred<Boolean>()
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -40,7 +42,7 @@ class AndroidVoice(context: Context) : TourVoice {
         audio.requestAudioFocus(focus)
         try {
             if (speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tour") != TextToSpeech.SUCCESS) return false
-            // Should the engine never say that it is done.
+            // Stops waiting if the engine never reports the end.
             withTimeoutOrNull(MOST_MS) { end.await() }
             return true
         } finally {

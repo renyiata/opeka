@@ -46,7 +46,7 @@ def server_lock(config: Config) -> Iterator[None]:
 
 
 def sync_folder(folder: Path) -> None:
-    """Makes a rename in this folder survive a crash."""
+    """Makes sure that a rename in this folder survives a crash."""
     fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(fd)
@@ -59,7 +59,7 @@ def journal_of(database: Path) -> Path:
 
 
 def remove_temporary(database: Path) -> None:
-    """Only for files this program made under a temporary name. Never call it with a real database."""
+    """Deletes files this program made under a temporary name. Never call it with a real database."""
     for path in (database, journal_of(database)):
         path.unlink(missing_ok=True)
 
@@ -100,7 +100,7 @@ def _run_test(path: Path, config: Config) -> None:
         if read_test_rows(db) != rows:
             raise Refused("The storage test failed: an undone write was not undone.")
 
-    # The same process must get in now. Otherwise it was an error that kept it out, not the lock.
+    # The same process must get in now. Otherwise an error kept it out, and not the lock.
     after = probe(path, config.data_dir / LOCK_NAME)
     if after != {"read": "ok", "write": "ok", "server_lock": "locked"}:
         raise Refused(f"The storage test failed: a second process could not use the database afterwards: {after}")

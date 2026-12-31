@@ -1,0 +1,16 @@
+# Used by compose.caddy.yaml. The address comes from .env.
+{$OPEKA_ADDRESS} {
+	tls internal
+
+	# The app asks for the public root certificate before the first login. The path is fixed, so the private key
+	# in the same folder can't be requested.
+	handle /api/v1/certificate {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		file_server
+	}
+
+	handle {
+		reverse_proxy opeka-server-1:8000
+	}
+}

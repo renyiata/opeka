@@ -28,21 +28,17 @@ figure{margin:0}figcaption{font-size:14px;margin-bottom:6px}
 .next{font-size:20px;border-top:1px solid var(--line);padding-top:12px}
 .graph svg{display:block;width:100%}
 .gl{display:flex;justify-content:space-between;font-size:15px;color:var(--dim);margin-top:4px}
-.ctl{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1fr 1fr;gap:10px}
-.ctl button{font:600 18px system-ui,"Segoe UI",Roboto,sans-serif;min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px}
-.ctl .p{background:var(--brick);border-color:var(--brick);color:#1b0d07;font-size:22px}
 .pho .main{display:block;flex:1}.pho .pw{font-size:112px}.pho .pw i{font-size:24px}.pho .tg{font-size:22px;margin:4px 0 16px}
 .pho .side{grid-template-columns:1fr 1fr;gap:12px}.pho .big{font-size:46px}.pho .big i{font-size:16px;margin-left:4px}.pho .next{grid-column:1/-1;font-size:17px}
-.pho .ctl{grid-template-columns:repeat(3,1fr)}.pho .ctl .p{grid-column:1/-1}.pho .ctl button{font-size:16px;min-height:56px}.pho .ctl .p{font-size:20px}.pho .msg{font-size:17px;padding:10px 12px}.pho .msg small{font-size:14px}.pho .top{font-size:15px}
 .wide{overflow-x:auto;max-width:100%}
 .tab .msg{padding:8px 16px}.tab .msg small{display:inline;margin-left:14px}.pho .pw{font-size:100px}.pho .tg{margin-bottom:10px}
 .scr{position:relative}.popup{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,88%);background:rgba(31,26,23,.9);border:2px solid var(--warn);border-radius:14px;padding:20px;text-align:center;font-size:19px;z-index:6}.popup b{font-size:28px}.popup p{margin:10px 0 14px}.popup button{width:100%;font:600 18px system-ui,sans-serif;min-height:56px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
 </style></head><body>
 <div class="note"><h1>Ride screen sketch</h1>
-<p>Sample ride: Threshold 3 × 10 at FTP 140 W, during the second work interval. Current power is the largest number because it is read from the bike. There are no buttons: the ride pauses when I stop pedaling (RIDE-4).</p>
+<p>Sample ride: Threshold 3 × 10 at FTP 140 W, during the second work interval. Current power is the largest number because it is read from the bike. There are no buttons: the ride pauses when the rider stops pedaling (RIDE-4). In the app, the graph also shows the power and cadence so far.</p>
 <div class="tabs" id="tabs"></div></div>
 <div class="frames"><figure class="wide"><figcaption>Tablet, landscape</figcaption><div class="scr tab" id="t"></div></figure>
-<figure><figcaption>Pixel, portrait</figcaption><div class="scr pho" id="p"></div></figure></div>
+<figure><figcaption>Phone, portrait</figcaption><div class="scr pho" id="p"></div></figure></div>
 <script>
 const FTP=140,steps=[[600,50,75],[600,95,95],[300,55,55],[600,95,95],[300,55,55],[600,95,95],[300,55,55],[600,60,45]];
 const total=steps.reduce((a,s)=>a+s[0],0),now=600+600+300+258;

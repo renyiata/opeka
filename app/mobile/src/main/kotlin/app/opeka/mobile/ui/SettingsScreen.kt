@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.opeka.mobile.BuildConfig
 
-/** After the update to version 0.5, if the two devices had different ones. */
+/** Shown after the update to database version 5, if the two devices had different FTPs. */
 @Composable
 fun WhichFtpScreen(here: Int, other: Int, useThis: () -> Unit, useOther: () -> Unit) = Page("Which FTP is right?") {
     Text("Your devices have different FTPs. Choose the one to use on both. Past rides keep the one they used.")
@@ -33,7 +33,7 @@ fun SettingsScreen(
     syncActions: SyncActions,
     openStats: () -> Unit,
     openExercises: () -> Unit,
-    /** To make this tablet ride-only, or on the phone to add one (SYS-19). */
+    /** Makes this tablet ride-only, or on the phone adds one (SYS-19). */
     openRideOnly: () -> Unit,
     backup: BackupUi = BackupUi(),
     backupActions: BackupActions = BackupActions(),
@@ -93,7 +93,7 @@ fun SettingsScreen(
 
 class LookChoice(val isLight: Boolean = false, val choose: (light: Boolean) -> Unit = {})
 
-/** UI-16 */
+/** The choice of the dark or light look (UI-16). */
 @Composable
 fun LookSection(look: LookChoice) {
     SectionTitle("Appearance")

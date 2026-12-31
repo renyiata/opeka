@@ -68,6 +68,6 @@ enum class CommandResult {
     NO_REPLY,
     NOT_CONNECTED,
 
-    /** A release or a newer target took this target's place, so it was not sent or not retried. */
+    /** A release or a newer target replaced this target, so it was not sent or not retried. */
     REPLACED,
 }

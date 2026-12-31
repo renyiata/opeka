@@ -8,22 +8,23 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * What each strength exercise should do next week (STR-3 to STR-7, STR-10, STR-16), as the server's strength.py. It only
- * proposes: increases apply by themselves, and I approve decreases in the weekly review (STR-14). The values are P36.
+ * What each strength exercise should do next week (STR-3 to STR-7, STR-10, STR-16), like the server's strength.py. It
+ * only proposes: increases apply automatically, and decreases need an answer in the weekly review (STR-14). The values
+ * are P36.
  */
 
 internal class StrengthWeek(
     val monday: LocalDate,
-    /** False for a recovery, race or taper week, which counts for nothing (STR-8). */
+    /** False for a recovery, race or taper week, which is not judged (STR-8). */
     val isNormal: Boolean,
     val workouts: List<Pair<LocalDate, List<WorkoutExercise>>>,
-    /** STR-21: its one workout had the whole body with half the sets, and still counts in full. */
+    /** The one workout of this week had the whole body with half the sets, and still counts in full (STR-21). */
     val halfSets: Boolean = false,
-    /** P60: and this many fewer, because the time was short. */
+    /** How many sets were left out in addition, because the time was short (P60). */
     val fewerSets: Int = 0,
 )
 
-/** Of one week. The lowest one of its workouts counts (STR-7). */
+/** The result of an exercise in one week. The lowest one of its workouts counts (STR-7). */
 internal enum class LiftResult {
     SKIPPED,
     FAILED,
@@ -39,9 +40,9 @@ internal class LiftDecision(val result: LiftResult?, val new: ExerciseEntry? = n
 
 /**
  * [weeks] are all weeks up to the one that just ended, oldest first, also those without a workout. The last normal week
- * is judged. Ask only when the coming week is normal too: a recovery week keeps the weights (STR-8), and the week before
- * it is judged after it, once. [returned] has the first day after each break of 14 days or more, which starts the count
- * of failed weeks again.
+ * is judged. Call this only when the coming week is normal too: a recovery week keeps the weights (STR-8), and the week
+ * before it is judged after it, once. [returned] has the first day after each break of 14 days or more, which starts
+ * the count of failed weeks again.
  */
 internal fun decide(target: ExerciseEntry, weeks: List<StrengthWeek>, rule: StrengthSteps, returned: Set<LocalDate> = emptySet()): LiftDecision {
     val normal = weeks.filter { it.isNormal }
@@ -66,7 +67,7 @@ private fun failedInARow(weeks: List<StrengthWeek>, results: List<LiftResult?>, 
     return count
 }
 
-/** One I swapped has the ID of its substitute, so it is not here and changes nothing (STR-6). */
+/** A swapped exercise has the ID of its substitute, so it is not here and changes nothing (STR-6). */
 private fun resultOf(target: ExerciseEntry, week: StrengthWeek, rule: StrengthSteps): LiftResult? {
     val sized = if (week.halfSets) target.copy(sets = max(1, halved(target.sets) - week.fewerSets)) else target
     return week.workouts.flatMap { it.second }.filter { it.exerciseId == target.id }.minOfOrNull { resultOf(sized, it, rule) }
@@ -77,11 +78,11 @@ private fun resultOf(target: ExerciseEntry, done: WorkoutExercise, rule: Strengt
     if (done.skipped || ticked.isEmpty()) return LiftResult.SKIPPED
     if (ticked.size < done.targetSets) return LiftResult.FAILED
     val isTimed = done.kind == ExerciseKind.TIMED
-    // Extra sets can't make it worse, so the best ones count. A blank counts as nothing done.
+    // Extra sets can't make it worse, so the best ones count. A blank counts as none done.
     val worst = ticked.map { if (isTimed) max(0, (done.targetHoldS ?: 0) - (it.holdS ?: 0)) else max(0, (done.targetReps ?: 0) - (it.reps ?: 0)) }
         .sorted().take(done.targetSets).maxOrNull() ?: 0
     if (worst > if (isTimed) rule.nearMissHoldS else rule.nearMissReps) return LiftResult.FAILED
-    // Less weight or a smaller target than it has now proves nothing.
+    // Less weight or a smaller target than the exercise has now doesn't count as reaching it.
     return if (worst == 0 && done.targetSets >= target.sets && isAmountReached(target, done)) LiftResult.DONE else LiftResult.NEAR_MISS
 }
 
@@ -107,7 +108,7 @@ private fun ExerciseEntry.changed(way: Int, rule: StrengthSteps): ExerciseEntry?
     if (kind == "weight") return if (new >= 0) copy(weight = new) else null
     if (new < 1) return null
     if (kind == "timed") return copy(holdS = new.whole().toInt())
-    // More than the limit, entered by me, stays.
+    // A higher number of reps that the user entered stays.
     val limited = min(new, max(now, rule.maxReps.toDouble()))
     return if (limited == now) null else copy(reps = limited.whole().toInt())
 }
@@ -128,17 +129,21 @@ internal fun ExerciseEntry.withAmount(value: Double?) = when {
     else -> copy(reps = value.whole().toInt())
 }
 
-/** Every week from my first strength workout to the one before [monday], oldest first. */
+/** Every week from the first strength workout to the one before [monday], oldest first. */
 internal fun Book.strengthWeeks(monday: LocalDate, grows: (LocalDate) -> Boolean): List<StrengthWeek> {
     val byWeek = records.workouts.filter { it.setsJson != null && it.localDate != null && it.localDate < monday.toString() }
         .groupBy({ it.day.monday }, { it.day to it.exercises })
-    // P60: also one that had only a part of the body because the time was short. It says how many sets fewer.
+    // Also counts a workout with only one part of the body, because the time was short (P60). `fewer_sets` says how
+    // many sets were left out.
     val wholeBody = planned.filter { it.sport == "strength" && it.halfSets && ("+" in it.workout || it.fewerSets != null) }.associate { it.day.monday to (it.fewerSets ?: 0) }
     return generateSequence(byWeek.keys.minOrNull()) { it.plusWeeks(1) }.takeWhile { it < monday }
         .map { StrengthWeek(it, grows(it), byWeek[it].orEmpty(), it in wholeBody, wholeBody[it] ?: 0) }.toList()
 }
 
-/** STR-18: the score after each week that counts, by its Monday. The app's charts have the same in StrengthScore. */
+/**
+ * The strength score after each week that counts, by its Monday (STR-18). The app's charts have the same in
+ * StrengthScore.
+ */
 internal fun strengthScores(weeks: List<StrengthWeek>): List<Pair<LocalDate, Double>> {
     val seen = mutableSetOf<String>()
     val last = HashMap<String, Pair<Double, Double>>()
@@ -166,5 +171,5 @@ internal fun strengthScores(weeks: List<StrengthWeek>): List<Pair<LocalDate, Dou
     return result
 }
 
-/** After the last week that was over by [day]. */
+/** The score after the last week that was over by [day]. */
 internal fun List<Pair<LocalDate, Double>>.scoreBefore(day: LocalDate): Double? = lastOrNull { it.first.plusWeeks(1) <= day }?.second

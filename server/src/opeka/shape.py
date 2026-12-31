@@ -1,7 +1,8 @@
-"""The calendar of a season for my level, race and goal (CAL-19, CAL-20).
+"""The calendar of a season for the user's level, race and goal (CAL-19, CAL-20).
 
-The planner knows one calendar: weeks 1 to 39, counted back from the A race, for a 70.3 at the intermediate level. This
-module changes the approved rules so that the same planner makes the other plans. That one stays exactly as it is.
+The planner knows one calendar: weeks 1 to 39, counted back from the A race, for a 70.3 at the intermediate level.
+This module changes the approved rules so that the same planner makes the other plans. The 70.3 plan itself stays
+unchanged.
 """
 
 import json
@@ -19,30 +20,33 @@ DISTANCES: tuple[Distance, ...] = get_args(Distance)
 LEVELS: tuple[LevelName, ...] = get_args(LevelName)
 WEEK = timedelta(weeks=1)
 LAST_NORMAL = 35
-"""The taper starts after it."""
+"""The last week before the taper."""
 AHEAD = timedelta(weeks=26)
-"""How far a plan without a race day reaches at least. It only says how much is shown."""
+"""How far a plan without a race day reaches at least. This only decides how much is shown."""
 
 
 @dataclass(frozen=True)
 class Goal:
-    """The default is the plan from before there were others."""
+    """What the plan is for. The default is the only plan that existed at first."""
 
     kind: Literal["race", "distance", "none", "between"] = "race"
-    """An A race with its date, a race without one, no race, or the time after an A race until I enter the next one."""
+    """An A race with its date, a race without one, no race, or the time after an A race until the next one is entered.
+    """
     distance: Distance = "half"
     level: LevelName = "intermediate"
     winter: bool | None = None
-    """Whether rides stay indoors in winter (BIKE-4). Null if I didn't choose, which keeps the dates of BIKE-1."""
+    """Whether rides stay indoors in winter (BIKE-4). Null if the user didn't choose, which keeps the dates of BIKE-1.
+    """
     south: bool = False
     carried: bool = False
-    """It follows another plan, so it starts from what I did last, also above the first week of my level."""
+    """The plan follows another one, so it starts from the newest training, even if that is above the first week of the
+    level."""
     last_week: int = LAST_WEEK
-    """Of the calendar. Without a race day it moves on by itself."""
+    """The last week of the calendar. Without a race day it moves on automatically."""
     short_taper: bool = False
     """The A race before this one was so close that the taper is short (P56)."""
     moved_up: bool = False
-    """My level went up by itself, so workouts are added slowly (CAL-30)."""
+    """The level went up automatically, so workouts are added slowly (CAL-30)."""
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -65,17 +69,17 @@ class Shape:
     week_1: date
     last_week: int
     first_taper: int
-    """The last week + 1 if there is no race to taper for."""
+    """One after the last week if there is no race to taper for."""
 
 
 def goal_of(inputs_json: str) -> Goal:
-    """Of a saved plan."""
+    """The goal that a saved plan was made for."""
     found: dict[str, Any] = json.loads(inputs_json).get("goal", {})
     return Goal(**found)
 
 
 def distance_of(rules: Rules, bike_m: float | None) -> Distance:
-    """By the length of the ride, which differs most. A race without one is planned as before."""
+    """The distance of a race, by its ride, whose length differs most. A race without one is planned as before."""
     if rules.distances is None or not bike_m:
         return "half"
     distances, km = rules.distances.values, bike_m / 1000
@@ -95,14 +99,14 @@ def until(rules: Rules, today: date) -> date | None:
 
 
 def is_close(rules: Rules | None, raced: date, following: date) -> bool:
-    """P56: too soon after an A race for a whole taper."""
+    """Whether the next race is too soon after an A race for a whole taper (P56)."""
     if rules is None or rules.after_race is None:
         return False
     return (following - raced).days <= rules.after_race.values.close_race.weeks * 7
 
 
 def last_week_from(rules: Rules, started: date, today: date) -> int:
-    """Whole rounds of the repeated weeks, until far enough ahead."""
+    """Adds whole rounds of the repeated weeks until the plan reaches far enough."""
     assert rules.without_date is not None
     end = until(rules, today)
     first, last = rules.without_date.values.repeat_weeks
@@ -113,13 +117,13 @@ def last_week_from(rules: Rules, started: date, today: date) -> int:
 
 
 def last_day(goal: Goal, started: date) -> date:
-    """Of a plan without a race day."""
+    """The last day of a plan without a race day."""
     return started - timedelta(days=started.weekday()) + goal.last_week * WEEK - timedelta(days=1)
 
 
 @dataclass(frozen=True)
 class FirstWeek:
-    """CAL-24: stands in for a week that nobody logged."""
+    """Replaces the logs of the week before the start for a user without any (CAL-24)."""
 
     sessions: dict[str, int]
     minutes: dict[str, float]
@@ -127,7 +131,8 @@ class FirstWeek:
 
 
 def first_week(rules: Rules, level: str) -> FirstWeek | None:
-    """What the plan of this [level] begins with. The planner never starts above the first week of the plan itself."""
+    """The training a plan of this [level] begins with. The planner never starts above the first week of the plan
+    itself."""
     if rules.levels is None:
         return None
     names = ("swim", "bike", "run", "strength")
@@ -168,7 +173,7 @@ def shape(rules: Rules, goal: Goal, end: date, before: Before | None = None) -> 
         rules = _paced(rules, pace)
     if goal.level == "beginner":
         rules = _with(rules, "week_layout", rest.beginner)
-        # Its test is longer than any run so far. It waits until that is no big step.
+        # The test of this plan is longer than any run so far, so it waits until that is no big step.
         rules = _with(rules, "tests", rules.tests.values.model_copy(update={"run_limit_exempt_weeks": ()}))
     return Shape(rules, week_1, goal.last_week, first_taper)
 
@@ -182,14 +187,14 @@ class Easier:
     """The easy weeks of a plan."""
 
     after_race: dict[int, float]
-    """P56: the share of my last full week."""
+    """By week, the share of the last full week (P56)."""
     scheduled: set[int]
     """The recovery weeks of the calendar."""
     first_normal: int
 
 
 def is_between(rules: Rules, goal: Goal, week: int) -> bool:
-    """P56: the time only stays as it is until there is a new A race, and until its week 1."""
+    """Whether the time stays as it is until there is a new A race, and until its week 1 (P56)."""
     return rules.after_race is not None and (goal.kind == "between" or goal.carried and week < 1)
 
 
@@ -205,7 +210,7 @@ def easier_weeks(rules: Rules, goal: Goal, first: int, raced: Distance | None, r
     if is_between(rules, goal, first):
         every = rule.between.recovery_every_weeks
         last = goal.last_week if goal.kind == "between" else 0
-        # Before week 1 they go on from those of the calendar.
+        # Before week 1, the recovery weeks continue the rhythm of the calendar.
         rest = 0 if goal.kind == "race" else (normal - 1) % every
         scheduled = {week for week in scheduled if not is_between(rules, goal, week)}
         scheduled |= {week for week in range(first, last + 1) if week % every == rest}
@@ -216,7 +221,7 @@ def easier_weeks(rules: Rules, goal: Goal, first: int, raced: Distance | None, r
 
 
 def _short_taper(rules: Rules, first: int) -> Rules:
-    """The last weeks of the usual one. The others are normal again."""
+    """Keeps the last weeks of the usual taper. The others are normal again."""
     taper, calendar = rules.taper.values, rules.calendar.values
     phases = calendar.phases.model_copy(
         update={"peak": (calendar.phases.peak[0], first - 1), "taper": (first, calendar.phases.taper[1])}
@@ -235,7 +240,8 @@ def _short_taper(rules: Rules, first: int) -> Rules:
 
 
 def _short_bricks(rules: Rules) -> Rules:
-    """P57: always easy. Before version 1.20.0 there were none, because there is no third run to replace."""
+    """Bricks for Sprint and Olympic, always easy (P57). Before library version 1.20.0 there were none, because these
+    plans have no third run to replace."""
     if rules.short_bricks is None:
         return rules
     return _with(rules, "bricks", dict.fromkeys(rules.bricks.values, rules.short_bricks.values.workout))
@@ -247,7 +253,7 @@ def _sized(rules: Rules, goal: Goal, distance: RaceDistance, level: LevelStart |
     usual_first, usual_peak = goals[min(goals)], goals[max(goals)]
     sessions = usual_first.sessions if level is None else level.sessions
     first = list(usual_first.minutes if level is None else level.minutes)
-    # The longest ride and run have the same share of the week as today, or are the only ones.
+    # The longest ride and run have the same share of the week as in the 70.3 plan, or are the only ones.
     long_ride, long_run = (
         first[at] if sessions[at] == 1 else first[at] * usual / usual_first.minutes[at]
         for at, usual in ((1, usual_first.long_ride), (2, usual_first.long_run))
@@ -271,7 +277,7 @@ def _sized(rules: Rules, goal: Goal, distance: RaceDistance, level: LevelStart |
     long_ride, long_run = min(long_ride, peak_ride), min(long_run, peak_run)
 
     def share(week: int, usual: float, low: float, high: float) -> float:
-        """How far today's plan has come in this week."""
+        """How far the 70.3 plan has come in this week."""
         return (usual - low) / (high - low) if high > low else 1.0
 
     def between(low: float, high: float, share: float) -> float:
@@ -296,7 +302,7 @@ def _sized(rules: Rules, goal: Goal, distance: RaceDistance, level: LevelStart |
             }
         )
     if goal.kind == "distance":
-        # Length first, in the weeks this distance needs at least. The limits can make it slower.
+        # The length grows first, over the weeks this distance needs at least. The limits can make it slower.
         new = {1: new[min(goals)], distance.least_weeks: new[max(goals)]}
     rules = _with(rules, "milestones", new)
 
@@ -314,7 +320,7 @@ def _sized(rules: Rules, goal: Goal, distance: RaceDistance, level: LevelStart |
 
 
 def _paced(rules: Rules, level: LevelStart) -> Rules:
-    """P50: the increases of LIMITS, or a share of them."""
+    """The increases of LIMITS, or a share of them (P50)."""
     if level.increase_percent == 100:
         return rules
     limits, part = rules.limits.values, level.increase_percent / 100
@@ -333,7 +339,7 @@ def _paced(rules: Rules, level: LevelStart) -> Rules:
 
 
 def _repeated(rules: Rules, goal: Goal) -> Rules:
-    """P54: weeks 1 to 35, then the last ones again and again, without a taper."""
+    """Weeks 1 to 35, then the last ones again and again, without a taper (P54)."""
     assert rules.without_date is not None
     first, last = rules.without_date.values.repeat_weeks
     length = last - first + 1
@@ -409,7 +415,7 @@ def is_weekend_shorter(available: Iterable[tuple[bool, float]]) -> bool:
 
 
 def layout_of(rules: Rules, moves: bool) -> WeekLayout:
-    """CAL-21. [moves]: the weekend has less time, and no race is near."""
+    """The week layout with its rest day (CAL-21). [moves]: the weekend has less time, and no race is near."""
     usual = rules.week_layout.values
     if not moves or rules.rest_days is None:
         return usual
@@ -420,7 +426,8 @@ def layout_of(rules: Rules, moves: bool) -> WeekLayout:
 
 
 def rest_days(layout: WeekLayout) -> list[int]:
-    """From 0 for Monday. In plans from before library version 1.21.0, a third strength workout may be there."""
+    """The rest days, from 0 for Monday. In plans from before library version 1.21.0, a third strength workout may be on
+    one of them."""
     allowed = {None, "upper_body_2", "upper_body_from_week_19"}
     return [at for at, name in enumerate(DAYS) if {(day := getattr(layout, name)).morning, day.evening} <= allowed]
 

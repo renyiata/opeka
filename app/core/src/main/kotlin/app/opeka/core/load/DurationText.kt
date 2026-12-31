@@ -1,6 +1,6 @@
 package app.opeka.core.load
 
-/** UI-12: "1 hr, 5 min", or "45 min" below an hour. Rounded to whole minutes. */
+/** A duration such as "1 hr, 5 min", or "45 min" below an hour (UI-12). Rounded to whole minutes. */
 fun durationText(seconds: Long): String {
     val minutes = (seconds + 30) / 60
     val hours = minutes / 60

@@ -141,7 +141,7 @@ class RideServiceTest {
         assertEquals(RecordType.write(custom).toString(), ride.planJson)
     }
 
-    // RIDE-12: the plan's targets are percentages of an FTP that I don't have
+    // RIDE-12: the plan's targets are percentages of an FTP that isn't known
     @Test
     fun `without an FTP a planned ride goes by feel and still counts as done`() {
         RideDatabase.closeShared()

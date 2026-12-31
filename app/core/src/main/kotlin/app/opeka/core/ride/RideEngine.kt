@@ -53,7 +53,7 @@ class RideEngine private constructor(
         unixMs: () -> Long,
     ) : this(trainer, workout, workout.referenceWatts ?: ftpWatts, null, log, scope, nowMs, unixMs)
 
-    /** Goes on with a ride after the app stopped (RIDE-7). It uses the FTP the ride started with. */
+    /** Continues a ride after the app stopped (RIDE-7). It uses the FTP the ride started with. */
     constructor(
         trainer: Trainer,
         resumeFrom: ResumePoint,
@@ -111,7 +111,7 @@ class RideEngine private constructor(
     private val jobs = mutableListOf<Job>()
     private var connector: Job? = null
 
-    /** Connects. A new ride waits for pedaling or [start]; a resumed one goes on as after a lost connection. */
+    /** Connects. A new ride waits for pedaling or [start]. A resumed one continues as after a lost connection. */
     fun begin() {
         resumeFrom?.let(::restore)
         jobs += scope.launch(start = CoroutineStart.UNDISPATCHED) { trainer.events.collect(::onEvent) }
@@ -141,7 +141,7 @@ class RideEngine private constructor(
         }
     }
 
-    /** Ends the ramp of a test: releases resistance at once and goes on to the cool-down (TEST-1). */
+    /** Ends the ramp of a test: releases resistance immediately and continues with the cool-down (TEST-1). */
     fun stopTest() = whileRiding {
         if (!inRamp) return@whileRiding
         if (!isEased()) rememberRelease()
@@ -195,7 +195,7 @@ class RideEngine private constructor(
     /** The rider turned down the offer to lower the intensity. It can come back in a later step. */
     fun keepIntensity() = whileRiding { lowerOfferAnswered = true }
 
-    /** Hides the choices for another 2 minutes while the app goes on reconnecting. */
+    /** Hides the choices for another 2 minutes while the app keeps reconnecting. */
     fun keepTrying() = whileRiding { hideChoicesUntilMs = nowMs() + ReconnectTiming.OFFER_CHOICES_MS }
 
     /** Runs the clock with no targets and no readings. Possible only once the choices are offered. */
@@ -230,7 +230,7 @@ class RideEngine private constructor(
 
     private fun restore(from: ResumePoint) {
         val now = nowMs()
-        // The time the app was gone is part of the ride. If the wall clock was set back, go on from the last sample.
+        // The time without the app is part of the ride. If the wall clock was set back, continue from the last sample.
         val tMs = maxOf(from.lastTMs + 1, unixMs() - from.startedAtUnixMs)
         started = true
         startedAtUnixMs = from.startedAtUnixMs
@@ -480,7 +480,7 @@ class RideEngine private constructor(
         )
     }
 
-    /** Saves a sample when a new second has begun, and events at once. Seconds that were missed are not filled in. */
+    /** Saves a sample when a new second has begun, and events immediately. Missed seconds are not filled in. */
     private fun save(now: Long, readings: Readings) {
         val tMs = now - startedAtMs
         val sample = if (tMs >= nextSampleTMs) sampleAt(tMs, readings) else null

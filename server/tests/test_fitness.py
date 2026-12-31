@@ -1,4 +1,4 @@
-"""FTP steps and heart rate at a similar pace or power. All values are invented."""
+"""FTP steps and heart rate at a similar pace or power."""
 
 from datetime import date, timedelta
 
@@ -55,13 +55,13 @@ def test_heart_rate_is_compared_with_similar_workouts() -> None:
     # Too few this week, or too few before.
     assert hr_change(HR, "run", before + this_week(160), WEEK) is None
     assert hr_change(HR, "run", earlier(140, 140) + this_week(160, 160), WEEK) is None
-    # The other pace counts neither way.
+    # Runs at another pace are not compared.
     assert hr_change(HR, "run", before + this_week(160, 160, amount=569), WEEK) is None
     assert hr_change(HR, "run", before + this_week(147, 147, amount=570), WEEK) == pytest.approx(5)
     # Watts: 5% of this ride.
     rides = earlier(140, 140, 140, amount=100)
     assert hr_change(HR, "ride", rides + this_week(147, 147, amount=105), WEEK) == pytest.approx(5)
     assert hr_change(HR, "ride", rides + this_week(147, 147, amount=106), WEEK) is None
-    # Much longer: the heart rate drifts.
+    # In much longer workouts the heart rate drifts, so they are not compared.
     assert hr_change(HR, "run", before + this_week(147, 147, seconds=2700), WEEK) == pytest.approx(5)
     assert hr_change(HR, "run", before + this_week(147, 147, seconds=2701), WEEK) is None

@@ -59,8 +59,8 @@ private fun PartRow(name: String, part: DayWorkout) =
     }
 
 /**
- * Both parts of a brick. Indoors I ride first and then log the run. Outdoors, and once its day is over, I log both at
- * once. Each part has its own log and rating.
+ * Both parts of a brick. Indoors, the user rides first and then logs the run. Outdoors, and once its day is over, both
+ * are logged together. Each part has its own log and rating.
  */
 @Composable
 fun BrickScreen(
@@ -76,7 +76,7 @@ fun BrickScreen(
     startsOnLog: Boolean = false,
     /** Opens the log of one part. */
     logPart: (String) -> Unit = openPart,
-    /** The trash can. */
+    /** The button that removes the brick. */
     remove: @Composable () -> Unit = {},
 ) {
     val (ride, run) = parts
@@ -122,7 +122,7 @@ fun BrickScreen(
         }
         WorkoutTabs(brick.id, startsOnLog, { whatToDo() }) {
             if (left.size > 1) {
-                // If I did only one of them.
+                // For a brick with only one part done.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton({ logPart(ride.id) }) { Text("Log only the ride") }
                     TextButton({ logPart(run.id) }) { Text("Log only the run") }
@@ -140,7 +140,7 @@ fun ColumnScope.LogTogether(left: List<DayWorkout>, log: LogUi, openInjury: () -
     val forms = left.zip(blanks) { part, blank ->
         LogForm(
             part.id, part.sport, recorded = false, blank.toInput(), check = part::checkRpe, exercises = log.exercises,
-            // The parts of a brick are one session, so I note its food once, with the ride.
+            // The parts of a brick are one session, so its fuel is entered once, with the ride.
             isLong = part.needsFuel && part == left.first(),
             title = (if (part.sport == LoggedSport.RUN) "Run" else "Ride").takeIf { left.size > 1 },
             asksMaxHr = part.asksMaxHr,

@@ -29,14 +29,14 @@ fun LogUi.logText(stat: Stat): String? {
     return if (notes > 0) "$all, $notes incomplete" else all
 }
 
-/** UI-9: every injury I logged, and the notes from before there was a log. */
+/** Every logged injury, and the notes from before there was a log (UI-9). */
 @Composable
 fun InjuryLogScreen(log: LogUi, edit: (Mark) -> Unit, add: (noteId: String) -> Unit, delete: (String) -> Unit, back: () -> Unit) =
     LogList(Stat.INJURIES, log, "Add an injury", log.injuries.isEmpty(), add, delete, back) { ask ->
         log.injuries.forEach { MarkCard(it, it.first.asShortText(), { edit(it) }) { ask(it.id) } }
     }
 
-/** UI-9: every swim in open water I logged. Each has its own page, where it is corrected or deleted. */
+/** Every logged swim in open water (UI-9). Each has its own page, where it is corrected or deleted. */
 @Composable
 fun SwimLogScreen(log: LogUi, open: (String) -> Unit, add: (noteId: String) -> Unit, delete: (String) -> Unit, back: () -> Unit) =
     LogList(Stat.OPEN_WATER, log, "Add a swim", log.openWaterSwims.isEmpty(), add, delete, back) {
@@ -51,7 +51,10 @@ fun SwimLogScreen(log: LogUi, open: (String) -> Unit, add: (noteId: String) -> U
         }
     }
 
-/** The notes come first, because they wait for me. [add] gets the ID of a note, or a blank for a new entry. */
+/**
+ * The notes come first, because they still have to be completed. [add] gets the ID of a note, or a blank for a new
+ * entry.
+ */
 @Composable
 private fun LogList(
     stat: Stat,

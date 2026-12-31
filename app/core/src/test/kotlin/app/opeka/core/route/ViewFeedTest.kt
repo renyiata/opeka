@@ -28,7 +28,7 @@ class ViewFeedTest {
     private val feed = ViewFeed(7, look)
 
     private fun ride(watts: Int? = 100, status: RideStatus = RideStatus.RIDING, intensity: Int = 100) = RideState(
-        "Invented name", status, started = true, readings = Readings(null, 85.0, watts, trainerSendsCadence = true), ftpWatts = 173,
+        "Test name", status, started = true, readings = Readings(null, 85.0, watts, trainerSendsCadence = true), ftpWatts = 173,
         steps = steps, position = clock.position, clockRuns = status == RideStatus.RIDING, plannedWatts = 100.0, intensityPercent = intensity,
     )
 
@@ -141,7 +141,7 @@ class ViewFeedTest {
 
     @Test
     fun `nothing is sent about a ride that has no steps yet`() {
-        assertEquals(listOf("world"), types(send(RideState("Invented"))))
+        assertEquals(listOf("world"), types(send(RideState("Test ride"))))
     }
 
     // VIEW-10

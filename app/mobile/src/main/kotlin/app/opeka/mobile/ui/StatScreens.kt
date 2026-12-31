@@ -33,7 +33,7 @@ import java.time.LocalDate
 
 internal val TypedSaver = listSaver<List<String>, String>({ it }, { it })
 
-/** UI-9: every value as it is now. Tapping one changes it or shows its history. */
+/** Every current value (UI-9). Tapping one changes it or shows its history. */
 @Composable
 fun StatsScreen(log: LogUi, open: (Stat) -> Unit, openWeight: () -> Unit, openPhase: (String) -> Unit, setup: SetupActions, back: () -> Unit) =
     Page("User stats", back) {
@@ -52,7 +52,7 @@ fun StatsScreen(log: LogUi, open: (Stat) -> Unit, openWeight: () -> Unit, openPh
                             Stat.LONGEST_RUN -> Longest.of(log.workouts, log.today, LoggedSport.RUN)
                             else -> null
                         }
-                        // What I entered counts only until I log one.
+                        // An entered value counts only until a workout is logged.
                         if (longest != null) LongestRow(stat.title, longest, stat.type, log.today) else ValueRow(stat.title, log.valueText(stat)) { open(stat) }
                     }
                     if (group == Stat.Group.FITNESS) {
@@ -87,13 +87,15 @@ private fun LogUi.valueText(stat: Stat): String? = when (stat) {
     else -> history(stat).lastOrNull()?.record?.shownText()
 }
 
-/** TEST-7. Not against the estimate, which can be too low. */
+/**
+ * Whether a threshold heart rate is above the max HR (TEST-7). Not compared with the estimate, which can be too low.
+ */
 private val LogUi.thresholdHrIsTooHigh: Boolean get() {
     val max = maxHr.measured ?: return false
     return listOf(Stat.BIKE_HR, Stat.RUN_HR).any { stat -> history(stat).lastOrNull()?.record?.value?.let { it >= max } == true }
 }
 
-/** From my workouts, so there is nothing to edit. */
+/** The value comes from the logs, so it can't be edited. */
 @Composable
 private fun LongestRow(title: String, longest: Longest, unit: Type, today: LocalDate, isRide: Boolean = false) {
     val distance = longest.distanceM?.let { "${unit.typed(it).single()} ${(if (unit == Type.SWIM_DISTANCE) Shown.units.swim else Shown.units.road).label}" }
@@ -113,7 +115,7 @@ internal fun ValueRow(title: String, value: String?, open: (() -> Unit)?) = Row(
     Text(value ?: "Not entered", Modifier.weight(1f), if (value == null) Brick.dim else Brick.brick, textAlign = TextAlign.End, maxLines = 2)
 }
 
-/** A new value, and every value there was, newest first. */
+/** A form for a new value, and every earlier value, newest first. */
 @Composable
 fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = Page(titleOf(stat), back) {
     if (stat.group == Stat.Group.UNITS) {
@@ -151,7 +153,7 @@ fun StatScreen(stat: Stat, log: LogUi, actions: LogActions, back: () -> Unit) = 
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ editing = id }) { Text("Edit") }
-                        // Without any, my planned rides would go by feel, and by mistake.
+                        // The last FTP can't be deleted, because planned rides would then go by feel.
                         if (stat != Stat.FTP || history.size > 1) OutlinedButton({ deleting = id }) { Text("Delete") }
                     }
                 }
@@ -197,7 +199,7 @@ private fun StatForm(key: String, stat: Stat, shown: UserStat?, today: LocalDate
     val type = stat.type
     val unit = shown?.unit ?: Shown.units.weight
     val parts = type.parts(unit)
-    // From new when the units change, because the boxes do too.
+    // Starts again when the units change, because the boxes change too.
     var typed by rememberSaveable(key, Shown.units.toString(), stateSaver = TypedSaver) { mutableStateOf(shown?.value?.let(type::typed) ?: parts.map { "" }) }
     var text by rememberSaveable(key) { mutableStateOf(shown?.text) }
     // Null means today, also after midnight.
@@ -231,7 +233,7 @@ private fun StatForm(key: String, stat: Stat, shown: UserStat?, today: LocalDate
 
 private val PHASES = listOf(WeightPhase.GAIN to "Gain", WeightPhase.HOLD to "Hold", WeightPhase.CUT to "Cut")
 
-/** WT-3 */
+/** The form for a weight phase (WT-3). */
 @Composable
 fun PhaseScreen(current: Saved<WeightPhase>?, log: LogUi, actions: LogActions, back: () -> Unit) = Page("Weight phase", back) {
     val shown = current?.record

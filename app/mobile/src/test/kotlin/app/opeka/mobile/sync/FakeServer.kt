@@ -31,21 +31,21 @@ class FakeServer {
     var rejectWith: String? = null
     var refuseSamplesOf: String? = null
 
-    /** Null as on a server from before version 0.11. */
+    /** Null as on a server from before server version 0.11. */
     var estimate: String? = null
 
-    /** Null as on a server from before version 0.12. */
+    /** Null as on a server from before server version 0.12. */
     var plan: String? = null
 
-    /** Null as on a server from before version 0.22. */
+    /** Null as on a server from before server version 0.22. */
     var reviews: String? = null
 
-    /** What the reviews become with my answer. Null if the server refuses it. */
+    /** The reviews after an answer. Null if the server refuses it. */
     var reviewsAfter: String? = null
     val reviewAnswers = mutableListOf<String>()
     var months: String? = null
 
-    /** Null as on a server from before version 0.26. */
+    /** Null as on a server from before server version 0.26. */
     var wear: String? = null
 
     /** The only code that works, once (SYS-19). */
@@ -83,7 +83,7 @@ class FakeServer {
             path == "/sync/push" -> HttpStatusCode.OK to push(Json.parseToJsonElement(body.decodeToString()).jsonObject)
             path == "/health" -> HttpStatusCode.OK to json("version" to version, "library" to "1.0.0")
             path == "/sync/pull" -> HttpStatusCode.OK to pull(request.url.parameters["cursor"]!!.toInt())
-            path == "/backup" -> HttpStatusCode.OK to json("made_at" to "invented").also { backups++ }
+            path == "/backup" -> HttpStatusCode.OK to json("made_at" to "test").also { backups++ }
             path == "/estimate" && estimate != null -> HttpStatusCode.OK to checkNotNull(estimate).encodeToByteArray()
             path == "/plan" && plan != null && request.headers[HttpHeaders.IfNoneMatch] == tag -> HttpStatusCode.NotModified to ByteArray(0)
             path == "/plan" && plan != null -> HttpStatusCode.OK to checkNotNull(plan).encodeToByteArray()

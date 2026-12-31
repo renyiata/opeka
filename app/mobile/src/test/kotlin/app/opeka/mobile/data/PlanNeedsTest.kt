@@ -42,8 +42,8 @@ class PlanNeedsTest {
     @Test
     fun `an A race to come is a goal, any other is not`() {
         val without = all - Stat.TRAINING_FOR
-        assertEquals(0, missing(monday, without, listOf(Race("Invented", "2027-06-05", Race.A)), "2027-01-03"))
-        assertEquals(1, missing(monday, without, listOf(Race("Invented", "2027-06-05", Race.B)), "2027-01-03"))
+        assertEquals(0, missing(monday, without, listOf(Race("Test race", "2027-06-05", Race.A)), "2027-01-03"))
+        assertEquals(1, missing(monday, without, listOf(Race("Test race", "2027-06-05", Race.B)), "2027-01-03"))
         assertEquals(1, missing(monday, without, listOf(Race("Over", "2026-06-05", Race.A)), "2027-01-03"))
     }
 

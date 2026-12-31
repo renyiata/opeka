@@ -32,7 +32,7 @@ fun minutesParsed(minutes: String, seconds: String): Double? {
     return (whole * MINUTE + rest).takeIf { rest < MINUTE && it > 0 }
 }
 
-/** A swim pace is stored per 100 yards and a run pace per mile. The number of those in what I read it for. */
+/** A swim pace is stored per 100 yards and a run pace per mile. This is the number of those in the shown unit. */
 private val Type.paceFactor get() = when (this) {
     Type.SWIM_PACE -> DisplayUnit.YARDS.fromStored(Shown.units.swim.toStored(1.0))
     else -> DisplayUnit.MILES.fromStored(Shown.units.road.toStored(1.0))
@@ -53,7 +53,7 @@ fun Type.parts(unit: WeightUnit = Shown.units.weight): List<NumberPart> = when (
     Type.LIMIT -> listOf(NumberPart("Hours", 2), NumberPart("Minutes", 2))
 }
 
-/** What the boxes say for a stored value. */
+/** The text of the boxes for a stored value. */
 fun Type.typed(value: Double): List<String> {
     val seconds = value.roundToLong()
     return when (this) {

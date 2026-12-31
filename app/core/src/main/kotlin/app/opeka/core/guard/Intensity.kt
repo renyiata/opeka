@@ -12,12 +12,12 @@ value class Intensity private constructor(val percent: Int) {
         const val MIN = 50
         const val MAX = 120
 
-        /** By feel, a step is 5 W: from 5 W to 150 W around a start at 50 W (P55). */
+        /** A ride by feel changes in steps of 5 W: from 55% to 200% of its reference of 100 W (P55). */
         val BY_FEEL = 55..200
 
         val AS_PLANNED = Intensity(100)
 
-        /** For restoring a saved value. */
+        /** Used to restore a saved value. */
         fun of(percent: Int, allowed: IntRange = MIN..MAX): Intensity {
             require(percent in allowed && percent % STEP == 0) { "Intensity $percent% is not allowed" }
             return Intensity(percent)

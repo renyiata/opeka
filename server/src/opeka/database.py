@@ -52,9 +52,9 @@ def open_engine(path: Path, *, create: bool = False, read_only: bool = False) ->
         "sqlite://", creator=lambda: connect(path, create=create, read_only=read_only), poolclass=NullPool
     )
 
-    # sqlite3 does not start transactions by itself here, so table changes roll back too. IMMEDIATE takes the
-    # write lock at the start, so a transaction can't fail halfway because another one got in first. Reading alone
-    # neither needs nor may take it.
+    # sqlite3 doesn't start transactions automatically here, so table changes roll back too. IMMEDIATE takes the write
+    # lock at the start, so a transaction can't fail halfway because another one got in first. Reading alone neither
+    # needs nor may take it.
     @event.listens_for(engine, "begin")
     def _begin(connection: object) -> None:
         connection.exec_driver_sql("BEGIN" if read_only else "BEGIN IMMEDIATE")  # type: ignore[attr-defined]

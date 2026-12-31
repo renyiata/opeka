@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
             afterPermission = null
         }
 
-    /** UI-19 */
+    /** Whether Android allows the reminders (UI-19). */
     private val mayNotify = MutableStateFlow(true)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { mayNotify.value = Reminders.isAllowed(this) }
 
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         val isRideOnly = RideDatabase.isRideOnly(this)
         if (isRideOnly) {
             shield()
-            // Here, because the app ended right after it became ride-only.
+            // Done here, because the app ended right after it became ride-only.
             SyncWorker.regularly(this)
         } else {
             Reminders.arm(this)
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                 }
                 lifecycleScope.launch { settings.setReminders(wanted) }
             }
-            // Nothing is left to remind me of.
+            // No workout is left for the reminder.
             LaunchedEffect(logUi.loaded && logUi.left.isEmpty()) { if (logUi.loaded && logUi.left.isEmpty()) Reminders.clear(this@MainActivity) }
             // A ride is always dark (UI-16).
             val shownLight = light && ui.ride == null
@@ -172,31 +172,37 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // I may come back from Android's settings.
+        // The user may come back from Android's settings.
         mayNotify.value = Reminders.isAllowed(this)
     }
 
     override fun onStart() {
         super.onStart()
-        // Reports the current network at once and again after a change, for example when I come home (SYS-3).
+        // Reports the current network immediately, and again after a change such as coming home (SYS-3).
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkChanged)
     }
 
     override fun onStop() {
         super.onStop()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkChanged)
-        // The ride itself goes on: the service owns it.
+        // The ride itself continues: the service owns it.
         model.stopScan()
     }
 
-    /** SYS-21. Dialogs and popups take the flag over from this window. */
+    /**
+     * Hides the app's content where Android would show it outside the app (SYS-21). Dialogs and popups take the flag
+     * over from this window.
+     */
     private fun shield() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
 
-    /** This device just became ride-only (SYS-20), or restored a backup (SYS-23). Nothing may go on with the old database, so the process ends. */
+    /**
+     * This device just became ride-only (SYS-20), or restored a backup (SYS-23). Nothing may continue with the old
+     * database, so the process ends.
+     */
     private fun closeForGood() {
         finishAndRemoveTask()
         exitProcess(0)
@@ -207,7 +213,7 @@ class MainActivity : ComponentActivity() {
             action()
         } else {
             afterPermission = action
-            // The notification is asked for too, but a ride works without it.
+            // The app also asks for the notification permission, but a ride works without it.
             askPermissions.launch(TrainerScanner.PERMISSIONS + Manifest.permission.POST_NOTIFICATIONS)
         }
     }

@@ -45,7 +45,7 @@ fun RideOnlyApp(
     view: ViewChoice? = null,
     look: LookChoice = LookChoice(),
 ) {
-    /** The ID of a ride, or [SETTINGS]. */
+    /** The ID of the open ride, or [SETTINGS]. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val finished = ui.finished
@@ -85,7 +85,7 @@ private fun RideOnlyHome(ui: RideUi, actions: RideActions, log: LogUi, rides: Li
     Page("Rides", corner = { IconButton({ open(SETTINGS) }) { BrickIcon(BrickIcons.settings, "Settings") } }) {
         ui.message?.let { Warning(it) }
         ui.unfinished?.let { Unfinished(it, actions) }
-        if (sync.needsLogin || sync.address == null) Warning("This tablet is not connected. Open Settings and enter a new code. Nothing is lost.")
+        if (sync.needsLogin || sync.address == null) Warning("This tablet is not connected. Open Settings and enter a new code. Rides that weren't sent yet are still on this tablet.")
         if (rides.isEmpty()) Text(if (sync.lastSyncAt == null) "Your rides appear after the first sync." else "No indoor ride today.")
         if (rides.isNotEmpty()) SectionTitle("Today")
         rides.forEach { WorkoutCard(it) { open(it.id) } }
@@ -127,6 +127,8 @@ private fun RideOnlySettings(
     }
     HorizontalDivider()
     SectionTitle("Server")
+    sync.address?.let { Text(it) }
+    Fingerprint(sync.certificate)
     Text("Last sync: ${sync.lastSyncAt?.asLocalText() ?: "never"}")
     Text(if (sync.unsynced == 0) "All rides are sent." else "Not sent yet: ${sync.unsynced}")
     Dim("This tablet is only for rides. A ride is removed from it once the server has it in a backup.")
@@ -149,7 +151,7 @@ private enum class Answer(val title: String, val digits: Int) {
 /** The ride is already saved, so leaving loses nothing. It never asks why (SYS-21). */
 @Composable
 fun RideOnlyFinishScreen(ride: RideDetail?, problem: TrainerProblem?, save: (RideAnswers) -> Unit, leave: () -> Unit) = Page("Ride saved") {
-    // First: resistance may still be high while the rider is on the bike.
+    // This comes first: resistance may still be high while the rider is on the bike.
     problem?.let { Warning(it.text()) }
     if (ride != null) {
         ride.testedFtp()?.let {

@@ -1,4 +1,4 @@
-"""The time, and the time zone I live in."""
+"""The time, and the time zone of the user."""
 
 import os
 from datetime import UTC, datetime
@@ -104,12 +104,12 @@ def now() -> str:
 
 
 def home() -> ZoneInfo:
-    """The zone of my phone, or of OPEKA_TIMEZONE until the phone sent one. Never my location."""
+    """The time zone of the phone, or `OPEKA_TIMEZONE` until the phone has sent one. It hides the location."""
     return _home
 
 
 def set_home(name: str | None) -> None:
-    """A zone this server doesn't know changes nothing."""
+    """A zone this server doesn't know is ignored."""
     global _home
     found = zone(name)
     if found is not None or name is None:

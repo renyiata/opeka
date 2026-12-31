@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class DeviceUi(
-    /** For the tablet, while it works (SYS-19). Never saved. */
+    /** The code for the tablet, while it works (SYS-19). It is never saved. */
     val code: String? = null,
     /** What the check of this device found. Null until it ran (SYS-20). */
     val check: RideOnlySwitch.Check? = null,
@@ -38,7 +38,7 @@ class DeviceActions(
     val forgetCode: () -> Unit = {},
     val check: () -> Unit = {},
     val uploadDeclined: () -> Unit = {},
-    /** Only after a safe check and my agreement. */
+    /** Call this only after a safe check and with the user's agreement. */
     val enroll: (server: ChosenServer, code: String) -> Unit = { _, _ -> },
 )
 

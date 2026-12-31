@@ -1,11 +1,11 @@
 package app.opeka.mobile.data
 
-/** An invented plan, as the server writes it. */
+/** A test plan, as the server writes it. */
 object TestPlans {
     const val RIDE = """{"schema":1,"id":"row-1","version":1,"name":"Tempo","sport":"bike","steps":[
         {"type":"ramp","role":"warmup","seconds":600,"from_pct":50.0,"to_pct":70.0},
         {"type":"repeat","count":2,"steps":[{"type":"steady","role":"work","seconds":600,"pct":80.0},{"type":"steady","role":"recover","seconds":300,"pct":55}]}]}"""
-    private const val BRICK = """{"id":"brick","name":"Brick, easy run","purpose":"Invented purpose.","how":"Invented how.","minutes":100}"""
+    private const val BRICK = """{"id":"brick","name":"Brick, easy run","purpose":"Test purpose.","how":"Test how.","minutes":100}"""
 
     fun workout(id: String, day: String, sport: String, more: String) =
         """{"id":"$id","local_date":"$day","week":1,"part":"morning","sport":"$sport",$more}"""

@@ -15,8 +15,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /**
- * What I enter by hand, as the server stores it: server/src/opeka/records.py. Null means not answered.
- * Rides from the trainer are not here: they are [RideRow]s.
+ * What the user enters by hand, as the server stores it: server/src/opeka/records.py. Null means not answered. Rides
+ * from the trainer are not here: they are [RideRow]s.
  */
 sealed interface LogRecord {
     val type: RecordType
@@ -99,7 +99,7 @@ data class LoggedWorkout(
     val sport: LoggedSport,
     @SerialName("local_date") override val day: String,
     @SerialName("duration_s") val durationS: Long,
-    /** The planned time, saved as it was filled in (LOG-2). Null once I entered the real one. */
+    /** The planned time, saved as it was filled in (LOG-2). Null once the real one was entered. */
     @SerialName("duration_estimated") val durationEstimated: Boolean? = null,
     /** `completed`, or `partial` if it was cut short. */
     val status: String = RideRow.COMPLETED,
@@ -114,7 +114,7 @@ data class LoggedWorkout(
     @SerialName("elevation_m") val elevationM: Double? = null,
     val heat: String? = null,
     val water: String? = null,
-    /** The shoes of a run (GEAR-2). Null: some others. */
+    /** The shoes of a run (GEAR-2). Null means other shoes. */
     @SerialName("shoe_id") val shoeId: String? = null,
     /** The [WorkoutExercise]s of a strength workout with their sets. */
     @SerialName("sets_json") val setsJson: String? = null,
@@ -130,15 +130,15 @@ data class LoggedWorkout(
 ) : LogRecord {
     override val type get() = RecordType.WORKOUT
 
-    /** Empty if none were logged, for example in version 0.3 of the app, which didn't ask. */
+    /** Empty if none were logged, for example in the app before Opeka 0.1.0, which didn't ask at first. */
     fun exercises(): List<WorkoutExercise> = try {
         setsJson?.let { Json.decodeFromString<List<WorkoutExercise>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) { // Includes SerializationException
+    } catch (_: IllegalArgumentException) { // SerializationException is one of these.
         emptyList()
     }
 }
 
-/** A workout I added for one day (CUST-1 to CUST-7). */
+/** A workout that the user added for one day (CUST-1 to CUST-7). */
 @Serializable
 data class CustomWorkout(
     val sport: LoggedSport,
@@ -149,11 +149,14 @@ data class CustomWorkout(
     @SerialName("target_rpe") val targetRpe: Double? = null,
     /** The steps of an indoor ride, or the [StrengthSets] of a strength workout. */
     @SerialName("workout_json") val workoutJson: String? = null,
-    /** The template it came from, as a [PlannedWorkout] without a day (CUST-2). Null if I made it up myself. */
+    /** The template it came from, as a [PlannedWorkout] without a day (CUST-2). Null if the user made it up. */
     @SerialName("template_json") val templateJson: String? = null,
-    /** The [PlannedWorkout] it takes the place of that day (CUST-1). */
+    /** The [PlannedWorkout] that it replaces on that day (CUST-1). */
     @SerialName("replaces_id") val replacesId: String? = null,
-    /** Of a swim or run that I entered by distance. [durationS] is then calculated with my pace, or entered too. */
+    /**
+     * The distance of a swim or run that was entered by distance. [durationS] is then calculated from the pace, or
+     * entered too.
+     */
     @SerialName("distance_m") val distanceM: Double? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
@@ -166,16 +169,16 @@ data class InjuryIllness(
     /** `injury`, `illness` or `travel`. */
     val kind: String,
     @SerialName("start_date") override val day: String,
-    /** The last day of travel, or the day I was well again after an illness. */
+    /** The last day of travel, or the day the user was well again after an illness. */
     @SerialName("end_date") val endDay: String? = null,
     val location: String? = null,
     val side: String? = null,
     val severity: Int? = null,
     val notes: String? = null,
     @SerialName("workout_id") val workoutId: String? = null,
-    /** Fever or chest symptoms. Only for an illness. */
+    /** Fever or chest symptoms. Only set for an illness. */
     val fever: Boolean? = null,
-    /** When I said that I am cleared to train hard, or not yet. */
+    /** The days of the last answers: cleared to train hard, and not yet. */
     @SerialName("cleared_on") val clearedOn: String? = null,
     @SerialName("not_cleared_on") val notClearedOn: String? = null,
     override val deleted: Boolean = false,
@@ -183,7 +186,7 @@ data class InjuryIllness(
     override val type get() = RecordType.INJURY
 }
 
-/** My three strength workouts. */
+/** The three strength workouts of the plan. */
 enum class StrengthWorkout(val text: String) {
     UPPER_A("Upper body A"),
     UPPER_B("Upper body B"),
@@ -204,7 +207,7 @@ data class Exercise(
     @SerialName("hold_s") val holdS: Int? = null,
     val weight: Double? = null,
     @SerialName("weight_unit") val weightUnit: WeightUnit? = null,
-    /** How much it changes at a time (STR-10). Null is the usual step of its kind, 0 is never. */
+    /** The size of a change (STR-10). Null is the usual step of its kind, and 0 means never. */
     val step: Double? = null,
     // Its place in each workout. All blank: only a substitute, or no longer done.
     @SerialName("upper_a_position") val upperA: Int? = null,
@@ -227,7 +230,10 @@ data class Exercise(
         StrengthWorkout.LOWER -> copy(lower = position)
     }
 
-    /** To do today, with every set still open. Outside a workout of the plan, its places say whether it is for the [lower] body. */
+    /**
+     * The exercise for today, with every set still open. Outside a workout of the plan, its places say whether it is
+     * for the [lower] body.
+     */
     fun toDo(id: String, insteadOf: String? = null, lower: Boolean = this.lower != null && upperA == null && upperB == null) = WorkoutExercise(
         exerciseId = id,
         name = name,
@@ -243,11 +249,11 @@ data class Exercise(
     ).fresh()
 }
 
-/** WT-1 */
+/** A body weight on one day (WT-1). */
 @Serializable
 data class BodyWeight(
     @SerialName("local_date") override val day: String,
-    /** As entered, in [unit]. */
+    /** The weight as entered, in [unit]. */
     val weight: Double,
     @SerialName("weight_unit") val unit: WeightUnit,
     override val deleted: Boolean = false,
@@ -256,7 +262,7 @@ data class BodyWeight(
     val kilograms get() = unit.toKilograms(weight)
 }
 
-/** SLEEP-3. The value a Garmin watch shows on waking. It already contains sleep and recent load. */
+/** Training Readiness, which a Garmin watch shows on waking (SLEEP-3). It already contains sleep and recent load. */
 @Serializable
 data class TrainingReadiness(
     @SerialName("local_date") override val day: String,
@@ -270,7 +276,7 @@ data class TrainingReadiness(
     }
 }
 
-/** SLEEP-1 */
+/** The sleep score that the watch shows (SLEEP-1). */
 @Serializable
 data class SleepScore(
     @SerialName("local_date") override val day: String,

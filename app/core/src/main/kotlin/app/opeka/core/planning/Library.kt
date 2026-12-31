@@ -85,7 +85,7 @@ data class LibraryWorkout(
     /** Null if it comes from the steps. */
     @Serializable(NumberOrText::class) val rpe: Double? = null,
     val places: List<String> = emptyList(),
-    /** Only for a brick. */
+    /** Only set for a brick. */
     val parts: List<BrickPart> = emptyList(),
 ) {
     val sport get() = id.substringBefore('-')

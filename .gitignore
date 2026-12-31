@@ -38,14 +38,12 @@ __pycache__/
 .ruff_cache/
 
 # Local
-.claude/settings.local.json
 .DS_Store
 Thumbs.db
 
 # 3D view
 node_modules/
 world/dist/
-CLAUDE.local.md
 
 # Of your own server, see docs/setup.md
 /root.crt

@@ -59,15 +59,16 @@ internal class WorldHost(context: Context, private val onMessage: (FromView) -> 
             }
             view.loadUrl(WorldFiles.PAGE)
         } else {
-            // This web view is too old. Later, so that nobody is called back before the constructor is done.
+            // This web view is too old. The call comes later, so that nobody is called back before the constructor is
+            // done.
             view.post(::fail)
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun lockDown() {
-        // Without this, Android takes the page for one that is as high as its content, and gives it no height at all: the
-        // page then runs without a picture.
+        // Without this, Android assumes that the page is as high as its content and gives it no height: the page then
+        // runs without a picture.
         view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         view.settings.apply {
             javaScriptEnabled = true

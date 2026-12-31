@@ -49,7 +49,7 @@ class TestDevice(name: String, api: ServerApi) {
 
     fun close() = database.close()
 
-    /** Records an invented ride and returns its ID. */
+    /** Records a test ride and returns its ID. */
     suspend fun ride(finish: Boolean = true): String {
         val id = uuidV7().toString()
         val snapshot = RideSnapshot(WorkoutPosition(0, 0, 600_000, 0, 50.0, 0), 100, RideSnapshot.Pause.NONE)

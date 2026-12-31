@@ -13,16 +13,16 @@ import androidx.compose.ui.unit.dp
 
 class ReminderChoice(
     val isOn: Boolean = false,
-    /** I haven't chosen, and Android needs my permission. */
+    /** The user hasn't chosen yet, and Android needs their permission. */
     val asks: Boolean = false,
-    /** I want them, but Android doesn't show them. */
+    /** The user wants reminders, but Android doesn't show them. */
     val isBlocked: Boolean = false,
     val choose: (Boolean) -> Unit = {},
 )
 
 private const val WHEN = "A short note at 8 am on days with a workout, and at 6 pm if one is left."
 
-/** UI-19, on Home until I answered. Android asks for its permission only after "Turn on". */
+/** Offers reminders on Home until the user answers (UI-19). Android asks for its permission only after "Turn on". */
 @Composable
 fun ReminderCard(choose: (Boolean) -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {

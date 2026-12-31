@@ -44,18 +44,18 @@ private val InputSaver = mapSaver<LogInput>(
     restore = { saved -> saved.entries.associate { (name, value) -> Field.valueOf(name) to value as String } },
 )
 
-/** What a form is about. */
+/** The workout that a form is for. */
 class LogForm(
     /** Changes when the form is for something else, and then it starts over. */
     val key: String,
     val sport: LoggedSport,
-    /** From the trainer, so its duration, and whether it was finished, are known. */
+    /** Recorded by the trainer, so its duration is known, and whether it was finished. */
     val recorded: Boolean,
     val initial: LogInput,
     /** For a recorded ride. A form for the others goes by what is entered. */
     val seconds: Long = 0,
     val cutShort: Boolean = false,
-    /** To choose a substitute from. Only for strength. */
+    /** The exercises that can be a substitute. Only set for strength. */
     val exercises: List<Saved<Exercise>> = emptyList(),
     /** Null if there is nothing to compare a rating with. */
     val check: (Int) -> RpeCheck? = { null },
@@ -63,22 +63,22 @@ class LogForm(
     val isLong: Boolean = false,
     /** Above its fields, if there is more than one form. */
     val title: String? = null,
-    /** LOG-10 */
+    /** Whether to ask for the highest heart rate (LOG-10). */
     val asksMaxHr: Boolean = false,
     val isRampTest: Boolean = false,
-    /** Always in open water, so it doesn't ask where. */
+    /** The swim is always in open water, so the form doesn't ask where. */
     val openWater: Boolean = false,
-    /** Nobody asked about the rating yet, although it was given before: on the ride-only tablet (SYS-21). */
+    /** The rating was entered on the ride-only tablet, so the questions about it still have to be asked (SYS-21). */
     val asksAnyway: Boolean = false,
-    /** GEAR-2, GEAR-3 */
+    /** Shoes and other equipment (GEAR-2, GEAR-3). */
     val equipment: List<Saved<Equipment>> = emptyList(),
-    /** What was planned (LOG-6). Null if nobody knows, and then nothing asks whether it was finished. */
+    /** The plan for the workout (LOG-6). Null if there is none. Then nothing asks whether it was finished. */
     val planned: Planned? = null,
 ) {
-    /** By its distance if it was planned by one, or else by its time. */
+    /** Compared by distance if it was planned by one, or else by time. */
     class Planned(val seconds: Long, val meters: Double? = null)
 
-    /** LOG-6: more than 10% less than planned. Null if there is nothing to compare. */
+    /** Whether it was more than 10% less than planned (LOG-6). Null if there is nothing to compare. */
     fun isCutShort(input: LogInput): Boolean? {
         if (recorded || planned == null) return null
         val meters = input[Field.DISTANCE]?.toDoubleOrNull()?.let { distanceUnit(sport).toStored(it) }
@@ -111,11 +111,11 @@ fun ColumnScope.LogFields(forms: List<LogForm>, openInjury: (() -> Unit)?, ready
     // Which form has an unusual rating to ask about.
     var asking by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
     var newMax by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
-    // Which one wasn't finished, so that I ask why (LOG-6).
+    // The form of a workout that wasn't finished, to ask for the reason (LOG-6).
     var stopped by rememberSaveable(keys) { mutableStateOf<Int?>(null) }
     val maxHr = LocalMaxHrOffer.current
 
-    /** The highest I entered now, if it beats the max HR I have. */
+    /** The highest heart rate just entered, if it is above the current max HR. */
     fun offered(): Int? = maxHr?.let { offer ->
         forms.indices.mapNotNull { index ->
             val input = inputs[index].value
@@ -124,7 +124,7 @@ fun ColumnScope.LogFields(forms: List<LogForm>, openInjury: (() -> Unit)?, ready
         }.maxOrNull()
     }
 
-    /** Whether it was finished follows from what I entered. A new reason is asked for once. */
+    /** Finds out from the entries whether it was finished. A new reason is asked for once. */
     fun settle(first: Int) {
         (first..forms.lastIndex).forEach { index ->
             val input = inputs[index].value
@@ -204,7 +204,10 @@ private fun LogForm.showsMaxHr(input: LogInput): Boolean {
     return sport != LoggedSport.STRENGTH && (asksMaxHr || feltHard || Field.MAX_HR in input)
 }
 
-/** LOG-7, LOG-8. Null if the rating is usual, was asked about already, or is still the one from before. */
+/**
+ * The question about an unusual rating (LOG-7, LOG-8). Null if the rating is usual, was asked about already, or hasn't
+ * changed.
+ */
 private fun LogForm.unusual(input: LogInput): RpeCheck? {
     val asked = Field.RPE_REASON in input || Field.RPE_CONFIRMED in input
     val rpe = input[Field.RPE]?.toIntOrNull()?.takeIf { !asked && (asksAnyway || input[Field.RPE] != initial[Field.RPE]) }
@@ -264,7 +267,7 @@ private fun OneForm(form: LogForm, input: LogInput, openInjury: (() -> Unit)?, u
     )
 }
 
-/** GEAR-2: the shoes of a run. */
+/** The shoes of a run (GEAR-2). */
 @Composable
 private fun Worn(form: LogForm, input: LogInput, change: (Field, String?) -> Unit) {
     val shoes = form.equipment.filter { it.record.kind == Equipment.SHOE }
@@ -286,7 +289,7 @@ private fun Question(check: RpeCheck?, rpe: String?, back: () -> Unit, answer: (
     else -> Unit
 }
 
-/** LOG-6. [answer] gets null if I skip it. */
+/** Asks why the workout was cut short (LOG-6). [answer] gets null if the question is skipped. */
 @Composable
 private fun StoppedDialog(part: String?, back: () -> Unit, answer: (String?) -> Unit) {
     var reason by rememberSaveable { mutableStateOf<String?>(null) }
@@ -302,7 +305,7 @@ private fun StoppedDialog(part: String?, back: () -> Unit, answer: (String?) -> 
     )
 }
 
-/** LOG-7. [answer] gets null if I skip it. */
+/** Asks why it felt much harder (LOG-7). [answer] gets null if the question is skipped. */
 @Composable
 private fun ReasonDialog(back: () -> Unit, answer: (String?) -> Unit) {
     var reason by rememberSaveable { mutableStateOf<String?>(null) }
@@ -326,7 +329,7 @@ private fun ReasonDialog(back: () -> Unit, answer: (String?) -> Unit) {
     )
 }
 
-/** FUEL-1 */
+/** Carbs and fluid (FUEL-1). */
 @Composable
 private fun Fuel(input: LogInput, change: (Field, String?) -> Unit) {
     SectionTitle("Fuel")

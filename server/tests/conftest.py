@@ -1,6 +1,6 @@
 import os
 
-os.environ["OPEKA_TIMEZONE"] = "America/Chicago"  # Invented, and read when the server is imported
+os.environ["OPEKA_TIMEZONE"] = "America/Chicago"  # Read when the server is imported
 
 import csv
 import gzip
@@ -24,7 +24,7 @@ from opeka.server import open_server
 from opeka.setup import init
 from opeka.storage import MARKER
 
-PASSWORD = "invented test password"
+PASSWORD = "a long test password"
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def client(ready: Config) -> Iterator[TestClient]:
 
 
 class Phone:
-    """A logged-in device, invented for the tests."""
+    """A logged-in device."""
 
     def __init__(self, client: TestClient, answer: dict[str, str]) -> None:
         self._client = client
@@ -146,9 +146,9 @@ RIDE = {
     "rpe": None,
     "avg_hr": None,
     "notes": None,
-    "workout_id": "invented",
+    "workout_id": "test",
     "workout_version": 1,
-    "workout_json": '{"name": "Invented, for tests"}',
+    "workout_json": '{"name": "Test ride"}',
     "ftp_used": 100,
     "workout_ms": 3000,
     "sample_count": 3,
@@ -166,7 +166,7 @@ SWIM = {
 CUSTOM = {
     "local_date": "2027-01-11",
     "sport": "swim",
-    "name": "Invented swim",
+    "name": "Test swim",
     "duration_s": 1800,
     "target_rpe": 7.5,
     "workout_json": None,
@@ -186,7 +186,7 @@ INJURY = {
 
 
 EXERCISE = {
-    "name": "Invented lift",
+    "name": "Bench press",
     "kind": "weight",
     "per_side": False,
     "sets": 2,
@@ -202,7 +202,7 @@ EXERCISE = {
 WEIGHT = {"local_date": "2027-01-11", "weight": 100.1, "weight_unit": "lb", "deleted": False}
 STAT = {"name": "ftp", "local_date": "2027-01-11", "value": 100.0, "deleted": False}
 RACE = {
-    "name": "Invented race",
+    "name": "Test race",
     "local_date": "2027-05-01",
     "priority": "a",
     "swim_m": 1000.0,
@@ -235,7 +235,7 @@ SLEEP = {"local_date": "2027-01-11", "score": 50, "deleted": False}
 DONE = [
     {
         "exercise_id": "019b0000-0000-7000-8000-000000000001",
-        "name": "Invented lift",
+        "name": "Bench press",
         "kind": "weight",
         "per_side": False,
         "target_sets": 2,
@@ -247,7 +247,7 @@ DONE = [
     },
     {
         "exercise_id": "019b0000-0000-7000-8000-000000000002",
-        "name": "Invented hold",
+        "name": "Plank",
         "kind": "timed",
         "per_side": True,
         "target_sets": 1,

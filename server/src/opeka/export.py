@@ -1,4 +1,5 @@
-"""Everything as CSV files in a zip (SYS-8). The file is not encrypted: say so where it is made (SYS-15)."""
+"""Exports everything as CSV files in a zip (SYS-8). The file is not encrypted, and every place that makes it has to say
+so (SYS-15)."""
 
 import csv
 import io
@@ -113,7 +114,7 @@ def set_rows(workout_id: str, sets_json: str) -> Iterator[tuple[Any, ...]]:
 
 
 class _Pipe(io.RawIOBase):
-    """Hands on what the zip writes, so the export never has to fit in memory or on a disk."""
+    """Passes on what the zip writes, so the export never has to fit in memory or on a disk."""
 
     def __init__(self) -> None:
         self._parts: list[bytes] = []
@@ -175,7 +176,7 @@ def export(engine: Engine) -> Iterator[bytes]:
 
 
 def export_beside_the_server(config: Config, to: BinaryIO) -> None:
-    """For the command on the NAS. It only reads, so the server can keep running and needs no lock."""
+    """For the command on the server. It only reads, so the server can keep running and no lock is needed."""
     check_markers(config)
     if not config.database.is_file():
         raise Refused(f"There is no database at {config.database}.")

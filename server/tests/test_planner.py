@@ -1,4 +1,4 @@
-"""Whole seasons with invented people (requirements section 13, Season plan)."""
+"""Whole seasons with test athletes (requirements section 13, Season plan)."""
 
 import itertools
 import json
@@ -145,7 +145,7 @@ def test_the_first_week_builds_on_what_was_logged(season: tuple[Inputs, Plan]) -
     assert all(one.week == (one.day - WEEK_1).days // 7 + 1 for one in result.workouts)
     longest = inputs.before.longest["run"]
     assert max(one.minutes for one in here if one.sport == "run") <= max(longest + min(5, longest / 10), 15)
-    # CAL-27: and a workout of each sport that I didn't do.
+    # CAL-27: plus one workout of each sport that was missing.
     assert len(here) <= sum(max(1, one) for one in inputs.before.sessions.values()) + 1
 
 

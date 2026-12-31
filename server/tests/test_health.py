@@ -1,4 +1,4 @@
-"""Injury, illness and breaks. All values are invented."""
+"""Injury, illness and breaks."""
 
 from dataclasses import replace
 from datetime import date, timedelta
@@ -22,7 +22,7 @@ def injury(*ratings: tuple[int, int], location: str | None = "knee", **more: Any
     return Injury("your left knee", location, tuple((date(2027, 3, day), rating) for day, rating in ratings), **more)
 
 
-# PAIN-4: a week at 2/10 or less, and no answer heals nothing
+# PAIN-4: a week at 2/10 or less heals an injury, and a missing answer doesn't
 @pytest.mark.parametrize(
     ("ratings", "expected"),
     [
@@ -66,7 +66,7 @@ def test_what_an_injury_holds(library: Library) -> None:
     assert ends(cleared, "hard") == {"run": date(2027, 3, 11)}
     # Being cleared counts only once it is healed.
     assert ends(found(library, injury((1, 5), cleared=MARCH)), "hard") == {"run": ahead}
-    # A low one holds nothing, and a shoulder doesn't stop a run, unless I stopped for it.
+    # A low rating restricts nothing, and a shoulder injury doesn't stop runs unless the user stopped for it.
     assert found(library, injury((1, 2))) == []
     assert ends(found(library, injury((1, 6), location="shoulder")), "hard") == {}
     stopped = injury((1, 6), location="shoulder", stopped=(("swim", MARCH),))
@@ -156,7 +156,7 @@ def test_nothing_grows_faster_after_a_break(library: Library, name: str, days: i
     assert longest[1] <= longest[0]
 
 
-# P42: lower targets, my FTP stays
+# P42: lower targets, but the FTP stays
 def test_bike_targets_are_lower_after_a_break(library: Library) -> None:
     def targets(made: Plan) -> list[tuple[date, float]]:
         return [

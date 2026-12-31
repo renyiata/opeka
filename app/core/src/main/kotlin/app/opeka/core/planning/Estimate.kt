@@ -20,12 +20,12 @@ data class Estimate(
     val transitionsS: Long? = null,
     /** Null unless every part is known. */
     val total: Total? = null,
-    /** Best first. */
+    /** The sport that saves the most comes first. */
     val ranking: List<Rank> = emptyList(),
     /** Results so far from the estimate that they may be typing mistakes. */
     val check: List<Doubtful> = emptyList(),
 ) {
-    /** [poorS]: with heat, poor fueling and less training. [races]: how many of my races correct it. */
+    /** [poorS]: the time with heat, poor fueling and less training. [races]: how many past races correct it. */
     @Serializable
     data class Part(val expectedS: Long, val poorS: Long, val races: Int)
 
@@ -40,7 +40,7 @@ data class Estimate(
     data class Doubtful(val race: String, val localDate: String, val sport: String)
 }
 
-/** On one day. Null is unknown. Paces are per mile and per 100 yd. */
+/** The values on one day. Null is unknown. Paces are per mile and per 100 yd. */
 private data class Fitness(val ftp: Double?, val runPaceS: Double?, val swimPaceS: Double?, val weightKg: Double?) {
     fun changed(ftp: Double, runPace: Double, swimPace: Double) =
         copy(ftp = this.ftp?.times(ftp), runPaceS = runPaceS?.times(runPace), swimPaceS = swimPaceS?.times(swimPace))
@@ -93,7 +93,10 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         )
     }
 
-    /** In meters per second, outdoors on a flat road with this power. Also turns indoor rides into miles (GEAR-4). */
+    /**
+     * The speed in meters per second, outdoors on a flat road with this power. Also turns indoor rides into miles
+     * (GEAR-4).
+     */
     fun flatSpeed(weightKg: Double, watts: Double) = speed(weightKg, watts, 0.0)
 
     // --- The formulas (P17) ---
@@ -115,7 +118,7 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         return known * (miles / (known / (fitness.runPaceS ?: return null))).pow(rule.enduranceExponent) * (1 + rule.runAfterBikePercentSlower / 100)
     }
 
-    /** At the effort of P17, unless another one is given. */
+    /** The bike time at the effort of P17, unless another one is given. */
     private fun bike(race: RaceEntry, fitness: Fitness, percentOfFtp: Double? = null): Double? {
         val length = race.bikeM ?: return null
         val watts = (fitness.ftp ?: return null) * (percentOfFtp ?: rule.bikePercentOfFtp) / 100
@@ -135,7 +138,7 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         return fast
     }
 
-    /** P18, except for the slower run. */
+    /** Poor conditions (P18), except for the slower run. */
     private fun poorer(fitness: Fitness): Fitness {
         val poor = rules.poorConditions.values
         val left = 1 - poor.fitnessPercentLower / 100
@@ -146,14 +149,14 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         )
     }
 
-    /** A 1% better threshold (P19). */
+    /** The time with a 1% better threshold (P19). */
     private fun better(fitness: Fitness) = fitness.changed(ftp = 1.01, runPace = 0.99, swimPace = 0.99)
 
-    // --- My races ---
+    // --- Past races ---
 
     private class Corrections(val factor: Map<String, Double>, val races: Map<String, Int>, val check: List<Estimate.Doubtful>)
 
-    /** RACE-3: how my races went, compared with what the formulas give for my fitness on that day. Newest first. */
+    /** How past races went, compared with what the formulas give for the fitness on that day (RACE-3). Newest first. */
     private fun correct(results: List<Pair<RaceEntry, Fitness>>): Corrections {
         val values = rules.raceCorrection.values
         val most = values.largestPercent / 100
@@ -179,7 +182,7 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         }
         val factor = ratios.mapValues { (_, found) -> found.averageOrNull() ?: 1.0 }.toMutableMap()
         if (ratios.getValue("bike").isEmpty()) {
-            // A short ride doesn't show how well I hold the power for hours, so it corrects less.
+            // A short ride doesn't show how well the rider holds the power for hours, so it corrects less.
             factor["bike"] = 1 + (factor.getValue(SHORT_BIKE) - 1) * values.shorterBike.sharePercent / 100
             ratios["bike"] = ratios.getValue(SHORT_BIKE)
             checks["bike"] = checks.getValue(SHORT_BIKE)
@@ -193,19 +196,19 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         return abs((race.bikeM ?: 0.0) / planned - 1) <= rules.raceCorrection.values.bikeDistancePercentApart / 100
     }
 
-    /** In % of FTP. Null if no approved effort fits this distance. */
+    /** The effort in % of FTP. Null if no approved effort fits this distance. */
     private fun shorterEffort(race: RaceEntry): Double? {
         val miles = (race.bikeM ?: 0.0) / METERS_PER_MILE
         return rules.raceCorrection.values.shorterBike.efforts.firstOrNull { it.miles[0] < miles && miles <= it.miles[1] }?.percentOfFtp
     }
 
-    /** What was known on that day. Without a weight on the day itself, the newest one before it counts. */
+    /** The values known on that day. Without a weight on the day itself, the newest one before it counts. */
     private fun fitness(stats: List<StatEntry>, weights: List<WeightEntry>, day: String): Fitness {
         val known = stats.filter { it.localDate <= day }.associate { it.name to it.value }
         fun of(name: String) = known[name]?.takeIf { it != 0.0 }
         return Fitness(
             ftp = known[FTP],
-            // Tested paces are better than what follows from the entered ones (P28).
+            // Tested paces are better than those derived from the entered ones (P28).
             runPaceS = of(RUN_THRESHOLD) ?: known[EASY_PACE]?.let { it / (rules.paceBeforeTest.values.easyRunPercentOfThreshold / 100) },
             swimPaceS = of(SWIM_THRESHOLD) ?: known[POOL_PACE],
             weightKg = weights.lastOrNull { it.localDate <= day }?.kilograms,
@@ -223,14 +226,14 @@ internal class Estimator(private val rules: Rules, private val records: Records)
         "your pool pace" to fitness.swimPaceS,
     ).filter { it.second == null }.map { it.first }
 
-    /** Both together: the average of the races that count, or what I entered as a target. */
+    /** Both transitions together: the average of the races that count, or the entered target. */
     private fun transitions(races: List<RaceEntry>, stats: List<StatEntry>): Long? {
         val found = races.mapNotNull { race -> race.t1S?.let { first -> race.t2S?.let { (first + it).toDouble() } } }
         return (found.averageOrNull() ?: stats.lastOrNull { it.name == "target_transitions_s" && it.value != null }?.value)?.whole()
     }
 
     private fun monthsBefore(day: LocalDate, months: Int): String {
-        // Text is enough to compare with, also for a day that the month doesn't have.
+        // Comparing text is enough, also for a day that the month doesn't have.
         val first = day.withDayOfMonth(1).minusMonths(months.toLong())
         return "%04d-%02d-%02d".format(java.util.Locale.ROOT, first.year, first.monthValue, day.dayOfMonth)
     }

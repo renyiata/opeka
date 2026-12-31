@@ -24,7 +24,7 @@ class PulledPage(
     val cursor: Long,
 )
 
-/** A conflict with the ride it is about. Not a table. */
+/** A conflict with the ride it is about. This is not a table. */
 data class ConflictWithRide(
     @ColumnInfo(name = "conflict_id") val id: String,
     val field: String,
@@ -33,7 +33,7 @@ data class ConflictWithRide(
     @ColumnInfo(name = "shown_workout_json") val workoutJson: String,
 )
 
-/** A conflict with the log record it is about. Not a table. */
+/** A conflict with the log record it is about. This is not a table. */
 data class ConflictWithRecord(
     @ColumnInfo(name = "conflict_id") val id: String,
     val field: String,
@@ -58,7 +58,7 @@ interface SyncDao : RideDao {
     @Query("SELECT * FROM log_record WHERE id = :id")
     suspend fun logRecord(id: String): LogRow?
 
-    /** Also before the first login: it is sent once there is a server. */
+    /** Works before the first login too: the record is sent once there is a server. */
     @Transaction
     suspend fun addAndQueue(record: LogRow) {
         setLogRecord(record)
@@ -90,7 +90,7 @@ interface SyncDao : RideDao {
     @Query("SELECT id FROM log_record WHERE deleted = 1")
     suspend fun deletedLogIds(): List<String>
 
-    /** GEAR-6: nothing says what it was, neither here nor, once this is sent, on the server. */
+    /** Erases a discarded part (GEAR-6): its name and values are gone here and, once this is sent, on the server. */
     @Transaction
     suspend fun discard(id: String, part: Equipment) {
         val before = logRecord(id) ?: return
@@ -112,11 +112,11 @@ interface SyncDao : RideDao {
         return if (LogRow.of(id, before.type, after, before.revisionId) == before) null else Outbox.edit(before, after)
     }
 
-    /** Rides from before the first connection that I was not asked about yet. */
+    /** Rides from before the first connection that still need the user's decision. */
     @Query("SELECT count(*) FROM ride WHERE upload = 'ask'")
     fun undecidedRides(): Flow<Int>
 
-    /** My answer about the rides from before the first connection. It is final. */
+    /** The user's answer about the rides from before the first connection. It is final. */
     @Transaction
     suspend fun decideEarlierRides(upload: Boolean) {
         val undecided = undecidedRideIds()
@@ -128,11 +128,14 @@ interface SyncDao : RideDao {
     @Query("SELECT id FROM ride ORDER BY started_at")
     suspend fun allRideIds(): List<String>
 
-    /** Rides I chose to keep only on this device. */
+    /** Rides that the user chose to keep only on this device. */
     @Query("SELECT count(*) FROM ride WHERE upload = 'never'")
     suspend fun declinedRides(): Int
 
-    /** SYS-20: only when I say so, because this device is about to become ride-only. */
+    /**
+     * Uploads them after all. Only when the user asks for it, because this device is about to become ride-only
+     * (SYS-20).
+     */
     @Transaction
     suspend fun uploadDeclined() {
         val declined = declinedRideIds() + undecidedRideIds()
@@ -141,7 +144,7 @@ interface SyncDao : RideDao {
         declined.forEach { queueWhole(it) }
     }
 
-    /** Finished rides and log records of which something still has to reach the server (SYS-10). */
+    /** Finished rides and log records that still have something to send (SYS-10). */
     @Query(
         "SELECT (SELECT count(*) FROM ride WHERE upload = 'yes' AND status != 'active' AND (" +
             "EXISTS (SELECT 1 FROM outbox WHERE ride_id = ride.id) OR (samples_sent = 0 AND " +
@@ -153,7 +156,7 @@ interface SyncDao : RideDao {
     @Query("SELECT * FROM outbox WHERE seq > :after ORDER BY seq LIMIT :limit")
     suspend fun outbox(after: Long, limit: Int): List<OutboxRow>
 
-    /** Only after the server confirmed the entry. */
+    /** Call this only after the server confirmed the entry. */
     @Query("DELETE FROM outbox WHERE seq = :seq")
     suspend fun confirmed(seq: Long)
 
@@ -300,7 +303,7 @@ interface SyncDao : RideDao {
 
     // Used only by the transactions above.
 
-    /** Deleted ones too. */
+    /** Includes deleted records. */
     @Query("SELECT * FROM log_record ORDER BY id")
     suspend fun allLogRecords(): List<LogRow>
 

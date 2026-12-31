@@ -64,24 +64,24 @@ data class SyncUi(
     val lastSyncAt: Instant? = null,
     val problem: SyncProblem? = null,
     val unsynced: Int = 0,
-    /** Rides from before the first connection that I still have to decide about. */
+    /** Rides from before the first connection that still need the user's decision. */
     val earlierRides: Int = 0,
     val conflicts: List<ConflictUi> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
-    /** The root certificate of the server I log in to now, if I confirmed one. */
+    /** The root certificate of the server in use, if the user confirmed one. */
     val certificate: String? = null,
-    /** A server I entered, until I log in there. */
+    /** A server that was entered, until the login there works. */
     val chosen: ChosenServer? = null,
     val question: CertificateQuestion? = null,
 ) {
     val needsLogin get() = address != null && problem == SyncProblem.LOGIN
 
-    /** Where the next login goes. Null if I have to enter a server first. */
+    /** Where the next login goes. Null if a server has to be entered first. */
     val loginAt get() = chosen ?: address?.let { ChosenServer(it, certificate) }
 }
 
-/** Is this my server's certificate? (SYS-22) */
+/** Asks whether this is the certificate of the user's server (SYS-22). */
 class CertificateQuestion(val server: ChosenServer, val fingerprint: String)
 
 /** Two answers to the same question. */
@@ -98,11 +98,11 @@ data class ConflictUi(
 )
 
 class SyncActions(
-    /** Looks for a server at the address I typed. Changes nothing yet. */
+    /** Looks for a server at the typed address. Changes nothing yet. */
     val connect: (address: String) -> Unit = {},
-    /** My answer to [SyncUi.question]. */
+    /** The answer to [SyncUi.question]. */
     val trust: (Boolean) -> Unit = {},
-    /** Back to the server I use now. */
+    /** Goes back to the server in use. */
     val keepServer: () -> Unit = {},
     val login: (password: String) -> Unit = {},
     val syncNow: () -> Unit = {},
@@ -120,7 +120,7 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         scope.launch { Settings(app).server.collect { saved -> mutableUi.update { ui ->
-                    // Once I am logged in there, it is no longer only chosen.
+                    // After the login there, the server is no longer only chosen.
                     val same = ui.chosen != null && ui.chosen == saved?.let { ChosenServer(it.address, it.certificate) }
                     ui.copy(address = saved?.address, certificate = saved?.certificate, chosen = ui.chosen.takeUnless { same })
                 } } }
@@ -199,7 +199,7 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
     @VisibleForTesting
     internal var findRoot: suspend (address: String) -> RootCertificate? = { ServerApi().unknownRoot(it) }
 
-    /** [action] returns what to tell me, or null if the screen says enough by itself. */
+    /** [action] returns a message for the user, or null if none is needed. */
     private fun busy(action: suspend () -> String?) {
         if (mutableUi.value.busy) return
         mutableUi.update { it.copy(busy = true, message = null) }
@@ -267,7 +267,7 @@ class SyncViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** What a user stat's number means depends on which one it is. */
+    /** The meaning of a user stat's number depends on which one it is. */
     private fun text(record: LogRecord, field: String, value: JsonElement): String = when {
         record is UserStat && field == "value" -> record.copy(value = value.jsonPrimitive.doubleOrNull).shownText()
         record is UserStat && field == "text" -> record.copy(text = value.jsonPrimitive.contentOrNull).shownText()

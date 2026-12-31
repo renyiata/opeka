@@ -33,10 +33,10 @@ data class SeasonOut(
     val templates: List<WorkoutOut> = emptyList(),
 )
 
-/** What a workout of the first weeks changed (CAL-26). */
+/** What a workout of the first weeks changed, for the note on Home (CAL-26). */
 @Serializable
 data class SettledOut(
-    /** Of the logged workout. A user stat with it takes the change back. */
+    /** The ID of the logged workout. A user stat with this ID undoes the change. */
     val id: String,
     val sport: String,
     /** The day of the next workout in this sport. */
@@ -44,7 +44,7 @@ data class SettledOut(
     val text: String,
 )
 
-/** The run of a brick is a workout of its own, so that each part is logged and rated by itself. */
+/** One workout. The run of a brick is a workout of its own, so that each part is logged and rated separately. */
 @Serializable
 data class WorkoutOut(
     /** The same in every version of the plan: the day, the sport and which one of that day (SYS-5). */
@@ -144,7 +144,10 @@ internal fun timeText(seconds: Double): String {
 /** Each step as often as it is done. */
 internal fun List<PlannedStep>.expanded(): List<PlannedStep> = flatMap { step -> step.steps?.let { inner -> List(checkNotNull(step.count)) { inner }.flatten() } ?: listOf(step) }
 
-/** RPE-1 to RPE-3, from the minutes and zone of each main-set block and the length of the whole session. */
+/**
+ * The expected RPE, from the minutes and zone of each main-set block and the length of the whole session (RPE-1 to
+ * RPE-3).
+ */
 internal fun expectedRpe(rules: Rules, main: List<Pair<Double, String>>, minutes: Double): Double? {
     val rule = rules.rpeBase.values
     val total = main.sumOf { it.first }
@@ -169,16 +172,16 @@ private val STRENGTH_NAMES = mapOf("lower" to "Lower body", "upper_a" to "Upper 
 private val EFFORT = mapOf("vo2max" to "very hard", "recovery" to "very easy", "endurance" to "easy", "tempo" to "firm", "threshold" to "hard")
 private val ROLES = mapOf("warmup" to " warm-up", "cooldown" to " cool-down")
 
-/** TEST-1: the highest target of the ramp test in % of FTP. TargetGuard has the same limit. */
+/** The highest target of the ramp test in % of FTP (TEST-1). TargetGuard has the same limit. */
 private const val RAMP_TOP = 200.0
 
-/** P5: the threshold HR is the average of the last 20 minutes. */
+/** The threshold heart rate is the average of the last 20 minutes (P5). */
 private const val LAST_MINUTES = 20.0
 
-/** UI-4: roughly expected RPE, only for the graph. The library gives these steps none. */
+/** Roughly the expected RPE, only for the graph (UI-4). The library has no RPE for these steps. */
 private val DRAWN = mapOf("drill" to 2.0, "drills" to 3.0, "stride" to 5.0, "float" to 1.0)
 
-/** UI-4: the same for the parts of a run or swim test. A test still has no expected RPE to compare mine with. */
+/** The same for the parts of a run or swim test (UI-4). A test still has no expected RPE to compare with. */
 private const val DRAWN_WARMUP = 3.0
 private const val DRAWN_TEST = 9.0
 private const val DRAWN_EASY = 2.0
@@ -219,7 +222,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         return listOf(Triple("bike", "Brick ride", row.minutes - run), Triple("run", "Brick run", run)).map { (sport, name, minutes) ->
             val mine = row.steps.filter { it.sport == sport }.map { if (it.role == null) it.copy(role = "steady") else it }
             val base = common.copy(id = slotId("$slot:$sport"), sport = sport(row, sport), name = name, brick = info)
-            // RPE-1 goes by the whole session, and the parts of a brick are one.
+            // The expected RPE depends on the whole session, and the parts of a brick are one session (RPE-1).
             content(sport, mine, row, row.minutes.toDouble(), base).copy(minutes = minutes.whole().toInt())
         }
     }
@@ -242,7 +245,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         )
     }
 
-    /** P1 has the slow end of each zone, and the next zone begins there. */
+    /** P1 has the slow end of each zone. The next zone begins there. */
     private fun pace(zone: String): PaceOut {
         val zones = rules.zonesRun.values
         val ends = listOf(
@@ -277,7 +280,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
             // Outdoors there are no watts to follow.
             lines = if (outdoors) steps.map { repeated(it, ::text) } else emptyList(),
             heartRates = if (outdoors) heartRates(flat.map(::zone)) else emptyList(),
-            // The ID of the row, because another version of the plan can have other steps for the same day.
+            // Uses the ID of the row, because another version of the plan can have other steps for the same day.
             ride = rideJson(row.id, base.name, steps.map(::timed)),
         )
     }
@@ -337,7 +340,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         return "$length${ROLES[step.role].orEmpty()}$effort at RPE $shown"
     }
 
-    /** In turn, from the stage the plan has reached. A run has all of them. */
+    /** The drills take turns, from the stage the plan has reached. A run has all of them. */
     private fun nextDrills(sport: String, week: Int, count: Int?): List<String> {
         val file = if (sport == "run") library.drills.run else library.drills.swim
         val stage = file.stages.lastOrNull { it.fromWeek <= week } ?: return emptyList()
@@ -362,7 +365,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
 
     // --- Tests ---
 
-    /** TEST-1 to TEST-3, as written in the rules. */
+    /** The content of a test, as written in the rules (TEST-1 to TEST-3). */
     private fun test(row: Planned, base: WorkoutOut): WorkoutOut = when (row.sport) {
         "bike" -> {
             val ramp = rules.testBike.values
@@ -423,7 +426,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
         }
     }
 
-    /** Up to the highest target the app allows. I stop long before that. */
+    /** The steps of the ramp test, up to the highest target the app allows. Riders stop long before that. */
     private fun rampTest(row: Planned, ramp: RampTest): JsonObject {
         fun step(role: String, seconds: Double, percent: Double) = buildJsonObject {
             put("type", "steady")
@@ -444,7 +447,7 @@ internal class Writer(private val library: Library, private val poolPaceS: Doubl
 internal fun Drill.shown(): JsonObject =
     JsonObject((WIRE.encodeToJsonElement(this) as JsonObject).filterKeys { it != "id" && it != "sources" }.filterValues { it != JsonNull })
 
-/** The texts of a swim drill. Those of a run drill have no yards. */
+/** Changes the texts of a swim drill to meters. Those of a run drill have no yards. */
 internal fun JsonObject.inMeters(metric: Metric?): JsonObject {
     fun changed(value: JsonElement): JsonElement = when (value) {
         is JsonPrimitive -> if (value.isString) JsonPrimitive(value.content.inMeters(checkNotNull(metric).swimRoundM)) else value
@@ -454,11 +457,11 @@ internal fun JsonObject.inMeters(metric: Metric?): JsonObject {
     return if (metric == null) this else JsonObject(mapValues { changed(it.value) })
 }
 
-/** For the warnings when I move something. The planner keeps to the same limits. */
+/** For the warnings when a workout is moved. The planner keeps to the same limits. */
 internal fun weekLimits(library: Rules, version: PlanVersion): List<WeekOut> =
     limitsOf(library, version.inputs, version.started, version.firstDay, version.end) + version.later.flatMap { limitsOf(library, it.inputs, it.started, it.started, it.end) }
 
-/** Of one season. */
+/** The limits for the weeks of one season. */
 private fun limitsOf(library: Rules, inputs: PlanInputs, started: LocalDate, firstDay: LocalDate, end: LocalDate): List<WeekOut> {
     val shape = Shape.of(library, inputs.goal, end, null)
     val rules = shape.rules
@@ -469,10 +472,10 @@ private fun limitsOf(library: Rules, inputs: PlanInputs, started: LocalDate, fir
     val easyUntil = if (level == null) 9 else max(9, weekOf(started) + level.easyWeeksAtStart)
     val calendar = rules.calendar.values
     val hard = rules.hardSessions.values.maxPerWeek
-    // Recovery weeks I approved in a weekly review.
+    // Recovery weeks that were approved in a weekly review.
     val easier = Shape.easierWeeks(rules, inputs.goal, weekOf(started), inputs.after?.distance, recovers = inputs.after?.skipped != true)
     val recovery = easier.scheduled + easier.afterRace.keys + inputs.adjustments.filter { it.change == "recovery" }.map { weekOf(it.monday) }
-    // Those of this season (CAL-16).
+    // The races of this season (CAL-16).
     val races = inputs.races.map { weekOf(it.day) to it.priority }.filter { (week, _) -> week in 1..shape.lastWeek }
     val raceWeeks = races.map { it.first }.toSet()
     val shorter = Shape.isWeekendShorter(inputs.available)
@@ -482,14 +485,14 @@ private fun limitsOf(library: Rules, inputs: PlanInputs, started: LocalDate, fir
         week in rules.taper.values.percent -> hard.taper
         week in easier.afterRace -> 0
         week in recovery -> hard.recovery
-        Shape.isBetween(rules, inputs.goal, week) -> 2 // One ride and one run (P56).
+        Shape.isBetween(rules, inputs.goal, week) -> 2 // One hard ride and one hard run (P56).
         week < easyUntil -> null
         week < 13 -> hard.weeks9To12
         week < 17 -> hard.weeks13To16
         else -> hard.buildAndPeak
     }
 
-    /** CAL-31: null in a usual week. */
+    /** How much of the usual time this week has (CAL-31). Null in a usual week. */
     fun share(week: Int): Double? = when {
         week in easier.afterRace || inputs.goal.kind == "race" && week == shape.lastWeek -> 0.0
         week in rules.taper.values.percent -> rules.taper.values.percent.getValue(week)
@@ -508,11 +511,14 @@ private fun limitsOf(library: Rules, inputs: PlanInputs, started: LocalDate, fir
     }
 }
 
-/** What I can choose for an extra workout (CUST-2). [filler] knows only the library and my pool pace. */
+/** The templates for an extra workout (CUST-2). [filler] knows only the library and the pool pace. */
 internal class Templates(private val library: Library, private val poolPaceS: Double, private val week: Int, private val metricPool: Boolean) {
     private val filler = Filler(library, poolPaceS, metricPool)
 
-    /** One, or two for a ride that also exists outdoors. [last]: my newest planned one. [now]: how long my sessions are. */
+    /**
+     * One template, or two for a ride that also exists outdoors. [last]: the newest planned one. [now]: the current
+     * length of the sessions.
+     */
     fun of(item: LibraryWorkout, last: Planned?, now: Double): List<WorkoutOut> {
         val isTest = item.test != null
         val (steps, minutes) = when {
@@ -528,14 +534,14 @@ internal class Templates(private val library: Library, private val poolPaceS: Do
         val hard = if (item.sport == "swim") (item.rpe ?: 0.0) >= 5 else item.zone in HARD
         return places.map { place ->
             val row = Planned(LocalDate.EPOCH, week, "", item.sport, item.id, minutes, hard, isTest, place, steps = steps, id = item.id)
-            // Its own turns, so the drills of the plan stay as they are.
+            // Counts the drill turns separately, so the drills of the plan stay as they are.
             val written = Writer(library, poolPaceS / 100, mutableMapOf(), metricPool).write(row, "").single()
             val length = if (written.minutes == 0) ceil(written.blocks.sumOf { it[0] } / 60).toInt() else written.minutes
             written.copy(id = item.id, localDate = "", minutes = length)
         }
     }
 
-    /** Blocks as in the first one of the plan (P21), the whole as near to my usual length as its range allows. */
+    /** Blocks as in the first one of the plan (P21), and the whole as close to the usual length as its range allows. */
     private fun filled(item: LibraryWorkout, minutes: Double): Pair<List<PlannedStep>, Int> {
         if (item.sport == "swim") {
             val made = if ("open_water" in item.places) {
@@ -550,13 +556,13 @@ internal class Templates(private val library: Library, private val poolPaceS: Do
     }
 
     companion object {
-        /** UI-9: the days that say how long my swims, rides and runs are now. */
+        /** The days that show how long swims, rides and runs are now (UI-9). */
         const val FITNESS_DAYS = 14L
 
-        /** These are as long as my longest one now, all others as my average. */
+        /** These templates are as long as the longest recent workout, all others as the average. */
         val LONG = setOf("bike-long", "bike-long-tempo", "bike-race-effort", "run-long", "swim-long")
 
-        /** P11, as in the planner. */
+        /** The hard zones, as in the planner (P11). */
         private val HARD = setOf("tempo", "threshold", "vo2max")
     }
 }

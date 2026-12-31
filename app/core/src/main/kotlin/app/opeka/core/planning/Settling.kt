@@ -5,14 +5,14 @@ import kotlin.math.floor
 import kotlinx.serialization.Serializable
 
 /*
- * The first days of someone new (CAL-25, CAL-26, P59), from what they said and logged, as the server's settling.py. The
- * planner makes a plan of it.
+ * The first days of a new user (CAL-25, CAL-26, P59), from the first start and the logs, like the server's settling.py.
+ * The planner makes a plan of it.
  */
 
 /** A workout of the first weeks that changes the next ones. */
 @Serializable
 data class Felt(
-    /** Of the logged workout. */
+    /** The ID of the logged workout. */
     val id: String,
     val day: Day,
     val sport: String,
@@ -20,27 +20,30 @@ data class Felt(
     val kind: String,
 )
 
-/** The first weeks, in the [sports] they know no value of. */
+/** The first weeks, in the [sports] whose value is unknown. */
 @Serializable
 data class Settling(
     val since: Day,
-    /** Not included. */
+    /** The first day after them. */
     val until: Day,
     val sports: List<String>,
-    /** By sport, oldest first. */
+    /** The ratings by sport, oldest first. */
     val felt: List<Felt> = emptyList(),
 )
 
 internal class Newcomer(
-    /** CAL-25: only for the very first plan. */
+    /** The day of the first start, only for the very first plan (CAL-25). */
     val opening: LocalDate?,
     val settling: Settling?,
 )
 
-/** The user stat with the sports whose value I didn't know at the first start, on that day. `none` if I knew them all. */
+/**
+ * The user stat with the sports whose value was unknown at the first start, on that day. `none` if every value was
+ * known.
+ */
 const val SETTLING_IN = "settling_in"
 
-/** The user stat with the logged workout whose change to the plan I took back. */
+/** The user stat with the ID of the logged workout whose plan change the user undid. */
 const val SETTLING_KEPT = "settling_kept"
 
 private val VALUES = mapOf("swim" to POOL_PACE, "bike" to FTP, "run" to EASY_PACE)
@@ -55,7 +58,7 @@ internal fun newcomer(book: Book, rules: Rules, started: LocalDate, carried: Boo
     val until = monday.plusWeeks(rule.weeks.toLong())
     val opening = since.takeIf { monday == started && !carried }
     if (until <= started) return Newcomer(opening, null)
-    // A value I entered meanwhile ends it. One that came after it changes nothing about these weeks.
+    // A value that was entered in these weeks ends them. One that was entered later doesn't change them.
     val unknown = answer.text.orEmpty().split(' ')
     val sports = ENDURANCE.filter { it in unknown && records.history(VALUES.getValue(it), until.minusDays(1)).isEmpty() }
     if (sports.isEmpty()) return Newcomer(opening, null)
@@ -65,7 +68,7 @@ internal fun newcomer(book: Book, rules: Rules, started: LocalDate, carried: Boo
     return Newcomer(opening, Settling(since, until, sports, sports.flatMap { felt(rule, rated, it, kept) }))
 }
 
-/** What the workouts of one sport change. Without a rating, nothing. */
+/** What the workouts of one sport change. A workout without a rating changes nothing. */
 private fun felt(rule: SettlingInRule, rated: List<Rated>, sport: String, kept: Set<String?>): List<Felt> {
     var easier = 0
     return rated.filter { it.sport == sport }.mapNotNull { one ->

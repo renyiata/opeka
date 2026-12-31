@@ -1,12 +1,12 @@
 /**
- * What is worked out once for a shape and then kept in its corners. Shapes are lists of triangles with three corners
- * each, and three numbers for each corner. Used by tools/make-models.ts, and by plants.ts for the shapes made in code.
+ * Bakes ambient occlusion and window indices into vertex attributes. Shapes are triangle lists with three vertices per
+ * triangle and three numbers per vertex. Used by tools/make-models.ts, and by plants.ts for the shapes made in code.
  */
 type Numbers = ArrayLike<number>;
 
 const key = (list: Numbers, corner: number, digits: number) => `${list[corner * 3]!.toFixed(digits)},${list[corner * 3 + 1]!.toFixed(digits)},${list[corner * 3 + 2]!.toFixed(digits)}`;
 
-/** How much of the light from around is kept away from each corner by the shape itself, 0 to 1. Only what is within `reach` counts. */
+/** The ambient occlusion of each vertex, 0 to 1. Only surfaces within `reach` count. */
 export function occlusion(positions: Numbers, normals: Numbers, reach: number, rays: number): Float32Array {
   const corners = positions.length / 3;
   const out = new Float32Array(corners);
@@ -30,7 +30,7 @@ export function occlusion(positions: Numbers, normals: Numbers, reach: number, r
       continue;
     }
     const [nx, ny, nz] = [normals[corner * 3]!, normals[corner * 3 + 1]!, normals[corner * 3 + 2]!];
-    // A little towards the middle of its triangle, or an edge would only see the faces that it touches.
+    // Moves the sample a little toward the center of its triangle, or a vertex on an edge would only see its own faces.
     const first = corner - (corner % 3);
     const from = [0, 1, 2].map((k) => {
       const middle = (positions[first * 3 + k]! + positions[first * 3 + 3 + k]! + positions[first * 3 + 6 + k]!) / 3;
@@ -42,7 +42,7 @@ export function occlusion(positions: Numbers, normals: Numbers, reach: number, r
       for (let k = 0; k < 3 && isNear; k++) isNear = boxes[t * 6 + k]! < from[k]! + reach && boxes[t * 6 + 3 + k]! > from[k]! - reach;
       if (isNear) near[many++] = t;
     }
-    // Two directions along the surface.
+    // Two tangent directions of the surface.
     const [ux, uy, uz] = Math.abs(ny) < 0.9 ? unit(nz, 0, -nx) : unit(0, -nz, ny);
     const [vx, vy, vz] = [ny * uz - nz * uy, nz * ux - nx * uz, nx * uy - ny * ux];
     let shut = 0;
@@ -64,7 +64,7 @@ const unit = (x: number, y: number, z: number) => {
   return [x / long, y / long, z / long] as const;
 };
 
-/** Its first corner, two edges, and a ball around it, for each triangle. */
+/** For each triangle: its first vertex, two edges, and its bounding sphere. */
 const FACE = 13;
 function facesOf(positions: Numbers): Float64Array {
   const out = new Float64Array((positions.length / 9) * FACE);
@@ -88,7 +88,7 @@ function nearest(f: Float64Array, triangles: Int32Array, many: number, ox: numbe
   let best = reach;
   for (let i = 0; i < many; i++) {
     const at = triangles[i]! * FACE;
-    // How far the ray passes from the ball around it.
+    // The distance of the ray from the bounding sphere.
     const mx = f[at + 9]! - ox, my = f[at + 10]! - oy, mz = f[at + 11]! - oz;
     const ahead = mx * dx + my * dy + mz * dz;
     if (mx * mx + my * my + mz * mz - ahead * ahead > f[at + 12]!) continue;
@@ -108,7 +108,7 @@ function nearest(f: Float64Array, triangles: Int32Array, many: number, ox: numbe
   return best;
 }
 
-/** Triangles that share a corner get the same number. -1 for those that `takes` leaves out. */
+/** Triangles that share a vertex get the same number. -1 for those that `takes` leaves out. */
 export function islands(positions: Numbers, takes: (triangle: number) => boolean, apart: (triangle: number) => string = () => ""): Int32Array {
   const triangles = positions.length / 9;
   const parent = Int32Array.from({ length: triangles }, (_, t) => t);
@@ -135,14 +135,18 @@ export function islands(positions: Numbers, takes: (triangle: number) => boolean
   });
 }
 
-/** A window drawn on a wall is about this large, with the wall around it. */
+/** The approximate size of a drawn window, with the wall around it, in meters. */
 export const WINDOW_M = [2.3, 3.3] as const;
-/** Parts of a column that a byte can say. So a wall has at most 31 columns and rows. */
+/** The number of steps per column that fits in a byte. A wall therefore has at most 31 columns and rows. */
 export const PARTS = 8;
 
-/** For each corner of a wall: how many columns and rows of windows are before it. Every wall has whole ones only, so none is cut at an edge. */
+/**
+ * For each vertex of a wall: how many columns and rows of windows come before it. Every wall has a whole number of
+ * them, so no window is cut at an edge.
+ */
 export function windowsOf(positions: Numbers, isWall: (triangle: number) => boolean): Float32Array {
-  // Of the flat faces. Corners may be smoothed, and then two halves of a wall would count their columns differently.
+  // Uses the normals of the flat faces. Vertex normals may be smoothed, and then two halves of a wall would count their
+  // columns differently.
   const normals = new Float32Array(positions.length);
   for (let t = 0; t < positions.length; t += 9) {
     const [a, b] = [[0, 1, 2].map((k) => positions[t + 3 + k]! - positions[t + k]!), [0, 1, 2].map((k) => positions[t + 6 + k]! - positions[t + k]!)] as [number[], number[]];
@@ -154,7 +158,7 @@ export function windowsOf(positions: Numbers, isWall: (triangle: number) => bool
   const walls = islands(positions, isWall, facing);
   const along = (corner: number) => {
     const first = corner - (corner % 3);
-    // The same for all corners of a face. To the right of someone who looks at the wall.
+    // The same for all vertices of a face: to the right for someone who looks at the wall.
     return positions[corner * 3]! * normals[first * 3 + 2]! - positions[corner * 3 + 2]! * normals[first * 3]!;
   };
   const ends = new Map<number, [number, number, number, number]>();

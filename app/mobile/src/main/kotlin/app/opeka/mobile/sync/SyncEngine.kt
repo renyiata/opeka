@@ -67,7 +67,7 @@ class SyncEngine(
         if (dao.syncState() == null) return Outcome.NOT_CONNECTED
         try {
             val current = server.current() ?: throw SyncException(SyncProblem.LOGIN)
-            // A second round only if the server turns out to have been restored.
+            // There is a second round only if the server turns out to have been restored.
             repeat(ROUNDS) {
                 when (val result = round(current)) {
                     Round.POSTPONED -> return Outcome.POSTPONED
@@ -100,9 +100,9 @@ class SyncEngine(
 
     /**
      * For changes that need the server (STR-2). Throws a [SyncException] if they were not saved there. If only the
-     * answer is lost, they were, and arrive with a later sync.
+     * answer is lost, they were saved, and arrive with a later sync.
      *
-     * [entries] is asked after a sync, so the changes are based on the newest version.
+     * [entries] is called after a sync, so the changes are based on the newest version.
      */
     suspend fun saveOnServer(entries: suspend () -> List<String>) {
         when (sync()) {
@@ -137,7 +137,7 @@ class SyncEngine(
     /** What may explain a stall (PROG-6). */
     suspend fun explainStall(reviewId: String, causes: List<String>?) = answering { api.explainStall(it, reviewId, causes) }
 
-    /** GEAR-6: `good`, `replaced` or `discarded`. */
+    /** Answers an equipment check with `good`, `replaced` or `discarded` (GEAR-6). */
     suspend fun answerCheck(reviewId: String, equipmentId: String, answer: String) = answering { api.answerCheck(it, reviewId, equipmentId, answer) }
 
     private suspend fun answering(send: suspend (Server) -> String) {
@@ -145,19 +145,21 @@ class SyncEngine(
         try {
             ONE_AT_A_TIME.withLock { dao.saveReviews(send(current)) }
         } catch (e: SyncException) {
-            // It shows why: a late log changed the review, or Monday is over.
+            // The page then shows why: a late log changed the review, or Monday is over.
             if (e.problem == SyncProblem.REVIEW_CHANGED) fetchReviews(current)
             throw explained(e)
         }
-        // The plan and the exercises follow my answer.
+        // The plan and the exercises change with the answer.
         sync()
     }
 
     private fun explained(e: SyncException) =
         if (e.problem == SyncProblem.OFFLINE && !mayUseNetwork()) SyncException(SyncProblem.NO_PERMISSION, e) else e
 
-    /** The server makes a new plan while it takes in the changes, so this comes after them. A failure keeps the last plan. */
-    /** CAL-22: only when it changed, and only to a server that knows it. True if there is something to send. */
+    /**
+     * Queues the time zone, only when it changed, and only for a server that knows it (CAL-22). True if there is
+     * something to send.
+     */
     private suspend fun addTimeZone(current: Server): Boolean {
         val zone = timeZone() ?: return false
         val log = LogStore(dao)
@@ -174,6 +176,7 @@ class SyncEngine(
         return true
     }
 
+    /** The server makes a new plan while it takes in the changes, so this comes after them. A failure keeps the last plan. */
     private suspend fun fetchPlan(current: Server) = try {
         api.plan(current, dao.plan()?.tag)?.takeIf { SeasonPlan.read(it.json) != null }?.let { dao.savePlan(it) }
     } catch (_: SyncException) {
@@ -366,7 +369,7 @@ class SyncEngine(
         private const val PUSH_LIMIT = 20
         private const val ROUNDS = 3
 
-        /** Server version 0.28 was the first to know it. */
+        /** Server 0.28 was the first to know it. */
         private const val TIME_ZONE_SINCE = 28
         private val JSON = Json { ignoreUnknownKeys = true }
 

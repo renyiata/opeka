@@ -57,7 +57,10 @@ internal fun averages(trace: List<TracePoint>, fromMs: Long, toMs: Long, value: 
     return lines
 }
 
-/** The planned steps with my power and cadence over them. A tap switches between the workout and this step (RIDE-3). */
+/**
+ * The planned steps with the ridden power and cadence over them. A tap switches between the workout and this step
+ * (RIDE-3).
+ */
 @Composable
 fun LiveGraph(ride: RideState, trace: List<TracePoint>, modifier: Modifier = Modifier) {
     var zoomed by rememberSaveable { mutableStateOf(false) }
@@ -68,7 +71,7 @@ fun LiveGraph(ride: RideState, trace: List<TracePoint>, modifier: Modifier = Mod
     val onlyStep = ride.stepIndex.takeIf { zoomed && it < lengths.size }
     val from = if (onlyStep == null) 0L else starts[onlyStep]
     val to = if (onlyStep == null) starts.last() else starts[onlyStep + 1]
-    // The same height in both views. Room above the hardest step shows when I am over it.
+    // The same height in both views. The room above the hardest step shows power over the target.
     val top = maxOf(100.0, ride.steps.maxOf { maxOf(it.fromPct, it.toPct) }) * 1.2
 
     Canvas(

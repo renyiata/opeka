@@ -8,7 +8,10 @@ import type { Models } from "./models.ts";
 import { Soft, softMaterial, SQUARE } from "./soft.ts";
 import { newSurroundings } from "./surface.ts";
 
-/** A slice of a body: how far back, how wide, and from where to where it goes up. Rounder with a smaller `square`. */
+/**
+ * A cross-section of a body: its position along the length, its half width, and its lowest and highest point. A smaller
+ * `square` makes it rounder.
+ */
 interface Slice {
   z: number;
   half: number;
@@ -19,7 +22,7 @@ interface Slice {
 
 const AROUND = 28;
 
-/** A smooth skin over slices, closed at both ends. */
+/** A smooth surface over cross-sections, closed at both ends. */
 function skin(slices: Slice[]) {
   const corners: number[] = [];
   const index: number[] = [];
@@ -52,14 +55,14 @@ function skin(slices: Slice[]) {
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) => new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
 const pair = (make: (side: number) => THREE.BufferGeometry) => [make(-1), make(1)];
-/** One mesh from many shapes of the same material. */
+/** Merges shapes with the same material into one mesh. */
 const one = (...shapes: THREE.BufferGeometry[]) => mergeGeometries(shapes.map((shape) => {
   const flat = shape.index ? shape.toNonIndexed() : shape;
   flat.deleteAttribute("uv");
   return flat;
 }))!;
 
-/** What a car is made of. The front is at -z. */
+/** The parts of a car. The front is at -z. */
 interface Car {
   paint: number;
   body: THREE.BufferGeometry;
@@ -84,7 +87,7 @@ function rallyCar(): Car {
         { z: -0.75, half: 0.95, from: 0.26, to: 1.02 }, { z: 0.9, half: 0.95, from: 0.26, to: 1.05 }, { z: 1.55, half: 0.93, from: 0.28, to: 1.04 },
         { z: 1.88, half: 0.87, from: 0.36, to: 0.98 }, { z: 1.96, half: 0.76, from: 0.45, to: 0.88 },
       ]),
-      // The roof, its scoop and the big wing of a rally car.
+      // The roof, its scoop and the big rear wing of a rally car.
       skin([{ z: -0.42, half: 0.56, from: 1.44, to: 1.5 }, { z: -0.2, half: 0.62, from: 1.4, to: 1.56 }, { z: 0.95, half: 0.61, from: 1.4, to: 1.56 }, { z: 1.32, half: 0.57, from: 1.4, to: 1.5 }]),
       box(0.34, 0.1, 0.36, 0, 1.59, -0.02),
       box(1.36, 0.05, 0.34, 0, 1.62, 1.5, -0.12), ...pair((side) => box(0.05, 0.2, 0.36, side * 0.68, 1.58, 1.5)),
@@ -178,7 +181,7 @@ function buggy(): Car {
   };
 }
 
-/** For the platformer: an egg on large wheels with a key in its back, like a wind-up toy. */
+/** For the platformer: an egg-shaped wind-up toy with large wheels and a key in its back. */
 function windUp(): Car {
   const wheels = { x: 0.8, front: -0.88, back: 0.86, radius: 0.46, wide: 0.34, rim: 0xffd23c };
   const key = pair((side) => new THREE.TorusGeometry(0.2, 0.06, 7, 16).scale(1, 1.2, 1).rotateZ(0.2 * side).translate(side * 0.24, 0.98, 1.74));
@@ -205,7 +208,7 @@ function windUp(): Car {
   };
 }
 
-/** Where the camera is, and how large the vehicle is for the light under and behind it. */
+/** The position of the camera, and the size of the vehicle for the light under and behind it. */
 export interface Frame {
   back: number;
   up: number;
@@ -227,10 +230,13 @@ const LOOKS: Record<ThemeName, () => Look> = {
   plains: () => ({ model: "pickup", rear: lights(0.94, 0.98, 2.44, 0.2, 0.3), front: lights(0.86, 0.95, -2.44, 0.3, 0.2), frame: { ...SMALL_CAR, half: 0.9, long: 5 } }),
 };
 
-/** The car of a theme. What flies off it (cue.ts) is the only sign of effort, and there is no sign for missing the target (VIEW-10). */
+/**
+ * The car of a theme. The particles behind it (cue.ts) are the only sign of effort, and there is no sign for missing
+ * the target (VIEW-10).
+ */
 export class Vehicle {
   readonly group = new THREE.Group();
-  /** Rolls and nods. The wheels stay on the road. */
+  /** The part that rolls and pitches. The wheels stay on the road. */
   private readonly body = new THREE.Group();
   private wheels: THREE.Object3D[] = [];
   private readonly glow: THREE.MeshBasicMaterial;
@@ -242,9 +248,9 @@ export class Vehicle {
   private readonly dark = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.75 });
   private readonly trim = new THREE.MeshStandardMaterial({ roughness: 0.45 });
   private readonly rim = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6 });
-  /** For the models of the packs, which have their colors in the corners. */
+  /** The material for the models of the packs, which have vertex colors. */
   private readonly painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12 });
-  /** The dark spot under the vehicle, and the light around its rear lamps. */
+  /** The contact shadow under the vehicle, and the light around its rear lamps. */
   private readonly soft: Soft;
   private readonly softness = { shade: { value: 0.4 }, shine: { value: 0 } };
   private isLit = false;
@@ -321,7 +327,7 @@ export class Vehicle {
       parts.push([this.models.get(look.model)!.clone(), this.painted], [look.rear, this.rearLight], [look.front, this.frontLight]);
       this.radii = [];
       this.wheels = [...this.models].filter(([name]) => name.startsWith(`${look.model}/`)).map(([, shape]) => {
-        // Around its own middle, so that it can turn.
+        // Moves the wheel to its own center, so that it can turn.
         const own = shape.clone();
         own.computeBoundingBox();
         const middle = own.boundingBox!.getCenter(new THREE.Vector3());
@@ -366,7 +372,7 @@ export class Vehicle {
     this.glowing = 1;
   }
 
-  /** What the paint and the glass reflect. */
+  /** Sets the reflections of the paint and the glass. */
   setSky(picture: THREE.Texture, strength: number) {
     for (const material of [this.painted, this.paint, this.glass, this.dark, this.trim, this.rim]) {
       material.envMap = picture;
@@ -376,7 +382,7 @@ export class Vehicle {
 
   setLamps(on: boolean) {
     this.isLit = on;
-    // Left out by day, because a light costs the same for every dot, however dark it is.
+    // Left out by day, because a light costs the same for every pixel, however dark it is.
     this.lamps.visible = on;
     this.lamps.intensity = 110;
     this.rearLight.color.setHex(on ? 0xff2a1c : 0xb01812);
@@ -390,12 +396,12 @@ export class Vehicle {
     this.hasLights = on;
   }
 
-  /** `hasShadows` is false once they are left out: the plain dark spot under the car then does alone. */
+  /** `hasShadows` is false once they are left out. The contact shadow under the car is then darker. */
   update(seconds: number, speed: number, heading: number, onTarget: boolean, hasShadows: boolean) {
     if (seconds <= 0) return;
     this.seconds += seconds;
     for (let i = 0; i < this.wheels.length; i++) this.wheels[i]!.rotation.x -= (speed * seconds) / this.radii[i]!;
-    // It leans a little in bends, and nods when it pulls away or stops.
+    // The car leans a little in bends, and pitches when it speeds up or stops.
     const bend = this.lastHeading === null ? 0 : (heading - this.lastHeading) / seconds;
     const pull = (speed - this.lastSpeed) / seconds;
     this.lastHeading = heading;
@@ -406,7 +412,7 @@ export class Vehicle {
     const shake = Math.min(1, speed / 12) * (this.frame.long > 6 ? 0 : 0.005);
     this.body.rotation.set(this.nod, 0, this.roll);
     this.body.position.y = shake * (Math.sin(this.seconds * 17) + Math.sin(this.seconds * 11.3));
-    // Flames stay in their pipes. All else comes from the wheels or lies on the road.
+    // Flames stay at their pipes. All other particles come from the wheels or lie on the road.
     if (this.flames) {
       this.cue.mesh.rotation.copy(this.body.rotation);
       this.cue.mesh.position.copy(this.body.position);

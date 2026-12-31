@@ -33,12 +33,12 @@ internal fun ViewSection(choice: ViewChoice) {
             FilterChip(choice.setup.preset == preset, { choice.choose(preset) }, { Text(title) }, Modifier.heightIn(min = 48.dp))
         }
     }
-    Dim("The view leaves out detail by itself when the device gets slow or warm.")
+    Dim("The view reduces detail automatically when the device gets slow or warm.")
     var isOpen by rememberSaveable { mutableStateOf(false) }
     OutlinedButton({ isOpen = !isOpen }) { Text(if (isOpen) "Hide debug switches" else "Debug switches") }
     if (choice.setup.off.isNotEmpty() && !isOpen) Dim("Turned off: ${choice.setup.off.size}")
     if (!isOpen) return
-    Dim("Turn off a part to see what it costs. Each ride saves its speed in a file on this device.")
+    Dim("Turn features off to see how they affect performance. Each ride saves its speed in a file on this device.")
     ViewToggle.entries.forEach { toggle ->
         val isOn = toggle !in choice.setup.off
         SwitchRow(toggle.title, isOn) { choice.turn(toggle, it) }

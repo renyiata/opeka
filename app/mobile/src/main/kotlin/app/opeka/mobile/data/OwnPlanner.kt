@@ -32,7 +32,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class OwnPlanner(
     private val dao: OwnPlanDao,
-    /** Nothing competes with recording a ride. */
+    /** Planning waits, so that nothing competes with recording a ride. */
     private val rideIsOpen: () -> Boolean,
     private val today: () -> LocalDate = LocalDate::now,
     private val zone: () -> String = { ZoneId.systemDefault().id },
@@ -43,8 +43,8 @@ class OwnPlanner(
     suspend fun isInCharge() = dao.syncState() == null
 
     /**
-     * After a change, and when a new day begins. False if it failed: what I logged is safe already, so the earlier plan
-     * stays. It says no more, because the app never writes to Android's log.
+     * Call this after a change, and when a new day begins. False if it failed. The logs are already saved then, and the
+     * earlier plan stays. There is no detailed message, because the app never writes to Android's log.
      */
     suspend fun update(): Boolean {
         try {
@@ -57,17 +57,17 @@ class OwnPlanner(
         }
     }
 
-    /** ADJ-6. This and the others throw a [Refusal] if nothing was saved. */
+    /** Saves the answers to a weekly review (ADJ-6). This and the others throw a [Refusal] if nothing was saved. */
     suspend fun answerReview(reviewId: String, answers: List<ReviewAnswer>) =
         act { it.answer(reviewId, answers.map { one -> Answer(one.itemId, one.answer, one.value) }, today()) }
 
-    /** PROG-6 */
+    /** What may explain a stall (PROG-6). */
     suspend fun explainStall(reviewId: String, causes: List<String>?) = act { it.explainStall(reviewId, causes) }
 
-    /** GEAR-6 */
+    /** The answer to an equipment check (GEAR-6). */
     suspend fun answerCheck(reviewId: String, equipmentId: String, answer: String) = act { it.answerCheck(reviewId, equipmentId, answer, today()) }
 
-    /** LIB-7. [id]: of the changes I saw. */
+    /** Applies new rules (LIB-7). [id] is the change that was on the screen. */
     suspend fun useNewRules(id: String) = act { it.approveProposal(id, today()) }
 
     private suspend fun act(change: (Coach) -> Unit) {
@@ -83,7 +83,7 @@ class OwnPlanner(
         if (!isDone) throw Refusal(if (rideIsOpen()) "Finish your ride first, then try again." else "Something else changed. Try again.")
     }
 
-    /** False if it is not the time for it. */
+    /** False if planning has to wait or isn't needed. */
     private suspend fun run(change: (Coach) -> Unit): Boolean = ONE_AT_A_TIME.withLock {
         withContext(Dispatchers.Default) {
             repeat(TRIES) {
@@ -95,15 +95,16 @@ class OwnPlanner(
                 change(coach)
                 if (dao.saveOwn(before, SavedState.changes(state, coach.state), records.changes, Shown.of(coach, today()))) return@withContext true
             }
-            // I keep changing things. Each change starts this again.
+            // The user keeps changing things. Each change starts this again.
             false
         }
     }
 
     private fun recordsOf(all: OwnRecords): Records {
-        // Only for the few rides a review looks at, and never on the main thread.
+        // Reads only the few rides that a review looks at, and never on the main thread.
         val records = Records { ride -> powers.getOrPut(ride) { RidePower.of(runBlocking { dao.powerOf(ride) }.map { it.power to it.state }) } }
-        // CAL-22. A server gets it as a record of its own. Here it is not saved, so a new device still counts as empty (SYS-23).
+        // The time zone of the device (CAL-22). A server gets it as a record of its own. Here it is not saved, so a new
+        // device still counts as empty (SYS-23).
         val zone = mapOf("name" to JsonPrimitive(Stat.TIME_ZONE), "local_date" to JsonPrimitive(LocalDate.EPOCH.toString()), "text" to JsonPrimitive(zone()))
         records.put(Records.STAT, "zone", JsonObject(zone))
         all.logs.forEach { records.put(it.type, it.id, Json.parseToJsonElement(it.fieldsJson).jsonObject) }

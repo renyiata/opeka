@@ -15,7 +15,7 @@ enum class Zone(val highestPct: Double, val baseRpe: Double, val isHarderWhenLon
     }
 }
 
-/** UI-13 */
+/** The three groups of zones in the charts (UI-13). */
 enum class Difficulty {
     EASY,
     MEDIUM,

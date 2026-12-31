@@ -1,6 +1,6 @@
 package app.opeka.core
 
-/** Stored in meters and milliliters, shown and entered in the units I use. */
+/** Units for display and entry. Values are stored in meters and milliliters. */
 enum class DisplayUnit(val label: String, private val inStored: Double) {
     YARDS("yd", 0.9144),
     MILES("mi", 1609.344),

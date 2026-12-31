@@ -32,10 +32,12 @@ import app.opeka.mobile.data.sessions
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** What a workout is called on its card: a brick by its own name. */
+/** The name of a session on its card: that of the brick, or of the workout. */
 val List<DayWorkout>.sessionName get() = first().brick?.name ?: first().name
 
-/** CAL-4, CAL-5: from today on. Once anything is done, or its day is over, it stays where it is. */
+/**
+ * Workouts can be changed from today on (CAL-4, CAL-5). A completed one, or one whose day is over, stays where it is.
+ */
 fun List<DayWorkout>.canChange(today: LocalDate) = none { it.isDone } && first().day >= today
 
 fun DayWorkout.canChangeAlone(today: LocalDate) = listOf(this).canChange(today)
@@ -44,7 +46,10 @@ fun List<DayWorkout>.on(day: LocalDate, part: String?) = map { one ->
     one.copy(day = day, planned = one.planned?.let { it.copy(day = day.toString(), part = part ?: it.part) })
 }
 
-/** The trash can at the top right (CAL-4). A brick goes as a whole, from its own page. [offersAll]: also its whole kind (CAL-31). */
+/**
+ * The remove button at the top right (CAL-4). A brick is removed as a whole, from its own page. [offersAll]: also
+ * offers its whole kind (CAL-31).
+ */
 @Composable
 fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, offersAll: Boolean, done: () -> Unit) {
     if (!session.canChange(log.today)) return
@@ -53,7 +58,7 @@ fun RemoveButton(session: List<DayWorkout>, log: LogUi, actions: LogActions, off
     if (asking) RemoveDialog(session, log, actions, { asking = false }, done, offersAll && log.hasMoreLike(session))
 }
 
-/** What opens after Remove, with the way back. */
+/** Opens after Remove, with a way to put the workout back. */
 @Composable
 fun RemovedScreen(session: List<DayWorkout>, log: LogUi, putBack: (String, PlanChange) -> Unit, back: () -> Unit) = Page(session.sessionName, back) {
     Text("Removed from ${session.first().day.asLongText()}.")
@@ -77,8 +82,9 @@ fun RemovedList(log: LogUi, open: (String) -> Unit) {
 private const val SHOWN_WARNINGS = 4
 
 /**
- * After I dropped a workout on another day: only this one or all of its kind, and which rules that breaks (CAL-4, CAL-31).
- * [before] is the card below it, null at the end, or empty if it goes where the plan would have it.
+ * Opens after a workout was dropped on another day: asks whether to move only this one or all of its kind, and shows
+ * which rules that breaks (CAL-4, CAL-31). [before] is the card below it, null at the end, or empty if it goes where
+ * the plan would have it.
  */
 @Composable
 fun MoveDialog(session: List<DayWorkout>, day: LocalDate, before: String?, log: LogUi, actions: LogActions, close: (isSaved: Boolean) -> Unit) {
@@ -114,7 +120,7 @@ fun MoveDialog(session: List<DayWorkout>, day: LocalDate, before: String?, log: 
         },
         confirmButton = {
             Button({
-                // Morning or evening is what I chose last, so it comes before the place where I dropped it.
+                // Morning or evening is the last choice, so it counts more than the place of the drop.
                 val one = if (before == "" || part != here) log.movedTo(from.sessionId, day, part) else log.placedAt(from.sessionId, day, before, part)
                 val others = if (all) log.series.moveAll(from, day, part, uuidV7().toString()) else emptyList()
                 actions.saveAll((others.associateBy { it.id } + one.associateBy { it.id }).values.toList())
@@ -125,7 +131,7 @@ fun MoveDialog(session: List<DayWorkout>, day: LocalDate, before: String?, log: 
     )
 }
 
-/** Asks first if what I am about to do breaks a rule (CAL-4). [content] gets the function to call instead of [act]. */
+/** Asks first if a change breaks a rule (CAL-4). [content] gets the function to call instead of [act]. */
 @Composable
 fun <T : Any> WithWarnings(find: (T) -> List<String>, act: (T) -> Unit, content: @Composable (check: (T) -> Unit) -> Unit) {
     var asking by remember { mutableStateOf<Pair<T, List<String>>?>(null) }
@@ -145,7 +151,7 @@ fun AreYouSure(found: List<String>, close: () -> Unit, doIt: () -> Unit) = Alert
     dismissButton = { TextButton(close) { Text("Cancel") } },
 )
 
-/** LIB-7, SYS-24: the plan stays as it is until I say yes. */
+/** New rules wait for approval (LIB-7, SYS-24). The plan stays unchanged until then. */
 @Composable
 fun NewRulesCard(rules: NewRules, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -162,7 +168,7 @@ fun NewRulesScreen(rules: NewRules?, saving: ServerSaving, approve: (String) -> 
         return@Page
     }
     saving.message?.let { Warning(it) }
-    Text("What you did stays as it is. If you don't approve the changes, your plan goes on with the earlier rules.")
+    Text("What you did stays as it is. If you don't approve the changes, your plan continues with the earlier rules.")
     WideButton("Approve all changes", enabled = !saving.busy) { approve(rules.id) }
     rules.days.forEach { (day, before, after) ->
         Column {

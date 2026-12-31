@@ -65,8 +65,9 @@ private fun steps(goal: String?, place: String?) = listOfNotNull(
 )
 
 /**
- * UI-14: the first start, on a device without an FTP. Nothing is saved before the last page, so going back never leaves
- * half an answer behind. If a server already has my values, the FTP arrives with them and the app opens by itself.
+ * The first start, on a device without an FTP (UI-14). Nothing is saved before the last page, so going back never
+ * leaves half an answer behind. If a server already has the user's values, the FTP arrives with them and the app opens
+ * without these pages.
  */
 @Composable
 fun FirstStartScreen(
@@ -76,7 +77,7 @@ fun FirstStartScreen(
     becomeRideOnly: () -> Unit,
     backup: BackupUi,
     restore: (Uri, String) -> Unit,
-    /** With what to save, whether to open User stats, and whether I want the tour (UI-18). */
+    /** Gets the records to save, whether to open User stats, and whether the user wants the tour (UI-18). */
     finish: (List<LogRecord>, Boolean, Boolean) -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
@@ -94,7 +95,7 @@ fun FirstStartScreen(
     var place by rememberSaveable { mutableStateOf<String?>(null) }
     // Seconds for each of TIMES_TO_TRAIN.
     var times by rememberSaveable { mutableStateOf(List(TIMES_TO_TRAIN.size) { 0 }) }
-    // For each of KNOWN_VALUES: whether I know it, and what I typed.
+    // For each of KNOWN_VALUES: whether the user knows it, and the typed text.
     var knows by rememberSaveable { mutableStateOf(List<String?>(KNOWN_VALUES.size) { null }) }
     var typed by rememberSaveable { mutableStateOf(List(KNOWN_VALUES.size * BOXES) { "" }) }
     var comparing by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +111,7 @@ fun FirstStartScreen(
     AnimatedContent(
         step,
         transitionSpec = {
-            // Forward comes from the right, back from the left.
+            // The next page comes from the right, the previous one from the left.
             val way = if (targetState > initialState) 1 else -1
             (slideInHorizontally { way * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -way * it / 4 } + fadeOut())
         },
@@ -137,7 +138,7 @@ fun FirstStartScreen(
             Step.JOIN -> IntroPage("Connect to your server", "Your values, plan and workouts come from there. The app opens when they arrive.", back) {
                 Form {
                     ServerSection(sync, syncActions)
-                    if (sync.address != null && !sync.busy) Dim("If the app doesn't open by itself, the server has no FTP yet.")
+                    if (sync.address != null && !sync.busy) Dim("If the app doesn't open automatically, the server has no FTP yet.")
                 }
                 if (sync.address != null && !sync.busy) BigOutlinedButton("Open the app") { finish(emptyList(), true, false) }
             }
@@ -156,7 +157,7 @@ fun FirstStartScreen(
                     }
                 }
                 if (mustAsk) {
-                    IntroText("⚠ See a doctor before you start or go on training. You can still set up the app.", Brick.warn)
+                    IntroText("⚠ See a doctor before you start or continue training. You can still set up the app.", Brick.warn)
                     BigButton("Continue", onClick = next)
                 } else {
                     BigButton("None of this applies", onClick = next)
@@ -172,7 +173,7 @@ fun FirstStartScreen(
                     val small = one.smallStart?.takeIf { trained == BEGINNER }
                     WeekPicture(if (small == null) "Your first week could look like this" else "You start with a smaller week, for example", small ?: one.days, one.pace)
                 }
-                // CAL-24: a beginner starts with the smallest week in any case.
+                // A beginner starts with the smallest week in any case (CAL-24).
                 val asks = level != null && level != BEGINNER
                 if (asks) {
                     IntroText("Did you train about this much last week?")
@@ -249,7 +250,7 @@ fun FirstStartScreen(
                 BigButton(if (advice.isEmpty()) "Next" else "Continue anyway", times.any { it > 0 }, next)
                 IntroNote("The plan never goes above these times. You can change them later, in Settings.")
             }
-            Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts easy and finds them out with you in your first two weeks.", back, progress) {
+            Step.KNOWN -> IntroPage("Do you know these?", "If not, Opeka starts you off easy and works them out over the first two weeks.", back, progress) {
                 KNOWN_VALUES.forEachIndexed { at, value ->
                     Card(Modifier.widthIn(max = 620.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
                         Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
@@ -331,7 +332,7 @@ fun FirstStartScreen(
 private const val YES = "yes"
 private const val NO = "no"
 
-/** At most, for one value. */
+/** The most boxes for one value. */
 private const val BOXES = 2
 
 private val TIMES_TO_TRAIN = listOf(Stat.WEEKDAY_MORNING, Stat.WEEKDAY_EVENING, Stat.WEEKEND_MORNING, Stat.WEEKEND_EVENING)
@@ -347,7 +348,7 @@ private val KNOWN_VALUES = listOf(
     KnownValue(Stat.RUN_PACE, "run", "Easy run pace", "A pace at which you could still talk."),
 )
 
-/** In minutes. Whoever has another time enters it in User stats. */
+/** The choices in minutes. A user with another time enters it in User stats. */
 private val STEPS = listOf(0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360)
 
 /** One of the four times to train, by large buttons instead of the keyboard. */
@@ -369,7 +370,7 @@ private fun StepButton(sign: String, name: String, enabled: Boolean, step: () ->
         Text(sign, style = MaterialTheme.typography.headlineMedium)
     }
 
-/** What is read from left to right, such as boxes to type in, under a centered title. */
+/** Content that is read from left to right, such as boxes to type in, under a centered title. */
 @Composable
 private fun Form(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), content = content)
 
@@ -389,7 +390,7 @@ private fun answers(
     today: LocalDate, level: String?, trained: String?, goal: String?, distance: String?, name: String, day: String?, course: Triple<Double, Double, Double>?,
     times: List<Int>, values: List<Double?>,
 ): List<LogRecord> = listOfNotNull(
-    // The first of all, because the plan is made as soon as it has what it needs, and that comes last.
+    // This comes first, because the plan is made as soon as it has what it needs, and that comes last.
     UserStat(SETTLING_IN, today.toString(), text = KNOWN_VALUES.filterIndexed { at, _ -> values[at] == null }.joinToString(" ") { it.sport }.ifEmpty { "none" }),
     level?.let { UserStat(Stat.LEVEL.wire, today.toString(), text = it) },
     trained?.takeIf { level != BEGINNER }?.let { UserStat(Stat.FIRST_WEEK.wire, today.toString(), text = it) },
@@ -402,10 +403,13 @@ private fun answers(
 ) + KNOWN_VALUES.zip(values).mapNotNull { (known, value) -> value?.let { UserStat(known.stat.wire, today.toString(), it) } } +
     TIMES_TO_TRAIN.zip(times) { stat, seconds -> UserStat(stat.wire, today.toString(), seconds.toDouble()) }
 
-/** P50 and, for `intermediate`, the first of the milestones. A test compares the weeks with the planner's. */
+/**
+ * The first week of each level (P50, and for `intermediate` the first of the milestones). A test compares the weeks
+ * with the planner's.
+ */
 internal class LevelCard(
     val wire: String, val title: String, val week: String, val days: Map<DayOfWeek, List<LoggedSport>>, val pace: String,
-    /** The first week if I trained less before (CAL-24). */
+    /** The first week for a user who trained less before (CAL-24). */
     val smallStart: Map<DayOfWeek, List<LoggedSport>>? = null,
 )
 
@@ -448,14 +452,14 @@ private class DataPlace(val wire: String, val title: String, val text: String, v
 
 private val PLACES = listOf(
     DataPlace(
-        HERE, "This device", "Ready right away. No server or network needed.",
+        HERE, "This device", "Ready to use. No server or network needed.",
         listOf("Makes your season plan, with weekly and monthly reviews", "Nothing ever leaves this device"),
-        listOf("One device only", "No backup by itself: save an encrypted file now and then, in Settings"),
+        listOf("One device only", "No automatic backup: save an encrypted file now and then, in Settings"),
     ),
     DataPlace(
         AT_HOME, "My own server", "Keeps your phone and tablet the same. Takes some setup.",
         listOf("Makes the same season plan and reviews", "A tablet can be ride-only, with nothing personal on it", "Makes a checked backup every night"),
-        listOf("Needs a computer at home that is always on", "Its setup is explained in docs/setup.md", "Syncs only while Opeka can reach it. In between, Opeka works offline"),
+        listOf("Needs a computer at home that is always on", "Setup guide: https://github.com/renyiata/opeka/blob/main/docs/setup.md", "Syncs only while Opeka can reach it. In between, Opeka works offline"),
     ),
 )
 
@@ -467,14 +471,14 @@ private fun ProsAndCons(one: DataPlace, modifier: Modifier) = Card(modifier) {
     }
 }
 
-/** UI-14, on Home until there is a plan. Never on a device that already has one. */
+/** What the plan still needs, on Home until there is a plan (UI-14). Never on a device that already has one. */
 @Composable
 fun PlanNeedsCard(log: LogUi, sync: SyncUi, openStats: () -> Unit, openSettings: () -> Unit, hide: () -> Unit) {
     val needs = log.planNeeds ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
             SectionTitle("Your plan")
-            // CAL-12, CAL-25
+            // A plan begins on the day of the first start, or on a Monday (CAL-12, CAL-25).
             val start = if (log.startsAtOnce) "" else " and starts on a Monday"
             if (needs.isEmpty() && log.plansItself) {
                 Text("Everything is entered. The plan appears here in a moment$start.")

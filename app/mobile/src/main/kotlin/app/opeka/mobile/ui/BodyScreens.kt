@@ -30,7 +30,7 @@ import app.opeka.mobile.data.UserStat
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-/** What I read off on waking, before breakfast or any workout: once a day, and the waist once a week. */
+/** The values the user reads off on waking, before breakfast or any workout: once a day, and the waist once a week. */
 enum class Reading(val title: String, val digits: Int, val decimals: Boolean) {
     WEIGHT("Weight", 3, true),
     SLEEP("Sleep score", 3, false),
@@ -45,7 +45,7 @@ enum class Reading(val title: String, val digits: Int, val decimals: Boolean) {
         WAIST -> log.history(Stat.WAIST)
     }
 
-    /** WT-9: the waist only on Mondays. */
+    /** The waist is due only on Mondays (WT-9). */
     fun isDue(day: LocalDate) = this != WAIST || day.dayOfWeek == DayOfWeek.MONDAY
 
     fun label(unit: WeightUnit = Shown.units.weight) = when (this) {
@@ -75,7 +75,10 @@ private const val MORNING_ASKS = "Each morning, Opeka can ask for your weight, s
 
 const val MORNING_WHY = "Your weight improves the estimate of your race times, and all of them help the weekly review. None of them is required."
 
-/** WT-1: only for a new user, so nobody finds empty boxes without knowing what they are for. */
+/**
+ * Asks which values to enter in the morning (WT-1). Only for a new user, so nobody finds empty boxes without knowing
+ * what they are for.
+ */
 @Composable
 fun MorningChoiceCard(choose: (off: Set<Reading>) -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -89,7 +92,7 @@ fun MorningChoiceCard(choose: (off: Set<Reading>) -> Unit) = Card(Modifier.fillM
     }
 }
 
-/** WT-1, in Settings. */
+/** The same choice in Settings (WT-1). */
 @Composable
 fun MorningSection(off: Set<Reading>, choose: (off: Set<Reading>) -> Unit) {
     SectionTitle("Morning Stats")
@@ -97,7 +100,10 @@ fun MorningSection(off: Set<Reading>, choose: (off: Set<Reading>) -> Unit) {
     Reading.entries.forEach { reading -> SwitchRow(reading.title, reading !in off) { choose(if (it) off - reading else off + reading) } }
 }
 
-/** WT-1, SLEEP-1, SLEEP-3. Each part leaves once it is saved for today, and the card with the last one. */
+/**
+ * The morning values on Home (WT-1, SLEEP-1, SLEEP-3). Each field disappears once it is saved for today, and the card
+ * with the last one.
+ */
 @Composable
 fun BodyCard(log: LogUi, save: (LogRecord) -> Unit) {
     val open = Reading.entries.filter { reading -> reading !in log.morningOff && reading.isDue(log.today) && reading.of(log).none { it.record.day == log.today.toString() } }
@@ -106,7 +112,7 @@ fun BodyCard(log: LogUi, save: (LogRecord) -> Unit) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Dim("Morning Stats")
             open.forEach { reading ->
-                // By its own name, or what is typed in one is lost when the one above it leaves.
+                // Each field has its own key, or its text is lost when the one above it disappears.
                 key(reading) { ReadingRow(reading, log.today, save) }
             }
         }
@@ -115,7 +121,7 @@ fun BodyCard(log: LogUi, save: (LogRecord) -> Unit) {
 
 @Composable
 private fun ReadingRow(reading: Reading, today: LocalDate, save: (LogRecord) -> Unit) {
-    // With the day, so that nothing typed yesterday is left over.
+    // The key has the day, so that nothing typed yesterday is left.
     var typed by rememberSaveable(reading.name, today.toString()) { mutableStateOf("") }
     val record = reading.parse(typed, today)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

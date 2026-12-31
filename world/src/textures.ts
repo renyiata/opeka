@@ -30,7 +30,7 @@ const soft = (t: number) => t * t * (3 - 2 * t);
 
 let anisotropy = 8;
 const all: THREE.Texture[] = [];
-/** How sharp surfaces stay at a flat angle. For all pictures, also those that are made later. */
+/** The anisotropic filtering for all textures, also those that are created later. */
 export function setAnisotropy(to: number) {
   if (to === anisotropy) return;
   anisotropy = to;
@@ -52,18 +52,18 @@ function texture(size: number, isColor: boolean, pixel: (i: number, x: number, y
   return made;
 }
 
-/** Four different noises in one picture, for the clouds and the waves. */
+/** Four different noises in one texture, for the clouds and the waves. */
 export function noiseTexture() {
   const [a, b, c, d] = [noise(256, 11, 6, 5), noise(256, 12, 6, 5), noise(256, 13, 4, 5), noise(256, 14, 24, 3)];
   return texture(256, false, (i) => [a[i]!, b[i]!, c[i]!, d[i]!]);
 }
 
-/** How large the picture of the land is on the ground. */
+/** The size of the land texture on the ground. */
 export const LAND_PICTURE_M = 12.5;
 
 /**
- * Three patterns for the land, for surface.ts: red is grass seen from above, green is bare ground with small stones, blue are clouds.
- * Drawn with clear edges and not as noise, or it would look smeared close to the camera. Alpha is the plain picture from before.
+ * Three patterns for the land, for surface.ts: red is grass from above, green is bare ground with small stones, blue is
+ * clouds. They have clear edges, because noise would look blurred close to the camera. Alpha is plain noise.
  */
 export function landTexture() {
   const size = 1024;
@@ -78,7 +78,7 @@ export function landTexture() {
     }
   }
   const wrap = (value: number) => ((value % size) + size) % size;
-  /** One leaf: broad at its foot, a point at its end, and lighter towards it. */
+  /** A leaf: wide at its base, with a point at its end, and lighter toward the point. */
   const leaf = (x: number, y: number, angle: number, long: number, wide: number, from: number, to: number) => {
     const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
     for (let along = 0; along < long; along += 0.7) {
@@ -99,7 +99,7 @@ export function landTexture() {
     for (let dy = -radius - 1; dy <= radius + 2; dy++) {
       for (let dx = -radius - 1; dx <= radius + 1; dx++) {
         const at = wrap(Math.round(y + dy)) * size + wrap(Math.round(x + dx));
-        // Light above and its shadow below, so it lies on the ground.
+        // Light above and a shadow below, so the stone seems to lie on the ground.
         if (Math.hypot(dx, dy / flat) < radius) ground[at] = 0.8 + 0.17 * light + (dy < 0 ? 0.05 : -0.05);
         else if (Math.hypot(dx, (dy - 1.5) / flat) < radius) ground[at] = 0.62;
       }
@@ -127,13 +127,13 @@ export function landTexture() {
   });
 }
 
-/** How much of the road's length one picture covers. 100 m must be a whole number of them. */
+/** The length of road that one texture covers. 100 m must be a multiple of it. */
 export const ROAD_PICTURE_M = 12.5;
 
 type Rgb = readonly [number, number, number];
 interface Surface {
   base: Rgb;
-  /** How uneven it is. */
+  /** The roughness of the surface. */
   rough: number;
   edge?: Rgb;
   middle?: Rgb;
@@ -144,11 +144,11 @@ interface Surface {
 const PAINT: Rgb = [0.93, 0.92, 0.87];
 const ASPHALT: Rgb = [0.36, 0.362, 0.374];
 
-/** What the road is made of in each world. `side` is the distance from its middle. */
+/** The road surface of each world. `side` is the distance from the center line. */
 const SURFACES: Record<ThemeName, Surface> = {
   mountain: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
   coast: { base: ASPHALT, rough: 1, edge: PAINT, middle: PAINT },
-  // A track of earth. The grass between the wheels is drawn in surface.ts.
+  // A dirt track. The grass between the wheels is drawn in surface.ts.
   forest: {
     base: [0.50, 0.39, 0.27], rough: 1.1,
   },
@@ -181,7 +181,7 @@ const SURFACES: Record<ThemeName, Surface> = {
   plains: { base: [0.40, 0.39, 0.38], rough: 1.3, edge: PAINT, middle: [0.92, 0.72, 0.22], isDouble: true },
 };
 
-/** The surface of the road with its lines, for one world. */
+/** The texture of the road with its lines, for one world. */
 export function roadTexture(theme: ThemeName) {
   const size = 1024;
   const [rough, fine] = [noise(size, 31, 8, 4), noise(size, 32, 256, 2)];
@@ -205,7 +205,7 @@ export function roadTexture(theme: ThemeName) {
   });
 }
 
-/** What shines on the road of the neon city: its edges, and a dash in the middle. */
+/** The glowing parts of the road in the neon city: its edges, and a dash in the middle. */
 export function neonRoadTexture() {
   const size = 256;
   return texture(size, true, (_, px, py) => {
@@ -217,7 +217,7 @@ export function neonRoadTexture() {
   });
 }
 
-/** The side of a deck. One picture is 4 m long and 4 m high. */
+/** The side of a deck. One texture is 4 m long and 4 m high. */
 export function deckTexture(theme: ThemeName) {
   const size = 256;
   const [rough, fine] = [noise(size, 61, 6, 4), noise(size, 62, 48, 2)];
@@ -241,7 +241,7 @@ const mixed = (a: number, b: number, part: number) => a + (b - a) * Math.min(1, 
 /** 1 within `half` of the middle, with a soft edge. */
 const line = (at: number, middle: number, half: number) => Math.min(1, Math.max(0, (half - Math.abs(at - middle)) / 0.03 + 0.5));
 
-/** The white edge of the waves: solid at the water, torn towards the land. */
+/** The white edge of the waves: solid at the water, ragged toward the land. */
 export function foamTexture() {
   const [rough, fine] = [noise(256, 41, 8, 5), noise(256, 42, 32, 3)];
   return texture(256, true, (i, x) => {

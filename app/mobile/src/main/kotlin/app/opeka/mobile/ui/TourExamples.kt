@@ -48,7 +48,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** UI-18: what the tour shows on each page. It plays by itself, and nothing of it is saved or belongs to a plan. */
+/**
+ * What the tour shows on each page (UI-18). It moves without the user, and nothing of it is saved or belongs to a plan.
+ */
 @Composable
 fun TourExample(stop: TourStop) = when (stop) {
     TourStop.HOME -> CardGraph(RIDE.blocks)
@@ -148,7 +150,7 @@ private fun SettingsExample() = Column(verticalArrangement = Arrangement.spacedB
     Find(BrickIcons.shield, "Backup or server", "Keep your training safe.")
 }
 
-/** WT-1: why Home asks, before it does. */
+/** Explains why Home asks, before it does (WT-1). */
 @Composable
 private fun MorningExample() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Find(BrickIcons.target, "Weight", "Improves the estimate of your race times. On Mondays, your waist can go with it.")

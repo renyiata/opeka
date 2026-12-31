@@ -25,16 +25,19 @@ data class PlanVersion(
     val planner: Int,
     val notes: List<String>,
     val workouts: List<Planned>,
-    /** CAL-28: the seasons that follow until the plan has a whole year. */
+    /** The seasons that follow until the plan has a whole year (CAL-28). */
     val later: List<LaterSeason> = emptyList(),
 ) {
     fun isFrom(inputs: PlanInputs, planner: Int) = this.planner == planner && this.inputs == inputs.withoutDay()
 }
 
-/** A plan reaches to the race, so a new day needs no new one. */
+/** The input without the day: a plan reaches to the race, so a new day needs no new plan. */
 internal fun PlanInputs.withoutDay() = copy(today = LocalDate.EPOCH, started = null)
 
-/** Every day from the plan of its time: a newer plan replaces only its first day and later (SYS-5). [approved]: oldest first. */
+/**
+ * Every day comes from the plan of its time: a newer plan replaces only its first day and later (SYS-5). [approved]:
+ * oldest first.
+ */
 internal fun daysOf(approved: List<PlanVersion>): List<PlanVersion> {
     val found = mutableListOf<PlanVersion>()
     var until: LocalDate? = null
@@ -47,7 +50,7 @@ internal fun daysOf(approved: List<PlanVersion>): List<PlanVersion> {
     return found.asReversed()
 }
 
-/** The IDs the app knows planned workouts by. */
+/** The IDs by which the app knows planned workouts. */
 internal class Slots {
     private val seen = HashMap<Pair<LocalDate, String>, Int>()
 
@@ -58,7 +61,7 @@ internal class Slots {
     }
 }
 
-/** By the ID the app logs them with. A brick is there as a whole and with both parts. */
+/** The planned workouts by the ID the app logs them with. A brick is included as a whole and with both parts. */
 internal fun byId(planned: List<Planned>): Map<String, Planned> {
     val found = LinkedHashMap<String, Planned>()
     val slots = Slots()

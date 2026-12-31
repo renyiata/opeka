@@ -9,9 +9,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class RaceEstimate(
     val race: String? = null,
-    /** What I still have to enter. */
+    /** The values that are still missing. */
     val missing: List<String> = emptyList(),
-    /** By `swim`, `bike` and `run`. */
+    /** The parts by `swim`, `bike` and `run`. */
     val parts: Map<String, Part> = emptyMap(),
     @SerialName("transitions_s") val transitionsS: Long? = null,
     /** Null unless every part is known. */

@@ -71,9 +71,9 @@ class RideActions(
     val resumeUnfinished: () -> Unit = {},
     val finishUnfinished: () -> Unit = {},
     val leaveFinish: () -> Unit = {},
-    /** With whether I want the tour (UI-18). */
+    /** Gets whether the user wants the tour (UI-18). */
     val leaveFirstStart: (Boolean) -> Unit = {},
-    /** UI-18: whether the tour should be shown on Home. */
+    /** Sets whether the tour should be shown on Home (UI-18). */
     val wantTour: (Boolean) -> Unit = {},
     val onRide: (RideEngine.() -> Unit) -> Unit = {},
 )
@@ -83,7 +83,7 @@ class HistoryActions(
     val detail: (String) -> Flow<RideDetail?> = { emptyFlow() },
     /** Saves the answers that differ from the ones that were shown. */
     val answer: (id: String, answers: RideAnswers, shown: RideAnswers) -> Unit = { _, _, _ -> },
-    /** Only after I confirmed it (LOG-9). */
+    /** Call this only after the user confirmed it (LOG-9). */
     val delete: (String) -> Unit = {},
 )
 
@@ -100,7 +100,7 @@ private enum class Place {
     CHANGE_ALL,
     ADD,
 
-    /** The argument is the day I tapped in the calendar, or blank. */
+    /** The argument is the day that was tapped in the calendar, or blank. */
     NEW, INJURY,
 
     /** The argument is the ID of an entry. */
@@ -140,7 +140,7 @@ private enum class Place {
     /** Makes this tablet ride-only, or on the phone adds one. */
     RIDE_ONLY,
 
-    /** What a new version of the app would change in my plan (LIB-7). */
+    /** What a new version of the app would change in the plan (LIB-7). */
     NEW_RULES,
 }
 
@@ -159,7 +159,7 @@ private val StackSaver = listSaver<List<Route>, String>(
     save = { stack -> stack.flatMap { listOf(it.place.name, it.argument) } },
     restore = { saved ->
         val routes = saved.chunked(2) { (place, argument) -> Place.entries.find { it.name == place }?.let { Route(it, argument) } }
-        // An older version may have saved a page that is gone.
+        // An older version may have saved a page that no longer exists.
         routes.filterNotNull().takeIf { it.size == routes.size } ?: listOf(Route(Place.HOME))
     },
 )
@@ -186,7 +186,7 @@ fun OpekaApp(
     look: LookChoice = LookChoice(),
     reminders: ReminderChoice = ReminderChoice(),
 ) {
-    // UI-15, before anything below reads it.
+    // Sets the units before anything below reads them (UI-15).
     val chosen = log.unitChoice
     val units = chosen ?: if (ui.isFirstStart) UnitChoice.ofRegion(LocalConfiguration.current.locales[0]) else UnitChoice()
     if (Shown.units != units) Shown.units = units
@@ -195,7 +195,7 @@ fun OpekaApp(
     var settingUpRideOnly by rememberSaveable { mutableStateOf(false) }
     var statsFirst by rememberSaveable { mutableStateOf(false) }
     var injuryAfterRide by rememberSaveable { mutableStateOf(false) }
-    // What Home says goodbye to (UI-2).
+    // The workout whose card disappears from Home (UI-2).
     var logged by rememberSaveable { mutableStateOf<String?>(null) }
     val finished = ui.finished
     val maxHr = MaxHrOffer(log.maxHr) { logActions.add(UserStat(Stat.MAX_HR.wire, log.today.toString(), it.toDouble())) }
@@ -225,7 +225,7 @@ fun OpekaApp(
                             save = { history.answer(finished.id, it, checkNotNull(detail).summary.answers) },
                             leave = leave,
                         ) {
-                            // Not over a warning that the pedals may still be heavy.
+                            // Not shown over a warning that the pedals may still be heavy.
                             FtpResult(it, log, ask = finished.problem == null, actions.saveFtp)
                         }
                     }
@@ -290,13 +290,16 @@ private fun Places(
     }
     val open = { place: Place, argument: String -> stack = stack + Route(place, argument) }
     val back = { leaveFor(stack.dropLast(1)) }
-    // After something was saved: to the calendar if I came from there.
+    // After something was saved: back to the calendar if the user came from there.
     val done = { leaveFor(listOf(Route(if (stack.first().place == Place.CALENDAR) Place.CALENDAR else Place.HOME))) }
     BackHandler(enabled = route.place != Place.HOME) { if (stack.size > 1) back() else leaveFor(listOf(Route(Place.HOME))) }
 
     var celebrating by rememberSaveable { mutableStateOf(false) }
 
-    /** After a log is saved. An injury or illness that stopped me also changes the plan, so I enter it next (LOG-6). */
+    /**
+     * After a log is saved. An injury or illness that stopped the workout also changes the plan, so it is entered next
+     * (LOG-6).
+     */
     fun saved(entry: LoggedWorkout, session: String) {
         setLogged(session)
         leaveFor(listOf(Route(Place.HOME)))
@@ -308,7 +311,7 @@ private fun Places(
     val openExercises = { open(Place.EXERCISES, "") }
     val opened = { id: String -> open(Place.OPENED, id) }
 
-    // The calendar is about more than one day (CAL-31).
+    // The calendar changes can cover more than one day (CAL-31).
     val fromCalendar = stack.first().place == Place.CALENDAR
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     log.workouts.find { it.id == editing }?.let { one -> EditWhichDialog(one, log, { editing = null }) { all -> open(if (all) Place.CHANGE_ALL else Place.CHANGE, one.id) } }
@@ -342,7 +345,7 @@ private fun Places(
         onLog,
     )
 
-    // The first time that day it says what to do, and later it asks how it went (UI-7).
+    // A workout opens on its instructions the first time that day, and later on its log (UI-7).
     val openedFromHome = { id: String ->
         val rides = log.workouts.find { it.id == id }?.isRidden(log.today) == true
         val key = "opened-$id"
@@ -414,7 +417,7 @@ private fun Places(
                 // The parts of a brick are removed together, from its own page.
                 val corner = @Composable { if (open != null && open.brick == null) RemoveButton(listOf(open), log, logActions, fromCalendar, done) }
                 if (open?.planned != null) {
-                    // The plan stays as it is: this takes its place for that day only.
+                    // The plan stays unchanged: this workout replaces it for that day only.
                     val change = { made: CustomWorkout -> logActions.add(made.copy(replacesId = open.id)); done() }
                     NewWorkoutScreen(open.asCustom(), log, openExercises, change, back, instead = open, corner, saveAll = { logActions.saveAll(it); done() }, offersWeekly = fromCalendar)
                 } else if (custom != null) {
@@ -464,7 +467,7 @@ private fun Places(
             Place.REPLACE -> {
                 val old = log.exercises.find { it.id == route.argument }
                 if (old != null) {
-                    // Back to the list: the page of the old one is done with.
+                    // Back to the list, because the page of the old exercise is no longer needed.
                     ExerciseScreen(null, log, saving, logActions.saveExercises, {}, { leaveFor(stack.dropLast(2)) }, back, replaces = old)
                 } else {
                     Gone(log, back)
@@ -521,9 +524,9 @@ private fun Places(
         leaveFor(listOf(Route(tab.place)))
     }
     val needMe = setOfNotNull(Tab.SETTINGS.takeIf { log.racesNeedMe }, Tab.REPORTS.takeIf { log.reviewNeedsMe })
-    // UI-18: once I am on Home, so after User stats if I went there first.
+    // The tour starts once the user is on Home, so after User stats if they went there first (UI-18).
     LaunchedEffect(ui.wantsTour, route.place) { tour.follow(ui.wantsTour, route.place == Place.HOME) }
-    // Opeka taps the buttons of the tour itself.
+    // The tour presses its buttons itself.
     LaunchedEffect(tour.stop) { tour.stop?.let { stop -> Tab.entries.find { it.spot == stop.page }?.let(choose) } }
     CompositionLocalProvider(LocalTour provides tour) {
         Box {
@@ -532,7 +535,7 @@ private fun Places(
             } else {
                 Column {
                     Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                    // It would only take room from the page while typing.
+                    // Hidden while typing, because it would only take room from the page.
                     if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) PhoneBar(stack.first().place, needMe, choose)
                 }
             }

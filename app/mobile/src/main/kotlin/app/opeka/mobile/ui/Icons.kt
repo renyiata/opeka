@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.opeka.mobile.data.LoggedSport
 
-/** The line icons in docs/screens/app.html, on a grid of 24. */
+/** The line icons, on a grid of 24 x 24. */
 object BrickIcons {
     val home = icon("M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6")
     val calendar = icon("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")

@@ -63,7 +63,7 @@ Length = Annotated[float, Field(ge=0, lt=1e9, allow_inf_nan=False)]
 Rpe = Annotated[int, Field(ge=1, le=10)]
 Name = Annotated[Text, Field(min_length=1, max_length=100)]
 Weight = Annotated[float, Field(ge=0, lt=10_000, allow_inf_nan=False)]
-"""As I entered it, in the unit beside it, so 135 lb never becomes 134.9."""
+"""The weight as it was entered, in the unit beside it, so 135 lb never becomes 134.9."""
 Unit = Literal["lb", "kg"]
 ExerciseKind = Literal["weight", "bodyweight", "timed"]
 """Reps with a weight, reps without one, or a hold for a time."""
@@ -76,7 +76,7 @@ class SetDone(BaseModel):
     hold_s: Count | None = None
     weight: Weight | None = None
     done: bool
-    """STR-15: a set without a tick was not attempted."""
+    """A set without a tick was not attempted (STR-15)."""
 
 
 class ExerciseDone(BaseModel):
@@ -97,7 +97,7 @@ class ExerciseDone(BaseModel):
     """The exercise it replaced that day (STR-6)."""
     skipped: bool = False
     lower: bool = False
-    """Done for the lower body, whose stress counts double (STR-20)."""
+    """The exercise is for the lower body, whose stress counts double (STR-20)."""
     sets: Annotated[list[SetDone], Field(max_length=99)]
 
 
@@ -193,7 +193,7 @@ class WorkoutFields(Fields):
     heat: Literal["cool", "warm", "hot"] | None = None
     water: Literal["pool", "open_water"] | None = None
     shoe_id: Id | None = None
-    """The shoes of a run (GEAR-2). Null: some others."""
+    """The shoes of a run (GEAR-2). Null means other shoes."""
     sets_json: Sets | None = None
     """The exercises of a strength workout. They travel with it, so it never arrives without them."""
     carbs_g: Count | None = None
@@ -246,7 +246,7 @@ class CustomFields(Fields):
     workout_json: Text | None = None
     template_json: Text | None = None
     replaces_id: Id | None = None
-    # Of a swim or run entered by distance (CUST-7). The duration is there too.
+    # The distance of a swim or run that was entered by distance (CUST-7). The duration is set too.
     distance_m: Length | None = None
 
 
@@ -254,8 +254,8 @@ class WholeCustom(CustomFields):
     @model_validator(mode="after")
     def _is_complete(self) -> Self:
         self._need(self.never_blank)
-        # CUST-7: an indoor ride's steps give its effort. Other sports need it from me.
-        # A test from a template has no expected effort.
+        # The steps of an indoor ride give its effort. For other sports the user has to enter it (CUST-7). A test from a
+        # template has no expected effort.
         effort = self.workout_json if self.sport == "indoor_bike" else self.target_rpe
         if effort is None and self.template_json is None:
             raise ValueError("the effort is missing")
@@ -267,7 +267,7 @@ NOT_FOR = {
     "illness": {"location", "side", "severity"},
     "travel": {"location", "side", "severity", "notes", "fever", "cleared_on", "not_cleared_on"},
 }
-"""LOG-4. An illness ends on the day I say that I am well again."""
+"""An illness ends on the day the user is well again (LOG-4)."""
 
 
 class InjuryFields(Fields):
@@ -320,14 +320,15 @@ class ExerciseFields(Fields):
     name: Name | None = None
     kind: ExerciseKind | None = None
     per_side: bool | None = None
-    """One set is then both sides together. It says how to count, and keeps it out of the strength score (STR-18)."""
+    """One set is then both sides together. This says how to count, and keeps the exercise out of the strength score
+    (STR-18)."""
     sets: Annotated[int, Field(ge=1, le=99)] | None = None
     reps: Annotated[int, Field(ge=1, le=999)] | None = None
     hold_s: Annotated[int, Field(ge=1, le=9999)] | None = None
     weight: Weight | None = None
     weight_unit: Unit | None = None
     step: Annotated[float, Field(ge=0, le=999)] | None = None
-    # Where it stands in each of my workouts. All blank: only used as a substitute, or no longer done.
+    # The place in each of the three workouts. All blank: only used as a substitute, or no longer done.
     upper_a_position: Count | None = None
     upper_b_position: Count | None = None
     lower_position: Count | None = None
@@ -345,7 +346,8 @@ class WholeExercise(ExerciseFields):
 
 
 class ChangeFields(Fields):
-    """CAL-4. The record has the ID of the planned workout. Undone means that all are as at the start."""
+    """A move or removal of one planned workout (CAL-4). The record has the ID of that workout. Undone means that every
+    field is as at the start."""
 
     never_blank = ("name", "removed")
 
@@ -353,7 +355,7 @@ class ChangeFields(Fields):
     local_date: Day | None = None
     part: Literal["morning", "evening"] | None = None
     place: Annotated[int, Field(ge=0, le=99)] | None = None
-    """Which one it is of its day, if I changed the order."""
+    """Its place in the day, if the user changed the order."""
     removed: bool | None = None
 
 
@@ -365,19 +367,19 @@ class WholeChange(ChangeFields):
 
 
 class SeriesFields(Fields):
-    """CAL-31: the same workout on one weekday, from a day on. The app makes each of them, also in weeks that the plan
-    gets later, so this only says what to go on with."""
+    """The same workout on one weekday, from a day on (CAL-31). The app creates each of them, also in weeks that the
+    plan gets later, so this record only says what to continue with."""
 
     never_blank = ("kind", "sport", "local_date")
 
     kind: Literal["add", "change", "remove"] | None = None
     sport: Literal["swim", "bike", "run", "strength"] | None = None
     local_date: Day | None = None
-    """The first one. Of a change, the day the plan has it on."""
+    """The day of the first one. For a change, the day on which the plan has it."""
     custom_json: Text | None = None
-    """What to add, or to do instead of the first one, with its day. Null if they are only removed."""
+    """The workout to add, or to do instead of the first one, with its day. Null if they are only removed."""
     conflicts: Literal["add", "replace", "skip"] | None = None
-    """What to do on a day that already has a workout."""
+    """What happens on a day that already has a workout."""
 
 
 class WholeSeries(SeriesFields):
@@ -428,14 +430,14 @@ AVAILABILITY = frozenset(
         "available_weekend_evening_s",
     }
 )
-"""How long I can train (CAL-3). Zero means not at all."""
+"""The available training time (CAL-3). Zero means none."""
 NUMBERS = AVAILABILITY | frozenset(
     {
         "ftp",
         "height_m",
         "pool_pace_s_per_100yd",
         "easy_run_pace_s_per_mi",
-        # From the tests (TEST-2, TEST-3).
+        # Results of the tests (TEST-2, TEST-3).
         "threshold_run_pace_s_per_mi",
         "threshold_swim_pace_s_per_100yd",
         "max_hr",
@@ -454,25 +456,24 @@ NUMBERS = AVAILABILITY | frozenset(
         "target_bike_s",
         "target_run_s",
         "target_transitions_s",
-        # WT-9
+        # The waist (WT-9).
         "waist_m",
-        # REV-10, REV-11: how far back the monthly review compares.
+        # How far back the monthly review compares (REV-10, REV-11).
         "review_weeks_short",
         "review_weeks_long",
     }
 )
 CHOICES = {
-    # CAL-19, CAL-20, BIKE-4
+    # Level, goal and winter (CAL-19, CAL-20, BIKE-4).
     "level": LEVELS,
     "training_for": (*DISTANCES, "none"),
     "winter": ("on", "off"),
-    # UI-15. Without a choice, miles and yards.
+    # The units (UI-15). Without a choice, miles and yards.
     "units": ("us", "metric"),
     "pool": ("25yd", "25m", "50m"),
-    # CAL-24: the first week of my level, or that of a beginner
+    # Which first week to use: that of the level, or that of a beginner (CAL-24).
     "first_week": ("level", "beginner"),
-    # CAL-25, CAL-26: the sports I knew no value of on the first day
-    # CAL-30: what my level went up to by itself
+    # The level after an automatic change (CAL-30), and the sports without a known value on the first day (CAL-25).
     "level_up": LEVELS[1:],
     "settling_in": ("none", "swim", "bike", "run", "swim bike", "swim run", "bike run", "swim bike run"),
 }
@@ -491,7 +492,7 @@ class StatFields(Fields):
 
     name: StatName | None = None
     local_date: Day | None = None
-    """It applies from this day, until the next entry with the same name (UI-9)."""
+    """The value applies from this day until the next entry with the same name (UI-9)."""
     value: Length | None = None
     weight_unit: Unit | None = None
     text: Annotated[Text, Field(min_length=1)] | None = None
@@ -527,7 +528,7 @@ class PhaseFields(Fields):
     start_date: Day | None = None
     end_date: Day | None = None
     weekly_change: Annotated[Weight, Field(gt=0)] | None = None
-    """How much to gain or lose in a week, without a sign. Blank if I didn't choose one."""
+    """How much to gain or lose in a week, without a sign. Blank if no value was chosen."""
     weight_unit: Unit | None = None
 
 
@@ -545,7 +546,7 @@ class WholePhase(PhaseFields):
 
 
 class EquipmentFields(Fields):
-    """A shoe, my chain, my tires or my brakes (GEAR-1)."""
+    """A shoe, or the chain, tires or brakes (GEAR-1)."""
 
     never_blank = ("kind", "name", "start_m")
 
@@ -554,12 +555,12 @@ class EquipmentFields(Fields):
     """Blank only once it is discarded (GEAR-6)."""
     lifespan_m: Annotated[Length, Field(gt=0)] | None = None
     start_m: Length | None = None
-    """The wear when I entered it. The logs add the rest."""
+    """The wear when it was entered. The logs add the rest."""
     start_date: Day | None = None
-    """Rides from this day on count. Shoes count by the runs I chose them for."""
+    """Rides from this day on count. For shoes, the runs they were chosen for count."""
     brake_type: Literal["disc", "rim"] | None = None
     checked_m: Length | None = None
-    """The wear when I last said that it is still good."""
+    """The wear when it was last found to be good."""
 
     @model_validator(mode="after")
     def _has_a_name(self) -> Self:
@@ -573,7 +574,7 @@ class WholeEquipment(EquipmentFields):
     def _is_complete(self) -> Self:
         self._need(self.never_blank)
         if self.deleted:
-            return self  # A server that was restored gets it without what was erased.
+            return self  # A server that was restored gets the record without the erased fields.
         if (self.lifespan_m is None) != (self.kind != "shoe"):
             raise ValueError("only shoes have a lifespan, and they need one")
         if (self.brake_type is None) != (self.kind != "brakes"):
@@ -594,15 +595,15 @@ class RaceFields(Fields):
     bike_m: Annotated[Length, Field(gt=0)] | None = None
     run_m: Annotated[Length, Field(gt=0)] | None = None
     climb_m: Length | None = None
-    """Of the bike course."""
-    # RACE-1: how it went. Blank before the race, and for a part I don't know.
+    """The climb of the bike course."""
+    # The times of the finished race (RACE-1). Blank before the race, and for a part without a known time.
     swim_s: Annotated[Count, Field(ge=1)] | None = None
     t1_s: Annotated[Count, Field(ge=1)] | None = None
     bike_s: Annotated[Count, Field(ge=1)] | None = None
     t2_s: Annotated[Count, Field(ge=1)] | None = None
     run_s: Annotated[Count, Field(ge=1)] | None = None
     not_started: bool | None = None
-    """CAL-17: then there is nothing to recover from."""
+    """There is nothing to recover from (CAL-17)."""
 
 
 class WholeRace(RaceFields):
@@ -624,7 +625,7 @@ class TrainingWeekFields(Fields):
     local_date: Annotated[Day, AfterValidator(_monday)] | None = None
     normal: bool | None = None
     """Not one with illness, travel or a break: the plan starts from the last normal week (CAL-12)."""
-    # Zero means no training. Blank means that I don't know.
+    # Zero means no training. Blank means unknown.
     swim_sessions: Count | None = None
     swim_s: Count | None = None
     bike_sessions: Count | None = None

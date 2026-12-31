@@ -1,4 +1,4 @@
-"""Strength progression. All values are invented."""
+"""Strength progression."""
 
 from collections.abc import Sequence
 from datetime import date, timedelta
@@ -34,7 +34,7 @@ def done(reps: Sequence[int | None], target: Target = LIFT, weight: float | None
     ]
     values: dict[str, Any] = {
         "exercise_id": target.id,
-        "name": "Invented",
+        "name": "Bench press",
         "kind": target.kind,
         "per_side": False,
         "target_sets": target.sets,

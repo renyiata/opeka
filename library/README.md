@@ -1,6 +1,6 @@
 # Library
 
-The planner may use only what is in this folder (LIB-1). Each file has a `version` and a `status`: a `draft` must not be used until I approve it, and the server rejects it. Raise the `version` with every change to a file, or the server rejects that too.
+The planner may use only what is in this folder (LIB-1). Each file has a `version` and a `status`: a `draft` must not be used until the maintainer approves it, and the server rejects it. Raise the `version` with every change to a file, or the server rejects that too.
 
 To check the files, run `OPEKA_LIBRARY_DIR=../library uv run python -m opeka check-library` from `server/`.
 
@@ -10,7 +10,7 @@ To check the files, run `OPEKA_LIBRARY_DIR=../library uv run python -m opeka che
 | `workouts/` | Bike, run, swim and brick workouts |
 | `drills/` | Swim and run drills with full instructions |
 
-Strength is not here: I enter my three workouts in the app (STR-1).
+Strength is not here: the three workouts are entered in the app (STR-1).
 
 ## How a workout is written
 

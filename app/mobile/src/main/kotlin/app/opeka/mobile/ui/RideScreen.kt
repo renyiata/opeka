@@ -82,7 +82,7 @@ fun RideScreen(
             LocalTextStyle provides TextStyle(lineHeight = LINE.em),
         ) {
             val message = messageFor(ride, ending, { ending = it }, onRide)
-            // The question goes once I pedal on.
+            // The question closes once the rider pedals again.
             LaunchedEffect(message.canEnd) { if (!message.canEnd) ending = false }
             if (isIn3D) {
                 RideOverlay(ride, trace, look, world, message, onRide)
@@ -195,7 +195,7 @@ internal fun TopLine(ride: RideState, look: Look, world: RideWorld?, modifier: M
     }
 }
 
-/** VIEW-1 */
+/** Switches between 3D and the standard screen (VIEW-1). */
 @Composable
 internal fun ViewSwitch(world: RideWorld, look: Look, background: Color = Color.Transparent) = OutlinedButton(
     { world.turn(!world.isOn) },
@@ -206,7 +206,7 @@ internal fun ViewSwitch(world: RideWorld, look: Look, background: Color = Color.
     Text(if (world.isOn) "Standard view" else "3D view", color = Brick.text, fontSize = look.small, maxLines = 1)
 }
 
-/** RIDE-12: by feel, a tap changes watts. */
+/** In a ride by feel, a tap changes watts (RIDE-12). */
 private fun RideState.stepText() = if (byFeel) "${ByFeel.STEP_WATTS} W" else "5%"
 
 internal class Choice(val text: String, val onClick: () -> Unit)
@@ -227,7 +227,7 @@ private fun messageFor(
     val lower = listOf(Choice("Lower ${ride.stepText()}") { onRide { lowerIntensity() } }, Choice("Keep") { onRide { keepIntensity() } })
     return when {
         ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED -> Message(ride.notice())
-        // Nothing to save yet, so one tap is enough.
+        // Nothing is recorded yet, so one tap is enough.
         !ride.started -> Message(ride.notice(), listOfNotNull(again.takeIf { isRefused }, Choice("Cancel") { onRide { end() } }))
         ending && ride.canEnd -> Message(
             Notice("End the workout?", "Everything so far is saved."),
@@ -421,7 +421,7 @@ internal fun Steps(ride: RideState, look: Look) = Column {
 }
 
 @Composable
-/** Without a [graph] height there is no room for the graph. */
+/** Without a [graph] height the graph is left out. */
 internal fun Progress(ride: RideState, trace: List<TracePoint>, graph: Dp?, look: Look) = Column {
     if (graph != null) LiveGraph(ride, trace, Modifier.height(graph))
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
@@ -431,7 +431,7 @@ internal fun Progress(ride: RideState, trace: List<TracePoint>, graph: Dp?, look
     }
 }
 
-/** Without an FTP there is no planned target, so I have to set it myself (RIDE-12). All other rides have no controls. */
+/** Without an FTP there is no planned target, so the rider sets it (RIDE-12). All other rides have no controls. */
 @Composable
 internal fun ByFeelControls(ride: RideState, onRide: (RideEngine.() -> Unit) -> Unit, look: Look) {
     if (!ride.byFeel || !ride.started || ride.status == RideStatus.FINISHING || ride.status == RideStatus.FINISHED) return

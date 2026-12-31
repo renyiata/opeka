@@ -28,7 +28,7 @@ data class ExerciseInput(val exercise: WorkoutExercise, val sets: List<SetInput>
         return exercise.copy(
             sets = sets.mapIndexed { index, typed ->
                 val old = exercise.sets.getOrNull(index)
-                // A field that still says the same keeps its exact stored value.
+                // A field that wasn't changed keeps its exact stored value.
                 val count = if (typed.count == before.sets.getOrNull(index)?.count) old?.count(exercise.kind) else typed.count.toIntOrNull()
                 val weight = if (typed.weight == before.sets.getOrNull(index)?.weight) old?.weight else typed.weight.toDoubleOrNull()
                 val timed = exercise.kind == ExerciseKind.TIMED

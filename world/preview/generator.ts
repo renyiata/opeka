@@ -4,8 +4,8 @@ import { mulberry } from "../src/random.ts";
 import type { Position, Step } from "./clock.ts";
 
 /**
- * RouteGenerator.kt again, only for the browser preview: the app always sends finished routes. A test compares both
- * with the samples that the Kotlin one wrote. Change both together.
+ * A copy of RouteGenerator.kt for the browser preview only: the app always sends finished routes. A test compares both
+ * with the samples that the Kotlin version wrote. Change both together.
  */
 export function makeRoute(steps: Step[], position: Position, intensity: number, seed: number, speedMps = config.speedMps): Route {
   const { stretches, isKnown } = stretchesOf(steps, position);

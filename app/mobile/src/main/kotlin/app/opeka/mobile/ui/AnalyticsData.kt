@@ -22,7 +22,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** UI-10 */
+/** The periods that the charts can show (UI-10). */
 enum class Period(val text: String, val days: Long) {
     WEEK("Week", 7),
     MONTH("Month", 30),
@@ -37,7 +37,7 @@ data class Series(
     val points: List<Pair<LocalDate, Double?>>,
     /** Only the points, without a line. */
     val dots: Boolean = false,
-    /** A value holds until the next one. */
+    /** A value applies until the next one. */
     val steps: Boolean = false,
     /** A value for every day, so its line needs no points. */
     val daily: Boolean = false,
@@ -72,11 +72,11 @@ data class VolumeBar(
     val first: LocalDate,
     val seconds: Map<SportKind, Long>,
     val stress: Map<SportKind, Double>,
-    /** In meters. Indoor rides and strength have none. */
+    /** Meters by sport. Indoor rides and strength have none. */
     val meters: Map<SportKind, Double> = emptyMap(),
 )
 
-/** My rating, or the designed effort if I skipped it (LOAD-3). */
+/** The rating, or the designed effort if it was skipped (LOAD-3). */
 fun DayWorkout.ratedOrExpected() = (log?.rpe ?: ride?.rpe)?.toDouble() ?: expectedRpe
 
 /** Calculates what the charts show from everything logged. Missing data stays missing, never 0. */
@@ -109,7 +109,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         }
     }
 
-    /** LOAD-7. A week without a session of a sport has no point. */
+    /** The longest session of each week (LOAD-7). A week without a session of a sport has no point. */
     fun longest(sports: List<SportKind>): LineChart {
         val weeks = generateSequence(first.monday()) { it.plusWeeks(1) }.takeWhile { it <= today }.filter { it >= first }.toList()
         val shown = ChartColors.SPORTS.filter { (sport) -> sport in sports && sport != SportKind.STRENGTH }
@@ -139,7 +139,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         fitnessDays(stress, today).filter { it.day >= first }
     }
 
-    /** LOAD-1 */
+    /** Fitness, fatigue and form (LOAD-1). */
     fun fitness() = LineChart(
         "Fitness, fatigue and form", "42-day stress, 7-day stress, and yesterday's difference",
         listOf(
@@ -150,13 +150,13 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         ::whole, 4.0,
     )
 
-    /** LOAD-2 */
+    /** The training ratio (LOAD-2). */
     fun ratio() = LineChart(
         "Load ratio", "Fatigue divided by fitness. Shown after the first 42 days",
         listOf(Series("Load ratio", Brick.brick, fitness.filter { it.ratio != null }.map { it.day to it.ratio }, daily = true)), ::twoDecimals, 0.2,
     )
 
-    /** LOAD-3. By my rating, or by the designed effort if I skipped it. */
+    /** The time at each difficulty (LOAD-3), by the rating, or by the designed effort if it was skipped. */
     fun difficulty(sports: List<SportKind>): Map<Difficulty, Double> = timeByDifficulty(
         done.filter { it.day >= first && it.sport.kind in sports }.mapNotNull { workout ->
             workout.ratedOrExpected()?.let { workout.seconds to Difficulty.of(it) }
@@ -182,7 +182,10 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         ::paceText, 60.0, inverted = true,
     )
 
-    /** PROG-1: one line for each minute of pace, so that a run is compared only with runs at a similar pace. */
+    /**
+     * Heart rate of easy runs, with one line for each minute of pace, so that a run is compared only with runs at a
+     * similar pace (PROG-1).
+     */
     fun hrByPace(): LineChart {
         val bands = paces(LoggedSport.RUN, Shown.units.road.toStored(1.0))
             .mapNotNull { (run, pace) -> run.log?.avgHr?.let { Triple((pace / 60).toInt(), run.day, it.toDouble()) } }
@@ -205,7 +208,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     private val rides = done.filter { it.ride != null }
 
-    /** User stats, and before their first entry what each ride used. */
+    /** The FTP from User stats, and before their first entry the one that each ride used. */
     private val ftp: List<Pair<LocalDate, Double>> = run {
         val saved = log.history(Stat.FTP).mapNotNull { (_, it) -> it.value?.let { watts -> LocalDate.parse(it.day) to watts } }
         val start = saved.firstOrNull()?.first ?: LocalDate.MAX
@@ -214,7 +217,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     private fun ftpOn(day: LocalDate) = ftp.lastOrNull { it.first <= day }?.second
 
-    /** UI-9 */
+    /** The FTP over time (UI-9). */
     fun ftp(): LineChart {
         val points = listOfNotNull(ftpOn(first)?.let { first to it }) + ftp.shown() + listOfNotNull(ftpOn(today)?.let { today to it })
         return LineChart("FTP (W)", "From User stats, and before that from each indoor ride", listOf(Series("FTP", Brick.brick, points, steps = true)), ::whole, 10.0)
@@ -223,7 +226,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
     private fun metric(value: (RideMetricRow) -> Double?) =
         rides.mapNotNull { ride -> log.metrics[ride.id]?.let(value)?.let { ride.day to it } }.shown()
 
-    /** LOAD-5 */
+    /** The best average power over 1, 5 and 20 minutes (LOAD-5). */
     fun bestPower() = LineChart(
         "Best power (W)", "The best average in each indoor ride",
         listOf(
@@ -234,7 +237,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         ::whole, 20.0,
     )
 
-    /** LOAD-4 */
+    /** Power per heartbeat of rides (LOAD-4). */
     fun powerPerHeartbeat(): LineChart {
         val points = rides.mapNotNull { ride ->
             val hr = ride.ride?.avgHr ?: return@mapNotNull null
@@ -252,7 +255,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     private val recoveryWeeks = log.plan?.weeks.orEmpty().filter { it.noTest == "recovery" }.map { LocalDate.parse(it.monday) }.toSet()
 
-    /** STR-18 */
+    /** The strength score (STR-18). */
     fun strengthScore() = LineChart(
         "Strength score", "100 is where you started. Each finished week, each exercise compared with itself",
         listOf(
@@ -267,7 +270,10 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         .map { (id, name) -> id to (log.exercises.find { it.id == id }?.record?.name ?: name) }
         .sortedBy { it.second }
 
-    /** STR-13: the heaviest set, or the most reps or seconds without a weight. The sets are shown for each day. */
+    /**
+     * One exercise over time: the heaviest set, or the most reps or seconds without a weight (STR-13). The sets are
+     * shown for each day.
+     */
     fun exercise(id: String): LineChart {
         val byDay = lifted.mapNotNull { (day, all) -> all.find { it.exerciseId == id }?.takeIf { one -> one.sets.any { it.done } }?.let { day to it } }
         val name = exercises.find { it.first == id }?.second.orEmpty()
@@ -294,7 +300,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
 
     // Body
 
-    // The last one of a day counts.
+    // The last weight of a day counts.
     private val weights = log.weights.associate { LocalDate.parse(it.record.day) to it.record }
     private val sleep = log.sleep.associate { LocalDate.parse(it.record.day) to it.record.score.toDouble() }
 
@@ -305,25 +311,25 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
         Series("7-day average", Brick.brick, days.map { it to sevenDayAverage(readings, it) }, daily = true),
     )
 
-    /** WT-2 */
+    /** Body weight with its 7-day average (WT-2). */
     fun weight() = LineChart(
         "Weight (${Shown.units.weight.label})", "The line is the 7-day average, from 4 entries on. Tap for the entries",
         withAverage(weights.mapValues { (_, it) -> it.shown() }), ::oneDecimal, 4.0,
     )
 
-    /** SLEEP-2 */
+    /** Sleep score (SLEEP-2). */
     fun sleep() = LineChart(
         "Sleep score", "The line is the 7-day average, from 4 entries on. Tap for the entries", withAverage(sleep), ::whole, 10.0,
         scale = SleepScore.RANGE.first.toDouble()..SleepScore.RANGE.last.toDouble(),
     )
 
-    /** SLEEP-3 */
+    /** Training Readiness (SLEEP-3). */
     fun readiness() = LineChart(
         "Training Readiness", "The line is the 7-day average, from 4 entries on. Tap for the entries", withAverage(readiness), ::whole, 10.0,
         scale = TrainingReadiness.RANGE.first.toDouble()..TrainingReadiness.RANGE.last.toDouble(),
     )
 
-    /** WT-7 */
+    /** FTP per kilogram of body weight (WT-7). */
     fun wattsPerKilogram(): LineChart {
         val kilograms = weights.mapValues { it.value.kilograms }
         val points = days.map { day ->
@@ -342,7 +348,7 @@ class AnalyticsData(private val log: LogUi, val period: Period) {
     }
 }
 
-/** Told apart with any color vision on [Brick.panel]. Checked in this order, each with the next. */
+/** Colors that can be told apart with any color vision on [Brick.panel]. Checked in this order, each with the next. */
 object ChartColors {
     /** The light look needs deeper ones on its cards (UI-16). */
     private fun tone(dark: Long, light: Long) = Color(if (Brick.isLight) light else dark)

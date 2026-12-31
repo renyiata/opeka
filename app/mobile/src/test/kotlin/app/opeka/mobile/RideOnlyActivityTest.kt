@@ -45,7 +45,7 @@ class RideOnlyActivityTest {
                 assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForContentCapture)
                 // Ride mode has no dialogs. If one is ever added, it must not be readable either.
                 activity.addContentView(
-                    ComposeView(activity).apply { setContent { Dialog({}) { Text("Invented") } } },
+                    ComposeView(activity).apply { setContent { Dialog({}) { Text("Test") } } },
                     android.view.ViewGroup.LayoutParams(100, 100),
                 )
             }

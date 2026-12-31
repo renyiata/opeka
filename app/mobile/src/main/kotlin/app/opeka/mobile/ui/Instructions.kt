@@ -30,7 +30,7 @@ import app.opeka.mobile.data.isRampTest
 import app.opeka.mobile.data.needsCleanBike
 import kotlin.math.roundToInt
 
-/** What to do, step by step (UI-7). An indoor ride is in watts, from the FTP I have now. */
+/** The instructions, step by step (UI-7). An indoor ride is in watts, from the current FTP. */
 @Composable
 fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
     val lines = when {
@@ -42,7 +42,7 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
         workout.isRampTest && ftpWatts == null -> emptyList()
         else -> workout.content?.lines.orEmpty()
     }
-    // P42
+    // After a break, every pace is slower (P42).
     val slower = 1 + (workout.content?.slowerPercent ?: 0.0) / 100
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         workout.planned?.note?.let { Text(it) }
@@ -60,7 +60,7 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
         log.bikeLthr.let { it.entered ?: it.estimate }?.let { hr ->
             workout.content?.heartRates.orEmpty().forEach { Dim(it.text(hr.toDouble())) }
         }
-        // Never an empty list without a word.
+        // Explains why the list is empty.
         if (workout.content?.ride != null && workout.workout == null && !workout.isDone) Warning("Opeka can't read the steps of this ride. Update the app or the server.")
         if (slower > 1) Dim("Paces are ${workout.content?.slowerPercent?.roundToInt()}% slower after your break.")
         workout.content?.fewerSets?.let { Dim(if (it == 1) "One set less of each exercise this week." else "$it sets less of each exercise this week.") }
@@ -71,7 +71,7 @@ fun Steps(workout: DayWorkout, ftpWatts: Int?, log: LogUi) {
     }
 }
 
-/** RIDE-12 */
+/** The instructions for a ride without an FTP (RIDE-12). */
 private fun byFeelText(seconds: Long) = listOf(
     "Ride ${durationText(seconds)} by feel, because there is no FTP yet.",
     "The trainer starts at ${ByFeel.START_WATTS} W. Tap + or − to change it by ${ByFeel.STEP_WATTS} W, up to ${ByFeel.MOST_WATTS} W, until it feels like the expected effort above.",
@@ -130,7 +130,7 @@ private fun Points(title: String, lines: List<String>) = Column(verticalArrangem
     lines.forEach { Text(it) }
 }
 
-/** BIKE-2 */
+/** Shown when the bike has to be cleaned before it goes back on the trainer (BIKE-2). */
 @Composable
 fun CleanBikeReminder(ride: DayWorkout, log: LogUi) {
     if (log.workouts.needsCleanBike(ride)) Text("Clean the bike before it goes back on the trainer.")

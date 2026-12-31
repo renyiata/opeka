@@ -21,7 +21,7 @@ import org.junit.ClassRule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** SYS-22 against real TLS servers with invented certificates, made as Caddy makes them. */
+/** SYS-22 against real TLS servers with test certificates, made in the same way as Caddy's. */
 class RootCertificateTest {
     // Caddy shows its own and the intermediate certificate, but not the root.
     @Test
@@ -30,13 +30,24 @@ class RootCertificateTest {
         val root = api.unknownRoot(server.address)!!
         assertEquals(certificate("mine-root").sha256(), root.fingerprint)
         assertTrue("nothing of mine is sent before I confirm", server.requests.all { it.startsWith("GET ") })
-        assertEquals("token-1", api.login(server.address, "invented", "Test phone", root.encoded).token)
+        assertEquals("token-1", api.login(server.address, "test", "Test phone", root.encoded).token)
 
         val other = TlsServer("other", withRoot = false, handsOut = "other")
         val sent = other.requests.size
-        assertEquals(SyncProblem.CERTIFICATE, problem { api.login(other.address, "invented", "Test phone", root.encoded) })
+        assertEquals(SyncProblem.CERTIFICATE, problem { api.login(other.address, "test", "Test phone", root.encoded) })
         assertEquals("the password never left", sent, other.requests.size)
-        assertEquals(SyncProblem.CERTIFICATE, problem { api.login(server.address, "invented", "Test phone") })
+        assertEquals(SyncProblem.CERTIFICATE, problem { api.login(server.address, "test", "Test phone") })
+    }
+
+    // A sync with a saved certificate trusts nothing else.
+    @Test
+    fun `later requests use only the saved root`() = runBlocking {
+        val server = TlsServer("mine", withRoot = false, handsOut = null)
+        val (mine, other) = listOf("mine-root", "other-root").map { Base64.getEncoder().encodeToString(certificate(it).encoded) }
+        assertEquals("0", api.health(Server(server.address, "token-1", mine)).version)
+        val sent = server.requests.size
+        assertEquals(SyncProblem.CERTIFICATE, problem { api.health(Server(server.address, "token-1", other)) })
+        assertEquals(sent, server.requests.size)
     }
 
     @Test
@@ -57,7 +68,7 @@ class RootCertificateTest {
         val root = RootCertificate.of(Base64.getEncoder().encodeToString(certificate("mine-root").encoded))
         val byNumber = server.address.replace("localhost", "127.0.0.1")
         // Java on a computer and Android report this with different errors. Both stop before anything is sent.
-        assertTrue(problem { api.login(byNumber, "invented", "Test phone", root.encoded) } in setOf(SyncProblem.CERTIFICATE, SyncProblem.OFFLINE))
+        assertTrue(problem { api.login(byNumber, "test", "Test phone", root.encoded) } in setOf(SyncProblem.CERTIFICATE, SyncProblem.OFFLINE))
         assertTrue(server.requests.isEmpty())
     }
 
@@ -146,7 +157,7 @@ class RootCertificateTest {
         @JvmField
         @ClassRule
         val folder = TemporaryFolder()
-        private val PASSWORD = "invented".toCharArray()
+        private val PASSWORD = "test-password".toCharArray()
         private val api = ServerApi()
         private val open = mutableListOf<SSLServerSocket>()
 
@@ -163,7 +174,7 @@ class RootCertificateTest {
 
         private fun keytool(name: String, vararg more: String) {
             val tool = File(System.getProperty("java.home"), "bin/keytool").path
-            val command = listOf(tool, "-genkeypair", "-alias", name, "-dname", "CN=Invented $name", "-keyalg", "EC", "-groupname", "secp256r1") +
+            val command = listOf(tool, "-genkeypair", "-alias", name, "-dname", "CN=Test $name", "-keyalg", "EC", "-groupname", "secp256r1") +
                 listOf("-validity", "2", "-storetype", "PKCS12", "-keystore", file(name).path, "-storepass", String(PASSWORD)) + more
             val process = ProcessBuilder(command).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()

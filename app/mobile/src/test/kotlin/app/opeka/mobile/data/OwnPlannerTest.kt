@@ -45,7 +45,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** SYS-24. That the plans and reviews are right is tested by CoachTest in core. Every value is invented. */
+/** Plans without a server (SYS-24). CoachTest in core tests that the plans and reviews are right. */
 @RunWith(AndroidJUnit4::class)
 class OwnPlannerTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -155,7 +155,7 @@ class OwnPlannerTest {
         assertTrue("$refused", refused is Refusal)
     }
 
-    // STR-14, LOG-3: a review changes an exercise like I would
+    // STR-14, LOG-3: a review changes an exercise in the same way as the user
     @Test
     fun `what a review changes in my records keeps its history and is queued`() = runBlocking {
         enter("intermediate")
@@ -241,7 +241,7 @@ class OwnPlannerTest {
         assertEquals(8, dao.allLogRecords().size)
     }
 
-    // SYS-6: what I log meanwhile is never overwritten
+    // SYS-6: what the user logs in the meantime is never overwritten
     @Test
     fun `a change in between starts it again`() = runBlocking {
         enter()

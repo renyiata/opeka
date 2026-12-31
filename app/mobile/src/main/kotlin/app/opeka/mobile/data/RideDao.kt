@@ -9,8 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
 /**
- * There is no way to erase anything. Only an active ride can be recorded to. Once it is finished, only its answers
- * can change, and every earlier version of them is kept. Deleting a ride only marks it (LOG-9). Inserts ignore rows that already exist, because the engine repeats a save it is unsure about.
+ * There is no way to erase anything. Only an active ride can be recorded to. Once it is finished, only its answers can
+ * change, and every earlier version of them is kept. Deleting a ride only marks it (LOG-9). Inserts ignore rows that
+ * already exist, because the engine repeats a save if it doesn't know the result.
  */
 @Dao
 interface RideDao {
@@ -109,7 +110,7 @@ interface RideDao {
     )
     suspend fun finish(rideId: String, status: String, endedAt: String, reason: String?): Int
 
-    /** Finished rides that I didn't delete, newest first. */
+    /** Finished rides that were not deleted, newest first. */
     @Query("$RIDE_WITH_WORKOUT WHERE ride.status != 'active' AND ride.deleted = 0 ORDER BY ride.started_at DESC")
     fun finishedRides(): Flow<List<RideWithWorkout>>
 

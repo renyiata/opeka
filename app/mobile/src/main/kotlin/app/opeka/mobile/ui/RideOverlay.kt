@@ -43,7 +43,7 @@ class RideWorld(
 /** How long the name of the workout and the trainer's state stay after the start. */
 private const val TOP_LINE_MS = 5_000L
 
-/** Narrower than this, nine choices beside each other would be cut off. The layout itself is the wide one in 3D, always. */
+/** Below this width, nine controls beside each other would be cut off. In 3D the layout is always the wide one. */
 private val ONE_ROW = 900.dp
 
 /** See-through enough for the world behind it, and dark enough to read over snow and midday sun (VIEW-8). */
@@ -64,9 +64,9 @@ internal fun RideOverlay(
 ) = Column(Modifier.fillMaxSize().padding(look.dp(14)), Arrangement.spacedBy(look.dp(8))) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(look.dp(8)), Alignment.Top) {
         Box(Modifier.weight(1f)) {
-            // It comes back when something is wrong with the trainer.
+            // The line comes back when something is wrong with the trainer.
             val isShown = !ride.started || ride.workoutMs < TOP_LINE_MS || ride.withoutTrainer || ride.status in TROUBLE
-            // Named in full, or the one for a column would be used.
+            // The full name, or Kotlin would choose the version for a column.
             androidx.compose.animation.AnimatedVisibility(isShown, enter = fadeIn(), exit = fadeOut(tween(durationMillis = 800))) {
                 Panel(look, Modifier.fillMaxWidth()) { TopLine(ride, look, null, Modifier.fillMaxWidth().heightIn(min = 32.dp)) }
             }

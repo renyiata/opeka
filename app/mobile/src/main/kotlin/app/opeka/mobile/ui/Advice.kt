@@ -18,7 +18,7 @@ import app.opeka.mobile.data.Stat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** CAL-29: what is likely if my race, level and time to train don't fit together. It never stops me. */
+/** What is likely if the race, the level and the time to train don't fit together (CAL-29). This is only advice. */
 object PlanAdvice {
     private val rules by lazy { Library.bundled().rules.rules }
 
@@ -39,10 +39,10 @@ object PlanAdvice {
         return LevelPath.advice(rules, goal, weeks, seconds?.takeIf { it.size == TIMES.size }?.entries?.associate { (stat, value) -> TIMES.getValue(stat) to value / 60 })
     }
 
-    /** By its bike course, as the plan does. */
+    /** The distance of a race by its bike course, as in the plan. */
     fun distanceOf(bikeM: Double?): String = LevelPath.distanceOf(rules, bikeM)
 
-    /** What I entered so far, with [race] if I am entering one. */
+    /** The advice for the values entered so far, with [race] if one is being entered. */
     fun of(log: LogUi, race: Race? = Race.comingARaces(log.races.map { it.record }, log.today).minByOrNull { it.day }): List<String> {
         val level = log.history(Stat.LEVEL).lastOrNull()?.record?.text
         val times = TIMES.keys.mapNotNull { stat -> log.history(stat).lastOrNull()?.record?.value?.let { stat to it } }.toMap()
@@ -52,7 +52,7 @@ object PlanAdvice {
     }
 }
 
-/** Nothing if there is nothing to say. */
+/** Shows nothing if there is no advice. */
 @Composable
 fun AdviceCard(advice: List<String>) {
     if (advice.isEmpty()) return
@@ -60,7 +60,7 @@ fun AdviceCard(advice: List<String>) {
         Column(Modifier.padding(18.dp), Arrangement.spacedBy(10.dp)) {
             SectionTitle("Good to know")
             advice.forEach { Text(it) }
-            Dim("You can go on anyway. The plan stays careful, and never goes over your time.")
+            Dim("You can continue anyway. The plan stays careful and never takes more than your available time.")
         }
     }
 }

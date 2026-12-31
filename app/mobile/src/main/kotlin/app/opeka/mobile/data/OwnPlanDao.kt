@@ -16,20 +16,20 @@ import kotlinx.serialization.json.jsonObject
 /** Everything that planning reads. Equal ones give the same plan. */
 data class OwnRecords(val logs: List<LogRow>, val rides: List<RideWithWorkout>, val intensities: List<EventRow>, val parts: List<OwnPartRow>)
 
-/** A second of a ride. Not a table. */
+/** One second of a ride. This is not a table. */
 data class PowerSecond(val power: Int?, val state: String)
 
-/** SYS-24: the plan and the reviews of a device that never connected to a server. */
+/** The plan and the reviews of a device that never connected to a server (SYS-24). */
 @Dao
 interface OwnPlanDao : SyncDao {
-    /** Null once there is a server: then its plan and its reviews count. */
+    /** Null once there is a server, whose plan and reviews then count. */
     @Transaction
     suspend fun ownRecords(): OwnRecords? =
         if (syncState() != null) null else OwnRecords(allLogRecords(), finishedRidesNow(), intensities(), ownParts())
 
     /**
-     * Saves what was decided and what it changed in my records in one step. False if anything changed since [before] was
-     * read, for example because I logged something meanwhile. Then nothing is saved.
+     * Saves the decisions and their changes to the user's records in one step. False if anything changed since [before]
+     * was read, for example by a new log. Then nothing is saved.
      */
     @Transaction
     suspend fun saveOwn(before: OwnRecords, parts: Map<PartKey, String?>, changes: List<RecordChange>, shown: Shown): Boolean {
@@ -43,7 +43,7 @@ interface OwnPlanDao : SyncDao {
         return true
     }
 
-    /** Like my own changes: with their history, and queued for a server that I may connect later. */
+    /** Saved like the user's own changes: with their history, and queued for a server that may be connected later. */
     private suspend fun save(change: RecordChange) {
         val current = logRecord(change.id) ?: return addAndQueue(LogRow.of(change.id, change.type, change.fields, null))
         val after = JsonObject(Json.parseToJsonElement(current.fieldsJson).jsonObject + change.fields)

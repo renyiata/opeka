@@ -5,7 +5,7 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// CAL-4: what the app says before I break a rule. January 5, 2027 is a Tuesday.
+// CAL-4: the app's warnings before the user breaks a rule. January 5, 2027 is a Tuesday.
 class PlanWarningsTest {
     private val today = LocalDate.parse("2027-01-04")
     private val limits = listOf(Stat.WEEKDAY_MORNING to 3600.0, Stat.WEEKDAY_EVENING to 0.0, Stat.WEEKEND_MORNING to 7200.0, Stat.WEEKEND_EVENING to 0.0)

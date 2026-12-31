@@ -23,7 +23,7 @@ import app.opeka.mobile.data.UnfinishedRide
 import app.opeka.mobile.data.UserStat
 import app.opeka.mobile.data.sessions
 
-/** What is left to do today (UI-2). A ride that has to be resumed or saved comes first (RIDE-7). */
+/** The workouts left today (UI-2). A ride that has to be resumed or saved comes first (RIDE-7). */
 @Composable
 fun HomeScreen(
     ui: RideUi,
@@ -36,20 +36,20 @@ fun HomeScreen(
     openInjury: () -> Unit,
     openRace: (String) -> Unit,
     openConflicts: () -> Unit,
-    /** To answer for a ride from the ride-only tablet (SYS-21). */
+    /** Opens the questions of a ride from the ride-only tablet (SYS-21). */
     answer: (String) -> Unit,
     openStats: () -> Unit,
     openSettings: () -> Unit,
     openNewRules: () -> Unit,
     reminders: ReminderChoice = ReminderChoice(),
-    /** What I just logged: the ID of a ride, a workout or a brick. */
+    /** The ID of the ride, workout or brick that was just logged. */
     logged: String? = null,
-    /** Its card has left. */
+    /** Called when its card has disappeared. */
     hasLeft: () -> Unit = {},
 ) = Page(log.today.asLongText()) {
     ui.message?.let { Warning(it) }
     ui.unfinished?.let { Unfinished(it, actions) }
-    if (sync.needsLogin) Warning("Log in to the server again in Settings. Nothing is lost.")
+    if (sync.needsLogin) Warning("You've been logged out. Log in to the server again in Settings to keep syncing.")
     if (sync.conflicts.isNotEmpty()) {
         Warning("Your devices have different answers.")
         OutlinedButton(openConflicts) { Text("Choose what to keep") }
@@ -71,7 +71,7 @@ fun HomeScreen(
         RaceResultCard(race, { logActions.correct(id, race.copy(notStarted = true), race) }) { openRace(id) }
     }
     NextRaceCard(log, openStats)
-    // Its card with the other sports is above.
+    // Its card is above, with those of the other sports.
     val leaving = log.workouts.filter { it.day == log.today }.sessions().find { session -> logged != null && session.all { it.isDone } && session.any { it.id == logged || it.planId == logged || it.brick?.id == logged } }
     val shown = log.workouts.filter { it.day == log.today }.sessions()
         .filter { session -> session == leaving || session.any { !it.isDone } && session.singleOrNull()?.id != (log.runOffer?.second?.id ?: "") }
@@ -87,12 +87,15 @@ fun HomeScreen(
     }
     if (log.left.isEmpty() && leaving == null && ui.unfinished == null) NothingLeft(log)
     NewWorkoutButton(newWorkout)
-    // Asked once, and never in front of what there is to do.
+    // Asked once, below the workouts of today.
     if (log.asksMorning) MorningChoiceCard(logActions.chooseMorning)
     if (reminders.asks) ReminderCard(reminders.choose)
 }
 
-/** CAL-26: the change is made already, so that the next workout fits. I can take it back. */
+/**
+ * A change after a workout of the first weeks (CAL-26). It is already in the plan, so that the next workout fits, and
+ * the user can undo it.
+ */
 @Composable
 private fun SettledCard(settled: SeasonPlan.Settled, hide: () -> Unit, undo: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -105,7 +108,7 @@ private fun SettledCard(settled: SeasonPlan.Settled, hide: () -> Unit, undo: () 
     }
 }
 
-/** CAL-30 */
+/** Tells the user that their level went up (CAL-30). */
 @Composable
 private fun LevelUpCard(level: String, hide: () -> Unit, undo: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -118,7 +121,7 @@ private fun LevelUpCard(level: String, hide: () -> Unit, undo: () -> Unit) = Car
     }
 }
 
-/** SYS-21: the tablet never asks why. */
+/** Asks why a ride from the tablet was unusual, because the tablet never asks (SYS-21). */
 @Composable
 private fun ReasonCard(workout: DayWorkout, answer: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -129,7 +132,7 @@ private fun ReasonCard(workout: DayWorkout, answer: () -> Unit) = Card(Modifier.
     }
 }
 
-/** TEST-1: accepted here if it was ridden on the ride-only tablet. */
+/** The result of a ramp test that was ridden on the ride-only tablet is accepted here (TEST-1). */
 @Composable
 private fun TestCard(workout: DayWorkout, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -145,10 +148,10 @@ private fun SessionCard(session: List<DayWorkout>, open: (String) -> Unit) {
     if (one != null) WorkoutCard(one) { open(one.id) } else BrickCard(session) { open(session.sessionId()) }
 }
 
-/** What opens it: a brick has a page for both parts. */
+/** The ID of the page to open: a brick has one for both parts. */
 fun List<DayWorkout>.sessionId() = singleOrNull()?.id ?: checkNotNull(first().brick).id
 
-/** UI-8 */
+/** Shown when nothing is left today (UI-8). */
 @Composable
 fun NothingLeft(log: LogUi) = Column(
     Modifier.fillMaxWidth().padding(vertical = 64.dp),
@@ -166,7 +169,7 @@ fun NothingLeft(log: LogUi) = Column(
     )
 }
 
-/** CUST-1 */
+/** Adds a custom workout (CUST-1). */
 @Composable
 fun NewWorkoutButton(newWorkout: () -> Unit) =
     OutlinedButton(newWorkout, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("+ New Workout") }

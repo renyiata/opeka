@@ -18,7 +18,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** REV-6. It only informs, so there is nothing to answer (REV-14). */
+/** A monthly review (REV-6). It only informs, so there is nothing to answer (REV-14). */
 @Composable
 fun MonthPage(month: MonthReview, log: LogUi) {
     if (month.until == null) {
@@ -48,7 +48,7 @@ fun MonthPage(month: MonthReview, log: LogUi) {
     month.sections.forEach { SectionCard(id, it) }
 }
 
-/** Made before server 0.26, as it was. */
+/** A review from before server 0.26, in its old form. */
 @Composable
 private fun OldMonth(month: MonthReview) {
     month.donePercent?.let { Plain { ReviewFact("Done of the planned time", "$it%") } }
@@ -72,7 +72,7 @@ private fun SectionCard(id: String, section: MonthReview.Section) = Closed("${se
     ReviewNotes(section.notes, REVIEW_DAY)
 }
 
-/** One line with the value of now. Open, what it was and its trend. */
+/** One line with the current value. When opened, also the earlier values and the trend. */
 @Composable
 private fun MetricCard(id: String, metric: MonthReview.Metric, goalS: Long? = null) = Closed(id, metric.name, value = metric.value ?: metric.compared.firstOrNull()?.value) {
     metric.compared.forEach { Finding(it) }
@@ -101,7 +101,7 @@ private fun MonthReview.Metric.chart(more: List<Series>): LineChart {
 /** For example "5:45". The scale has no room for seconds. */
 private fun raceTimeText(seconds: Double) = (seconds / 60).roundToInt().let { "${it / 60}:${"%02d".format(Locale.US, it % 60)}" }
 
-/** REV-11: sessions and time as the server counted them, and the load as in Analytics. */
+/** The training of one period (REV-11): sessions and time as the server counted them, and the load as in Analytics. */
 @Composable
 private fun Training(window: MonthReview.Window, log: LogUi) = Closed("training-${window.end}-${window.weeks}", "Last ${window.weeks} weeks") {
     val first = LocalDate.parse(window.first)
@@ -124,7 +124,7 @@ private fun Training(window: MonthReview.Window, log: LogUi) = Closed("training-
     if (rest < window.weeks) Dim("Your plan has only $rest weeks so far.")
 }
 
-/** In Settings: how far back REV-10 and REV-11 compare. */
+/** The setting for how far back the review compares (REV-10, REV-11). */
 @Composable
 fun ReviewSection(log: LogUi, save: (UserStat) -> Unit) {
     SectionTitle("Monthly review")

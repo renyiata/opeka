@@ -1,4 +1,4 @@
-"""Keeps the saved plan in step with what I entered (CAL-1, LIB-7, SYS-5)."""
+"""Keeps the saved plan in step with the user's values and logs (CAL-1, LIB-7, SYS-5)."""
 
 import json
 import logging
@@ -58,11 +58,11 @@ AVAILABLE = {
 }
 YARD_M = 0.9144
 PLANNER = 5
-"""Raise it when the planner would make another plan from the same input. Then the server makes a new one."""
+"""Raise this when the planner would make another plan from the same input. The server then makes a new one."""
 
 
 class Missing(Exception):
-    """What I still have to enter, in plain words."""
+    """What the user still has to enter, in plain words."""
 
     def __init__(self, items: list[str]) -> None:
         self.items = items
@@ -78,7 +78,7 @@ def next_monday(today: date) -> date:
 
 
 def _logged(session: Session, monday: date) -> Week:
-    """CAL-12: what I did in the week from this Monday."""
+    """What was done in the week from this Monday (CAL-12)."""
     done: dict[str, list[float]] = {sport: [] for sport in SPORTS}
     query = select(CompletedWorkout).where(
         CompletedWorkout.deleted.is_(False),
@@ -106,8 +106,8 @@ def _goal(
     carried: bool,
     after: After | None,
 ) -> Goal | None:
-    """An A race to come counts before what I said I train for. Without either, there is only a plan after an A race,
-    which keeps me fit for the next one (CAL-17)."""
+    """A coming A race counts before the chosen goal. Without either, there is only a plan after an A race, which keeps
+    the user fit for the next one (CAL-17)."""
 
     def chosen(name: str) -> str | None:
         return stats[name].text if name in stats else None
@@ -119,7 +119,7 @@ def _goal(
         "winter": None if winter is None else winter == "on",
         "south": is_southern(chosen("time_zone") or ""),
         "carried": carried,
-        # CAL-30: since then I have said nothing else about my level.
+        # The level went up automatically, and the user hasn't chosen another one since (CAL-30).
         "moved_up": carried
         and level_up is not None
         and stats["level"].text == level_up.text
@@ -138,7 +138,7 @@ def _goal(
     if wanted is None:
         assert after is not None
         if rules.year_ahead is not None:
-            # CAL-28: the same distance again, as long as I say nothing else.
+            # The same distance again, as long as the user chooses nothing else (CAL-28).
             return Goal("distance", after.distance, last_week=last, **common)
         return Goal("between", after.distance, last_week=last, **common)
     if wanted == "none":
@@ -154,7 +154,7 @@ class Follows:
     raced: date
     full_week: date
     since: date
-    """The start of that plan."""
+    """The start of the earlier plan."""
 
     @classmethod
     def race_of(cls, plan: PlanVersion, rules: Rules) -> "Follows":
@@ -165,7 +165,7 @@ class Follows:
 
     @classmethod
     def of(cls, plan: PlanVersion) -> "Follows | None":
-        """As that plan remembers it."""
+        """The race as the earlier plan stored it."""
         saved = json.loads(plan.inputs_json).get("after")
         if saved is None:
             return None
@@ -181,8 +181,8 @@ def read_inputs(
     carried: bool | None = None,
     follows: Follows | None = None,
 ) -> Inputs:
-    """[started] is the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null is
-    what the plan already says. Without [rules], only to see what is missing."""
+    """[started] is the Monday the season's plan began, once there is one. [carried]: it follows another plan. Null
+    takes what the plan already says. Without [rules], the call only finds out what is missing."""
     missing = []
     stats: dict[str, UserStat] = {}
     entered = select(UserStat).where(UserStat.deleted.is_(False), UserStat.local_date <= today.isoformat())
@@ -214,7 +214,7 @@ def read_inputs(
     started = started or next_monday(today)
     before = _logged(session, started - timedelta(weeks=1))
     if goal is not None and goal.moved_up:
-        # CAL-30: the last week may have been a recovery week.
+        # The last week may have been a recovery week, so earlier ones count too (CAL-30).
         weeks = [_logged(session, started - timedelta(weeks=back)) for back in range(1, 5)]
         before = max(weeks, key=lambda week: sum(week.minutes[sport] for sport in ENDURANCE))
     if after is not None and rules is not None and rules.after_race is not None:
@@ -222,7 +222,8 @@ def read_inputs(
         if goal is not None and not any(full.sessions[sport] for sport in ENDURANCE):
             full = _at_least(full, first_week(rules, goal.level))
         before = _share_of(full, rules.after_race.values.start_percent / 100)
-    # Said in the week before the start, or it says nothing about that week. A later answer changes no plan.
+    # The answer has to be from the week before the start, or it says nothing about that week. A later answer changes no
+    # plan.
     answers = fitness.history(session, "first_week", started)
     said = answers[-1] if answers and answers[-1].local_date >= (started - timedelta(weeks=1)).isoformat() else None
     if goal is not None and rules is not None and not goal.carried:
@@ -236,7 +237,7 @@ def read_inputs(
         )
     if missing or goal is None:
         raise Missing(missing)
-    # It reads logged workouts, whose modules need the server, which needs this one.
+    # Imported here, because it reads logged workouts, whose modules need the server, which needs this one.
     from opeka.settling import newcomer
 
     end, trained = None if rules is None else until(rules, today), None
@@ -263,7 +264,7 @@ def read_inputs(
         strength_sets={} if rules is None or rules.one_of_each is None else _strength_sets(session),
         adjustments=_adjustments(session, started),
         rises=fitness.rises(session, started, today),
-        # What hurt in the taper or the race still counts.
+        # An injury in the taper or the race still counts.
         health=absence.health(session, (opening or started) if after is None else after.full_week, today),
         # Rest after a race is no break.
         aways=absence.aways(session, _back_to_normal(started, after, rules), today),
@@ -279,7 +280,7 @@ def read_inputs(
 
 
 def _after(session: Session, follows: Follows, races: list[RaceRow]) -> After:
-    """The last full week, or an earlier one if I logged nothing in it."""
+    """The last full week, or an earlier one if nothing was logged in it."""
     monday = follows.full_week
     week = _logged(session, monday)
     while monday > follows.since and not any(week.sessions[sport] for sport in ENDURANCE):
@@ -293,7 +294,7 @@ def _after(session: Session, follows: Follows, races: list[RaceRow]) -> After:
 
 
 def _share_of(week: Week, share: float) -> Week:
-    """The time of the sports. Strength is not lighter."""
+    """A share of the time of swim, bike and run. Strength is not reduced."""
     return Week(
         week.sessions,
         {sport: one if sport == "strength" else one * share for sport, one in week.minutes.items()},
@@ -308,7 +309,7 @@ def _back_to_normal(started: date, after: After | None, rules: Rules | None) -> 
 
 
 def _at_least(logged: Week, first: FirstWeek | None) -> Week:
-    """A single workout that I logged must not make the start easier than what I said (CAL-24)."""
+    """A single logged workout must not make the start easier than the answer about last week (CAL-24)."""
     if first is None:
         return logged
     return Week(
@@ -319,8 +320,8 @@ def _at_least(logged: Week, first: FirstWeek | None) -> Week:
 
 
 def _pool_pace(session: Session, stats: dict[str, UserStat], rules: Rules | None) -> float:
-    """My own, or that of the first pool swim with a distance, or the careful one of P55. It only turns yards into time.
-    The first one and not the last, so the plan doesn't change after every swim."""
+    """The entered pool pace, or that of the first pool swim with a distance, or the careful one of P55. It only turns
+    yards into time. The first swim counts and not the last, so the plan doesn't change after every swim."""
     entered = stats.get("pool_pace_s_per_100yd")
     if entered is not None and entered.value:
         return entered.value
@@ -345,7 +346,7 @@ def _ftp_tested(session: Session, today: date) -> date | None:
 
 
 def _adjustments(session: Session, started: date) -> tuple[Adjustment, ...]:
-    """What applies from the weekly reviews of this season, with or without my answer (ADJ-7)."""
+    """The changes from the weekly reviews of this season that apply, with or without an answer (ADJ-7)."""
     query = (
         select(WeeklyReview.monday, WeeklyAdjustment)
         .join(WeeklyAdjustment, WeeklyAdjustment.review_id == WeeklyReview.id)
@@ -370,7 +371,8 @@ def _adjustments(session: Session, started: date) -> tuple[Adjustment, ...]:
 
 
 def _strength_minutes(session: Session) -> dict[str, float]:
-    """STR-17: 30 seconds per set, 2 minutes of rest between sets, and 1 more minute between exercises."""
+    """A strength workout takes 30 seconds per set, 2 minutes of rest between sets, and 1 more minute between exercises
+    (STR-17)."""
     found = _strength_sets(session).items()
     return {name: sum(sets) * 0.5 + (sum(sets) - 1) * 2 + (len(sets) - 1) for name, sets in found}
 
@@ -387,13 +389,13 @@ def _strength_sets(session: Session) -> dict[str, tuple[int, ...]]:
 
 
 def _fingerprint(inputs: Inputs) -> str:
-    """Not the day: a plan reaches to the race, so a new day needs no new one."""
+    """Leaves out the day: a plan reaches to the race, so a new day needs no new plan."""
     values: dict[str, Any] = asdict(replace(inputs, today=date.min, started=None))
     values["planner"] = PLANNER
     for name in ("adjustments", "rises", "health", "aways"):
         if not values[name]:
             del values[name]
-    # A plan from before there were goals doesn't change because of them.
+    # A plan from before there were goals must not change because of them.
     if inputs.goal == Goal():
         del values["goal"]
     else:
@@ -439,7 +441,7 @@ def refresh(engine: Engine, active: ActiveLibrary | None, today: date | None = N
 
 
 def _follow_time_zone(session: Session) -> None:
-    """CAL-22: the zone the phone sent last."""
+    """Uses the time zone the phone sent last (CAL-22)."""
     query = select(UserStat).where(UserStat.deleted.is_(False), UserStat.name == "time_zone")
     last = max(session.scalars(query), key=lambda row: (row.local_date, row.id), default=None)
     set_home(None if last is None else last.text)
@@ -452,7 +454,7 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
     is_race = current is not None and before is not None and before.kind == "race"
     rules = active.content.rules.rules
     if current is not None and is_race and date.fromisoformat(current.a_race_date) < today:
-        # CAL-16 to CAL-18: the next season, on the Monday after the race.
+        # The next season starts on the Monday after the race (CAL-16 to CAL-18).
         raced = date.fromisoformat(current.a_race_date)
         made_with = read_stored(session, current.library_version_id) or active.content
         follows = Follows.race_of(current, made_with.rules.rules)
@@ -467,9 +469,9 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
         _save(session, active, inputs, "approved")
         return
     if inputs.goal.key != before.key:
-        # CAL-20: another goal or level starts a new plan on the next Monday, from what I did last. One that hasn't
-        # begun yet just changes.
-        # In the weeks after a race it changes too, because what I train then says little about what I can do.
+        # Another goal or level starts a new plan on the next Monday, from the newest training (CAL-20). A plan that
+        # hasn't begun yet is simply changed. So is one in the weeks after a race, because the training of that time
+        # says little about the user's fitness.
         after = inputs.after
         changes = after is not None and (
             inputs.goal.kind == "between" or today < _back_to_normal(started, after, rules) + timedelta(weeks=1)
@@ -489,7 +491,7 @@ def _refresh(session: Session, active: ActiveLibrary, today: date) -> None:
         _drop_proposals(session)
         return
 
-    # LIB-7: new files change the plan only after I approved it.
+    # New files change the plan only after the user approved it (LIB-7).
     new = plan_year(active.content, inputs)
     if _same(new.plan.workouts, _from(saved(session, current).workouts, inputs.today)):
         _drop_proposals(session)
@@ -535,7 +537,7 @@ def _save(
 
 
 def _later(part: Part) -> dict[str, str]:
-    """A season after the one I am in, as a version of its own would remember it."""
+    """A season after the current one, as a version of its own would store it."""
     started = part.inputs.started or part.inputs.today
     return {"started": started.isoformat(), "end": part.end.isoformat(), "inputs": _fingerprint(part.inputs)}
 
@@ -572,7 +574,7 @@ def _same(new: list[Planned], old: list[PlannedWorkout]) -> bool:
 
 
 def show(config: Config, say: Callable[[str], None]) -> None:
-    """It only reads, so the server can keep running."""
+    """Prints the plan. It only reads, so the server can keep running."""
     check_markers(config)
     if not config.database.is_file():
         raise Refused(f"There is no database at {config.database}.")

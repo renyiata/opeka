@@ -1,26 +1,26 @@
 /**
- * How much detail is drawn (VIEW-14). 0 is everything. Each level leaves out more: 1 the particles and half of the rain or snow, 2 the shadows and
- * the grass as well, 3 and 4 some of the resolution.
+ * The level of detail (VIEW-14). 0 is everything. Each level leaves out more: 1 the particles and half of the rain or
+ * snow, 2 also the shadows and the grass, 3 and 4 some of the resolution.
  */
 export const LOWEST = 4;
 
 const WINDOW_S = 2;
-/** Of the pictures that there should be. Fewer than this for two windows is too slow: 52 of 60. */
+/** The lowest share of the target frame rate. Fewer frames than this for two windows is too slow: 52 of 60. */
 const LEAST_PART = 0.867;
-/** A picture that takes so many times as long as it should shows as a stutter, and only so many may be. */
+/** A frame that takes this many times its target time counts as a stutter, and only this many are allowed. */
 const LONG_PART = 1.68;
 const MOST_LONG = 0.06;
 const FIRST_WAIT_S = 60;
 const LONGEST_WAIT_S = 900;
-/** Too slow so soon after more detail means that the detail was too much. */
+/** If the picture gets too slow within this time after more detail, the detail was too much. */
 const TRIAL_S = 40;
-/** Heat takes longer to come back than a slow picture. */
+/** Heat takes longer to return than a slow picture. */
 const WARM_TRIAL_S = 600;
 const WARM_WAIT_S = 180;
 
 export class Quality {
   level = 0;
-  /** The tablet is too warm for less than this. */
+  /** The lowest level that the temperature of the tablet allows. */
   private least = 0;
   private frames = 0;
   private long = 0;
@@ -32,18 +32,18 @@ export class Quality {
   /** The first window after a change doesn't count, because the change itself takes time. */
   private skips = 1;
 
-  /** Heat, as the app tells it. */
+  /** Sets the lowest level, because the app reports heat. */
   warm(least: number) {
     const now = Math.min(LOWEST, Math.max(0, least));
-    // It got warm again soon after there was more detail, so that waits longer next time.
+    // It got warm again soon after the detail returned, so the next try waits longer.
     if (now > this.least) this.waitS = Math.min(LONGEST_WAIT_S, Math.max(WARM_WAIT_S, this.sinceRaisedS < WARM_TRIAL_S ? this.waitS * 2 : 0));
-    // What it did while it was warm says nothing about more detail.
+    // The frames while it was warm say nothing about more detail.
     if (now < this.least) this.goodS = 0;
     this.least = now;
     if (this.level < this.least) this.go(this.least);
   }
 
-  /** Call it for every picture. `aimMs` is how long one should take. */
+  /** Call this for every frame. `aimMs` is the target time of one. */
   tell(tookMs: number, aimMs = 1000 / 60) {
     if (tookMs <= 0) return;
     this.frames++;
@@ -70,7 +70,7 @@ export class Quality {
     }
   }
 
-  /** After a break in the background, or while a new road blends in. */
+  /** Call this after a break in the background, or while a new road blends in. */
   rest() {
     this.frames = this.long = this.windowS = 0;
     this.skips = 1;

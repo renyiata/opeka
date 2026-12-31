@@ -23,7 +23,7 @@ class BackupActions(
     val restore: (file: Uri, password: String) -> Unit = { _, _ -> },
 )
 
-/** SYS-23 */
+/** Writes and restores backup files (SYS-23). */
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val backup = BackupFile(app)

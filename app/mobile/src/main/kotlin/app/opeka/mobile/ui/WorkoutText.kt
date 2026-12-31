@@ -8,7 +8,10 @@ import app.opeka.core.workout.Workout
 import app.opeka.core.workout.percentOfFtpToWatts
 import kotlin.math.roundToInt
 
-/** What to do on an indoor ride, one line for each part, for example "3 × 10 min at 133 W, with 5 min at 77 W after each." */
+/**
+ * The instructions for an indoor ride, one line for each part, for example "3 × 10 min at 133 W, with 5 min at 77 W
+ * after each."
+ */
 fun Workout.instructions(ftpWatts: Int): List<String> = steps.map { part ->
     when (part) {
         is TimedPart -> part.text(ftpWatts, withRole = true) + "."

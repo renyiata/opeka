@@ -1,7 +1,7 @@
-"""What each strength exercise should do next week (STR-3 to STR-7, STR-10, STR-16). Pure: it only proposes.
+"""What each strength exercise should do next week (STR-3 to STR-7, STR-10, STR-16). A pure module that only proposes.
 
-Increases apply by themselves, and I approve decreases in the weekly review (STR-14).
-The values come from P36 in library/rules.yaml.
+Increases apply automatically, and decreases need an answer in the weekly review (STR-14). The values come from P36
+in library/rules.yaml.
 """
 
 from collections.abc import Collection, Iterable, Sequence
@@ -26,11 +26,11 @@ class Target:
     weight: float | None = None
     weight_unit: str | None = None
     step: float | None = None
-    """Null is the usual step of its kind, and 0 is never (STR-10)."""
+    """Null is the usual step of its kind, and 0 means never (STR-10)."""
 
     @property
     def amount(self) -> float | None:
-        """What a change changes."""
+        """The value that a step changes: weight, reps or seconds."""
         return {"weight": self.weight, "timed": self.hold_s}.get(self.kind, self.reps)
 
 
@@ -38,16 +38,16 @@ class Target:
 class WeekDone:
     monday: date
     normal: bool
-    """False for a recovery, race or taper week, which counts for nothing (STR-8)."""
+    """False for a recovery, race or taper week, which is not judged (STR-8)."""
     workouts: tuple[tuple[date, tuple[ExerciseDone, ...]], ...]
     half_sets: bool = False
-    """STR-21: its one workout had the whole body with half the sets, and still counts in full."""
+    """The one workout of this week had the whole body with half the sets, and still counts in full (STR-21)."""
     fewer_sets: int = 0
-    """P60: and this many fewer, because the time was short."""
+    """How many sets were left out in addition, because the time was short (P60)."""
 
 
 class Result(IntEnum):
-    """Of one week. The lowest one of its workouts counts (STR-7)."""
+    """The result of an exercise in one week. The lowest one of its workouts counts (STR-7)."""
 
     SKIPPED = 0
     FAILED = 1
@@ -72,8 +72,8 @@ class Decision:
 def decide(target: Target, weeks: Iterable[WeekDone], rule: StrengthSteps, returned: Collection[date] = ()) -> Decision:
     """[weeks] are all weeks up to the one that just ended, oldest first, also those without a workout.
 
-    The last normal week is judged. Ask only when the coming week is normal too: a recovery week keeps the weights
-    (STR-8), and the week before it is judged after it, once.
+    The last normal week is judged. Call this only when the coming week is normal too: a recovery week keeps the
+    weights (STR-8), and the week before it is judged after it, once.
 
     [returned] has the first day after each break of 14 days or more, which starts the count of failed weeks again.
     """
@@ -105,7 +105,7 @@ def _failed_in_a_row(weeks: Sequence[WeekDone], results: Sequence[Result | None]
 
 
 def _week(target: Target, week: WeekDone, rule: StrengthSteps) -> Result | None:
-    # One I swapped has the ID of its substitute, so it is not here and changes nothing (STR-6).
+    # A swapped exercise has the ID of its substitute, so it is not here and changes nothing (STR-6).
     sized = replace(target, sets=max(1, (target.sets + 1) // 2 - week.fewer_sets)) if week.half_sets else target
     found = [_workout(sized, one, rule) for _, done in week.workouts for one in done if one.exercise_id == target.id]
     return min(found, default=None)
@@ -122,13 +122,13 @@ def _workout(target: Target, done: ExerciseDone, rule: StrengthSteps) -> Result:
     worst = max(short, default=0)
     if worst > (rule.near_miss_hold_s if done.kind == "timed" else rule.near_miss_reps):
         return Result.FAILED
-    # Less weight or a smaller target than it has now proves nothing.
+    # Less weight or a smaller target than the exercise has now doesn't count as reaching it.
     as_planned = done.target_sets >= target.sets and _amount_reached(target, done, ticked)
     return Result.DONE if worst == 0 and as_planned else Result.NEAR_MISS
 
 
 def _short(done: ExerciseDone, one: SetDone) -> int:
-    """Reps or seconds below the target. A blank counts as nothing done."""
+    """Reps or seconds below the target. A blank counts as none done."""
     if done.kind == "timed":
         return max(0, (done.target_hold_s or 0) - (one.hold_s or 0))
     return max(0, (done.target_reps or 0) - (one.reps or 0))
@@ -148,7 +148,7 @@ def _amount_reached(target: Target, done: ExerciseDone, ticked: list[SetDone]) -
 
 
 def usual_step(rule: StrengthSteps, unit: str | None, weight: float) -> float | None:
-    """STR-3. Null if there is none for this unit."""
+    """The usual step for this weight (STR-3). Null if there is none for this unit."""
     if unit == "lb":
         return rule.step.weight_lb
     if unit == "kg" and rule.step.light_below_kg is not None and weight < rule.step.light_below_kg:
@@ -178,6 +178,6 @@ def _changed(target: Target, way: int, rule: StrengthSteps) -> Target | None:
         return None
     if target.kind == "timed":
         return replace(target, hold_s=round(new))
-    # More than the limit, entered by me, stays.
+    # A higher number of reps that the user entered stays.
     new = min(new, max(now, rule.max_reps))
     return replace(target, reps=round(new)) if new != now else None

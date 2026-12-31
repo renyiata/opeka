@@ -13,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 interface TokenCipher {
     fun encrypt(token: String): String
 
-    /** Null if it can't be read any more. I then log in again, and nothing else is lost. */
+    /** Null if it can't be read any more. The user then logs in again, and nothing else is lost. */
     fun decrypt(encrypted: String): String?
 }
 

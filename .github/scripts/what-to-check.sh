@@ -25,14 +25,14 @@ base=$(git merge-base origin/main HEAD)
 needed=()
 while IFS= read -r file; do
   case "$file" in
-    docs/*|CLAUDE.md|.gitignore) ;;
+    docs/*|*.md|.gitignore|.github/scripts/check-text*) ;;
     world/*) needed+=(world app device) ;;
     app/core/src/main/*) needed+=(app world device) ;;
     app/*) needed+=(app device) ;;
     # The app is tested against the real server, and its tests read the rides in scenarios/.
     server/*|library/*) needed+=(server container app) ;;
     scenarios/*) needed+=(server app) ;;
-    compose.yaml|.env.example) needed+=(container) ;;
+    compose.yaml|compose.caddy.yaml|Caddyfile|.env.example) needed+=(container) ;;
     *) needed=("${parts[@]}"); break ;;
   esac
 done < <(git diff --name-only --no-renames "$base" HEAD)

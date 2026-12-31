@@ -60,7 +60,7 @@ data class RideState(
     val intensityPercent: Int = 100,
     /** Two releases in this step: offer to lower the intensity by 5%. */
     val offerLowerIntensity: Boolean = false,
-    /** The trainer has been gone for 2 minutes: offer to keep trying, go on without it, or finish. */
+    /** The trainer has been gone for 2 minutes: offer to keep trying, continue without it, or finish. */
     val offerTrainerChoices: Boolean = false,
     val withoutTrainer: Boolean = false,
     val countdownSeconds: Int? = null,
@@ -71,7 +71,7 @@ data class RideState(
     val savingFails: Boolean = false,
     /** Set when the ride is over: true if the workout reached its end, false if it was cut short. */
     val completed: Boolean? = null,
-    /** The rider sets the power, from [ftpWatts] that is no FTP (P55). */
+    /** The rider sets the power. [ftpWatts] is then only a reference and not an FTP (P55). */
     val byFeel: Boolean = false,
     /** False if [ftpWatts] is only a reference, so no percentage of it may be shown as one of FTP. */
     val hasFtp: Boolean = true,

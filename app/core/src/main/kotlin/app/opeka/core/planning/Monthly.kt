@@ -8,9 +8,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 /*
- * The monthly review: where the season is going (REV-6, REV-10 to REV-14, P47), as the server's monthly.py. It needs no
- * answer and changes nothing. It is made after each planned recovery week, once the weekly review of that week is there,
- * and after the A race. The app adds the load of each sport itself, from the same logs and plan as its charts.
+ * The monthly review: where the season is going (REV-6, REV-10 to REV-14, P47), like the server's monthly.py. It needs
+ * no answer and changes nothing. It is made after each planned recovery week, once the weekly review of that week
+ * exists, and after the A race. The app adds the load of each sport itself, from the same logs and plan as its charts.
  */
 
 @Serializable
@@ -19,7 +19,7 @@ data class FactOut(val name: String, val value: String)
 @Serializable
 data class SectionOut(val title: String, val facts: List<FactOut> = emptyList(), val notes: List<NoteOut> = emptyList())
 
-/** One value now, and what it was. */
+/** One value now, and what it was earlier. */
 @Serializable
 data class MetricOut(
     val name: String,
@@ -29,25 +29,31 @@ data class MetricOut(
     val kind: String,
     /** For example "4 weeks ago" and "200 W, now 2.5% better", or that there is too little history. */
     val compared: List<FactOut> = emptyList(),
-    /** The trend: the last day of each normal week and the value, oldest first. A percentage is against the season start. */
+    /**
+     * The trend: the last day of each normal week and the value, oldest first. A percentage is relative to the start of
+     * the season.
+     */
     val points: List<JsonArray> = emptyList(),
 )
 
-/** [planned] and [done]: sessions. A brick is one of each sport. */
+/** [planned] and [done] are numbers of sessions. A brick is one of each sport. */
 @Serializable
 data class SportTimeOut(val sport: String, val planned: Int, val done: Int, val plannedS: Long, val doneS: Long)
 
-/** REV-11. Every week counts here, also the easy ones. [end] is not included. [text]: which sport falls short the most. */
+/**
+ * One period of training (REV-11). Every week counts here, also the easy ones. [end] is the first day after it. [text]:
+ * which sport falls short the most.
+ */
 @Serializable
 data class WindowOut(val weeks: Int, val first: String, val end: String, val sports: List<SportTimeOut>, val text: String? = null)
 
-/** REV-12 */
+/** The race estimate beside the goal (REV-12). */
 @Serializable
 data class OutlookOut(val text: List<String>, val metrics: List<MetricOut>, val goalS: Long? = null)
 
 @Serializable
 data class Month(
-    /** Of the planned time. Null if nothing was planned. */
+    /** Completed time in % of the planned time. Null if nothing was planned. */
     val donePercent: Long? = null,
     val sections: List<SectionOut> = emptyList(),
     /** The Monday it was made for. */
@@ -57,20 +63,20 @@ data class Month(
     val training: List<WindowOut> = emptyList(),
     val race: OutlookOut? = null,
     val patterns: List<SectionOut> = emptyList(),
-    /** CAL-30: what my time to train holds back. */
+    /** How the training time limits the plan (CAL-30). */
     val timeNote: String? = null,
 )
 
 /** [month]: the one it ended in, for example 2027-01. */
 data class MonthOut(val month: String, val content: Month)
 
-/** Weeks from one recovery week to the next (CAL-6). Workouts are compared in blocks of them. */
+/** Weeks from one recovery week to the next (CAL-6). Workouts are compared in blocks of this length. */
 private const val BLOCK = 4
 
-/** Weeks, REV-10. */
+/** How many weeks the trend covers (REV-10). */
 private const val TREND = 52
 
-/** FUEL-1 */
+/** Rides this long are checked for fueling (FUEL-1). */
 private const val LONG_S = 90 * 60
 private const val TOO_LITTLE = "Too little history"
 private const val NO_REASON = "no reason given"
@@ -94,7 +100,7 @@ internal class MonthKeeper(private val book: Book) {
             val known = weeks ?: Planner(library, book.inputs(minOf(today, race), rules, started)).also { weeks = it }
             if (!known.recovers(monday) && !(race >= monday && race < end)) continue
             val saved = book.state.months[end.toString()]
-            // The A race moved, and with it the recovery weeks. The review of this block is already there.
+            // The A race moved, and the recovery weeks with it. The review of this block already exists.
             if (saved == null && made.any { abs(daysBetween(it, end)) < BLOCK * 7 / 2.0 }) continue
             if (saved != null && today >= end.plusDays(rules.monthlyReview.values.followsLateLogsDays.toLong())) continue
             val inputs = book.inputs(minOf(end, race), rules, started)
@@ -114,14 +120,14 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
     private val short get() = windows.first
     private val long get() = windows.second
 
-    /** The first is the newest. */
+    /** The reviews, newest first. */
     private val normal = progress.normalWeeks(TREND)
     private val sessions = records.logged(end.minusWeeks(TREND.toLong()), end).mapNotNull { judge.judge(it) }
 
     /** How much each metric improved in %, and since when: the longest comparison there is. */
     private val changes = LinkedHashMap<String, Pair<Double, String>>()
 
-    /** What I chose in Settings, or the values of P47. */
+    /** The weeks chosen in Settings, or the values of P47. */
     private fun windows(): Pair<Int, Int> {
         val rule = rules.monthlyReview.values
         fun chosen(name: String, usual: Int) = records.history(name, end).lastOrNull()?.value?.takeIf { it != 0.0 }?.toInt() ?: usual
@@ -152,7 +158,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
     private fun findings(): List<FactOut> {
         val found = mutableListOf<FactOut>()
         val flat = rules.stall.values.flatBelowPercent
-        // FTP already says what W/kg does, apart from my weight.
+        // FTP already covers the part of W/kg that isn't body weight.
         val changes = changes.filterKeys { it != "W/kg" }
         fun moved(name: String): String {
             val (change, since) = changes.getValue(name)
@@ -163,7 +169,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
         changes.entries.minByOrNull { it.value.first }?.takeIf { it.value.first < flat }?.let { found += FactOut("Lagging", moved(it.key)) }
         val (cut, unusual) = why()
         val all = LinkedHashMap(cut).apply { unusual.forEach { (reason, count) -> merge(reason, count, Int::plus) } }
-        // Once is no pattern.
+        // One occurrence is no pattern.
         all.mostCommon().firstOrNull { (reason, count) -> count > 1 && reason != NO_REASON }?.let { (reason, count) ->
             found += FactOut("Most frequent obstacle", "${reason.capital()}, in $count sessions of the last $long weeks")
         }
@@ -197,7 +203,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
         return { day -> entered.lastOrNull { it.localDate <= day.toString() }?.value }
     }
 
-    /** WT-7 */
+    /** Watts per kg on a day, with the average weight (WT-7). */
     private fun perKg(day: LocalDate): Double? {
         val weight = progress.averageWeight(day.plusDays(1)) ?: return null
         return stat(FTP)(day)?.takeIf { it != 0.0 }?.let { it / weight }
@@ -205,7 +211,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
 
     /** What to compare with: a name, and the Monday of the newest normal week that is at least that old. */
     private fun references(): List<Pair<String, LocalDate>> = listOf(short, long).map { weeks ->
-        // The weeks before the plan had no recovery weeks that would have to be left out.
+        // The weeks before the plan had no recovery weeks to leave out.
         val wanted = normal.first().minusWeeks(weeks.toLong())
         "$weeks weeks ago" to (normal.firstOrNull { it <= wanted } ?: wanted)
     }
@@ -219,7 +225,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
 
     private fun point(day: LocalDate, value: Double) = JsonArray(listOf(JsonPrimitive(day.toString()), JsonPrimitive(value)))
 
-    /** One that is known on every day. */
+    /** A metric that is known on every day. */
     private fun metric(name: String, kind: String, on: (LocalDate) -> Double?, unit: String = ""): MetricOut? {
         fun lastDay(monday: LocalDate) = monday.plusDays(6)
         val current = on(lastDay(normal.first())) ?: return null
@@ -235,7 +241,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
         return MetricOut(name, "${show(kind, current)}$unit", kind, compared, points)
     }
 
-    /** One that needs workouts to compare: those of the last block with those of an earlier one. */
+    /** A metric that compares workouts: those of the last block with those of an earlier one. */
     private fun similar(name: String, change: (List<Rated>, List<Rated>) -> Double?): MetricOut? {
         /** The normal weeks of one block, up to the week [newest]. */
         fun block(newest: LocalDate) = sessions.filter { one ->
@@ -260,7 +266,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
 
     // --- Training (REV-11) ---
 
-    /** The longer one only once there is more than the shorter one already shows. */
+    /** The longer period only appears once it covers more than the shorter one. */
     private fun training(): List<WindowOut> =
         listOfNotNull(window(short, since(short)), if (since(long) < since(short)) window(long, since(long)) else null)
 
@@ -329,7 +335,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
 
     // --- Patterns (REV-13) ---
 
-    /** What took effect, by sport and zone. The usual steps of the plan are no change. */
+    /** The changes that took effect, by sport and zone. The usual steps of the plan don't count as changes. */
     private fun adjusted(): List<FactOut> {
         val rows = book.state.reviews.values.filter { it.monday > since(long).toString() && it.monday <= end.toString() }.flatMap { it.items }
             .filter { it.isInEffect && it.stat == null && it.change in CHANGES }.sortedBy { (SPORTS + "all").indexOf(it.sport) }
@@ -378,7 +384,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
     private fun lastDay(row: HealthEntry, ratings: Map<LocalDate, Int>): LocalDate? =
         if (row.kind == "injury") Injury("", row.location, ratings.toList()).healed(rules.injury.values) else row.endDate?.let(LocalDate::parse)
 
-    /** Word for word. */
+    /** The user's notes, word for word. */
     private fun notes(): List<NoteOut> {
         val first = since(short)
         val workouts = records.logged(first, end).mapNotNull { row -> row.notes?.ifEmpty { null }?.let { NoteOut(row.localDate.orEmpty(), Progress.nameOf(row), it) } }
@@ -389,7 +395,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
 
     // --- Body ---
 
-    /** Of the last block, against the one before. */
+    /** Changes of the body in the last block, compared with the one before. */
     private fun body(): List<FactOut> {
         val found = mutableListOf<FactOut>()
         val (before, after) = progress.averageWeight(first) to progress.averageWeight(end)
@@ -405,7 +411,7 @@ private class MonthMaker(private val book: Book, private val progress: Progress,
         return found
     }
 
-    /** FUEL-1: only from the workouts for which I entered it. */
+    /** Average fueling, only from workouts where it was entered (FUEL-1). */
     private fun fuel(): List<FactOut> {
         val long = records.logged(first, end).filter { it.seconds > LONG_S }
         fun hourly(name: String, unit: String, size: Double, amount: (WorkoutEntry) -> Int?): FactOut? {
@@ -434,7 +440,7 @@ private fun faster(seconds: Double): String {
     return if (minutes == 0.0) SAME else "${timeText(60 * minutes)} ${if (seconds > 0) "faster" else "slower"}"
 }
 
-/** From my goal time. */
+/** The difference to the goal time, in words. */
 private fun apart(seconds: Double): String {
     val minutes = (abs(seconds) / 60).rounded()
     return if (minutes == 0.0) "right at it" else "${timeText(60 * minutes)} ${if (seconds > 0) "slower" else "faster"} than that"

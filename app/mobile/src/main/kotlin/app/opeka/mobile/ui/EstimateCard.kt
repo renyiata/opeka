@@ -16,7 +16,7 @@ import kotlin.math.roundToLong
 
 private val SPORTS = listOf("swim" to "Swim", "bike" to "Bike", "run" to "Run")
 
-/** TIME-1, TIME-2, GOAL-4, GOAL-9, PROG-3 */
+/** The race estimate in Analytics (TIME-1, TIME-2, GOAL-4, GOAL-9, PROG-3). */
 @Composable
 fun EstimateCard(estimate: RaceEstimate, log: LogUi) = ChartCard("Race estimate", listOfNotNull(estimate.race, "with today's fitness").joinToString(", ")) {
     val goal = log.history(Stat.GOAL_TIME).lastOrNull()?.record?.value?.roundToLong()
@@ -28,7 +28,7 @@ fun EstimateCard(estimate: RaceEstimate, log: LogUi) = ChartCard("Race estimate"
         goal?.let { Line("Goal", shortClock(it), "") }
     }
     if (estimate.missing.isNotEmpty()) Text("Still to enter: ${estimate.missing.joinToString(", ")}.")
-    // TIME-3
+    // The sport in which training helps most (TIME-3).
     val best = estimate.ranking.firstOrNull()?.sport?.let { mapOf("swim" to "Swimming", "bike" to "Cycling", "run" to "Running")[it] }
     val total = estimate.total
     if (goal != null && total != null && total.expectedS > goal) Text("The expected time is ${durationText(total.expectedS - goal)} slower than your goal.")

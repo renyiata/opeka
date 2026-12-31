@@ -1,6 +1,7 @@
-"""All that a ride-only device can reach (SYS-18, SYS-20): upcoming indoor rides, my FTP, and sending what was ridden.
+"""Everything a ride-only device can reach (SYS-18, SYS-20): upcoming indoor rides, the FTP, and sending what was
+ridden.
 
-Nothing here may answer with weight, health, notes, results, races or how a workout was meant.
+No answer here may contain weight, health, notes, results, races or how a workout was meant.
 """
 
 import json
@@ -44,12 +45,12 @@ router = APIRouter(prefix="/api/v1/ride")
 
 DAYS_AHEAD = 14
 CUSTOM_NAME = "Custom ride"
-"""Instead of the name I gave it, which is my own text."""
+"""Shown instead of the name the user gave it, which is personal text."""
 
 
 class UpcomingRide(BaseModel):
     id: str
-    """What the ride is logged for: the planned or custom workout."""
+    """The ID of the planned or custom workout that the ride is logged for."""
     local_date: str
     part: str | None
     name: str
@@ -69,7 +70,7 @@ class Upcoming(BaseModel):
 
 
 class RideUpload(BaseModel):
-    """What the trainer recorded, with RPE and heart rate if I gave them. Nothing else is accepted."""
+    """What the trainer recorded, with RPE and heart rate if they were entered. Any other field is refused."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -88,7 +89,7 @@ class RideUpload(BaseModel):
     avg_hr: Annotated[int, Field(ge=1, le=999)] | None = None
     max_hr: Annotated[int, Field(ge=1, le=999)] | None = None
     unusual_rpe: bool = False
-    """RPE-5: far from what was expected. The tablet doesn't ask why (LOG-7, LOG-8)."""
+    """Whether the RPE is far from what was expected (RPE-5). The tablet doesn't ask why (LOG-7, LOG-8)."""
     events: list[Event] = []
 
     @model_validator(mode="after")
@@ -106,15 +107,15 @@ class RideUpload(BaseModel):
 
 
 class Receipt(BaseModel):
-    """What the server holds of this ride. The device removes its copy only if all of it is there (SYS-20)."""
+    """What the server has of this ride. The device removes its copy only if all of it is there (SYS-20)."""
 
     server_id: str
     samples_sha256: str | None
-    """Of the samples as CSV. Null if they are not here."""
+    """The checksum of the samples as CSV. Null if they are not here."""
     backed_up: bool
     """A verified backup was made after the last change to this ride and its samples."""
     deleted: bool
-    """I deleted it on the Pixel (LOG-9), so its workout can be ridden again."""
+    """The ride was deleted on the phone (LOG-9), so its workout can be ridden again."""
 
 
 @router.get("/upcoming")
@@ -132,7 +133,7 @@ def _ftp(session: Session) -> int | None:
 
 
 def _planned(session: Session) -> list[Workout]:
-    """The plan with what I moved on its new day, and without what I removed (CAL-4)."""
+    """The plan with moved workouts on their new day, and without removed ones (CAL-4)."""
     changes = {one.id: one for one in session.scalars(select(PlanChange).where(PlanChange.deleted.is_(False)))}
     found = []
     for workout in season(session).workouts:
@@ -189,7 +190,7 @@ def _rides(session: Session, today: date) -> list[UpcomingRide]:
         )
         for one in custom
         if one.sport == "indoor_bike" and one.id not in done and (steps := _object(one.workout_json)) is not None
-        # TEST-1: a ramp test I added also gives a result.
+        # A ramp test that the user added also gives a result (TEST-1).
         for template in [_object(one.template_json) or {}]
     ]
     wanted = [one for one in rides if first <= one.local_date <= last]
@@ -197,7 +198,7 @@ def _rides(session: Session, today: date) -> list[UpcomingRide]:
 
 
 def _object(text: str | None) -> dict[str, Any] | None:
-    """Null if they can't be read. One such workout must not hold up the others."""
+    """Null if the text can't be read. One such workout must not hold up the others."""
     try:
         found = json.loads(text or "")
     except ValueError:
@@ -207,7 +208,7 @@ def _object(text: str | None) -> dict[str, Any] | None:
 
 @router.put("/rides/{ride_id}")
 def upload(ride_id: Id, body: RideUpload, server: ServerDep, device_id: RideDeviceDep) -> Receipt:
-    """Sent again as often as needed. The answer says what of this ride is safe on the server."""
+    """Saves a ride. The device sends it as often as needed, and the answer says which parts are safe on the server."""
     with Session(server.engine) as session, session.begin():
         ride = session.get(CompletedWorkout, ride_id)
         is_new = ride is None
@@ -260,7 +261,7 @@ def _check_same(session: Session, ride: CompletedWorkout, body: RideUpload) -> N
 
 
 def _fill_in(session: Session, device_id: str, ride: CompletedWorkout, body: RideUpload) -> None:
-    """Only what is still empty: what I answered on the Pixel is never replaced."""
+    """Fills in only what is still empty: an answer from the phone is never replaced."""
     changes = {name: value for name, value in body.answers().items() if getattr(ride, name) is None}
     if "rpe" in changes and body.unusual_rpe:
         changes["reason_needed"] = True

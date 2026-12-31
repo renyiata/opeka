@@ -1,6 +1,7 @@
-"""The rules, workouts and drills in library/ (LIB-1 to LIB-6). The format is in library/README.md.
+"""The rules, workouts and drills in library/ (LIB-1 to LIB-6). The format is described in library/README.md.
 
-The files are checked as one set. Only a set without any error is stored, and the newest stored set is the one in use.
+The files are checked as one set. Only a set without any error is stored, and the newest stored set is the one in
+use.
 """
 
 import hashlib
@@ -33,7 +34,7 @@ MAX_PCT = 150
 
 
 class Invalid(Exception):
-    """What is wrong in the files, one line for each problem."""
+    """The problems in the files, one line for each."""
 
     def __init__(self, problems: Iterable[str]) -> None:
         self.problems = list(problems)
@@ -339,7 +340,7 @@ class RulesFile(Strict):
     @model_validator(mode="before")
     @classmethod
     def _by_id(cls, data: Any) -> Any:
-        """The file has a list, which reads better. Here each rule is found by its ID."""
+        """The file has a list, which is easier to read. Here each rule is found by its ID."""
         if not isinstance(data, dict) or not isinstance(data.get("rules"), list):
             return data
         rules: dict[object, object] = {}
@@ -454,7 +455,7 @@ class Library(Strict):
 
 
 def _phases(phases: Phases, week: int) -> set[str]:
-    """As the workouts name them."""
+    """The phases of this week, by the names that workouts use."""
     name = next(name for name in type(phases).model_fields if week <= getattr(phases, name)[1])
     names = {"c_race": {"build", "taper"}, "b_race": {"build", "taper"}, "recovery_after_c": {"recovery"}}
     return names.get(name, {name.partition("_")[0]})

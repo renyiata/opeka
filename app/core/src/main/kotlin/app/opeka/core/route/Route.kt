@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class Route(
-    /** Of the [RouteGenerator] that made it. */
+    /** The version of the [RouteGenerator] that made it. */
     val version: Int,
     val seed: Int,
     val speedMps: Double,

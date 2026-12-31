@@ -1,7 +1,7 @@
 """How long the A race would take with today's fitness (TIME-1, TIME-2, GOAL-4, RACE-3).
 
-Shown only: nothing here changes a workout or the plan. The formulas are explained in docs/rules.md, P17 to P19, P27 and
-P28.
+The estimate is only shown: it changes no workout and no plan. The formulas are explained in docs/rules.md, P17 to
+P19, P27 and P28.
 """
 
 import json
@@ -29,18 +29,18 @@ M_PER_MILE = 1609.344
 M_PER_YARD = 0.9144
 GRAVITY = 9.81
 WEEKS = 4
-"""TIME-5"""
+"""How many of the coming weeks of the plan the ranking looks at (TIME-5)."""
 
 
 @dataclass(frozen=True)
 class Fitness:
-    """On one day. None is unknown."""
+    """The user's values on one day. None is unknown."""
 
     ftp: float | None = None
     run_pace_s: float | None = None
-    """Threshold pace per mile."""
+    """Threshold pace in seconds per mile."""
     swim_pace_s: float | None = None
-    """Threshold pace per 100 yd."""
+    """Threshold pace in seconds per 100 yd."""
     weight_kg: float | None = None
 
 
@@ -55,9 +55,9 @@ class Course:
 class Part(BaseModel):
     expected_s: int
     poor_s: int
-    """GOAL-4: with heat, poor fueling and less training."""
+    """The slower estimate, with heat, poor fueling and less training (GOAL-4)."""
     races: int
-    """How many of my races correct it."""
+    """How many past races correct the estimate."""
 
 
 class Total(BaseModel):
@@ -66,13 +66,13 @@ class Total(BaseModel):
 
 
 class Rank(BaseModel):
-    """TIME-2"""
+    """What more training of one sport would save in the race (TIME-2)."""
 
     sport: Sport
     saved_s: float
-    """By a 1% better threshold."""
+    """Seconds saved by a 1% better threshold."""
     weekly_s: int
-    """What the plan has, on average, in the next 4 weeks."""
+    """Planned training time, on average over the next 4 weeks."""
 
 
 class Check(BaseModel):
@@ -92,7 +92,7 @@ class Estimate(BaseModel):
     total: Total | None = None
     """Null unless every part is known."""
     ranking: list[Rank] = []
-    """Best first."""
+    """The sport that saves the most comes first."""
     check: list[Check] = []
 
 
@@ -115,7 +115,7 @@ def run_s(rules: Rules, course: Course, fitness: Fitness) -> float | None:
 
 
 def bike_s(rules: Rules, course: Course, fitness: Fitness, percent_of_ftp: float | None = None) -> float | None:
-    """At the effort of P17, unless another one is given."""
+    """The bike time at the effort of P17, unless another one is given."""
     if course.bike_m is None or course.climb_m is None or fitness.ftp is None or fitness.weight_kg is None:
         return None
     rule = rules.race_time.values
@@ -144,7 +144,7 @@ TIMES = {"swim": swim_s, "bike": bike_s, "run": run_s}
 
 
 def poorer(rules: Rules, fitness: Fitness) -> Fitness:
-    """P18, except for the slower run."""
+    """Poor conditions (P18), except for the slower run."""
     rule = rules.poor_conditions.values
     left = 1 - rule.fitness_percent_lower / 100
     return replace(
@@ -156,7 +156,7 @@ def poorer(rules: Rules, fitness: Fitness) -> Fitness:
 
 
 def better(fitness: Fitness) -> Fitness:
-    """A 1% better threshold (P19)."""
+    """The time with a 1% better threshold (P19)."""
     return replace(
         fitness,
         ftp=None if fitness.ftp is None else fitness.ftp * 1.01,
@@ -173,7 +173,7 @@ class Corrections:
 
 
 def correct(rules: Rules, results: Iterable[tuple[Race, Fitness]]) -> Corrections:
-    """RACE-3: how my races went, compared with what the formulas give for my fitness on that day. Newest first."""
+    """How past races went, compared with the estimate for the fitness on that day (RACE-3). Newest first."""
     rule = rules.race_correction.values
     most = rule.largest_percent / 100
     ratios: dict[str, list[float]] = {name: [] for name in (*SPORTS, "short_bike")}
@@ -199,7 +199,7 @@ def correct(rules: Rules, results: Iterable[tuple[Race, Fitness]]) -> Correction
             ratios[name].append(min(max(ratio, 1 - most), 1 + most))
     factor = {name: sum(found) / len(found) if found else 1.0 for name, found in ratios.items()}
     if not ratios["bike"]:
-        # A short ride doesn't show how well I hold the power for hours, so it corrects less.
+        # A short ride doesn't show how well the power can be held for hours, so it corrects less.
         factor["bike"] = 1 + (factor["short_bike"] - 1) * rule.shorter_bike.share_percent / 100
         ratios["bike"], checks["bike"] = ratios["short_bike"], checks["short_bike"]
     return Corrections(
@@ -216,7 +216,7 @@ def _same_distance(rules: Rules, race: Race) -> bool:
 
 
 def _shorter_effort(rules: Rules, race: Race) -> float | None:
-    """In % of FTP. None if no approved effort fits this distance."""
+    """The effort in % of FTP. None if no approved effort fits this distance."""
     miles = (race.bike_m or 0) / M_PER_MILE
     efforts = rules.race_correction.values.shorter_bike.efforts
     return next((one.percent_of_ftp for one in efforts if one.miles[0] < miles <= one.miles[1]), None)
@@ -227,7 +227,7 @@ def course_of(race: Race) -> Course:
 
 
 def _fitness(rules: Rules, stats: list[UserStat], weights: list[BodyWeight], day: str) -> Fitness:
-    """What was known on that day. Without a weight on the day itself, the newest one before it counts."""
+    """The values known on that day. Without a weight on the day itself, the newest one before it counts."""
     known = {row.name: row.value for row in stats if row.local_date <= day}
     easy = known.get("easy_run_pace_s_per_mi")
     from_easy = None if easy is None else easy / (rules.pace_before_test.values.easy_run_percent_of_threshold / 100)
@@ -235,7 +235,7 @@ def _fitness(rules: Rules, stats: list[UserStat], weights: list[BodyWeight], day
     weight = before[-1].weight * (KG_PER_LB if before[-1].weight_unit == "lb" else 1) if before else None
     return Fitness(
         ftp=known.get("ftp"),
-        # Tested paces are better than what follows from the entered ones (P28).
+        # Tested paces are better than those derived from the entered ones (P28).
         run_pace_s=known.get("threshold_run_pace_s_per_mi") or from_easy,
         swim_pace_s=known.get("threshold_swim_pace_s_per_100yd") or known.get("pool_pace_s_per_100yd"),
         weight_kg=weight,
@@ -243,7 +243,7 @@ def _fitness(rules: Rules, stats: list[UserStat], weights: list[BodyWeight], day
 
 
 def _months_before(day: date, months: int) -> str:
-    """Text is enough to compare with, also for a day that the month doesn't have."""
+    """Comparing text is enough, also for a day that the month doesn't have."""
     year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
     return f"{year:04}-{month + 1:02}-{day.day:02}"
 
@@ -263,7 +263,7 @@ def _missing(race: Race, fitness: Fitness) -> list[str]:
 
 
 def _transitions(races: list[Race], stats: list[UserStat]) -> int | None:
-    """Both together: the average of the races that count, or what I entered as a target."""
+    """Both transitions together: the average of the races that count, or the entered target."""
     found = [race.t1_s + race.t2_s for race in races if race.t1_s is not None and race.t2_s is not None]
     if found:
         return round(sum(found) / len(found))
@@ -272,7 +272,7 @@ def _transitions(races: list[Race], stats: list[UserStat]) -> int | None:
 
 
 def weekly_seconds(session: Session, today: date) -> dict[str, int]:
-    """What the plan has in the next 4 weeks, on average. The parts of a brick count for their own sport."""
+    """The planned time of the next 4 weeks, on average. The parts of a brick count for their own sport."""
     minutes = dict.fromkeys(SPORTS, 0.0)
     current = plans.newest(session, "approved")
     if current is not None:
@@ -292,7 +292,7 @@ def weekly_seconds(session: Session, today: date) -> dict[str, int]:
 
 
 def _slower(fitness: Fitness, percent: Mapping[str, float]) -> Fitness:
-    """After a break (P42)."""
+    """Lower fitness after a break (P42)."""
     left = {sport: 1 - percent.get(sport, 0) / 100 for sport in SPORTS}
     return replace(
         fitness,

@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1")
 
 COLUMNS = ("ride_id", "seq", "t_ms", "workout_ms", "target_w", "power_w", "cadence_rpm", "speed_mps", "state")
 MAX_CSV = 64 * 1024 * 1024
-"""Many times a full day of riding. A small file could otherwise unpack into more than the memory holds."""
+"""Many times a full day of riding. Without this limit, a small file could unpack into more than the memory holds."""
 
 
 class Unreadable(Exception):

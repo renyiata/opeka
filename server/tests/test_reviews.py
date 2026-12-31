@@ -1,4 +1,4 @@
-"""The weekly review. All values are invented."""
+"""The weekly review."""
 
 import json
 from collections.abc import Iterator
@@ -104,7 +104,7 @@ def season(ready: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCap
         found = Season(phone, monkeypatch)
         found.go(START)
         yield found
-    # Sync goes on if a review fails, so only the log would say it.
+    # Sync continues when a review fails, so only the log would show it.
     assert [one.getMessage() for one in caplog.records if "could not be updated" in one.getMessage()] == []
 
 
@@ -133,7 +133,7 @@ def test_strength_goes_up_by_itself(season: Season) -> None:
     season.reviews()
     assert season.weight(lift) == 105.5
 
-    # A worse workout that arrives late takes it back, but not what I chose myself.
+    # A worse workout that arrives late undoes the increase, but not a weight that the user entered.
     season.lift(lift, START + timedelta(days=4), 6)
     assert season.weight(lift) == 100.5
 
@@ -170,7 +170,7 @@ def failed_twice(season: Season) -> dict[str, Any]:
 # STR-4, ADJ-6
 def test_a_strength_decrease_waits_for_my_answer(season: Season) -> None:
     lift = failed_twice(season)
-    title = "Strength, Invented lift"
+    title = "Strength, Bench press"
     item = season.items()[title]
     assert (item["change"], item["before"], item["after"], item["status"]) == ("less", "100.5 lb", "95.5 lb", "waiting")
     assert item["edit"] == {"value": 95.5, "most": 100.5, "step": 5, "unit": "lb"}
@@ -193,7 +193,7 @@ def test_a_strength_decrease_waits_for_my_answer(season: Season) -> None:
 # ADJ-7
 def test_an_unanswered_decrease_applies_and_can_be_undone(season: Season) -> None:
     lift = failed_twice(season)
-    title = "Strength, Invented lift"
+    title = "Strength, Bench press"
     assert title in season.items()
     season.go(season.today + timedelta(days=1))
     assert season.items()[title]["status"] == "automatic"
@@ -211,7 +211,7 @@ def test_a_harder_week_repeats_its_level(season: Season) -> None:
     others = season.minutes(season.today, "bike")
     item = season.items()["Run, weekly time"]
     assert (item["change"], item["status"]) == ("same", "waiting")
-    assert season.minutes(season.today, "run") == planned  # nothing changes before my answer
+    assert season.minutes(season.today, "run") == planned  # nothing changes before the user answers
 
     season.answer("Run, weekly time", "approve")
     assert season.minutes(season.today, "run") == season.minutes(START, "run") < planned
@@ -299,7 +299,7 @@ def test_many_warning_signs_hold_everything_and_then_offer_a_recovery_week(seaso
     assert all(not one.get("hard") for one in season.planned(season.today))
 
 
-# CLAUDE.md: the plan stays as it is within a week
+# ADJ-7: the plan stays as it is within a week
 def test_what_arrives_after_monday_only_raises_weights(season: Season) -> None:
     lift = put(EXERCISE, type="exercise")
     season.phone.apply(lift)
@@ -361,7 +361,7 @@ def test_recovery_needs_enough_readings(season: Season) -> None:
     assert "Your Training Readiness was in its usual range." in text
 
 
-# P34: not while I was away
+# P34: not during travel
 def test_missed_training_is_a_warning_but_travel_is_not(season: Season) -> None:
     season.go(START + WEEK)
     assert "less than 80%" in " ".join(season.reviews()[0]["text"])
@@ -398,7 +398,7 @@ def test_the_server_is_not_one_of_my_devices(season: Season) -> None:
 def threshold(season: Season, day: date, rpe: int | None = 4, pct: float = 95, ftp: int = 100, **more: Any) -> None:
     """20 minutes at threshold on the trainer. 7 to 8 is expected."""
     steps = [{"type": "steady", "role": "work", "seconds": 1200, "pct": pct}]
-    content = json.dumps({"name": "Invented", "steps": steps})
+    content = json.dumps({"name": "Test ride", "steps": steps})
     ride = {"local_date": day.isoformat(), "status": "completed", "rpe": rpe, "workout_json": content}
     season.phone.apply(put(RIDE | ride | {"ftp_used": ftp, "workout_ms": 1_200_000} | more))
 
@@ -468,7 +468,7 @@ def test_anything_else_offers_no_higher_ftp(season: Season, last: dict[str, Any]
     assert "FTP" not in season.items()
 
 
-# FTP-2, FTP-3: it never applies without my answer, but the time does
+# FTP-2, FTP-3: a lower FTP is never applied without an answer, but the shorter time is
 def test_two_failed_rides_offer_a_lower_ftp_and_less_time(season: Season) -> None:
     for number in range(2):
         threshold(season, WEEK_6 + timedelta(days=2 * number), 9, status="partial", end_reason="too_hard")
@@ -481,7 +481,7 @@ def test_two_failed_rides_offer_a_lower_ftp_and_less_time(season: Season) -> Non
         assert title == "FTP" or one["status"] == "automatic"
 
 
-# What I enter myself always wins
+# A value that the user enters always wins
 def test_an_ftp_i_enter_later_stays(season: Season) -> None:
     for number in range(3):
         threshold(season, WEEK_6 - number * WEEK + timedelta(days=2))
@@ -601,7 +601,7 @@ def test_an_injury_makes_runs_easy_until_i_am_cleared(season: Season) -> None:
     check(season, injury, season.today, 2)
     season.go(first + timedelta(days=9))
     check(season, injury, season.today, 1)
-    # Healed, but I haven't said that I am cleared: still easy, week after week.
+    # Healed, but not cleared by the user yet: runs stay easy, week after week.
     for week in range(3):
         season.do(first + week * WEEK)
     later = first + 3 * WEEK
@@ -617,7 +617,7 @@ def test_an_injury_makes_runs_easy_until_i_am_cleared(season: Season) -> None:
     assert hard_runs(season, later) != []
 
 
-# PAIN-1: before I logged anything
+# PAIN-1: before anything was logged
 def test_stopping_for_an_illness_counts_at_once(season: Season) -> None:
     first = first_hard_run(season)
     run = {"sport": "run", "water": None, "local_date": first.isoformat(), "status": "partial", "end_reason": "illness"}
@@ -651,7 +651,7 @@ def test_a_strength_break_makes_weights_lighter_once(season: Season) -> None:
     season.go(missed + timedelta(days=29))
     season.reviews()
     assert season.weight(lift) == 80
-    # I had trained after all, and logged it late.
+    # The user had trained after all, and logged it late.
     season.lift(lift, missed, 6)
     season.lift(lift, missed + timedelta(days=12), 6)
     season.lift(lift, missed + timedelta(days=24), 6)

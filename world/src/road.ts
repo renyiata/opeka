@@ -1,12 +1,12 @@
 import { config } from "./config.ts";
 import type { Point, Route } from "./messages.ts";
 
-/** The road is worked out every so many meters, and is straight in between. */
+/** The road is calculated at these intervals in meters, and is straight in between. */
 export const CELL_M = 4;
-/** Cells before the start of the ride, for the road behind the vehicle. */
+/** The number of cells before the start of the ride, for the road behind the vehicle. */
 const BEHIND = 50;
 
-/** A place on the road. y is up; the first direction is -z. */
+/** A position on the road. y is up, and the first direction is -z. */
 export interface Place {
   x: number;
   y: number;
@@ -44,8 +44,8 @@ interface Heights {
 }
 
 /**
- * The shape of the road. A new route after a skip, an extension or a change of the intensity blends in, so the road
- * never jumps (VIEW-9). Its bends come only from the seed and stay where they are.
+ * The shape of the road. After a skip, an extension or a change of the intensity, the new route blends in, so the road
+ * never jumps (VIEW-9). Its bends come only from the seed and stay the same.
  */
 export class Road {
   private x = new Float64Array(0);
@@ -62,7 +62,7 @@ export class Road {
     return this.blended < 1;
   }
 
-  /** `atM` is where the vehicle is: the height there stays the same. */
+  /** `atM` is the position of the vehicle: the height there stays the same. */
   setRoute(route: Route, atM: number) {
     const count = BEHIND + Math.ceil((route.endM + 2 * config.viewM) / CELL_M) + 1;
     const isSameWorld = this.route?.seed === route.seed;
@@ -128,7 +128,7 @@ export class Road {
     return this.from && this.blended < 1 ? mix(this.from[kind][i]!, now, ease(this.blended)) : now;
   }
 
-  /** The heights as drawn now, for a road of `count` cells. */
+  /** The current heights, for a road of `count` cells. */
   private shown(count: number): Heights {
     const copy = (kind: keyof Heights) => {
       const last = this.to[kind].length - 1;
@@ -153,8 +153,8 @@ export class Road {
 }
 
 /**
- * The land and the sea rise and fall slowly with the road, or the coast would be far below after a long climb. Always
- * below the road that can be seen from there.
+ * The land and the sea rise and fall slowly with the road, or the coast would be far below after a long climb. They are
+ * always below the visible road.
  */
 function levels(road: Float64Array): Float64Array {
   const ahead = Math.ceil((config.viewM + LEVEL_OVER_M + CELL_M) / CELL_M);

@@ -85,7 +85,7 @@ def test_the_export_has_everything_but_secrets(phone: Phone, ride: str) -> None:
     lifting = put(LIFTING)
     phone.apply(lifting)
     phone.apply(put(WEIGHT, type="body_weight"))
-    note = 'invented, "quoted"\nand on two lines: é'
+    note = 'test, "quoted"\nand on two lines: é'
     phone.apply(edit(ride, None, notes=note))
     answer = phone.get("/export")
     assert answer.headers["Content-Type"] == "application/zip"

@@ -72,7 +72,7 @@ class HealthTest {
     @Test
     fun `sets after a break`() {
         fun sets(plan: PlannedWorkout, sets: Int): Int {
-            val lift = LogEntry("lift", Exercise("Invented", app.opeka.core.strength.ExerciseKind.TIMED, sets = sets, holdS = 30, lower = 0))
+            val lift = LogEntry("lift", Exercise("Plank", app.opeka.core.strength.ExerciseKind.TIMED, sets = sets, holdS = 30, lower = 0))
             return dayWorkouts(listOf(lift), emptyList(), emptyMap(), today, ZoneId.of("UTC"), SeasonPlan(listOf(plan))).single().exercises.single().targetSets
         }
         val lower = TestPlans.of(TestPlans.lift("lift", "2027-01-20")).workouts.single()

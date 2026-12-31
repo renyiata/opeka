@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type Air, inAir } from "./air.ts";
 
-/** One mesh, and so one drawing, for all boxes of a material. */
+/** Merges all boxes of a material into one mesh, and so into one draw call. */
 function meshes(parts: Map<THREE.Material, THREE.BufferGeometry[]>, air: Air) {
   const group = new THREE.Group();
   for (const [material, boxes] of parts) if (boxes.length > 0) group.add(new THREE.Mesh(mergeGeometries(boxes)!, inAir(material, air)));
@@ -19,7 +19,7 @@ export function boost(air: Air) {
   ]), air);
 }
 
-/** Two posts with a banner over the road and a line across it. Checkered for the finish (VIEW-7). */
+/** Two posts with a banner over the road and a line across it. The finish has a checkered pattern (VIEW-7). */
 export function gate(color: number, checkered: boolean, air: Air) {
   const [plain, dark]: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);

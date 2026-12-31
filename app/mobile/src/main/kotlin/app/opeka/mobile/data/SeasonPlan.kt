@@ -12,29 +12,29 @@ import kotlinx.serialization.json.JsonObject
 /** The plan as the server last sent it: server/src/opeka/season.py. The app never calculates or changes it. */
 @Serializable
 data class SeasonPlan(
-    /** In order, also the days that are over. Without the races, which are [Race] records. */
+    /** In order, also past days. Races are not included: they are [Race] records. */
     val workouts: List<PlannedWorkout> = emptyList(),
     /** Empty from an older server. */
     val weeks: List<WeekLimits> = emptyList(),
     val drills: Map<String, DrillGuide> = emptyMap(),
-    /** By sport. */
+    /** The rules for drills, by sport. */
     @SerialName("drill_rules") val drillRules: Map<String, List<String>> = emptyMap(),
-    /** What I can choose for an extra workout (CUST-2). Without a day, and with the ID of the library. */
+    /** The templates for an extra workout (CUST-2). They have no day, and the ID of the library. */
     val templates: List<PlannedWorkout> = emptyList(),
     /** The first day of the season's plan. */
     val started: String? = null,
-    /** Those I am still coming back from (P42). */
+    /** Breaks that are still on the way back (P42). */
     val breaks: List<Break> = emptyList(),
     /** Null from an older server, which asks nothing. */
     val injury: InjuryRules? = null,
     /** Null without an A race, or from an older server. */
     val reach: Reach? = null,
-    /** What workouts of my first weeks changed (CAL-26). */
+    /** What workouts of the first weeks changed (CAL-26). */
     val settled: List<Settled> = emptyList(),
 ) {
     @Serializable
     data class Settled(
-        /** Of the logged workout. A user stat `settling_kept` with it takes the change back. */
+        /** The ID of the logged workout. A user stat `settling_kept` with it undoes the change. */
         val id: String,
         val sport: String,
         /** The day of the next workout in this sport, which it changed. */
@@ -43,7 +43,7 @@ data class SeasonPlan(
     )
 
 
-    /** How far the plan safely gets by race day, which it never speeds up for (CAL-23). */
+    /** How far the plan safely gets by race day (CAL-23). It never builds up faster to reach more. */
     @Serializable
     data class Reach(
         val distance: String,
@@ -64,7 +64,7 @@ data class SeasonPlan(
         /** `swim`, `bike`, `run` or `strength`. */
         val sport: String,
         val days: Int,
-        /** The day I trained again. Today while I haven't. */
+        /** The day of the next training, or today if there was none yet. */
         val back: String,
         /** Empty for strength. */
         val stages: List<Stage> = emptyList(),
@@ -73,7 +73,7 @@ data class SeasonPlan(
         @SerialName("expected_s") val expectedS: Long? = null,
         @SerialName("slower_s") val slowerS: Long? = null,
     ) {
-        /** What is remembered once I have seen it. A longer break is a new one. */
+        /** Saved once the user has seen the card. A longer break is a new one. */
         val key get() = "break:$id:$days"
     }
 
@@ -98,13 +98,13 @@ data class SeasonPlan(
         /** Null if there is none, or a newer server sent something this version can't read. */
         fun read(json: String?): SeasonPlan? = try {
             json?.let { JSON.decodeFromString<SeasonPlan>(it) }
-        } catch (_: IllegalArgumentException) { // Includes SerializationException
+        } catch (_: IllegalArgumentException) { // SerializationException is one of these.
             null
         }
     }
 }
 
-/** What the plan allows in a week, for the warnings when I move something (CAL-4). */
+/** The limits of the plan for a week, for the warnings when a workout is moved (CAL-4). */
 @Serializable
 data class WeekLimits(
     val monday: String,
@@ -130,30 +130,30 @@ data class PlannedWorkout(
     val purpose: String? = null,
     val how: String? = null,
     val minutes: Int,
-    /** What it is designed for. Null for a test, and for strength, whose sets give it. */
+    /** The RPE it is designed for. Null for a test, and for strength, whose sets give it. */
     val rpe: Double? = null,
     val test: Boolean = false,
-    /** What its result is calculated with, from the server's rules. See TestResults.kt. */
+    /** The values that calculate its result, from the server's rules. See TestResults.kt. */
     @SerialName("test_values") val testValues: Map<String, Double> = emptyMap(),
     val hard: Boolean = false,
     @SerialName("long_run") val longRun: Boolean = false,
     /** `pool`, `open_water` or `outdoor`. */
     val place: String? = null,
-    /** What to do. Empty for an indoor ride, which is shown in watts. */
+    /** The instructions. Empty for an indoor ride, which is shown in watts. */
     val lines: List<String> = emptyList(),
     /** Seconds and RPE of each block, for the graph. */
     val blocks: List<List<Double>> = emptyList(),
     val ride: JsonObject? = null,
     @SerialName("easy_pace") val easyPace: Boolean = false,
-    /** For once a test gave my threshold pace. */
+    /** The pace zones, for when a test has given a threshold pace. */
     val paces: List<Pace> = emptyList(),
-    /** Of an outdoor ride (BIKE-3). */
+    /** The heart rate zones of an outdoor ride (BIKE-3). */
     @SerialName("heart_rates") val heartRates: List<HeartRate> = emptyList(),
     val drills: List<String> = emptyList(),
-    /** Which of my strength workouts, as in [StrengthWorkout.wire]. */
+    /** The parts of a strength workout, as in [StrengthWorkout.wire]. */
     val strength: List<String> = emptyList(),
     @SerialName("half_sets") val halfSets: Boolean = false,
-    /** This many sets less of each exercise, after a break (STR-9). */
+    /** This many fewer sets of each exercise, after a break (STR-9). */
     @SerialName("fewer_sets") val fewerSets: Int? = null,
     /** How much slower every pace is after a break (P42). */
     @SerialName("slower_percent") val slowerPercent: Double? = null,
@@ -187,7 +187,7 @@ data class PlannedWorkout(
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true }
 
-        /** From the copy in a log. Null if that is of a custom workout. */
+        /** The copy in a log. Null if it is one of a custom workout. */
         fun read(json: String): PlannedWorkout? = try {
             JSON.decodeFromString<PlannedWorkout>(json)
         } catch (_: SerializationException) {

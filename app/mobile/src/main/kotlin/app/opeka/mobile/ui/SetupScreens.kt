@@ -26,7 +26,7 @@ import app.opeka.mobile.data.Stat
 import java.time.LocalDate
 import kotlin.math.roundToLong
 
-/** What the plan starts from. */
+/** Actions for the values the plan starts from. */
 class SetupActions(
     /** The ID, or blank for a new one. */
     val openRace: (String) -> Unit,
@@ -64,7 +64,7 @@ private fun LogUi.lastSplits(): List<Long?>? = LAST_RACE.map { history(it).lastO
 private val LAST_RACE = listOf(Stat.LAST_SWIM, Stat.LAST_T1, Stat.LAST_BIKE, Stat.LAST_T2, Stat.LAST_RUN)
 private val SPLITS = listOf("Swim", "T1", "Bike", "T2", "Run")
 
-/** CAL-23 */
+/** How far the plan gets by race day (CAL-23). */
 internal fun SeasonPlan.Reach.shownText(): String {
     val name = RaceDistance.of(distance)?.title ?: distance
     val ride = "${durationText(rideMin * MINUTE)} (goal ${durationText(fullRideMin * MINUTE)})"
@@ -108,7 +108,7 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
     var bike by rememberSaveable { mutableStateOf(bikeBefore) }
     var run by rememberSaveable { mutableStateOf(runBefore) }
     var climb by rememberSaveable { mutableStateOf(climbBefore) }
-    // What the boxes said first. An old "last race" is filled in for a new one.
+    // The text the boxes had at first. An old "last race" is filled in for a new one.
     val splitsBefore = (shown?.splits ?: log.lastSplits() ?: SPLITS.map { null }).flatMap { it.typed() }
     var splits by rememberSaveable(stateSaver = TypedSaver) { mutableStateOf(splitsBefore) }
     var skipped by rememberSaveable { mutableStateOf(shown?.notStarted == true) }
@@ -179,7 +179,7 @@ fun RaceScreen(current: Saved<Race>?, log: LogUi, actions: LogActions, back: () 
     }
 }
 
-/** CAL-19: a distance fills in the boxes, and each can be changed. */
+/** The course of a race (CAL-19): a distance fills in the boxes, and each can be changed. */
 @Composable
 internal fun CourseFields(swim: String, bike: String, run: String, change: (swim: String, bike: String, run: String) -> Unit) {
     Dim("Distance. It fills in the usual course, which you can change.")
@@ -205,7 +205,7 @@ internal fun course(swim: String, bike: String, run: String): Triple<Double, Dou
     return Triple(inWater, onBike, onFoot)
 }
 
-/** As in the boxes for the swim, ride and run. */
+/** The texts for the boxes of the swim, ride and run. */
 internal fun RaceDistance.texts() =
     listOf(distanceText(swimM, LoggedSport.SWIM), distanceText(bikeM, LoggedSport.OUTDOOR_BIKE), distanceText(runM, LoggedSport.RUN))
 
@@ -223,18 +223,18 @@ private fun SplitFields(name: String, typed: List<String>, change: (box: Int, St
     }
 }
 
-/** RACE-1: on Home while the splits of a race are still fresh. */
+/** Asks for the splits of a race, on Home while it is recent (RACE-1). */
 @Composable
 fun RaceResultCard(race: Race, notStarted: () -> Unit, open: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
         Text(race.name)
         WideButton("Enter your times", onClick = open)
         OutlinedButton(notStarted, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I didn't start") }
-        if (race.priority == Race.A) Dim("Then your plan goes on without the recovery weeks after a race.")
+        if (race.priority == Race.A) Dim("Your plan then continues without the recovery weeks after a race.")
     }
 }
 
-/** P56: after an A race, until there is something new to train for. */
+/** Asks for the next goal after an A race (P56). */
 @Composable
 fun NextRaceCard(log: LogUi, openStats: () -> Unit) {
     val isOver = log.races.any { it.record.priority == Race.A && LocalDate.parse(it.record.day) < log.today }

@@ -34,12 +34,12 @@ import kotlinx.coroutines.launch
 data class WorldUi(
     /** Null without a ride, and until the settings and the saved world are read. */
     val world: RideWorldRow? = null,
-    /** On for every new ride, then my choice until its end (VIEW-1). */
+    /** On for every new ride, then the user's choice until its end (VIEW-1). */
     val wanted: Boolean = false,
     /** It stopped during this ride. */
     val failed: Boolean = false,
     val notice: String? = null,
-    /** Goes on in both views, so the glow is there at once when 3D comes back (VIEW-10). */
+    /** Runs in both views, so the glow is already right when 3D comes back (VIEW-10). */
     val onTarget: OnTarget = OnTarget(),
     /** Null where there is no 3D view (VIEW-1). */
     val setup: ViewSetup? = null,
@@ -66,7 +66,7 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<WorldUi> = mutableUi
 
     init {
-        // VIEW-1: a phone has no 3D view.
+        // A phone has no 3D view (VIEW-1).
         if (app.resources.configuration.smallestScreenWidthDp >= 600) follow()
     }
 
@@ -92,8 +92,8 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val rideId = active.engine.rideId
                 val saved = saved(rideId)
-                // After a crash the first ride stays on the standard screen, or a broken 3D view could prevent every ride.
-                // Once per ride: reopening the screen before the world is saved must not undo my choice.
+                // After a crash the first ride stays on the standard screen, or a broken 3D view could prevent every
+                // ride. Once per ride: reopening the screen before the world is saved must not undo the user's choice.
                 val isNew = saved == null && rideId != lastRideId
                 lastRideId = rideId
                 if (isNew && !isAfterCrash) settings.setWantsWorld(true)
@@ -128,7 +128,9 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
         lasting.launch { settings.setViewOff(toggle, !on) }
     }
 
-    /** Only before the start (VIEW-11, VIEW-12). A time or weather that the theme doesn't have becomes its first. */
+    /**
+     * Works only before the start (VIEW-11, VIEW-12). A time or weather that the theme doesn't have becomes its first.
+     */
     fun choose(theme: WorldTheme, time: TimeOfDay, weather: Weather) {
         if (RideService.active.value?.engine?.state?.value?.started != false) return
         val times = theme.times
@@ -145,7 +147,7 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopped() {
-        mutableUi.update { it.copy(failed = true, notice = "The 3D view stopped. Your ride goes on.") }
+        mutableUi.update { it.copy(failed = true, notice = "The 3D view stopped. Your ride continues.") }
         lasting.launch { settings.markWorldShown(false) }
     }
 
@@ -185,8 +187,8 @@ class WorldViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         /**
-         * Goes on after the screen is closed, or a normal end would look like a crash. One at a time, so the notes stay
-         * in order, and never on the main thread.
+         * Continues after the screen is closed, or a normal end would look like a crash. One at a time, so the notes
+         * stay in order, and never on the main thread.
          */
         val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
         var rideEnd: Job? = null

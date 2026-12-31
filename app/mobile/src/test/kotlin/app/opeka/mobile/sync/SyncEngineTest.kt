@@ -76,7 +76,7 @@ class SyncEngineTest {
         phone.logIn()
         phone.syncs()
         assertNull(phone.dao.syncState()!!.estimateJson)
-        fake.estimate = """{"race": "Invented", "parts": {"run": {"expected_s": 7200, "poor_s": 8000, "races": 1}}, "new": 1}"""
+        fake.estimate = """{"race": "Test race", "parts": {"run": {"expected_s": 7200, "poor_s": 8000, "races": 1}}, "new": 1}"""
         phone.syncs()
         fake.offline = true
         phone.engine.sync()
@@ -402,7 +402,7 @@ class SyncEngineTest {
     fun `records this version does not know are left out`() = runBlocking {
         phone.logIn()
         fake.rides["unknown"] = JsonObject(mapOf("source" to JsonPrimitive("manual")))
-        fake.types["unknown"] = "invented_later"
+        fake.types["unknown"] = "added_later"
         phone.syncs()
         assertEquals(emptyList<RideSummary>(), phone.store.history.first())
         assertEquals(emptyList<LogRow>(), phone.dao.allLogRecords())
@@ -481,7 +481,7 @@ class SyncEngineTest {
     }
 
     private fun review(status: String) = """[{"id": "r", "monday": "2027-01-11", "open": true, "can_undo": false, "training_s": 3600, "new": 1,
-        "items": [{"id": "i", "change": "less", "status": "$status", "title": "Invented", "before": "2", "after": "1", "reason": ""}]}]"""
+        "items": [{"id": "i", "change": "less", "status": "$status", "title": "Test", "before": "2", "after": "1", "reason": ""}]}]"""
 
     private suspend fun shownStatus() = Review.read(phone.dao.syncState()!!.reviewsJson)!!.single().items.single().status
 
@@ -600,7 +600,7 @@ class SyncEngineTest {
     @Test
     fun `an exercise is saved only once the server has it, and a second try adds nothing`() = runBlocking {
         phone.logIn()
-        val lift = Exercise("Invented", ExerciseKind.WEIGHT, sets = 1, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, lower = 0)
+        val lift = Exercise("Bench press", ExerciseKind.WEIGHT, sets = 1, reps = 8, weight = 100.0, weightUnit = WeightUnit.LB, lower = 0)
         val id = uuidV7().toString()
         suspend fun save(exercise: Exercise) = phone.engine.saveOnServer { listOfNotNull(phone.dao.permanentChange(id, exercise)) }
         fun problem(action: suspend () -> Unit) = assertThrows(SyncException::class.java) { runBlocking { action() } }.problem

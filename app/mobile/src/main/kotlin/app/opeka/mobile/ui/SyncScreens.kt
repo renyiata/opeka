@@ -32,6 +32,7 @@ import app.opeka.core.workout.InvalidWorkoutException
 import app.opeka.core.workout.WorkoutJson
 import app.opeka.mobile.data.LoggedSport
 import app.opeka.mobile.sync.ChosenServer
+import app.opeka.mobile.sync.RootCertificate
 import app.opeka.mobile.sync.SyncProblem
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -40,7 +41,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/** The fields I can enter, by their name in a record. */
+/** The names of the fields the user can enter, by their name in a record. */
 val CONFLICT_FIELDS = mapOf(
     "rpe" to "RPE",
     "rpe_reason" to "Reason for the RPE",
@@ -167,11 +168,11 @@ fun answerText(field: String, value: String?): String? = when {
 }
 
 fun SyncProblem.text(): String = when (this) {
-    SyncProblem.OFFLINE -> "The server can't be reached. Opeka works without it and tries again by itself."
+    SyncProblem.OFFLINE -> "The server can't be reached. Opeka works without it and tries again automatically."
     SyncProblem.NO_PERMISSION ->
         "Opeka may not use the network. Allow Network in Android's Settings > Apps > Opeka > Permissions."
     SyncProblem.CERTIFICATE -> "This is not your server, or its certificate changed. Nothing was sent. If you changed it yourself, tap \"Change server\" in Settings and enter the address again."
-    SyncProblem.LOGIN -> "Log in to the server again. Nothing is lost."
+    SyncProblem.LOGIN -> "You've been logged out. Log in to the server again to keep syncing."
     SyncProblem.WRONG_PASSWORD -> "Wrong password."
     SyncProblem.TOO_MANY_TRIES -> "Too many wrong passwords. Wait up to 15 minutes, then try again."
     SyncProblem.WRONG_CODE -> "Wrong or expired code. Make a new one on your phone."
@@ -179,12 +180,12 @@ fun SyncProblem.text(): String = when (this) {
     SyncProblem.NOT_ACCEPTED -> "The server did not accept the change. Update the server."
     SyncProblem.REVIEW_CHANGED -> "The review changed. Look at it again."
     SyncProblem.NO_ROOT ->
-        "The server uses its own certificate, but doesn't show which root it comes from. docs/setup.md explains how to set it."
+        "The server uses its own certificate, but doesn't show which root it comes from. To set it, see https://github.com/renyiata/opeka/blob/main/docs/setup.md"
     SyncProblem.RIDING -> "This needs the server, which waits until the ride is over."
-    SyncProblem.SERVER -> "The server gave an unexpected answer. Everything is safe on this device."
+    SyncProblem.SERVER -> "Something went wrong on the server. Your data is still on this device."
 }
 
-/** SYS-10 */
+/** The server in Settings: address, login and sync status (SYS-10). */
 @Composable
 fun ServerSection(sync: SyncUi, actions: SyncActions) {
     SectionTitle("Server")
@@ -193,6 +194,7 @@ fun ServerSection(sync: SyncUi, actions: SyncActions) {
         Dim("If you connect a server later, it gets your log. Its plan and reviews then replace the ones made here.")
     } else {
         Text(sync.address)
+        Fingerprint(sync.certificate)
         Text("Last sync: ${sync.lastSyncAt?.asLocalText() ?: "never"}")
         Text(if (sync.unsynced == 0) "All workouts are synced." else "Not synced yet: ${sync.unsynced}")
     }
@@ -231,7 +233,7 @@ fun ServerChoice(sync: SyncUi, actions: SyncActions, connected: @Composable () -
         } else {
             OutlinedButton({ changing = true }, enabled = !sync.busy) { Text("Change server") }
         }
-        // The login worked, so the next change starts from the beginning.
+        // The login worked, so the next change starts again.
         LaunchedEffect(sync.address, sync.certificate) { changing = false }
     }
 
@@ -249,10 +251,22 @@ private fun AddressForm(sync: SyncUi, connect: (String) -> Unit) {
     Button({ connect(address) }, enabled = address.isNotBlank() && !sync.busy) { Text(if (sync.busy) "Connecting" else "Next") }
 }
 
+/** The fingerprint of the root certificate saved for the server, to compare with the server's (SYS-22). */
+@Composable
+fun Fingerprint(certificate: String?) {
+    if (certificate == null) return
+    Dim("SHA-256 fingerprint of its certificate:")
+    FingerprintLines(remember(certificate) { RootCertificate.of(certificate).fingerprint })
+}
+
+@Composable
+private fun FingerprintLines(fingerprint: String) =
+    Text(fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }, fontFamily = FontFamily.Monospace)
+
 @Composable
 private fun CertificateCheck(question: CertificateQuestion, trust: (Boolean) -> Unit) {
     Text("${question.server.address} uses its own certificate. Is this its SHA-256 fingerprint?")
-    Text(question.fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") }, fontFamily = FontFamily.Monospace)
+    FingerprintLines(question.fingerprint)
     Warning("Compare it with the one on your server. If it differs, someone may be between you and the server.")
     Button({ trust(true) }) { Text("It is the same") }
 }
@@ -277,8 +291,8 @@ private fun LoginForm(sync: SyncUi, login: (String) -> Unit) {
 @Composable
 fun EarlierRidesScreen(count: Int, upload: (Boolean) -> Unit) = Page("Earlier rides") {
     Text(
-        "This device has ${if (count == 1) "1 ride" else "$count rides"} from before you connected. New rides sync by " +
-            "themselves. What about the earlier ones?",
+        "This device has ${if (count == 1) "1 ride" else "$count rides"} from before you connected. New rides sync " +
+            "automatically. What about the earlier ones?",
     )
     Warning("This choice is final. The server keeps an uploaded ride's data, even if you delete the ride later.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -287,7 +301,7 @@ fun EarlierRidesScreen(count: Int, upload: (Boolean) -> Unit) = Page("Earlier ri
     }
 }
 
-/** SYS-6 */
+/** Lets the user settle a conflict (SYS-6). */
 @Composable
 fun ConflictScreen(sync: SyncUi, settle: (ConflictUi, Boolean) -> Unit, back: () -> Unit) =
     Page("Choose what to keep", back) {

@@ -1,6 +1,6 @@
 package app.opeka.core.workout
 
-/** A step of a ride I put together myself (CUST-7). */
+/** A step of a ride that the user put together (CUST-7). */
 data class CustomStep(val minutes: Int, val percent: Int) {
     init {
         require(minutes in 1..MAX_MINUTES) { "A step lasts from 1 to $MAX_MINUTES minutes" }
@@ -8,7 +8,7 @@ data class CustomStep(val minutes: Int, val percent: Int) {
     }
 
     companion object {
-        /** docs/trainer.md: the cap of TargetGuard. */
+        /** The highest target, the cap of TargetGuard (docs/trainer.md). */
         const val MAX_PERCENT = 150
         const val MAX_MINUTES = 999
     }
@@ -17,8 +17,9 @@ data class CustomStep(val minutes: Int, val percent: Int) {
 /**
  * [id] must be new for every version of the steps: a ride keeps pointing to the ones it was ridden with.
  *
- * I don't say what each step is for, so it follows from the steps around it: easier than the one after it at the start
- * is a warm-up, easier than the one before it at the end is a cool-down, and easier than both is recovery.
+ * The user doesn't say what each step is for, so it follows from the steps around it: a first step that is easier than
+ * the next is a warm-up, a last step that is easier than the one before is a cool-down, and a step that is easier than
+ * both of its neighbors is recovery.
  */
 fun customRide(id: String, name: String, steps: List<CustomStep>): Workout {
     val roles = steps.indices.map { index ->

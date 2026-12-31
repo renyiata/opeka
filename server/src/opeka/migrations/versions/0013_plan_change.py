@@ -1,4 +1,4 @@
-"""What I changed in the plan: moved or removed workouts (CAL-4)."""
+"""What the user changed in the plan: moved or removed workouts (CAL-4)."""
 
 import sqlalchemy as sa
 from alembic import op

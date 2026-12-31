@@ -8,10 +8,13 @@ import { noise } from "./textures.ts";
 const AROUND = 170;
 const RINGS = 11;
 const [NEAR_M, FAR_M] = [470, 890];
-/** Two pictures of waves of different sizes that move across each other. */
+/** Two wave textures of different sizes that move across each other. */
 const WAVES = [0.013, 0.047];
 
-/** The colors of the ring from low to high, and what is below it: the sea, or a plain of one color at a height of its own. */
+/**
+ * The colors of the ring from low to high, and the surface below it: the sea, or a plain of one color with its own
+ * height.
+ */
 const RINGS_OF: Record<ThemeName, { colors: readonly [number, number, number]; floor: { color: number; at: number } | null }> = {
   mountain: { colors: [0x3f6444, 0x7b7a80, 0xf4f7fb], floor: { color: 0x4c7040, at: 0 } },
   coast: { colors: [0x7f8f52, 0xa88462, 0xa88462], floor: null },
@@ -25,10 +28,10 @@ const RINGS_OF: Record<ThemeName, { colors: readonly [number, number, number]; f
 const NEON = [0xff3fa8, 0x37e6ff, 0xffc53d, 0x8f7bff].map((hex) => new THREE.Color(hex));
 const WARM = new THREE.Color(0xffc27a);
 
-/** What is too far away to move: the mountains around, the valley floor and the sea. It goes along with the vehicle. */
+/** The distant scenery: the mountains around, the valley floor and the sea. It moves with the vehicle. */
 export class Far {
   readonly group = new THREE.Group();
-  /** Of the world that is shown. Its light is worked out once for each sky, so it costs almost nothing. */
+  /** The material of the current world. Its light is baked once for each sky, so it costs almost nothing. */
   private hills: Ring | null = null;
   private theme: ThemeName | null = null;
   private readonly peaks: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -107,7 +110,7 @@ export class Far {
     deep!.value.setHex(theme === "platformer" ? 0x1a86a8 : 0x0f5a78).multiplyScalar(sky.brightness).lerp(sky.horizon, 0.12);
   }
 
-  /** `x` and `z` are where the vehicle is, so that the waves stay in the sea and don't come along. */
+  /** `x` and `z` are the position of the vehicle, so that the waves stay in place and don't move along. */
   update(seconds: number, x: number, z: number) {
     this.seconds += seconds;
     if (!this.sea.visible) return;
@@ -119,14 +122,14 @@ export class Far {
 
 interface Ring {
   shape: THREE.BufferGeometry;
-  /** For each triangle: its direction, how high it is, and a number of its own. */
+  /** For each triangle: its normal, its height, and a random number. */
   normals: Float32Array;
   heights: Float32Array;
-  /** Only in a skyline: 1 to 5 for a window that is lit at night, and which color it has. */
+  /** Only set in a skyline: 1 to 5 for a window that is lit at night, and its color. */
   windows?: Uint8Array;
 }
 
-/** Between the four numbers around a place. */
+/** Interpolates between the four values around a place. */
 function smooth(field: Float32Array, size: number, x: number, y: number) {
   const [x0, y0] = [Math.floor(x), Math.floor(y)];
   const at = (i: number, j: number) => field[((y0 + j) & (size - 1)) * size + ((x0 + i) & (size - 1))]!;
@@ -139,7 +142,9 @@ const SHAPES: Record<Exclude<ThemeName, "city" | "neon">, { seed: number; cells:
   platformer: { seed: 56, cells: 6 }, plains: { seed: 57, cells: 4 },
 };
 
-/** Jagged mountains all around, hills on the land side and islands in the sea, or what else a world has far away. */
+/**
+ * Jagged mountains all around, hills on the land side and islands in the sea, or the distant scenery of another world.
+ */
 function ring(theme: Exclude<ThemeName, "city" | "neon">): Ring {
   const size = 128;
   const field = noise(size, SHAPES[theme].seed, SHAPES[theme].cells, 4);
@@ -153,7 +158,7 @@ function ring(theme: Exclude<ThemeName, "city" | "neon">): Ring {
     const [x, z] = [Math.sin(angle) * radius, -Math.cos(angle) * radius];
     const value = smooth(field, size, (x / 1900 + 0.5) * size, (z / 1900 + 0.5) * size);
     const ridge = 1 - Math.abs(2 * value - 1);
-    // Low at both ends, so the front meets the ground and the back is never seen from the side.
+    // Low at both ends, so the front meets the ground and the back is never visible from the side.
     const rises = Math.min(1, part * 2.4) * (part > 0.99 ? 0 : 1);
     let y: number;
     if (theme === "forest") y = rises * (12 + 95 * ridge ** 1.7 * (0.35 + 0.65 * part)) - 6;
@@ -190,7 +195,7 @@ function ringOf(corners: number[], windows?: number[]): Ring {
   return { shape, normals, heights: Float32Array.from({ length: corners.length / 3 }, (_, i) => corners[i * 3 + 1]!), ...(windows && { windows: Uint8Array.from(windows) }) };
 }
 
-/** Tall buildings all around, with rows of windows towards the middle. */
+/** Tall buildings all around, with rows of windows on the inner side. */
 function skyline(): Ring {
   const random = mulberry(58);
   const corners: number[] = [];
@@ -236,7 +241,7 @@ function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky,
   const isCity = ring.windows !== undefined;
   for (let i = 0; i < at.count; i++) {
     normal.fromArray(ring.normals, i * 3);
-    // The same for the three corners of a face, so its edges stay sharp.
+    // The same for the three vertices of a face, so its edges stay sharp.
     const first = i - (i % 3);
     const up = (ring.heights[first]! + ring.heights[first + 1]! + ring.heights[first + 2]!) / 3;
     if (theme === "mountain" || theme === "coast") color.copy(up > 128 - normal.y * 45 ? high : up > 70 || normal.y < 0.6 ? middle : low);
@@ -246,9 +251,9 @@ function light(ring: Ring, theme: ThemeName, hexes: readonly number[], sky: Sky,
     const lit = Math.max(0, normal.dot(sky.toLight)) * sky.sunStrength * 0.42 + sky.fillStrength * 0.42 * (0.6 + 0.4 * normal.y);
     color.multiplyScalar(lit).multiply(tint.copy(sky.sunColor).lerp(sky.top, 0.35).lerp(WHITE, 0.45));
     const away = Math.hypot(at.getX(i), at.getZ(i));
-    // Haze: more far away and close to the ground.
+    // Haze is stronger far away and close to the ground.
     const haze = Math.min(1, 0.26 + 0.3 * ((away - NEAR_M) / (FAR_M - NEAR_M)) + 0.4 * Math.max(0, 1 - ring.heights[i]! / 55)) * (1 - sky.haze) + sky.haze;
-    // The color that the sky has behind it.
+    // The color of the sky behind it.
     air.copy(sky.horizon);
     if (isHazed) {
       const near = Math.max(0, normal.set(at.getX(i), ring.heights[i]!, at.getZ(i)).normalize().dot(sky.toSun));

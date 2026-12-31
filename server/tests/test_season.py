@@ -1,4 +1,4 @@
-"""The plan as the app gets it. All values are invented."""
+"""The plan as the app gets it."""
 
 import json
 import os
@@ -205,7 +205,7 @@ def test_the_plan_keeps_to_the_limits_it_sends(planning: Config) -> None:
     assert limited and all(hard[monday] <= most for monday, most in limited.items())
 
 
-# CAL-7: for the warnings when I move something
+# CAL-7: for the warnings when a workout is moved
 def test_hard_and_long_runs_are_marked(written: list[Workout]) -> None:
     long = [one for one in written if one.long_run]
     assert long and all(one.sport == "run" and not one.hard for one in long)
@@ -284,7 +284,7 @@ def test_every_library_workout_but_a_brick_is_a_template(get: Any, library: Libr
     assert found["swim-test"]["test_values"] and found["bike-test-ramp"]["test_values"]
 
 
-# CUST-2: without a planned one, as long as my last workouts and within the range of the library
+# CUST-2: without a planned one, it is as long as the user's recent workouts, within the range of the library
 def test_a_new_template_fits_my_fitness(get: Any) -> None:
     logs = [workout("run", minutes * 60, "2027-02-03") for minutes in (20, 40)]
     found = templates(get(*everything()[:-2], *logs, workout("swim", 2100, "2027-02-04")))

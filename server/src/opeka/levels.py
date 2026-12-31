@@ -1,5 +1,5 @@
-"""My level goes up by itself after months of steady training (CAL-30, P63), and whether my time is enough for it and
-for my race (CAL-29, P62)."""
+"""Raises the level automatically after months of steady training (CAL-30, P63), and checks whether the training time is
+enough for the level and the race (CAL-29, P62)."""
 
 import json
 from collections.abc import Mapping
@@ -24,25 +24,25 @@ from opeka.tables import InjuryIllness, PlanChange, UserStat
 WEEK = timedelta(weeks=1)
 LEVEL = "level"
 LEVEL_UP = "level_up"
-"""The level it went up to, on that day. The same day also has the new `level`."""
+"""The user stat that marks an automatic change. Its value is the new level, and the same day also has a new `level`."""
 
 type Available = Mapping[tuple[bool, Part], float]
-"""The minutes I can train: is it a weekend, and the part of the day."""
+"""Available training minutes by (is_weekend, part_of_day)."""
 
 
 @dataclass(frozen=True)
 class WeekKept:
-    """One week that is over."""
+    """One finished week."""
 
     monday: date
     planned: int
     done: int
     away: bool = False
-    """I was ill, injured or travelling in it."""
+    """The user was ill, injured or travelling in it."""
 
 
 def good_months(rules: Rules, level: str, weeks: list[WeekKept], since: date, today: date) -> int:
-    """How many months count for the next level so far, at most as many as it needs. A week belongs to the month of
+    """How many months count toward the next level so far, at most as many as it needs. A week belongs to the month of
     its Thursday."""
     rule = rules.level_up
     needed = 0 if rule is None else getattr(rule.values.months, level, 0)
@@ -84,7 +84,7 @@ def weekly(available: Available) -> tuple[float, int, float]:
 
 
 def fits(rules: Rules, level: str, available: Available) -> bool:
-    """Whether the first week of this level has room in my time."""
+    """Whether the first week of this level fits the training time."""
     first = first_week(rules, level)
     if first is None:
         return True
@@ -95,7 +95,7 @@ def fits(rules: Rules, level: str, available: Available) -> bool:
 
 
 def is_time_short(rules: Rules, goal: Goal, available: Available) -> bool:
-    """P62: too little for the highest week or the longest ride of this distance."""
+    """Whether the time is too short for the highest week or the longest ride of this distance (P62)."""
     if rules.advice is None or rules.distances is None or goal.kind == "none":
         return False
     distance, share = getattr(rules.distances.values, goal.distance), rules.advice.values.least_time_percent / 100
@@ -107,7 +107,7 @@ DISTANCE_TEXT = {"sprint": "a Sprint", "olympic": "an Olympic", "half": "a 70.3"
 
 
 def time_note(rules: Rules, goal: Goal, available: Available) -> str | None:
-    """For the monthly review: what my time to train holds back. It only says so."""
+    """How the training time limits the plan, as a note in the monthly review. It has no effect on the plan."""
     if rules.level_up is None:
         return None
     if weekly(available)[1] < 4:
@@ -132,8 +132,8 @@ def next_level(level: str) -> str | None:
 
 
 def update(session: Session, today: date) -> None:
-    """Writes down the next level once I reached it. The plan follows on the next Monday (CAL-20)."""
-    from opeka import plans  # It needs this module for nothing, but the reviews need both.
+    """Saves the next level once it is reached. The plan follows on the next Monday (CAL-20)."""
+    from opeka import plans  # Imported here, because the reviews import this module.
 
     current = plans.newest(session, "approved")
     library = None if current is None else read_stored(session, current.library_version_id)
@@ -147,7 +147,7 @@ def update(session: Session, today: date) -> None:
         return
     if library.rules.rules.level_up is not None:
         needed = getattr(library.rules.rules.level_up.values.months, level)
-    # The same level entered again changes nothing.
+    # Entering the same level again changes nothing.
     since = date.fromisoformat(said[-1].local_date) if said else None
     for one in reversed(said):
         if one.text != level:
@@ -156,7 +156,7 @@ def update(session: Session, today: date) -> None:
     first = min((date.fromisoformat(row.local_date or "") for row in logged(session, date.min, today)), default=None)
     if first is None:
         return
-    # An undo on the same day starts again too.
+    # An undo on the same day starts the count again too.
     raised = [date.fromisoformat(one.local_date) for one in fitness.history(session, LEVEL_UP, today)]
     since = max([first, *raised, *([] if since is None else [since])])
     if good_months(rules, level, kept(session, rules, since, today), since, today) < needed:
@@ -179,7 +179,7 @@ def available_of(inputs_json: str) -> Available:
 
 
 def kept(session: Session, rules: Rules, since: date, today: date) -> list[WeekKept]:
-    """Every whole week from this day on: what was planned, where I moved it, and how much I did."""
+    """Every whole week from this day on: what was planned, where it was moved, and how much was done."""
     monday = since - timedelta(days=since.weekday())
     end = today - timedelta(days=today.weekday())
     planned = [row for _, found in rows(session) for row in found]
@@ -212,7 +212,7 @@ def kept(session: Session, rules: Rules, since: date, today: date) -> list[WeekK
 
 
 def _span(session: Session, rules: Rules, row: InjuryIllness, today: date) -> tuple[date, date]:
-    """The first and last day that this kept me from training. An injury lasts until I rate it as healed."""
+    """The first and last day that this prevented training. An injury lasts until its ratings say it healed."""
     start = date.fromisoformat(row.start_date)
     if row.kind != "injury":
         return start, today if row.end_date is None else date.fromisoformat(row.end_date)

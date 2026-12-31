@@ -12,18 +12,18 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Where I moved a planned workout, or that I removed it (CAL-4). Its record has the ID of that workout, or of the whole
- * brick, which is the same in every version of the plan. So there is one for each, and it stays when the plan changes.
+ * A move or removal of a planned workout (CAL-4). Its record has the ID of that workout, or of the whole brick, which
+ * is the same in every version of the plan. So there is one for each, and it stays when the plan changes.
  */
 @Serializable
 data class PlanChange(
-    /** Of the workout, to show it in a conflict. */
+    /** The name of the workout, to show it in a conflict. */
     val name: String,
     /** Null if it stays on its own day. */
     @SerialName("local_date") val newDay: String? = null,
     val part: String? = null,
     val removed: Boolean = false,
-    /** Its place in the order of its day, from 0 (CAL-4). Null if I never changed that order. */
+    /** Its place in the order of its day, from 0 (CAL-4). Null if the user never changed that order. */
     val place: Int? = null,
     override val deleted: Boolean = false,
 ) : LogRecord {
@@ -31,10 +31,10 @@ data class PlanChange(
     override val day get() = newDay.orEmpty()
 }
 
-/** What a [PlanChange] of this workout has as its ID. */
+/** The ID that a [PlanChange] of this workout has. */
 val PlannedWorkout.changeId get() = brick?.id ?: id
 
-/** The same for a workout I added, whose own ID is that of its own record. */
+/** The same for a workout the user added, whose own ID is that of its own record. */
 fun customChangeId(id: String): String = UUID.nameUUIDFromBytes("place/$id".toByteArray()).toString()
 
 val DayWorkout.changeId get() = planned?.changeId ?: customChangeId(id)
@@ -42,7 +42,7 @@ val DayWorkout.changeId get() = planned?.changeId ?: customChangeId(id)
 fun planChanges(entries: List<LogEntry>): Map<String, PlanChange> =
     entries.mapNotNull { entry -> (entry.record as? PlanChange)?.let { entry.id to it } }.toMap()
 
-/** The plan with what I moved on its new day. [removed] chooses between what I took out and everything else. */
+/** The plan with moved workouts on their new day. [removed] chooses between the removed ones and all others. */
 fun SeasonPlan.changedBy(changes: Map<String, PlanChange>, removed: Boolean = false): SeasonPlan = copy(
     workouts = workouts.mapNotNull { planned ->
         val change = changes[planned.changeId]
@@ -51,7 +51,7 @@ fun SeasonPlan.changedBy(changes: Map<String, PlanChange>, removed: Boolean = fa
     },
 )
 
-/** How long I can train (CAL-3), by weekend and part of the day. Null is not entered. */
+/** The available training time (CAL-3), by weekend and part of the day. Null means not entered. */
 class TimeToTrain(stats: List<UserStat>) {
     private val newest = stats.associateBy { it.stat }
 
@@ -65,7 +65,7 @@ class TimeToTrain(stats: List<UserStat>) {
     }
 }
 
-/** Rules that [after] breaks and [before] didn't, in plain words. I can still do it (CAL-4). */
+/** Rules that [after] breaks and [before] didn't, in plain words. They are only warnings (CAL-4). */
 fun newWarnings(
     before: List<DayWorkout>,
     after: List<DayWorkout>,
@@ -88,16 +88,16 @@ private fun weekWarnings(monday: LocalDate, all: List<DayWorkout>, limits: List<
     val name = "The week of ${monday.format(MONTH_DAY)}"
     val tests = here.filter { it.content?.test == true }
     val found = mutableListOf<String>()
-    // TEST-4
+    // Tests are at least 8 weeks apart (TEST-4).
     if (tests.size > 1) found += "$name would have ${tests.size} tests: ${tests.joinToString(" and ") { it.name }}."
-    // TEST-5
+    // No test in a recovery or race week (TEST-5).
     for (test in tests) {
         when (limit?.noTest) {
             "recovery" -> found += "${test.name} would be in a recovery week."
             "race" -> found += "${test.name} would be too close to a race."
         }
     }
-    // P11
+    // The most hard workouts in a week (P11).
     val hard = here.count { it.sport != LoggedSport.STRENGTH && it.isHard }
     val most = limit?.hard
     if (most != null && hard > most) found += "$name would have $hard hard workouts. The plan has at most $most."
@@ -106,7 +106,7 @@ private fun weekWarnings(monday: LocalDate, all: List<DayWorkout>, limits: List<
 
 private val MONTH_DAY = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
 
-/** CAL-21 */
+/** Whether the plan rests on this day (CAL-21). */
 private fun isRestDay(day: LocalDate, limits: List<WeekLimits>): Boolean {
     val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
     val rest = limits.find { it.monday == monday }?.rest ?: return day.dayOfWeek == DayOfWeek.MONDAY
@@ -128,7 +128,7 @@ private fun warnings(
 
     fun racesOn(date: LocalDate) = races.filter { it.day == date.toString() }
     racesOn(day).forEach { found += "$name is the day of ${it.name}." }
-    // CAL-13
+    // Nothing on the day before a race (CAL-13).
     racesOn(day.plusDays(1)).forEach { race ->
         if (race.priority == Race.A) {
             found += "$name is the day before your A race, which should have no training."
@@ -136,19 +136,19 @@ private fun warnings(
             found += "$name is the evening before ${race.name}, which should have no training."
         }
     }
-    // CAL-6
+    // The rest day stays free (CAL-6).
     if (isRestDay(day, limits)) found += "$name is your rest day."
-    // CAL-7
+    // No hard or long run right before or after another hard workout for the legs (CAL-7).
     val hardRun = next.any { it.sport == LoggedSport.RUN && (it.isHard || it.content?.longRun == true) }
     if (hardRun && here.any { it.sport == LoggedSport.RUN || (it.isRide && it.isHard) || it.isLegs }) {
         found += "$name is the day before a hard or long run. It should have no run, hard ride or leg strength."
     }
     if (here.any { it.isLegs } && next.any { it.isRide && it.isHard }) found += "$name has leg strength, and the next day has a hard ride."
-    // CAL-11: on one day, what needs fresh legs comes first.
+    // On one day, what needs fresh legs comes first (CAL-11).
     if (here.any { it.isLegs && it.planned?.part == MORNING } && here.any { it.planned?.part == EVENING && it.needsFreshLegs }) {
         found += "$name would have leg strength before a hard or long workout."
     }
-    // CAL-3
+    // The available time of each part of the day (CAL-3).
     for (part in listOf(MORNING, EVENING)) {
         val planned = here.filter { it.planned?.part == part }.sumOf { it.seconds }
         val limit = time.seconds(day, part) ?: continue
@@ -156,7 +156,7 @@ private fun warnings(
     }
     val whole = listOf(MORNING, EVENING).mapNotNull { time.seconds(day, it) }
     val total = here.sumOf { it.seconds }
-    // A workout I added has no part of the day.
+    // A workout the user added has no part of the day.
     if (whole.size == 2 && here.any { it.planned == null } && total > whole.sum()) {
         found += "$name would have ${durationText(total)} of training, and you have ${limitText(whole.sum())}."
     }
@@ -166,7 +166,7 @@ private fun warnings(
 private fun limitText(seconds: Double) = if (seconds == 0.0) "no time" else durationText(seconds.toLong())
 
 val DayWorkout.isHard get() = content?.let { it.hard || it.test } ?: ((expectedRpe ?: 0.0) >= HARD_FROM)
-/** P11 counts threshold as hard, whatever its bars show. */
+/** Threshold counts as hard (P11), whatever its bars show. */
 private const val HARD_FROM = 7
 
 private val DayWorkout.needsFreshLegs get() = (sport == LoggedSport.RUN && (isHard || content?.longRun == true)) || (isRide && isHard)

@@ -1,6 +1,5 @@
-"""What the weekly review says beside the weekly adjustment: notable workouts, stalls, the weight phase and the race
-targets (REV-8, PROG-4 to PROG-6, WT-5, WT-8, GOAL-1, GOAL-6). The values are P43 to P46. No workout changes here.
-"""
+"""The parts of the weekly review beside the weekly adjustment: notable workouts, stalls, the weight phase and the race
+targets (REV-8, PROG-4 to PROG-6, WT-5, WT-8, GOAL-1, GOAL-6). The values are P43 to P46. No workout changes here."""
 
 import json
 from collections.abc import Callable, Iterable, Sequence
@@ -50,7 +49,7 @@ from opeka.units import Units, clock, units
 
 UNUSUAL = 4
 FAR_TOO_HARD = 8
-"""RPE-5, as in Effort.kt."""
+"""The same value as in Effort.kt (RPE-5)."""
 PHASE = "weight_phase"
 WAIST = "waist_m"
 NAMES = {
@@ -162,14 +161,15 @@ def strength_scores(weeks: Iterable[WeekDone]) -> list[tuple[date, float]]:
 
 
 def score_before(scores: Sequence[tuple[date, float]], day: date) -> float | None:
-    """After the last week that was over by [day]."""
+    """The score after the last week that was over by [day]."""
     return next((score for monday, score in reversed(scores) if monday + WEEK <= day), None)
 
 
 def improvement[T](
     later: Sequence[T], earlier: Sequence[T], alike: Callable[[T, T], bool], value: Callable[[T], float], least: int
 ) -> float | None:
-    """In %, each later one against the similar earlier ones. A higher [value] is better. Null if there are too few."""
+    """The improvement in %, each later value against the similar earlier ones. A higher [value] is better. Null if
+    there are too few."""
     changes = []
     used: set[int] = set()
     for one in later:
@@ -192,7 +192,7 @@ def efforts(session: Session, sessions: Iterable[Rated], kind: str) -> list[fitn
 
 
 class Progress:
-    """For the review of one Monday."""
+    """What a review needs to know about the logs, for the review of one Monday."""
 
     def __init__(
         self,
@@ -217,7 +217,7 @@ class Progress:
     # --- What was planned ---
 
     def due(self, first: date, end: date) -> list[tuple[PlannedWorkout, date]]:
-        """Planned workouts of these days, on the day I moved them to and without those I removed."""
+        """Planned workouts of these days, on the day they were moved to and without removed ones."""
         ids: dict[int, list[str]] = {}
         for key, row in self.planned.items():
             ids.setdefault(id(row), []).append(key)
@@ -232,7 +232,7 @@ class Progress:
         return found
 
     def done_percent(self, first: date, end: date) -> float | None:
-        """The time I did, in % of the planned time. Null if nothing was planned."""
+        """The completed time in % of the planned time. Null if nothing was planned."""
         planned = sum(row.minutes for row, _ in self.due(first, end))
         done = sum(seconds(row) for row in logged(self.session, first, end)) / 60
         return 100 * done / planned if planned else None
@@ -258,7 +258,7 @@ class Progress:
         return sorted(found, key=lambda one: one.day)
 
     def unusual_rpe(self, one: Rated | None, row: CompletedWorkout) -> list[str]:
-        """RPE-5, RPE-6"""
+        """Workouts that felt far from expected, with the reason (RPE-5, RPE-6)."""
         if one is None or one.expected is None or one.rated is None:
             return []
         apart = one.rated - one.expected
@@ -329,7 +329,7 @@ class Progress:
 
     def missed(self, week: date, long: bool, test: bool) -> list[Note]:
         ids = {row.plan_id for row in logged(self.session, week - WEEK, self.monday + WEEK)}
-        # A workout of my own can take the place of a planned one (CUST-1).
+        # A custom workout can take the place of a planned one (CUST-1).
         own = select(CustomWorkout).where(CustomWorkout.deleted.is_(False), CustomWorkout.replaces_id.is_not(None))
         ids |= {one.replaces_id for one in self.session.scalars(own) if one.id in ids}
         done = {id(self.planned[key]) for key in ids if key is not None and key in self.planned}
@@ -344,7 +344,7 @@ class Progress:
     # --- Stalls (PROG-4 to PROG-6, P44) ---
 
     def normal_weeks(self, count: int) -> list[date]:
-        """The last ones that built up, newest first."""
+        """The last weeks that built up, newest first."""
         weeks = (one for one in back(self.monday - WEEK, self.started) if self.weeks.grows(one))
         return list(islice(weeks, count))
 
@@ -357,7 +357,8 @@ class Progress:
         return found[-1] if len(found) == count else None
 
     def stall(self, history: list[Rated], flagged: Callable[[date], bool]) -> list[str]:
-        """What is flat, if that is enough for a stall. [flagged] says whether the review of a Monday had one."""
+        """The metrics that are flat, if that is enough for a stall. [flagged] says whether the review of a Monday had
+        one."""
         if self.rules.stall is None or self.stall_since() is None:
             return []
         rule = self.rules.stall.values
@@ -370,7 +371,7 @@ class Progress:
         return flat if len(flat) >= rule.flat_metrics else []
 
     def is_explained(self, weeks: list[date]) -> bool:
-        """PROG-5"""
+        """Whether an injury, illness or travel explains the stall (PROG-5)."""
         assert self.rules.stall is not None
         first, end = weeks[-1], weeks[0] + WEEK
         planned = sum(row.minutes for week in weeks for row, _ in self.due(week, week + WEEK))
@@ -399,7 +400,7 @@ class Progress:
     def trends(
         self, rule: Stall, history: list[Rated], later: list[date], earlier: list[date]
     ) -> list[tuple[str, float]]:
-        """How much each one improved, in %. Without what has too little data."""
+        """How much each metric improved, in %. Those with too little data are left out."""
 
         def of(weeks: list[date]) -> list[Rated]:
             return [one for one in history if one.day - timedelta(days=one.day.weekday()) in weeks]
@@ -429,7 +430,7 @@ class Progress:
         return [(name, change) for name, change in found if change is not None]
 
     def run_hr(self, new: list[Rated], old: list[Rated], least: int) -> float | None:
-        """How much lower it is at a similar pace."""
+        """How much lower the heart rate is at a similar pace."""
         assert self.rules.similar_hr is not None
         rule = self.rules.similar_hr.values
         return improvement(
@@ -441,7 +442,7 @@ class Progress:
         )
 
     def swim_speed(self, new: list[Rated], old: list[Rated]) -> float | None:
-        """How much faster it is at a similar RPE."""
+        """How much faster the swims are at a similar RPE."""
         assert self.rules.stall is not None
         rule = self.rules.stall.values
         return improvement(
@@ -458,7 +459,7 @@ class Progress:
     # --- Weight (WT-5, WT-8, P45) ---
 
     def phases(self) -> list[WeightPhase]:
-        """As they were before this review, oldest first."""
+        """The phases as they were before this review, oldest first."""
         own = self.session.scalar(
             select(WeeklyAdjustment)
             .join(WeeklyReview, WeeklyReview.id == WeeklyAdjustment.review_id)
@@ -481,7 +482,7 @@ class Progress:
         return sorted(found, key=lambda one: one.start_date)
 
     def average_weight(self, end: date) -> float | None:
-        """WT-2: of the 7 days before [end]."""
+        """The average of the 7 days before [end] (WT-2)."""
         found = weights(self.session, end - WEEK, end)
         least = 4 if self.rules.signals is None else self.rules.signals.values.least_readings
         return average(found.values()) if len(found) >= least else None
@@ -491,7 +492,7 @@ class Progress:
         return next((one for one in self.phases() if one.start_date <= today <= one.end_date), None)
 
     def weight_trend(self) -> WeightTrend | None:
-        """Only when the trend is off the aim of my phase."""
+        """Only set when the trend is off the aim of the phase."""
         phase = self.current_phase()
         if self.rules.weight_phases is None or phase is None:
             return None
@@ -532,7 +533,7 @@ class Progress:
         return WeightTrend(trend=f"{sign}{abs(trend):.1f}% a week", aim=aim, text=f"{text} {eat}")
 
     def new_phase(self, warnings: list[str], before: list[list[str]]) -> NewPhase | None:
-        """WT-8. [before]: the warning signs of the last weeks' reviews, newest first."""
+        """The weight phase to offer (WT-8). [before]: the warning signs of the last weeks' reviews, newest first."""
         if self.rules.weight_phases is None:
             return None
         rule = self.rules.weight_phases.values
@@ -578,7 +579,8 @@ class Progress:
         warnings: list[str],
         before: list[list[str]],
     ) -> tuple[str, date, str, bool] | None:
-        """The kind, its last day, why, and whether it can't wait for 4 weeks of the phase before."""
+        """The kind of the phase, its last day, the reason, and whether it can't wait until the current phase has lasted
+        4 weeks."""
         assert self.rules.weight_phases is not None
         rule = self.rules.weight_phases.values
         sunday = self.monday + timedelta(days=6)
@@ -634,7 +636,8 @@ class Progress:
         return "cut", self.monday + length * WEEK - timedelta(days=1), reason, False
 
     def waist_growth(self, first: date) -> float | None:
-        """In %, from the readings of the first two weeks to those of the last two. Null if there are too few."""
+        """The change in %, from the readings of the first two weeks to those of the last two. Null if there are too
+        few."""
         assert self.rules.weight_phases is not None
         count = self.rules.weight_phases.values.cut_if.readings_at_each_end
         rows = [one for one in fitness.history(self.session, WAIST, self.monday) if one.value]
@@ -652,7 +655,7 @@ class Progress:
         return rows[-1].value * (0.45359237 if rows[-1].weight_unit == "lb" else 1)
 
     def _refused(self, kind: str, since: timedelta) -> bool:
-        """I said no to the same phase in the last weeks."""
+        """The user rejected the same phase in the last weeks."""
         query = (
             select(WeeklyAdjustment)
             .join(WeeklyReview, WeeklyReview.id == WeeklyAdjustment.review_id)
@@ -669,8 +672,8 @@ class Progress:
     # --- Race targets (GOAL-1, GOAL-2, GOAL-6, P46) ---
 
     def targets(self, values: Callable[[str], list[UserStat]]) -> list[NewTarget]:
-        """Only after the value behind it changed in the last week, so no single session moves one. [values]: a user
-        stat without what this review changed itself."""
+        """A target moves only after the value behind it changed in the last week, so no single session moves one.
+        [values]: a user stat without what this review changed itself."""
         if self.rules.race_targets is None:
             return []
         rule = self.rules.race_targets.values
@@ -686,7 +689,8 @@ class Progress:
                 continue
             last = rows[-1]
             season = [one for one in rows[:-1] if one.local_date >= self.started.isoformat()]
-            # An approved change says how much better I am than the value it replaced, also if that is from before.
+            # An approved change shows how much better the new value is than the one it replaced, even if that one is
+            # from before the season.
             first = season[0] if season else rows[-2] if len(rows) > 1 and last.id in suggested else None
             if first is None or last.local_date < (self.monday - WEEK).isoformat():
                 continue
@@ -724,7 +728,7 @@ def _day(row: UserStat) -> date:
 
 
 def _copy(row: WeightPhase) -> WeightPhase:
-    """Not in the session, so a change to it is never saved."""
+    """A copy outside the session, so a change to it is never saved."""
     names = ("id", "kind", "start_date", "end_date", "weekly_change", "weight_unit")
     return WeightPhase(**{name: getattr(row, name) for name in names})
 

@@ -87,7 +87,7 @@ _one_at_a_time = threading.Lock()
 
 
 def make_backup(config: Config, now: datetime | None = None) -> Backup:
-    """The nightly one and one that a device asks for use the same temporary file, so they wait for each other."""
+    """The nightly backup and one that a device asks for use the same temporary file, so they wait for each other."""
     with _one_at_a_time:
         return _make_backup(config, now)
 

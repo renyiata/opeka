@@ -1,7 +1,7 @@
 """The weekly review: what last week changes in the coming ones (section 7 of the requirements, REV-1 to REV-4).
 
-It is made as Monday begins and follows late logs until I answer or Monday ends (ADJ-7). Every value comes from the
-rules.
+It is made as Monday begins and follows late logs until it is answered or Monday ends (ADJ-7). Every value comes from
+the rules.
 """
 
 import json
@@ -85,7 +85,7 @@ FOLLOWS = plans.PLANNED_FROM | {
 SERVER_DEVICE = "00000000-0000-7000-8000-000000000001"
 """Changes to exercises need a device in their history. This one can never log in."""
 LONG_BREAK = timedelta(days=14)
-"""STR-4, STR-9"""
+"""A strength break is at least this long (STR-4, STR-9)."""
 SPORT = {"swim": "Swim", "bike": "Bike", "run": "Run", "all": "Swim, bike and run"}
 DOING = {"swim": "swimming", "bike": "cycling", "run": "running", "strength": "strength training"}
 ZONE = {"tempo": "tempo", "threshold": "threshold", "vo2max": "VO2 max"}
@@ -148,7 +148,8 @@ def _weight_signal(session: Session, rule: Signals, end: date) -> _Signal | None
 def _time_signal(
     session: Session, rule: Signals, monday: date, logs: list[CompletedWorkout], planned: dict[str, PlannedWorkout]
 ) -> _Signal | None:
-    """Less than planned, unless I was travelling, had no time, or removed the workouts myself."""
+    """A warning if less was done than planned, unless the reason was travel or lack of time, or the user removed the
+    workouts."""
     removed = {
         one.id
         for one in session.scalars(
@@ -283,7 +284,7 @@ class _Effect:
 
 
 def _minutes(one: Planned | PlannedWorkout, sport: str) -> float:
-    """Of one sport, or of all three. A brick counts for both its sports."""
+    """The minutes of one sport, or of all three. A brick counts for both its sports."""
     if one.sport == "brick":
         steps = one.steps if isinstance(one, Planned) else json.loads(one.steps_json)
         run = sum(step["minutes"] for step in steps if step["sport"] == "run")
@@ -322,7 +323,8 @@ def target_of(row: Exercise, amount: float | None) -> Target:
 
 
 def set_amount(session: Session, exercise_id: str | None, expected: float | None, value: float | None) -> bool:
-    """Only if it still is what the review thinks: what I changed myself since then stays."""
+    """Changes the exercise only if it still has the value the review expected. A value the user changed since then
+    stays."""
     row = session.get(Exercise, exercise_id)
     if row is None or row.deleted or value is None or getattr(row, FIELD[row.kind]) != expected:
         return False
@@ -343,7 +345,7 @@ def server_device(session: Session) -> None:
 
 
 def _returned(weeks: list[WeekDone], planned: Iterable[PlannedWorkout], grows: Callable[[date], bool]) -> set[date]:
-    """The first day after each long break, counted from the first planned strength workout I missed."""
+    """The first day after each long break, counted from the first planned strength workout that was missed."""
     days = sorted({day for week in weeks for day, _ in week.workouts})
     due = [date.fromisoformat(row.local_date) for row in planned if row.sport == "strength"]
     due = [day for day in due if grows(day - timedelta(days=day.weekday()))]
@@ -369,20 +371,20 @@ def _why(decision: Decision, target: Target, rules: Rules) -> str:
 
 
 class Facts(BaseModel):
-    """What the review was decided from (REV-4)."""
+    """The facts the review was decided from (REV-4)."""
 
     training_s: int = 0
     warnings: list[str] = []
     text: list[str] = []
     """The overview, in sentences (REV-2)."""
     planned_minutes: dict[str, tuple[float, float]] = {}
-    """Of each sport, in the last week and the coming one: the steps the plan takes by itself."""
+    """The minutes of each sport in the last week and the coming one: the steps the plan takes without a review."""
     notable: list[Note] = []
-    """REV-8"""
+    """Notable workouts (REV-8)."""
     stall: list[str] = []
     """What was flat (PROG-4)."""
     weight: WeightTrend | None = None
-    """Null while it follows my phase (WT-5)."""
+    """Null while the trend follows the phase (WT-5)."""
     time_checked: bool = False
     """Whether this review compared the sports with each other (P35)."""
 
@@ -426,8 +428,8 @@ def _check_equipment(engine: Engine, today: date) -> None:
 
 
 def _lighten(session: Session, today: date) -> None:
-    """STR-9: lighter weights once a break is long enough, and still lighter if it goes on. They stay when I am back,
-    and grow from there. If it turns out that I did train, they return."""
+    """Makes weights lighter once a break is long enough, and lighter still if it lasts longer (STR-9). They stay when
+    the user is back, and grow from there. If it turns out that there was training, they return."""
     current = plans.newest(session, "approved")
     library = None if current is None else read_stored(session, current.library_version_id)
     if current is None or library is None or library.rules.rules.breaks is None:
@@ -452,7 +454,7 @@ def _lighten(session: Session, today: date) -> None:
         if earlier is not None and earlier.percent == percent:
             continue
         if earlier is None and today - away.back >= timedelta(weeks=rule.weeks):
-            # From before this version, or logged long after. What I lift by now is right.
+            # This break is from before this server version, or was logged long after. The current weights are right.
             continue
         weights = {} if earlier is None else json.loads(earlier.weights_json)
         for exercise in session.scalars(select(Exercise).where(Exercise.deleted.is_(False))):
@@ -473,7 +475,7 @@ def _lighten(session: Session, today: date) -> None:
 
 
 def _update(session: Session, today: date) -> bool:
-    """Whether the plan has to follow."""
+    """Updates the review of this week. Returns whether the plan has to follow."""
     monday = today - timedelta(days=today.weekday())
     changed = _close_earlier(session, monday)
     current = plans.newest(session, "approved")
@@ -534,7 +536,7 @@ def _close_earlier(session: Session, monday: date) -> bool:
 
 
 def _close(session: Session, review: WeeklyReview) -> bool:
-    """ADJ-7: what makes the week easier applies without my answer, and a larger step doesn't."""
+    """A change that makes the week easier applies without an answer, and a larger step doesn't (ADJ-7)."""
     changed = False
     for one in items_of(session, review):
         if one.status == "waiting":
@@ -547,12 +549,12 @@ def _close(session: Session, review: WeeklyReview) -> bool:
 
 def _first_status(one: "_Change", is_open: bool) -> str:
     if one.stat is not None and one.stat.startswith("target_"):
-        return "applied"  # GOAL-7: it changes no workout, so it doesn't ask.
+        return "applied"  # A race target changes no workout, so it needs no answer (GOAL-7).
     return "waiting" if is_open else _unanswered(one)
 
 
 def _unanswered(one: "WeeklyAdjustment | _Change") -> str:
-    """A new FTP or pace always needs my approval, also a lower one (FTP-3, TEST-6)."""
+    """A new FTP or pace always needs approval, also a lower one (FTP-3, TEST-6)."""
     return "not_applied" if one.change in ("more", "value") or one.stat is not None else "automatic"
 
 
@@ -565,7 +567,7 @@ def newest_stat(session: Session, name: str) -> UserStat | None:
 
 
 def set_stat(session: Session, review: WeeklyReview, one: WeeklyAdjustment) -> bool:
-    """False if I changed the value myself since."""
+    """Saves a new value. Returns false if the user changed it since."""
     if one.stat == PHASE:
         return _set_phase(session, review, one)
     current = newest_stat(session, one.stat or "")
@@ -582,7 +584,7 @@ def set_stat(session: Session, review: WeeklyReview, one: WeeklyAdjustment) -> b
 
 
 def _set_phase(session: Session, review: WeeklyReview, one: WeeklyAdjustment) -> bool:
-    """WT-8: the phase of today ends the day before. False if my phases changed since."""
+    """Starts a new weight phase and ends the current one the day before (WT-8). False if the phases changed since."""
     detail = json.loads(one.detail_json or "{}")
     day_before = (date.fromisoformat(review.monday) - timedelta(days=1)).isoformat()
     others = [
@@ -651,7 +653,7 @@ def _row(review: WeeklyReview, one: _Change, status: str) -> WeeklyAdjustment:
 
 
 def _store(session: Session, review: WeeklyReview, changes: list[_Change], is_open: bool) -> None:
-    """My answer stays as long as it is about the same change."""
+    """Saves the changes of the review. An answer stays as long as it is about the same change."""
     wanted = {one.subject: one for one in changes}
     for row in items_of(session, review):
         if row.exercise_id is not None:
@@ -663,7 +665,7 @@ def _store(session: Session, review: WeeklyReview, changes: list[_Change], is_op
         if row.stat_id is not None:
             newest = newest_stat(session, row.stat or "")
             if newest is not None and newest.id != row.stat_id:
-                # I entered another value after I approved this one.
+                # The user entered another value after approving this one.
                 continue
             drop_stat(session, row)
         session.delete(row)
@@ -686,7 +688,7 @@ def _store_strength(
             continue
         new = wanted.pop(row.subject, None)
         same = new is not None and (new.old_value, new.change) == (row.old_value, row.change)
-        # An amount I edited in my answer stays too.
+        # An amount that was edited in the answer stays too.
         if (
             same and (new is None or new.new_value == row.new_value or row.status not in UNANSWERED)
         ) or row.subject in made.mine:
@@ -714,7 +716,8 @@ class _Maker:
         self.monday = monday
         self.started = inputs.started or monday
         others = tuple(one for one in inputs.adjustments if one.monday != monday)
-        # Without what this review changes itself. Otherwise an approved recovery week would take back its own reason.
+        # The state without what this review changes itself. Otherwise an approved recovery week would remove its own
+        # reason.
         self.weeks = SeasonWeeks(library, replace(inputs, today=monday, adjustments=others))
         self.recovers = any(one.monday == monday and one.change == "recovery" for one in inputs.adjustments)
         self.saved = sorted(
@@ -723,7 +726,7 @@ class _Maker:
         self.planned = by_id(self.saved)
         self.progress = Progress(session, self.rules, inputs, monday, self.weeks, self.saved, self.planned)
         self.mine: set[str] = set()
-        """The exercises I changed myself after this review did."""
+        """The exercises that the user changed after this review did."""
 
     def endurance(self) -> tuple[Facts, list[_Change]]:
         week = self.monday - WEEK
@@ -737,7 +740,7 @@ class _Maker:
         similar = self.rules.similar_hr
         first = self.monday - timedelta(days=28)
         earliest = first if similar is None else min(first, week - timedelta(days=similar.values.earlier_days))
-        # As far back as the last change of my FTP, because threshold rides can be weeks apart.
+        # As far back as the last change of the FTP, because threshold rides can be weeks apart.
         ftp = self.ftp()
         stall_from = self.progress.stall_since()
         if stall_from is not None:
@@ -768,12 +771,12 @@ class _Maker:
         return facts, self.changes(facts, sessions, normal, change) + split + paces
 
     def facts_of(self, monday: date) -> "Facts":
-        """Of an earlier review. Empty if there was none."""
+        """The facts of an earlier review. Empty if there was none."""
         row = self.session.scalar(select(WeeklyReview).where(WeeklyReview.monday == monday.isoformat()))
         return Facts() if row is None else Facts.model_validate_json(row.facts_json)
 
     def beside(self, facts: Facts) -> list[_Change]:
-        """The weight phase and the race targets. They change no workout, so also in an easier week."""
+        """The weight phase and the race targets. They change no workout, so they are offered in an easier week too."""
         facts.weight = self.progress.weight_trend()
         result = []
         phase = self.progress.new_phase(facts.warnings, [self.facts_of(self.monday - WEEK).warnings])
@@ -814,7 +817,8 @@ class _Maker:
     # --- Time ---
 
     def restart(self, normal: date) -> _Change | None:
-        """P42: far less than planned in 2 normal weeks in a row, without a break that already changed the plan."""
+        """Far less training than planned in 2 normal weeks in a row, without a break that already changed the plan
+        (P42)."""
         if self.rules.breaks is None:
             return None
         rule = self.rules.breaks.values.restart
@@ -867,7 +871,7 @@ class _Maker:
         )  # fmt: skip
 
     def time_split(self, facts: Facts, normal: date) -> list[_Change]:
-        """P35, every 4 weeks and after a test. It only moves time, and never without my answer."""
+        """Moves time between the sports, every 4 weeks and after a test (P35). It never applies without an answer."""
         rule = self.rules.time_shift
         if rule is None or self.rules.signals is None or not self.time_is_due(rule.values.every_weeks):
             return []
@@ -933,7 +937,7 @@ class _Maker:
         )
         if not any(Facts.model_validate_json(row.facts_json).time_checked for row in recent):
             return True
-        # TIME-5: after a test, whose result I accepted.
+        # A test whose result was accepted (TIME-5).
         tested = ("ftp", "threshold_run_pace_s_per_mi", "threshold_swim_pace_s_per_100yd")
         week = (self.monday - WEEK).isoformat()
         suggested = fitness.suggested(self.session)
@@ -968,7 +972,7 @@ class _Maker:
         return found
 
     def ftp_change(self, ftp: UserStat | None, sessions: list[Rated], normal: date, warnings: int) -> _Change | None:
-        """FTP-1 to FTP-3 (P39). Only from rides on the trainer (BIKE-3)."""
+        """A new FTP, only from rides on the trainer (FTP-1 to FTP-3, P39, BIKE-3)."""
         rule, table = self.rules.ftp_steps, self.rules.weekly_table
         if rule is None or table is None or ftp is None or ftp.value is None:
             return None
@@ -987,7 +991,7 @@ class _Maker:
             and one.day >= date.fromisoformat(ftp.local_date)
         ]
         new = fitness.new_ftp(rule.values, ftp.value, rides)
-        # Without a new hard ride there is nothing new to say.
+        # Without a new hard ride there is no new reason for a change.
         if new is None or rides[-1].day < normal:
             return None
         is_up = new > ftp.value
@@ -1006,8 +1010,8 @@ class _Maker:
         )  # fmt: skip
 
     def first_values(self, sessions: list[Rated], only: str | None = None) -> list[_Change]:
-        """CAL-26: what the first weeks say about the FTP and the easy pace. Offered on two Mondays, while there is
-        none."""
+        """What the first weeks say about the FTP and the easy pace (CAL-26). It is offered on two Mondays, while there
+        is no value."""
         new_here, settling = self.inputs.settling, self.rules.settling_in
         if new_here is None or settling is None or not new_here.until <= self.monday <= new_here.until + WEEK:
             return []
@@ -1046,7 +1050,7 @@ class _Maker:
         return found
 
     def easy_pace(self, sessions: list[Rated]) -> list[_Change]:
-        """TEST-6 (P40). It is offered in an easier week too, because it changes no workout."""
+        """A new easy run pace (TEST-6, P40). It is offered in an easier week too, because it changes no workout."""
         values = self.values(fitness.EASY_PACE)
         if self.rules.easy_run_pace is None or (values and values[-1].value is None):
             return []
@@ -1058,7 +1062,7 @@ class _Maker:
             and (self.monday < new_here.until or self.first_values(sessions, only="run"))
         ):
             return []
-        # Without one, the first is offered from the same runs (P55).
+        # Without an easy run pace, the first one is offered from the same runs (P55).
         rule, old = self.rules.easy_run_pace.values, values[-1].value if values else None
         first = self.monday - timedelta(days=rule.days)
         paces = [
@@ -1088,7 +1092,8 @@ class _Maker:
         ]
 
     def heart_rate(self, sessions: list[Rated]) -> _Signal | None:
-        """P34 and P38. Each sport only with itself: it is normal that it is lower on the bike (TEST-7)."""
+        """The warning signs from the heart rate (P34, P38). Each sport is compared only with itself, because the heart
+        rate is normally lower on the bike (TEST-7)."""
         if self.rules.signals is None or self.rules.similar_hr is None:
             return None
         rule = self.rules.similar_hr.values
@@ -1113,10 +1118,10 @@ class _Maker:
         found = _from_table(self.rules, sessions, normal, normal + WEEK)
         new_here = self.inputs.settling
         if new_here is not None and self.monday < new_here.until:
-            # CAL-26: these follow each workout already.
+            # The first weeks already adapt after each workout (CAL-26).
             found = {key: one for key, one in found.items() if key[0] not in new_here.sports}
         if ftp is not None and ftp.change == "more":
-            # Never both at once for the same rides.
+            # Never both a new FTP and a larger step for the same rides.
             found = {key: one for key, one in found.items() if key[0] != "bike" or key[1] == "easy" or one[0] != "more"}
         count = len(facts.warnings)
         if rule is not None:
@@ -1125,7 +1130,7 @@ class _Maker:
             if count >= limits.no_extra:
                 found = {key: one for key, one in found.items() if one[0] != "more"}
             if count >= limits.hold_all:
-                # The whole sport, so nothing smaller is left to say, except to cut.
+                # The whole sport repeats its level, so only decreases are still of interest.
                 found = {key: one for key, one in found.items() if one[0] == "less"}
                 if self.held_before(limits.hold_all, again - 1):
                     reason = f"{limits.hold_all} or more warning signs, {again} weeks in a row."
@@ -1156,7 +1161,8 @@ class _Maker:
         return True
 
     def is_injured(self) -> bool:
-        """PAIN-4: until it was low enough for a week. Rules from before 1.15.0 only know the last rating."""
+        """The injury counts until its rating was low enough for a week (PAIN-4). Rules from before version 1.15.0 only
+        know the last rating."""
         if self.rules.injury is not None:
             found = spans(self.inputs.health, self.rules.injury.values)
             return any(one.covers("growth", "run", self.monday - WEEK, self.monday + WEEK) for one in found)
@@ -1248,7 +1254,8 @@ class _Maker:
         return result
 
     def strength(self) -> tuple[list[_Change], list[str]]:
-        """STR-14. In a recovery week the weights stay (STR-8), and the week before it is judged after it."""
+        """Changes of the strength exercises (STR-14). In a recovery week the weights stay (STR-8), and the week before
+        it is judged after it."""
         decisions = self.decisions()
         often = [row.name for row, _, one in decisions if one.skipped_often]
         notes = [f"You often skip {and_text(often)}. Consider fewer sets or fewer exercises."] if often else []
@@ -1277,7 +1284,7 @@ class _Maker:
         return result, notes
 
     def failed_lifts(self) -> _Signal | None:
-        """STR-16 counts here too: a skipped exercise failed."""
+        """The warning sign from failed strength exercises. A skipped one counts as failed (STR-16)."""
         assert self.rules.signals is not None
         if not self.weeks.grows(self.monday - WEEK):
             return None

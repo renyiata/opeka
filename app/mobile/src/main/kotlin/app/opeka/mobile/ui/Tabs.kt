@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-/** What a workout is, and the log of it (UI-7). Each keeps what I typed while I look at the other. */
+/** The instructions of a workout, and its log (UI-7). Each keeps what was typed while the other is shown. */
 @Composable
 fun ColumnScope.WorkoutTabs(key: String, startsOnLog: Boolean, workout: @Composable ColumnScope.() -> Unit, log: @Composable ColumnScope.() -> Unit) {
     var onLog by rememberSaveable(key) { mutableStateOf(startsOnLog) }
@@ -37,7 +37,7 @@ fun ColumnScope.WorkoutTabs(key: String, startsOnLog: Boolean, workout: @Composa
     tabs.SaveableStateProvider(onLog) { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { if (onLog) log() else workout() } }
 }
 
-/** The pencil and the trash can at the top right of a workout. */
+/** A button at the top right of a workout, for example to change or remove it. */
 @Composable
 fun CornerButton(icon: ImageVector, description: String, onClick: () -> Unit) =
     IconButton(onClick, colors = IconButtonDefaults.iconButtonColors(containerColor = Brick.button, contentColor = Brick.brick)) { BrickIcon(icon, description) }

@@ -88,7 +88,10 @@ fun Modifier.slides(): Modifier = composed {
     }
 }
 
-/** UI-2: a card I just logged gets a check mark, fades and is [gone]. With Android's animations off, at once. */
+/**
+ * A logged card gets a check mark and fades, and then [gone] is called (UI-2). Immediately if Android's animations are
+ * off.
+ */
 @Composable
 fun Leaving(gone: () -> Unit, card: @Composable () -> Unit) {
     val mark = remember { Animatable(0f) }

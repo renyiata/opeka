@@ -12,7 +12,7 @@ SLOTS = UUID("6f1f0c0a-52a3-5d0e-9b57-0d3c5c1b7a10")
 
 
 def rows(session: Session) -> list[tuple[PlanVersion, list[PlannedWorkout]]]:
-    """Every day from the plan of its time: a newer plan replaces only its first day and later (SYS-5)."""
+    """Every day comes from the plan of its time: a newer plan replaces only its first day and later (SYS-5)."""
     found = []
     until: str | None = None
     versions = select(PlanVersion).where(PlanVersion.status == "approved").order_by(PlanVersion.seq.desc())
@@ -37,7 +37,7 @@ def slot_of(row: PlannedWorkout, seen: dict[tuple[str, str], int]) -> str:
 
 
 def by_id(planned: Iterable[PlannedWorkout]) -> dict[str, PlannedWorkout]:
-    """By the ID the app logs them with. A brick is there as a whole and with both parts."""
+    """The planned workouts by the ID the app logs them with. A brick is included as a whole and with both parts."""
     found = {}
     seen: dict[tuple[str, str], int] = {}
     for row in planned:

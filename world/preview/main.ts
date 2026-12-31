@@ -122,7 +122,7 @@ function showFacts() {
   });
 }
 
-/** The whole road from the side: its slope, the start and finish lines, and the vehicle. */
+/** Draws the whole road from the side: its slope, the start and finish lines, and the vehicle. */
 function showProfile() {
   const profile = find<HTMLCanvasElement>("profile");
   const [width, height] = [(profile.width = profile.clientWidth), (profile.height = profile.clientHeight)];
@@ -149,7 +149,7 @@ const resize = () => view.resize(innerWidth, innerHeight, Math.min(devicePixelRa
 addEventListener("resize", resize);
 resize();
 
-// For a picture of one moment: ?at=<seconds>&still
+// Shows a still picture of one moment: ?at=<seconds>&still
 const at = Number(asked.get("at") ?? 0);
 if (at > 0) {
   ride.set("Riding");
@@ -157,10 +157,12 @@ if (at > 0) {
   ride.advance(250);
 }
 if (asked.has("still")) {
+  // Nothing is visible until all shaders are compiled. Each call compiles a few.
+  while (!view.isPrepared) view.draw(0);
   for (let i = 0; i < 30; i++) view.draw(0.05);
   showFacts();
   showProfile();
-  // Screenshots leave out a 3D canvas, so show a copy of it.
+  // Screenshots leave out a WebGL canvas, so show a copy of it.
   view.draw(0);
   const copy = document.createElement("canvas");
   [copy.width, copy.height] = [canvas.width, canvas.height];

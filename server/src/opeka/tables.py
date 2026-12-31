@@ -32,7 +32,7 @@ class Device(Base):
     token_hash: Mapped[str] = mapped_column(unique=True)
     created_at: Mapped[str]
     last_seen_at: Mapped[str]
-    """Correct to the hour, so that reading does not cause a write every time."""
+    """Accurate to the hour, so that reading does not cause a write every time."""
     revoked_at: Mapped[str | None]
     role: Mapped[str | None]
     """`full` or `ride`. A token with anything else, or nothing, is refused."""
@@ -49,7 +49,7 @@ class CompletedWorkout(Base):
     """`recorded` by the ride engine, or `manual`."""
     sport: Mapped[str]
     local_date: Mapped[str | None]
-    """The day it was done, where I was. Null for rides from before version 0.4."""
+    """The local date on which it was done. Null for rides from before server 0.4."""
     started_at: Mapped[str | None]
     """Null if it was logged by hand, because the app doesn't ask for the time of day."""
     ended_at: Mapped[str | None]
@@ -58,18 +58,18 @@ class CompletedWorkout(Base):
     rpe: Mapped[int | None]
     avg_hr: Mapped[int | None]
     max_hr: Mapped[int | None]
-    """The highest of an intense workout (LOG-10). It never sets a zone."""
+    """The highest heart rate of an intense workout (LOG-10). It never sets a zone."""
     notes: Mapped[str | None]
     rpe_reason: Mapped[str | None]
     """Why it was much harder than expected (LOG-7)."""
     rpe_confirmed: Mapped[bool | None]
-    """I confirmed that it felt much easier than expected (LOG-8)."""
+    """The user confirmed that it felt much easier than expected (LOG-8)."""
     reason_needed: Mapped[bool | None]
-    """A ride-only device never asks why. The Pixel does, until this is false (SYS-21)."""
+    """A ride-only device never asks why. The phone does, until this is false (SYS-21)."""
     duration_s: Mapped[int | None]
     """Only if logged by hand. A recorded ride has `workout_ms`."""
     duration_estimated: Mapped[bool | None]
-    """Nobody entered the real time (LOG-2), so it is no pace."""
+    """The real time was not entered (LOG-2), so it gives no pace."""
     distance_m: Mapped[float | None]
     elevation_m: Mapped[float | None]
     heat: Mapped[str | None]
@@ -83,7 +83,7 @@ class CompletedWorkout(Base):
     sodium_mg: Mapped[int | None]
     fuel_notes: Mapped[str | None]
     deleted: Mapped[bool]
-    """I deleted it (LOG-9). Devices no longer show or count it, but nothing is erased here."""
+    """The user deleted it (LOG-9). Devices no longer show or count it, but the server erases nothing."""
     plan_id: Mapped[str | None]
     """The custom workout it was logged for. No foreign key: that one may arrive later or be rejected."""
     plan_json: Mapped[str | None]
@@ -97,7 +97,7 @@ class CompletedWorkout(Base):
 
 
 class CustomWorkout(Base):
-    """A workout I added for one day (CUST-1 to CUST-7). If its day passed without a log, it counts as gone."""
+    """A workout the user added for one day (CUST-1 to CUST-7). If its day passed without a log, it counts as gone."""
 
     __tablename__ = "custom_workout"
 
@@ -116,7 +116,7 @@ class CustomWorkout(Base):
     replaces_id: Mapped[str | None]
     """The planned workout it takes the place of that day."""
     distance_m: Mapped[float | None]
-    """Of a swim or run that was entered by distance."""
+    """The distance of a swim or run that was entered by distance."""
     deleted: Mapped[bool]
 
 
@@ -136,16 +136,16 @@ class InjuryIllness(Base):
     notes: Mapped[str | None]
     workout_id: Mapped[str | None]
     fever: Mapped[bool | None]
-    """Of an illness: fever or chest symptoms. Then I have to be cleared to train."""
+    """For an illness: fever or chest symptoms. The user then has to be cleared to train."""
     cleared_on: Mapped[str | None]
-    """The day I said that I am cleared to train hard again."""
+    """The day the user was cleared to train hard again."""
     not_cleared_on: Mapped[str | None]
-    """The last day I answered "Not yet"."""
+    """The last day with the answer "Not yet"."""
     deleted: Mapped[bool]
 
 
 class InjuryCheck(Base):
-    """How an injury is on one day (PAIN-4). The later entry of a day counts."""
+    """The rating of an injury on one day (PAIN-4). The later entry of a day counts."""
 
     __tablename__ = "injury_check"
 
@@ -160,7 +160,7 @@ class InjuryCheck(Base):
 
 
 class StrengthBreak(Base):
-    """What a break took off my weights, so that it is done once and can be taken back (STR-9)."""
+    """How much a break reduced the weights, so that it happens once and can be undone (STR-9)."""
 
     __tablename__ = "strength_break"
 
@@ -187,8 +187,8 @@ class Exercise(Base):
     """As entered, in `weight_unit`."""
     weight_unit: Mapped[str | None]
     step: Mapped[float | None]
-    """How much it changes at a time (STR-10): weight in `weight_unit`, reps or seconds. Null is the usual step of
-    its kind, and 0 means that it never changes."""
+    """The size of a change (STR-10): weight in `weight_unit`, reps or seconds. Null is the usual step of its kind, and
+    0 means that it never changes."""
     upper_a_position: Mapped[int | None]
     upper_b_position: Mapped[int | None]
     lower_position: Mapped[int | None]
@@ -210,7 +210,7 @@ class BodyWeight(Base):
 
 
 class SleepScore(Base):
-    """SLEEP-1. The later one of a day counts, as for body weight."""
+    """The sleep score the watch shows (SLEEP-1). The later one of a day counts, as for body weight."""
 
     __tablename__ = "sleep_score"
 
@@ -222,7 +222,7 @@ class SleepScore(Base):
 
 
 class TrainingReadiness(Base):
-    """SLEEP-3. The later one of a day counts, as for body weight."""
+    """The Training Readiness the watch shows (SLEEP-3). The later one of a day counts, as for body weight."""
 
     __tablename__ = "training_readiness"
 
@@ -234,7 +234,7 @@ class TrainingReadiness(Base):
 
 
 class PlanChange(Base):
-    """Where I moved a planned workout, or that I removed it (CAL-4). It stays when the plan is made anew."""
+    """A move or removal of a planned workout (CAL-4). It stays when the plan is made again."""
 
     __tablename__ = "plan_change"
 
@@ -242,18 +242,18 @@ class PlanChange(Base):
     """The ID of the planned workout, or of the whole brick: the same in every version of the plan."""
     revision_id: Mapped[str]
     name: Mapped[str]
-    """Of the workout, to show it in a conflict."""
+    """The name of the workout, to show it in a conflict."""
     local_date: Mapped[str | None]
-    """Its new day. Null if it stays on its own."""
+    """The new day. Null if the workout stays on its own."""
     part: Mapped[str | None]
     place: Mapped[int | None]
-    """Which one it is of its day, from 0, if I changed the order. Null as the plan has it."""
+    """Its place in the day, from 0, if the user changed the order. Null keeps the order of the plan."""
     removed: Mapped[bool]
     deleted: Mapped[bool]
 
 
 class Series(Base):
-    """A workout that I added, changed or removed on one weekday from a day on (CAL-31)."""
+    """A workout that the user added, changed or removed on one weekday from a day on (CAL-31)."""
 
     __tablename__ = "series"
 
@@ -313,19 +313,20 @@ class Race(Base):
     bike_m: Mapped[float | None]
     run_m: Mapped[float | None]
     climb_m: Mapped[float | None]
-    """Of the bike course."""
+    """The climb of the bike course."""
     swim_s: Mapped[int | None]
     t1_s: Mapped[int | None]
     bike_s: Mapped[int | None]
     t2_s: Mapped[int | None]
     run_s: Mapped[int | None]
     not_started: Mapped[bool | None]
-    """Null until I say so (CAL-17)."""
+    """Null until the user says so (CAL-17)."""
     deleted: Mapped[bool]
 
 
 class TrainingWeek(Base):
-    """What I trained in one week before the plan started (CAL-12). If a week has two, the later one counts."""
+    """The training of one week before the plan started (CAL-12). If a week has two, the later one counts. No longer
+    used, but old apps may still send one."""
 
     __tablename__ = "training_week"
 
@@ -356,7 +357,7 @@ class WorkoutEvent(Base):
 
 
 class Equipment(Base):
-    """A shoe, a chain, tires or brakes (GEAR-1). A deleted one keeps nothing but its ID and kind."""
+    """A shoe, a chain, tires or brakes (GEAR-1). A deleted one keeps only its ID and kind."""
 
     __tablename__ = "equipment"
 
@@ -379,13 +380,13 @@ class RideSampleBlob(Base):
 
     ride_id: Mapped[str] = mapped_column(ForeignKey("completed_workout.id"), primary_key=True)
     sha256: Mapped[str]
-    """Of the CSV, not of the gzip file, which may differ between app versions."""
+    """The checksum of the CSV, not of the gzip file, which may differ between app versions."""
     data: Mapped[bytes]
     received_at: Mapped[str]
 
 
 class RecordRevision(Base):
-    """What the changeable fields of a record were after each change (LOG-3)."""
+    """The changeable fields of a record after each change (LOG-3)."""
 
     __tablename__ = "record_revision"
     __table_args__ = {"sqlite_autoincrement": True}
@@ -397,7 +398,7 @@ class RecordRevision(Base):
     fields_json: Mapped[str]
     device_id: Mapped[str] = mapped_column(ForeignKey("device.id"))
     mutation_id: Mapped[str | None]
-    """Null if I settled a conflict."""
+    """Null if the revision comes from settling a conflict."""
     created_at: Mapped[str]
 
 
@@ -413,7 +414,7 @@ class Conflict(Base):
     other_json: Mapped[str]
     """The value that was not applied."""
     device_id: Mapped[str] = mapped_column(ForeignKey("device.id"))
-    """Where that value came from."""
+    """The device that sent that value."""
     created_at: Mapped[str]
     settled_at: Mapped[str | None]
     outcome: Mapped[str | None]
@@ -430,13 +431,13 @@ class LibraryVersion(Base):
     id: Mapped[str] = mapped_column(unique=True)
     rules_version: Mapped[str]
     sha256: Mapped[str]
-    """Of `content_json`."""
+    """The checksum of `content_json`."""
     content_json: Mapped[str]
     loaded_at: Mapped[str]
 
 
 class PlanVersion(Base):
-    """A plan as it was made. The newest approved one applies, and none is changed or deleted (SYS-5)."""
+    """A plan as it was made. The newest approved one applies. No plan is changed or deleted (SYS-5)."""
 
     __tablename__ = "plan_version"
     __table_args__ = {"sqlite_autoincrement": True}
@@ -445,8 +446,8 @@ class PlanVersion(Base):
     id: Mapped[str] = mapped_column(unique=True)
     created_at: Mapped[str]
     status: Mapped[str]
-    """`approved`; `proposed`, if new library files would change the plan (LIB-7); or `replaced`, a proposal that
-    a newer one took the place of."""
+    """`approved`; `proposed`, if new library files would change the plan (LIB-7); or `replaced`, a proposal that a
+    newer one replaced."""
     first_day: Mapped[str]
     """Its first workout is on this day or later."""
     started: Mapped[str]
@@ -457,7 +458,7 @@ class PlanVersion(Base):
     """What was entered when it was made."""
     notes_json: Mapped[str]
     later_json: Mapped[str | None]
-    """CAL-28: the seasons that follow until the plan has a whole year, oldest first: `started`, `end` and `inputs`."""
+    """The seasons that follow until the plan has a whole year, oldest first: `started`, `end` and `inputs` (CAL-28)."""
 
 
 class PlannedWorkout(Base):
@@ -480,7 +481,7 @@ class PlannedWorkout(Base):
     place: Mapped[str | None]
     half_sets: Mapped[bool]
     fewer_sets: Mapped[int | None]
-    """After a break (STR-9)."""
+    """Sets left out after a break (STR-9)."""
     slower_percent: Mapped[float | None]
     """How much slower the paces are after a break."""
     note: Mapped[str | None]
@@ -489,7 +490,7 @@ class PlannedWorkout(Base):
 
 
 class WeeklyReview(Base):
-    """The adjustment made as a Monday begins, for the week that just ended (REV-1). None is deleted (REV-9)."""
+    """The review made as a Monday begins, for the week that just ended (REV-1). No review is deleted (REV-9)."""
 
     __tablename__ = "weekly_review"
 
@@ -500,20 +501,20 @@ class WeeklyReview(Base):
     facts_json: Mapped[str]
     """What it was decided from. See `Facts` in reviews.py."""
     stall_json: Mapped[str | None]
-    """What I said may explain a stall (PROG-6). Null until I answer."""
+    """What may explain a stall, as the user answered (PROG-6). Null without an answer."""
     equipment_json: Mapped[str | None]
-    """The parts to check, and my answers (GEAR-5). See `Check` in equipment.py."""
+    """The parts to check, with the answers (GEAR-5). See `Check` in equipment.py."""
     created_at: Mapped[str]
     updated_at: Mapped[str]
 
 
 class MonthlyReview(Base):
-    """REV-6, P47. None is deleted."""
+    """The review of one training block (REV-6, P47). No review is deleted."""
 
     __tablename__ = "monthly_review"
 
     month: Mapped[str] = mapped_column(primary_key=True)
-    """The Monday it was made for, for example 2027-03-08. Before version 0.26, a calendar month such as 2027-01."""
+    """The Monday it was made for, for example 2027-03-08. Before server 0.26, a calendar month such as 2027-01."""
     library_version_id: Mapped[str] = mapped_column(ForeignKey("library_version.id"))
     facts_json: Mapped[str]
     """See `Month` in monthly.py."""
@@ -522,7 +523,7 @@ class MonthlyReview(Base):
 
 
 class WeeklyAdjustment(Base):
-    """One change from a weekly review, also those that apply without asking me (REV-4)."""
+    """One change from a weekly review, also those that apply without a question (REV-4)."""
 
     __tablename__ = "weekly_adjustment"
     __table_args__ = (UniqueConstraint("review_id", "subject"),)
@@ -537,8 +538,8 @@ class WeeklyAdjustment(Base):
     """`more`, `same`, `less`, `recovery`, `restart` or `value`, as in `Adjustment` in planner.py.
     A strength step is `more` or `less`."""
     status: Mapped[str]
-    """`waiting`, `approved` or `rejected`. Without my answer, `automatic` or `not_applied` (ADJ-7), and `undone` if I
-    took back an automatic one. `applied` is a strength increase, which never asks (STR-14)."""
+    """`waiting`, `approved` or `rejected`. Without an answer, `automatic` or `not_applied` (ADJ-7), and `undone` if the
+    user undid an automatic one. `applied` is a strength increase, which needs no answer (STR-14)."""
     title: Mapped[str]
     before: Mapped[str]
     after: Mapped[str]
@@ -548,12 +549,12 @@ class WeeklyAdjustment(Base):
     """Of an exercise: weight in its own unit, seconds or reps. Of a user stat: its value."""
     new_value: Mapped[float | None]
     stat: Mapped[str | None]
-    """The name of the user stat it offers to change (FTP-1, FTP-2, TEST-6), never without my answer. A race target
-    moves by itself (GOAL-7). `weight_phase` for a new phase (WT-8)."""
+    """The name of the user stat it offers to change (FTP-1, FTP-2, TEST-6), always with a question. A race target moves
+    automatically (GOAL-7). `weight_phase` for a new phase (WT-8)."""
     stat_id: Mapped[str | None]
-    """The user stat or weight phase it made."""
+    """The user stat or weight phase that was created."""
     detail_json: Mapped[str | None]
-    """Minutes by sport: what I did, to restart from, or what moves between sports. Of a weight phase: its days, and
+    """Minutes by sport: the training to restart from, or what moves between sports. For a weight phase: its days, and
     the phase it ended."""
     answered_at: Mapped[str | None]
 
@@ -570,7 +571,7 @@ class AppliedMutation(Base):
 
 
 class ChangeLog(Base):
-    """What changed, in order. The number is the cursor for a pull."""
+    """The order of all changes. The number is the cursor for a pull."""
 
     __tablename__ = "change_log"
     __table_args__ = {"sqlite_autoincrement": True}

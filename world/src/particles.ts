@@ -7,15 +7,18 @@ const SPECKS = 90;
 const DUST_S = 1.5;
 const BOX_M = 34;
 
-/** On earth and gravel more than on asphalt, and none in the air or in the city. */
+/** The amount of dust: more on earth and gravel than on asphalt, and none in the air or in the city. */
 const DUSTY: Partial<Record<ThemeName, number>> = { mountain: 0.34, forest: 0.42, platformer: 0.24, plains: 0.26, kart: 0, neon: 0, city: 0 };
 
-/** Dust behind the wheels, or spray in rain and snow, and specks in the air close to the camera. The first to be left out (VIEW-14). */
+/**
+ * Dust behind the wheels, or spray in rain and snow, and specks in the air close to the camera. They are the first to
+ * be left out (VIEW-14).
+ */
 export class Particles {
   readonly group = new THREE.Group();
   private readonly dust = points(DUST, 0.5);
   private readonly specks = points(SPECKS, 0.05);
-  /** Its place, its movement and its age. Nothing is created for a picture. */
+  /** Position, velocity and age of each particle. No objects are created during a frame. */
   private readonly ages = new Float32Array(DUST).fill(DUST_S);
   private readonly speeds = new Float32Array(DUST * 3);
   private readonly random = mulberry(61);
@@ -36,12 +39,12 @@ export class Particles {
     this.specks.visible = !isSpray;
     this.dust.material.uniforms.size!.value = isSpray ? 0.75 : 0.5;
     (this.dust.material.uniforms.color!.value as THREE.Color).setHex(isSpray ? 0xdfe6ee : 0xcbb594).lerp(light, 0.4).multiplyScalar(isDark ? 0.3 : 0.95);
-    // Seeds that catch the sun by day, fireflies after it.
+    // Seeds in the sunlight by day, and fireflies at night.
     (this.specks.material.uniforms.color!.value as THREE.Color).setHex(isDark ? 0xe8ff8a : 0xfff4d0);
     this.specks.material.uniforms.size!.value = isDark ? 0.09 : 0.06;
   }
 
-  /** The world moves back by `dx, dy, dz` while the vehicle stays where it is. */
+  /** The world moves back by `dx, dy, dz` while the vehicle stays in place. */
   update(seconds: number, speed: number, dx: number, dy: number, dz: number, heading: number) {
     if (seconds <= 0) return;
     const at = this.dust.geometry.getAttribute("position") as THREE.BufferAttribute;

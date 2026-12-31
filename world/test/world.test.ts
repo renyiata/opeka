@@ -34,7 +34,7 @@ test("the drawn road climbs as steeply as the route says", () => {
   assert.deepEqual([450, 660, 870, 1200].map(slope), [7, -1, 12, -2]);
 });
 
-// The approved rising land and sea
+// The land and the sea rise with the road.
 test("land and sea stay just below the road that can be seen", () => {
   const road = new Road();
   const long = [step("STEADY", 5400, 75), step("RECOVER", 600, 40), step("WORK", 600, 130)];
@@ -89,7 +89,7 @@ test("the bends stay where they are", () => {
   assert.ok(Math.abs(now.x - x) < 1e-6 && Math.abs(now.z - z) < 1e-6);
 });
 
-/** Drives like the tablet: 60 pictures and 4 messages a second. */
+/** Drives like the tablet: 60 frames and 4 messages a second. */
 function drive(motion: Motion, fromM: number, seconds: number, moving: boolean) {
   let last = motion.m;
   let m = fromM;
@@ -126,7 +126,7 @@ test("after a restart it is at once where the workout is", () => {
 });
 
 // VIEW-3, VIEW-10
-test("the view is told only where it is, whether it moves and whether I am on target", () => {
+test("the view is told only where it is, whether it moves and whether the rider is on target", () => {
   const sent: ToView[] = [];
   const ride = new FakeRide(steps, 7, (message) => sent.push(message));
   ride.set("Riding");
@@ -142,7 +142,7 @@ test("the view is told only where it is, whether it moves and whether I am on ta
 });
 
 // VIEW-7
-test("a ramp test has no finish until I stop", () => {
+test("a ramp test has no finish until the rider stops", () => {
   const ride = new FakeRide([step("WARMUP", 60, 50), step("TEST", 60, 50), step("TEST", 60, 56), step("COOLDOWN", 60, 50)], 7, () => {});
   ride.set("Riding");
   ride.advance(90_000);

@@ -28,7 +28,8 @@ internal class PerformanceLog(private val folder: () -> File?, private val start
     /** One line every few seconds. */
     fun add(context: Context, seen: FromView.Performance, look: WorldLook, thermalStatus: Int) {
         val power = context.getSystemService(PowerManager::class.java)
-        // Not a number where the device doesn't say it. 1.0 is where it begins to slow down.
+        // The thermal headroom: 1.0 is where the device begins to slow down. Not a number if the device doesn't report
+        // it.
         val headroom = power.getThermalHeadroom(0).takeUnless { it.isNaN() }
         val hz = context.display.refreshRate
         val seconds = (SystemClock.elapsedRealtime() - startedMs) / 1000

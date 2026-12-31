@@ -1,5 +1,5 @@
-"""My level goes up by itself, the season after a race is there from the start, and workouts repeat (CAL-28, CAL-30,
-CAL-31). All values are invented."""
+"""The level goes up automatically, the season after a race is planned from the start, and workouts repeat (CAL-28,
+CAL-30, CAL-31)."""
 
 import json
 from collections.abc import Iterator
@@ -88,7 +88,7 @@ def test_a_beginner_moves_up_after_six_good_months(newcomer: Season) -> None:
     assert stats(newcomer, "level_up") == ["intermediate"]
 
 
-# CAL-30: my time holds the level back, and the monthly report says so once more
+# CAL-30: too little time holds the level back, and the monthly report says so again
 def test_too_little_time_keeps_the_level(newcomer: Season) -> None:
     little = dict.fromkeys(ROOM, 0) | {"weekday_morning": 1500, "weekend_morning": 1800}
     begin(newcomer, MONDAY, "beginner", "none", **little)
@@ -117,7 +117,7 @@ def test_weeks_with_an_injury_are_left_out(newcomer: Season) -> None:
     assert stats(newcomer, "level_up") == ["intermediate"]
 
 
-# CAL-31, CAL-4: only stored. The app makes each workout.
+# CAL-31, CAL-4: the server only stores these, and the app creates each workout
 def test_series_and_places_are_kept(newcomer: Season) -> None:
     phone = newcomer.phone
     series: dict[str, Any] = {"kind": "add", "sport": "run", "local_date": "2027-02-03"}

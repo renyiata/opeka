@@ -11,6 +11,6 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("device", sa.Column("role", sa.String, nullable=True))
-    # Until now every device logged in with my password. A role is never assumed anywhere else.
+    # Until now every device logged in with the user's password. A role is never assumed anywhere else.
     op.execute("UPDATE device SET role = 'full'")
     op.add_column("completed_workout", sa.Column("reason_needed", sa.Boolean, nullable=True))

@@ -1,4 +1,4 @@
-"""The restore command. Nothing is ever deleted: the database it replaces is moved aside."""
+"""The restore command. It never deletes anything: the database it replaces is moved aside."""
 
 from contextlib import closing
 from datetime import UTC, datetime

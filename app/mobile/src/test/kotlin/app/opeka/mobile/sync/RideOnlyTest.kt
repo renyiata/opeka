@@ -34,7 +34,7 @@ import java.io.IOException
 
 private const val ADDRESS = "https://opeka.test"
 
-/** SYS-18 to SYS-21 on the device. All rides are invented. */
+/** The ride-only device (SYS-18 to SYS-21). */
 @RunWith(AndroidJUnit4::class)
 class RideOnlyTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -49,7 +49,7 @@ class RideOnlyTest {
     private val requests = mutableListOf<String>()
     private var body = ""
     private val upcoming = """{"server_id":"s","ftp":140,"rides":[{"id":"plan-1","local_date":"2027-01-06","part":null,
-        "name":"Invented ride","minutes":45,"rpe":3.5,"test":false,"test_values":{},"ride":{"schema":1}}]}"""
+        "name":"Test ride","minutes":45,"rpe":3.5,"test":false,"test_values":{},"ride":{"schema":1}}]}"""
     private val rideServer = MockEngine { request ->
         val path = request.url.encodedPath.removePrefix("/api/v1")
         requests += "${request.method.value} ${path.replace(Regex("[0-9a-f-]{36}"), "ID")}"
@@ -214,7 +214,7 @@ class RideOnlyTest {
         offline = true
         tablet.rideOnly.sync()
         val ride = SeasonPlan.read(tablet.dao.plan()?.json)!!.workouts.single()
-        assertEquals(listOf("plan-1", "2027-01-06", "Invented ride"), listOf(ride.id, ride.day, ride.name))
+        assertEquals(listOf("plan-1", "2027-01-06", "Test ride"), listOf(ride.id, ride.day, ride.name))
         assertEquals(listOf("user_stat"), tablet.dao.allLogRecords().map { it.type })
     }
 
