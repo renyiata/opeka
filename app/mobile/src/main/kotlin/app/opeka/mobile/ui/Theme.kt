@@ -48,7 +48,7 @@ object Brick {
     /** Measured cadence in graphs, lighter than every other line. */
     val cadence get() = pick(0xFFF3E3A6, 0xFF786308)
 
-    /** The colors in docs/screens/app.html: a background for each sport (UI-3), and for days in the calendar (UI-5). */
+    /** A background for each sport (UI-3), and for days in the calendar (UI-5). */
     val run get() = pick(0xFF7D2A25, 0xFFEFB4AD)
     val swim get() = pick(0xFF1F4B82, 0xFFB3CDEB)
     val bike get() = pick(0xFF1F5C3B, 0xFFACD5BA)

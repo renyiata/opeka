@@ -1,4 +1,4 @@
-/** How much is drawn at most (VIEW-14). Chosen in the app's settings: High on a tablet, Low on a phone. quality.ts takes away from it. */
+/** How much is drawn at most (VIEW-14). Chosen in the app's settings. quality.ts reduces it when the tablet is slow or warm. */
 export interface Preset {
   /** Pixels along the longer side of the picture. */
   longSide: number;
